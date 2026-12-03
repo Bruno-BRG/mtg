@@ -57,7 +57,7 @@ the play UI and as a source of mechanics prototypes, but its rules are not trust
 ## Current status (2026-12-03 snapshot)
 
 See [HANDOFF.md](HANDOFF.md) for the live state and the continuation plan. At the time of
-writing: 2,062 `implemented`, 1,018 `audited`, 30,990 `pending`, 0 `verified`, 0 complete
+writing: 2,131 `implemented`, 1,012 `audited`, 30,927 `pending`, 0 `verified`, 0 complete
 batches; the generic harness and all engine tests pass.
 
 - Catalog: 34,070 printings in the local `cards` table / `database/card-rules/coverage.csv`.

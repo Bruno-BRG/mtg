@@ -7,15 +7,18 @@ agent needs to continue the card work is here or in the linked files.
 
 | Ledger status | Count |
 | --- | --- |
-| implemented | **2,062** |
-| audited | **1,018** |
-| pending | **30,990** |
+| implemented | **2,131** |
+| audited | **1,012** |
+| pending | **30,927** |
 | verified | **0** |
 | complete batches | **0** (of 341) |
 
-- `cargo test` passes: 56 engine tests, 2 card-library harness tests, 5 lib tests, 3 HTTP
-  tests and 4 other tests.
-- `cargo clippy --all-targets` and `cargo fmt --check` are clean.
+- `cargo test` passes: 61 engine tests, 2 card-library harness tests, 5 lib tests, 3 HTTP
+  tests and 4 other tests (profile) plus the welcome test.
+- `cargo clippy --all-targets -- -D warnings` and `cargo fmt --check` are clean.
+- If the dev server is running, a normal `cargo test` cannot replace the locked
+  `target/debug/app.exe`. Use an isolated target dir for every cargo call:
+  `$env:CARGO_TARGET_DIR='C:\Users\Chari\AppData\Local\Temp\cargo-target-mtg'`.
 - The live numbers above come from `node database/card-rules/check-coverage.mjs`; treat the
   ledger file as the source of truth, not this document.
 
@@ -31,7 +34,9 @@ agent needs to continue the card work is here or in the linked files.
   does not have it returns `None`, so cards fail closed and are never partially executed.
 - `src/game/cards/library/` — one file per wave. `mod.rs` lists them in `all()` and builds
   the `INDEX` used by `from_library`. `basics/mana/etb/vanilla` are early groups;
-  `wave_01…wave_70` are older manual tranches; `wave_101…wave_140` are generated waves.
+  `wave_01…wave_70` are older manual tranches; `wave_101…wave_150` are generated or
+  delegated waves. `wave_141…wave_150` added land auras, non-aura enchantment statics,
+  optional "you may" triggers, basic-typed lands, and dies/graveyard recursion.
 - `src/services/authoritative_games.rs` and `src/http/handlers/authoritative_games.rs` —
   compare-and-update persistence and the seat-scoped HTTP boundary.
 
@@ -66,6 +71,23 @@ All engine code is in `src/game/mod.rs` unless noted; the data-side enums are in
 - **Static effects** — `static_anthem`, `static_keywords`, `static_include_self`; auras and
   equipment contribute pump/keywords through `creature_stats`. Auras die with their host;
   equipment stays and uses `ActivatedEffect::AttachSelf` for the equip ability.
+- **Non-aura enchantments** — `CardDefinition::Enchantment` carries the same static
+  anthem/keywords fields as a creature plus its own triggers. `creature_stats` applies
+  static bonuses from every permanent its controller controls (creatures and enchantments).
+- **Land auras** — `Ability::LandAura` produces a `CardDefinition::Aura` with
+  `AuraTarget::Land`, an optional ETB trigger, and a `{T}` activated ability granted to the
+  enchanted land. `Game::activated_abilities_for` merges a permanent's own abilities with
+  those granted by attached auras, and `Command::Activate` indexes that merged list.
+- **Optional "you may" triggers** — `Effect::May(SpellEffect)` and `Effect::MayGainLife(N)`
+  become `TriggeredEffect::MaySpell`/`MayGainLife`. The target (if any) is chosen when the
+  trigger goes on the stack; resolution pushes a `PendingChoice` whose accept answer applies
+  the effect. Existing `MayDraw`/`MaySearchBasicLand`/`MayTapTarget` work the same way.
+- **Trigger sources** — `definition_triggers` serves creatures, artifacts, equipment, auras,
+  enchantments and lands, so ETB/upkeep/landfall/watcher triggers work on non-creature
+  permanents too.
+- **Death and destroy** — `destroy_permanent` and `send_permanent_to_graveyard` route destroy,
+  sacrifice and combat deaths through one path that queues `Dies` triggers and watcher
+  triggers, then cleans up orphaned auras. `SpellEffect::Destroy` now fires dies triggers.
 - **Triggers** — `TriggerEvent::{EntersBattlefield, Dies, Attacks, Upkeep, Landfall,
   SpellCast, CombatDamage, AnotherCreatureEnters, AnotherCreatureDies, YouGainLife}`.
   Watchers are queued by `queue_watchers`; life gain always routes through `gain_life` so
@@ -143,12 +165,13 @@ in `tests/game_core.rs`; after every data change, the generic harness is the cov
 ## 6. Known issues and what comes next
 
 Known gaps and risks:
-- `Destroy` from a spell removes the permanent without queueing dies triggers.
-- Auras can only enchant creatures; non-aura enchantment permanents are not modelled.
+- Auras can enchant creatures or lands; a land aura can grant one `{T}` ability. Auras that
+  grant mana/life-costed abilities, static land-type changes, or abilities to creatures are
+  not modelled.
 - No exile zone, planeswalkers, Vehicles/Crew, protection, ward, flash timing, hybrid/X/
   phyrexian costs, kicker, scry, or mill beyond the few cards already covered.
-- Optional "may" is limited to draw, basic-land search and tap-target; loot ordering and
-  sacrifice-as-cost choices are not modelled.
+- Optional "may" is limited to the supported spell effects, draw, basic-land search and
+  tap-target; loot ordering and sacrifice-as-cost choices are not modelled.
 - "Can't block"/"can't be blocked" and granted keywords reset at end of turn, which is
   correct for temporary effects but means longer-duration grants are unsupported.
 - `verified` is always 0: the independent-review workflow does not exist yet.
@@ -157,11 +180,12 @@ Known gaps and risks:
 - `mark-wave-implemented.mjs` trusts the presence of ids in wave files; it is only a
   bookkeeping step after the harness passes.
 
-Next candidate blocks, roughly in yield order: enchant-land auras (72 known), non-aura
-enchantment anthems, expanding optional "may" choices, Blood tokens and other artifact
-tokens, counter variants ("unless its controller pays"), sacrifice-cost effects, Vehicles,
-and a dies-trigger pass for `Destroy`. Verification of implemented cards is a separate
-open workstream.
+Next candidate blocks, roughly in yield order: Blood tokens and a discard-as-cost activation
+(38 known creators), sacrifice-another-creature activation costs (61 open), "counter target
+spell unless its controller pays" (149 open), artifact/enchantment triggers combined with
+activated abilities, end-step and beginning-of-combat triggers (hundreds of open cards but
+need phase work), Vehicles (209), and auras that grant abilities to creatures. Verification
+of implemented cards is a separate open workstream.
 
 ## 7. Commands
 

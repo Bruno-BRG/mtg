@@ -4,8 +4,8 @@
 
 use app::game::cards::library;
 use app::game::{
-    ActivatedEffect, CardDefinition, CardObject, Command, Cost, Game, Keywords, LandFilter, ManaColor, Phase,
-    SpellEffect, StackEntry, StackSpell, Target, TargetKind,
+    ActivatedEffect, AuraTarget, CardDefinition, CardObject, Command, Cost, Game, Keywords, LandFilter, ManaColor,
+    Phase, SpellEffect, StackEntry, StackSpell, Target, TargetKind,
 };
 
 fn mana_for(cost: Cost) -> Vec<ManaColor> {
@@ -110,7 +110,9 @@ fn land_one(rules_id: &str) {
 
 fn cast_one(card: &app::game::cards::CardDef, runtime: CardDefinition) {
     let cost = match &runtime {
-        CardDefinition::Creature { cost, .. } | CardDefinition::Artifact { cost, .. } => *cost,
+        CardDefinition::Creature { cost, .. }
+        | CardDefinition::Artifact { cost, .. }
+        | CardDefinition::Enchantment { cost, .. } => *cost,
         _ => unreachable!(),
     };
     let mut state = game_with(card.rules_id);
@@ -149,6 +151,7 @@ fn cast_one(card: &app::game::cards::CardDef, runtime: CardDefinition) {
             (expected_power, expected_toughness, expected_keywords)
         ),
         (CardDefinition::Artifact { .. }, CardDefinition::Artifact { .. }) => {}
+        (CardDefinition::Enchantment { .. }, CardDefinition::Enchantment { .. }) => {}
         _ => panic!("{} landed with the wrong kind", card.name),
     }
     let expected_counters = match &runtime {
@@ -323,6 +326,7 @@ fn dummy_artifact(id: u64) -> CardObject {
             oracle_id: "dummy-artifact".to_string(),
             cost: Cost::generic(0),
             activated: vec![],
+            triggers: vec![],
         },
         tapped: false,
         entered_turn: 0,
@@ -344,6 +348,9 @@ fn dummy_aura(id: u64, host: u64) -> CardObject {
             pump_power: 0,
             pump_toughness: 0,
             keywords: Keywords::default(),
+            target: AuraTarget::Creature,
+            triggers: vec![],
+            grant: None,
         },
         tapped: false,
         entered_turn: 0,
@@ -408,6 +415,8 @@ fn seed_target(state: &mut Game, effect: &SpellEffect) {
                 | TargetKind::GraveyardCreatureCard
                 | TargetKind::GraveyardArtifactCard
                 | TargetKind::GraveyardInstantOrSorceryCard
+                | TargetKind::GraveyardEnchantmentCard
+                | TargetKind::GraveyardCreatureOrEnchantmentCard
         )
     );
     let seeded = match kind {
@@ -432,6 +441,8 @@ fn seed_target(state: &mut Game, effect: &SpellEffect) {
             Some(dummy_creature(id))
         }
         Some(TargetKind::GraveyardArtifactCard) => Some(dummy_artifact(id)),
+        Some(TargetKind::GraveyardEnchantmentCard) => Some(dummy_aura(id, 999)),
+        Some(TargetKind::GraveyardCreatureOrEnchantmentCard) => Some(dummy_creature(id)),
         Some(TargetKind::GraveyardInstantOrSorceryCard) => Some(CardObject {
             id,
             definition: CardDefinition::Spell {
@@ -663,10 +674,27 @@ fn cast_modal(rules_id: &str, cost: Cost, modes: &[SpellEffect]) {
     }
 }
 
-fn cast_aura(rules_id: &str, cost: Cost) {
+fn cast_aura(rules_id: &str, runtime: &CardDefinition) {
+    let CardDefinition::Aura {
+        cost,
+        target: aura_target,
+        grant,
+        ..
+    } = runtime
+    else {
+        unreachable!()
+    };
     let mut state = game_with(rules_id);
-    state.players[0].mana = mana_for(cost);
-    state.players[1].battlefield.push(dummy_creature(40));
+    state.players[0].mana = mana_for(*cost);
+    let host_owner = match aura_target {
+        AuraTarget::Creature => 1,
+        AuraTarget::Land => 0,
+    };
+    let host = match aura_target {
+        AuraTarget::Creature => dummy_creature(40),
+        AuraTarget::Land => basic_land(40, "Forest"),
+    };
+    state.players[host_owner].battlefield.push(host);
     state.next_object_id = 100;
     let action = state
         .legal_actions(1)
@@ -675,13 +703,51 @@ fn cast_aura(rules_id: &str, cost: Cost) {
         .find(|command| matches!(command, Command::CastSpell { card: 1, .. }))
         .expect("the aura must be castable");
     let (state, _) = state.apply(1, action).unwrap();
-    let state = resolve_stack(state);
+    let mut state = resolve_stack(state);
     let aura = state.players[0]
         .battlefield
         .iter()
         .find(|object| matches!(object.definition, CardDefinition::Aura { .. }))
         .expect("the aura must have entered attached");
     assert_eq!(aura.attached_to, Some(40));
+    let Some(grant) = grant else {
+        return;
+    };
+    if host_owner != 0 {
+        return;
+    }
+    state.players[0].mana = grant.mana.map(mana_for).unwrap_or_default();
+    let needs_creature = grant.effects.iter().any(|effect| {
+        matches!(
+            effect,
+            ActivatedEffect::PumpTarget { .. } | ActivatedEffect::GrantTarget { .. }
+        )
+    });
+    if needs_creature {
+        let id = free_id(&state, 60);
+        state.players[1].battlefield.push(dummy_creature(id));
+        state.next_object_id = state.next_object_id.max(id + 1).max(100);
+    }
+    for effect in &grant.effects {
+        if let ActivatedEffect::Spell(spell) = effect {
+            seed_target(&mut state, spell);
+        }
+    }
+    if let Some(host_object) = state.players[0].battlefield.iter_mut().find(|object| object.id == 40) {
+        host_object.tapped = false;
+    }
+    let action = state
+        .legal_actions(1)
+        .unwrap()
+        .into_iter()
+        .find(|command| matches!(command, Command::Activate { permanent: 40, .. }))
+        .expect("the granted ability must be activatable");
+    let (state, events) = state.apply(1, action).unwrap();
+    assert!(!events.is_empty(), "{rules_id} granted ability produced no event");
+    assert!(
+        state.players[0].battlefield.iter().any(|object| object.id == 40),
+        "{rules_id} lost its host"
+    );
 }
 
 #[test]
@@ -691,12 +757,14 @@ fn every_library_card_is_playable() {
         let runtime = card.runtime().expect(card.name);
         match &runtime {
             CardDefinition::BasicLand { .. } | CardDefinition::Land { .. } => land_one(card.rules_id),
-            CardDefinition::Creature { .. } | CardDefinition::Artifact { .. } => cast_one(card, runtime),
+            CardDefinition::Creature { .. } | CardDefinition::Artifact { .. } | CardDefinition::Enchantment { .. } => {
+                cast_one(card, runtime)
+            }
             CardDefinition::Equipment { .. } => cast_equipment(card, runtime),
             CardDefinition::Spell { cost, effect, .. } => cast_spell_one(card.rules_id, *cost, *effect),
             CardDefinition::CompoundSpell { cost, effects, .. } => cast_compound(card.rules_id, *cost, effects),
             CardDefinition::ModalSpell { cost, modes, .. } => cast_modal(card.rules_id, *cost, modes),
-            CardDefinition::Aura { cost, .. } => cast_aura(card.rules_id, *cost),
+            CardDefinition::Aura { .. } => cast_aura(card.rules_id, &runtime),
             CardDefinition::Unsupported { .. } => panic!("{} is unsupported", card.name),
         }
         count += 1;

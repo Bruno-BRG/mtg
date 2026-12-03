@@ -51,6 +51,8 @@ pub enum CardDefinition {
         cost: Cost,
         #[serde(default)]
         activated: Vec<ActivatedAbility>,
+        #[serde(default)]
+        triggers: Vec<TriggeredAbility>,
     },
     /// An artifact that attaches to a creature it controls and modifies it. Unlike an aura,
     /// it stays on the battlefield when its host leaves.
@@ -62,6 +64,8 @@ pub enum CardDefinition {
         keywords: Keywords,
         #[serde(default)]
         activated: Vec<ActivatedAbility>,
+        #[serde(default)]
+        triggers: Vec<TriggeredAbility>,
     },
     Spell {
         oracle_id: String,
@@ -86,10 +90,38 @@ pub enum CardDefinition {
         pump_power: i16,
         pump_toughness: i16,
         keywords: Keywords,
+        #[serde(default)]
+        target: AuraTarget,
+        #[serde(default)]
+        triggers: Vec<TriggeredAbility>,
+        /// An activated ability the aura grants to the permanent it enchants.
+        #[serde(default)]
+        grant: Option<ActivatedAbility>,
+    },
+    /// A non-aura enchantment permanent with a continuous effect and optional triggers.
+    Enchantment {
+        oracle_id: String,
+        cost: Cost,
+        #[serde(default)]
+        static_anthem: Option<(i16, i16)>,
+        #[serde(default)]
+        static_keywords: Keywords,
+        #[serde(default)]
+        static_include_self: bool,
+        #[serde(default)]
+        triggers: Vec<TriggeredAbility>,
     },
     Unsupported {
         oracle_id: String,
     },
+}
+
+/// The permanent an aura can enchant.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum AuraTarget {
+    #[default]
+    Creature,
+    Land,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -118,6 +150,8 @@ pub enum TargetKind {
     GraveyardCreatureCard,
     GraveyardArtifactCard,
     GraveyardInstantOrSorceryCard,
+    GraveyardEnchantmentCard,
+    GraveyardCreatureOrEnchantmentCard,
     Spell,
     Opponent,
     CreatureYouControl,
@@ -310,9 +344,21 @@ pub enum ArtifactTokenKind {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ChoiceKind {
-    Draw { cards: u8 },
+    Draw {
+        cards: u8,
+    },
     SearchBasicLand,
-    Tap { object: ObjectId },
+    Tap {
+        object: ObjectId,
+    },
+    /// Resolves a spell effect whose controller chose to accept the optional trigger.
+    ResolveSpell {
+        effect: SpellEffect,
+        target: Option<Target>,
+    },
+    GainLife {
+        amount: u16,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -415,6 +461,12 @@ pub enum TriggeredEffect {
     },
     MaySearchBasicLand,
     MayTapTarget,
+    /// The controller may resolve a supported spell effect (for "you may destroy/return/…").
+    MaySpell(SpellEffect),
+    /// The controller may gain the given amount of life.
+    MayGainLife {
+        amount: u16,
+    },
     GrantSelf {
         keyword: Keywords,
     },
@@ -899,6 +951,10 @@ pub enum Event {
         player: PlayerId,
         object: ObjectId,
     },
+    EnchantmentEntered {
+        player: PlayerId,
+        object: ObjectId,
+    },
     LifeGained {
         player: PlayerId,
         amount: u16,
@@ -996,6 +1052,7 @@ pub enum Event {
 fn trigger_target_kind(effect: &TriggeredEffect) -> Option<TargetKind> {
     match effect {
         TriggeredEffect::Spell(spell) => spell_target_kind(spell),
+        TriggeredEffect::MaySpell(spell) => spell_target_kind(spell),
         TriggeredEffect::Discard {
             scope: DiscardScope::TargetPlayer,
             ..
@@ -1018,9 +1075,44 @@ fn is_permanent_card(definition: &CardDefinition) -> bool {
             | CardDefinition::Artifact { .. }
             | CardDefinition::Equipment { .. }
             | CardDefinition::Aura { .. }
+            | CardDefinition::Enchantment { .. }
             | CardDefinition::Land { .. }
             | CardDefinition::BasicLand { .. }
     )
+}
+
+/// The continuous bonus a permanent contributes to creatures its controller controls.
+type StaticBonus = (Option<(i16, i16)>, Keywords, bool);
+
+fn static_bonus(definition: &CardDefinition) -> Option<StaticBonus> {
+    match definition {
+        CardDefinition::Creature {
+            static_anthem,
+            static_keywords,
+            static_include_self,
+            ..
+        }
+        | CardDefinition::Enchantment {
+            static_anthem,
+            static_keywords,
+            static_include_self,
+            ..
+        } => Some((*static_anthem, *static_keywords, *static_include_self)),
+        _ => None,
+    }
+}
+
+/// The triggers a permanent on the battlefield can contribute.
+fn definition_triggers(definition: &CardDefinition) -> &[TriggeredAbility] {
+    match definition {
+        CardDefinition::Creature { triggers, .. }
+        | CardDefinition::Artifact { triggers, .. }
+        | CardDefinition::Equipment { triggers, .. }
+        | CardDefinition::Aura { triggers, .. }
+        | CardDefinition::Enchantment { triggers, .. }
+        | CardDefinition::Land { triggers, .. } => triggers,
+        _ => &[],
+    }
 }
 
 fn card_matches_target(object: &CardObject, kind: TargetKind) -> bool {
@@ -1035,6 +1127,14 @@ fn card_matches_target(object: &CardObject, kind: TargetKind) -> bool {
         TargetKind::GraveyardInstantOrSorceryCard => matches!(
             object.definition,
             CardDefinition::Spell { .. } | CardDefinition::ModalSpell { .. } | CardDefinition::CompoundSpell { .. }
+        ),
+        TargetKind::GraveyardEnchantmentCard => matches!(
+            object.definition,
+            CardDefinition::Aura { .. } | CardDefinition::Enchantment { .. }
+        ),
+        TargetKind::GraveyardCreatureOrEnchantmentCard => matches!(
+            object.definition,
+            CardDefinition::Creature { .. } | CardDefinition::Aura { .. } | CardDefinition::Enchantment { .. }
         ),
         _ => false,
     }
@@ -1429,66 +1529,61 @@ impl Game {
                         });
                     }
                 }
-                CardDefinition::Creature { activated, .. }
-                | CardDefinition::Artifact { activated, .. }
-                | CardDefinition::Equipment { activated, .. } => {
-                    let sick = matches!(object.definition, CardDefinition::Creature { .. })
-                        && object.entered_turn == self.turn;
-                    for (index, ability) in activated.iter().enumerate() {
-                        let Ok(ability_index) = u8::try_from(index) else {
-                            continue;
-                        };
-                        if ability.tap && (object.tapped || sick) {
-                            continue;
-                        }
-                        if ability.mana.is_some_and(|cost| !cost.is_affordable(&p.mana)) {
-                            continue;
-                        }
-                        let any_color = ability.effects.iter().any(|effect| {
-                            matches!(
-                                effect,
-                                ActivatedEffect::AddMana {
-                                    kind: ManaKind::AnyColor,
-                                    ..
-                                }
-                            )
-                        });
-                        let needs_target = activated_target_kind(ability);
-                        if any_color {
-                            for color in [
-                                ManaColor::White,
-                                ManaColor::Blue,
-                                ManaColor::Black,
-                                ManaColor::Red,
-                                ManaColor::Green,
-                            ] {
-                                actions.push(Command::Activate {
-                                    permanent: object.id,
-                                    ability: ability_index,
-                                    mana: Some(color),
-                                    target: None,
-                                });
-                            }
-                        } else if let Some(kind) = needs_target {
-                            for target in self.legal_targets_for(player, kind) {
-                                actions.push(Command::Activate {
-                                    permanent: object.id,
-                                    ability: ability_index,
-                                    mana: None,
-                                    target: Some(target),
-                                });
-                            }
-                        } else {
-                            actions.push(Command::Activate {
-                                permanent: object.id,
-                                ability: ability_index,
-                                mana: None,
-                                target: None,
-                            });
-                        }
-                    }
-                }
                 _ => {}
+            }
+            let sick = matches!(object.definition, CardDefinition::Creature { .. }) && object.entered_turn == self.turn;
+            for (index, ability) in self.activated_abilities_for(object).iter().enumerate() {
+                let Ok(ability_index) = u8::try_from(index) else {
+                    continue;
+                };
+                if ability.tap && (object.tapped || sick) {
+                    continue;
+                }
+                if ability.mana.is_some_and(|cost| !cost.is_affordable(&p.mana)) {
+                    continue;
+                }
+                let any_color = ability.effects.iter().any(|effect| {
+                    matches!(
+                        effect,
+                        ActivatedEffect::AddMana {
+                            kind: ManaKind::AnyColor,
+                            ..
+                        }
+                    )
+                });
+                let needs_target = activated_target_kind(ability);
+                if any_color {
+                    for color in [
+                        ManaColor::White,
+                        ManaColor::Blue,
+                        ManaColor::Black,
+                        ManaColor::Red,
+                        ManaColor::Green,
+                    ] {
+                        actions.push(Command::Activate {
+                            permanent: object.id,
+                            ability: ability_index,
+                            mana: Some(color),
+                            target: None,
+                        });
+                    }
+                } else if let Some(kind) = needs_target {
+                    for target in self.legal_targets_for(player, kind) {
+                        actions.push(Command::Activate {
+                            permanent: object.id,
+                            ability: ability_index,
+                            mana: None,
+                            target: Some(target),
+                        });
+                    }
+                } else {
+                    actions.push(Command::Activate {
+                        permanent: object.id,
+                        ability: ability_index,
+                        mana: None,
+                        target: None,
+                    });
+                }
             }
         }
         if self.stack.iter().any(|entry| matches!(entry, StackEntry::Spell(_))) {
@@ -1523,7 +1618,8 @@ impl Game {
                     }
                     CardDefinition::Creature { cost, .. }
                     | CardDefinition::Artifact { cost, .. }
-                    | CardDefinition::Equipment { cost, .. } => {
+                    | CardDefinition::Equipment { cost, .. }
+                    | CardDefinition::Enchantment { cost, .. } => {
                         if cost.is_affordable(&p.mana) {
                             actions.push(Command::CastSpell {
                                 card: card.id,
@@ -1531,8 +1627,16 @@ impl Game {
                             });
                         }
                     }
-                    CardDefinition::Aura { cost, .. } if cost.is_affordable(&p.mana) => {
-                        for target in self.legal_targets_for(player, TargetKind::Creature) {
+                    CardDefinition::Aura {
+                        cost,
+                        target: aura_target,
+                        ..
+                    } if cost.is_affordable(&p.mana) => {
+                        let kind = match aura_target {
+                            AuraTarget::Creature => TargetKind::Creature,
+                            AuraTarget::Land => TargetKind::Land,
+                        };
+                        for target in self.legal_targets_for(player, kind) {
                             actions.push(Command::CastSpell {
                                 card: card.id,
                                 target: Some(target),
@@ -1603,6 +1707,27 @@ impl Game {
         Ok(actions)
     }
 
+    /// The activated abilities a permanent can use: its own, followed by any granted by
+    /// auras attached to it. Indexes in `Command::Activate` refer to this order.
+    fn activated_abilities_for(&self, object: &CardObject) -> Vec<ActivatedAbility> {
+        let mut abilities = match &object.definition {
+            CardDefinition::Creature { activated, .. }
+            | CardDefinition::Artifact { activated, .. }
+            | CardDefinition::Equipment { activated, .. } => activated.clone(),
+            _ => Vec::new(),
+        };
+        for player in &self.players {
+            for aura in &player.battlefield {
+                if aura.attached_to == Some(object.id)
+                    && let CardDefinition::Aura { grant: Some(grant), .. } = &aura.definition
+                {
+                    abilities.push(grant.clone());
+                }
+            }
+        }
+        abilities
+    }
+
     fn legal_targets(&self, kind: TargetKind) -> Vec<Target> {
         let mut targets = Vec::new();
         if matches!(kind, TargetKind::Any | TargetKind::Player) {
@@ -1653,16 +1778,19 @@ impl Game {
                         TargetKind::Artifact => {
                             matches!(object.definition, CardDefinition::Artifact { .. })
                         }
-                        TargetKind::Enchantment => {
-                            matches!(object.definition, CardDefinition::Aura { .. })
-                        }
+                        TargetKind::Enchantment => matches!(
+                            object.definition,
+                            CardDefinition::Aura { .. } | CardDefinition::Enchantment { .. }
+                        ),
                         TargetKind::Land => matches!(
                             object.definition,
                             CardDefinition::BasicLand { .. } | CardDefinition::Land { .. }
                         ),
                         TargetKind::ArtifactOrEnchantment => matches!(
                             object.definition,
-                            CardDefinition::Artifact { .. } | CardDefinition::Aura { .. }
+                            CardDefinition::Artifact { .. }
+                                | CardDefinition::Aura { .. }
+                                | CardDefinition::Enchantment { .. }
                         ),
                         _ => false,
                     };
@@ -1692,10 +1820,13 @@ impl Game {
                     .any(|object| object.id == id && matches!(object.definition, CardDefinition::Artifact { .. }))
             }),
             (TargetKind::Enchantment, Target::Permanent(id)) => self.players.iter().any(|player| {
-                player
-                    .battlefield
-                    .iter()
-                    .any(|object| object.id == id && matches!(object.definition, CardDefinition::Aura { .. }))
+                player.battlefield.iter().any(|object| {
+                    object.id == id
+                        && matches!(
+                            object.definition,
+                            CardDefinition::Aura { .. } | CardDefinition::Enchantment { .. }
+                        )
+                })
             }),
             (TargetKind::Land, Target::Permanent(id)) => self.players.iter().any(|player| {
                 player.battlefield.iter().any(|object| {
@@ -1711,7 +1842,9 @@ impl Game {
                     object.id == id
                         && matches!(
                             object.definition,
-                            CardDefinition::Artifact { .. } | CardDefinition::Aura { .. }
+                            CardDefinition::Artifact { .. }
+                                | CardDefinition::Aura { .. }
+                                | CardDefinition::Enchantment { .. }
                         )
                 })
             }),
@@ -1838,6 +1971,8 @@ impl Game {
                 | TargetKind::GraveyardCreatureCard
                 | TargetKind::GraveyardArtifactCard
                 | TargetKind::GraveyardInstantOrSorceryCard
+                | TargetKind::GraveyardEnchantmentCard
+                | TargetKind::GraveyardCreatureOrEnchantmentCard
         ) {
             let Some(player) = self.players.iter().find(|player| player.id == caster) else {
                 return Vec::new();
@@ -1888,26 +2023,7 @@ impl Game {
                 let Some(Target::Permanent(permanent)) = target else {
                     return Err(GameError::InvalidState);
                 };
-                if let Some((_, _, _, keywords, _)) = self.creature_stats(permanent)
-                    && keywords.contains(Keywords::INDESTRUCTIBLE)
-                {
-                    return Ok(());
-                }
-                for index in 0..self.players.len() {
-                    if let Some(position) = self.players[index]
-                        .battlefield
-                        .iter()
-                        .position(|object| object.id == permanent)
-                    {
-                        let object = self.players[index].battlefield.remove(position);
-                        events.push(Event::PermanentDestroyed {
-                            player: self.players[index].id,
-                            object: permanent,
-                        });
-                        self.players[index].graveyard.push(object);
-                        break;
-                    }
-                }
+                self.destroy_permanent(permanent, events);
             }
             SpellEffect::Draw { cards } => {
                 let index = self
@@ -2249,9 +2365,6 @@ impl Game {
                     power,
                     toughness,
                     keywords,
-                    static_anthem,
-                    static_keywords,
-                    static_include_self,
                     ..
                 } = &object.definition
             {
@@ -2259,21 +2372,17 @@ impl Game {
                 let mut bonus_toughness = 0;
                 let mut effective_keywords = keywords.union(object.granted);
                 for source in player.battlefield.iter() {
-                    if !*static_include_self && source.id == id {
+                    let Some((source_anthem, source_keywords, include_self)) = static_bonus(&source.definition) else {
+                        continue;
+                    };
+                    if !include_self && source.id == id {
                         continue;
                     }
-                    if let CardDefinition::Creature {
-                        static_anthem: source_anthem,
-                        static_keywords: source_keywords,
-                        ..
-                    } = &source.definition
-                    {
-                        if let Some((p, t)) = source_anthem {
-                            bonus_power += i32::from(*p);
-                            bonus_toughness += i32::from(*t);
-                        }
-                        effective_keywords = effective_keywords.union(*source_keywords);
+                    if let Some((p, t)) = source_anthem {
+                        bonus_power += i32::from(p);
+                        bonus_toughness += i32::from(t);
                     }
+                    effective_keywords = effective_keywords.union(source_keywords);
                 }
                 for aura_owner in self.players.iter() {
                     for source in aura_owner.battlefield.iter() {
@@ -2304,7 +2413,6 @@ impl Game {
                         }
                     }
                 }
-                let _ = (static_anthem, static_keywords, static_include_self);
                 return Some((
                     index,
                     *power + i32::from(object.pump_power) + i32::from(object.plus_one) + bonus_power,
@@ -2396,10 +2504,11 @@ impl Game {
             if object.id == subject {
                 continue;
             }
-            if let CardDefinition::Creature { triggers, .. } = &object.definition {
-                for trigger in triggers.iter().filter(|trigger| trigger.when == event) {
-                    found.push((object.id, trigger.clone()));
-                }
+            for trigger in definition_triggers(&object.definition)
+                .iter()
+                .filter(|trigger| trigger.when == event)
+            {
+                found.push((object.id, trigger.clone()));
             }
         }
         for (source, trigger) in found {
@@ -2415,10 +2524,11 @@ impl Game {
         };
         let mut found = Vec::new();
         for object in &self.players[index].battlefield {
-            if let CardDefinition::Creature { triggers, .. } = &object.definition {
-                for trigger in triggers.iter().filter(|trigger| trigger.when == event) {
-                    found.push((object.id, trigger.clone()));
-                }
+            for trigger in definition_triggers(&object.definition)
+                .iter()
+                .filter(|trigger| trigger.when == event)
+            {
+                found.push((object.id, trigger.clone()));
             }
         }
         for (source, trigger) in found {
@@ -2494,6 +2604,7 @@ impl Game {
                             kind: ManaKind::AnyColor,
                         }],
                     }],
+                    triggers: Vec::new(),
                 },
                 tapped,
                 entered_turn: self.turn,
@@ -2542,6 +2653,7 @@ impl Game {
                         mana: Some(Cost::generic(2)),
                         effects: effects.clone(),
                     }],
+                    triggers: Vec::new(),
                 },
                 tapped: false,
                 entered_turn: self.turn,
@@ -2570,6 +2682,59 @@ impl Game {
                     object.damage = object.damage.max(u16::try_from(*toughness).unwrap_or(0));
                 }
                 return;
+            }
+        }
+    }
+
+    /// Moves a permanent that already left the battlefield into its controller's graveyard,
+    /// queueing its dies triggers and the applicable watcher triggers.
+    fn send_permanent_to_graveyard(&mut self, controller: PlayerId, object: CardObject, events: &mut Vec<Event>) {
+        let source = object.id;
+        if matches!(object.definition, CardDefinition::Creature { .. }) {
+            events.push(Event::CreatureDied {
+                player: controller,
+                object: source,
+            });
+        }
+        for trigger in definition_triggers(&object.definition)
+            .iter()
+            .filter(|trigger| trigger.when == TriggerEvent::Dies)
+        {
+            self.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
+                controller, source, trigger,
+            )));
+        }
+        if matches!(object.definition, CardDefinition::Creature { .. }) {
+            self.queue_watchers(controller, source, TriggerEvent::AnotherCreatureDies);
+        }
+        if let Some(index) = self.players.iter().position(|player| player.id == controller) {
+            self.players[index].graveyard.push(object);
+        }
+        self.check_deaths(events);
+    }
+
+    /// Destroys a battlefield permanent unless it is indestructible, then runs dies triggers
+    /// and cleans up auras whose host left.
+    fn destroy_permanent(&mut self, id: ObjectId, events: &mut Vec<Event>) {
+        if let Some((_, _, _, keywords, _)) = self.creature_stats(id)
+            && keywords.contains(Keywords::INDESTRUCTIBLE)
+        {
+            return;
+        }
+        for index in 0..self.players.len() {
+            if let Some(position) = self.players[index]
+                .battlefield
+                .iter()
+                .position(|object| object.id == id)
+            {
+                let object = self.players[index].battlefield.remove(position);
+                let controller = self.players[index].id;
+                events.push(Event::PermanentDestroyed {
+                    player: controller,
+                    object: id,
+                });
+                self.send_permanent_to_graveyard(controller, object, events);
+                break;
             }
         }
     }
@@ -2604,10 +2769,11 @@ impl Game {
                     _ => false,
                 };
                 if dies {
-                    if let CardDefinition::Creature { triggers, .. } = &object.definition {
-                        for trigger in triggers.iter().filter(|trigger| trigger.when == TriggerEvent::Dies) {
-                            dying_triggers.push((self.players[index].id, object.id, trigger.clone()));
-                        }
+                    for trigger in definition_triggers(&object.definition)
+                        .iter()
+                        .filter(|trigger| trigger.when == TriggerEvent::Dies)
+                    {
+                        dying_triggers.push((self.players[index].id, object.id, trigger.clone()));
                     }
                     died_ids.push(object.id);
                     events.push(Event::CreatureDied {
@@ -2624,13 +2790,11 @@ impl Game {
                 let controller = self.players[index].id;
                 let mut watchers = Vec::new();
                 for object in &self.players[index].battlefield {
-                    if let CardDefinition::Creature { triggers, .. } = &object.definition {
-                        for trigger in triggers
-                            .iter()
-                            .filter(|trigger| trigger.when == TriggerEvent::AnotherCreatureDies)
-                        {
-                            watchers.push((object.id, trigger.clone()));
-                        }
+                    for trigger in definition_triggers(&object.definition)
+                        .iter()
+                        .filter(|trigger| trigger.when == TriggerEvent::AnotherCreatureDies)
+                    {
+                        watchers.push((object.id, trigger.clone()));
                     }
                 }
                 for (source, trigger) in watchers {
@@ -2880,15 +3044,22 @@ impl Game {
                     | CardDefinition::Spell { cost, .. }
                     | CardDefinition::CompoundSpell { cost, .. }
                     | CardDefinition::Equipment { cost, .. }
+                    | CardDefinition::Enchantment { cost, .. }
                     | CardDefinition::Aura { cost, .. } => *cost,
                     _ => return Err(GameError::IllegalAction),
                 };
                 match &object.definition {
-                    CardDefinition::Aura { .. } => {
+                    CardDefinition::Aura {
+                        target: aura_target, ..
+                    } => {
                         let Some(Target::Permanent(host)) = target else {
                             return Err(GameError::IllegalAction);
                         };
-                        if !self.can_target(player, TargetKind::Creature, Target::Permanent(host)) {
+                        let kind = match aura_target {
+                            AuraTarget::Creature => TargetKind::Creature,
+                            AuraTarget::Land => TargetKind::Land,
+                        };
+                        if !self.can_target(player, kind, Target::Permanent(host)) {
                             return Err(GameError::IllegalAction);
                         }
                     }
@@ -3051,6 +3222,12 @@ impl Game {
                             }
                             events.push(Event::Tapped { object });
                         }
+                        ChoiceKind::ResolveSpell { effect, target } => {
+                            next.apply_spell_effect(player, target, effect, &mut events)?;
+                        }
+                        ChoiceKind::GainLife { amount } => {
+                            next.gain_life(player, amount, &mut events);
+                        }
                     }
                 }
                 next.priority = next.active;
@@ -3067,12 +3244,7 @@ impl Game {
                     .iter()
                     .position(|c| c.id == permanent)
                     .ok_or(GameError::IllegalAction)?;
-                let activated = match &next.players[index].battlefield[position].definition {
-                    CardDefinition::Creature { activated, .. }
-                    | CardDefinition::Artifact { activated, .. }
-                    | CardDefinition::Equipment { activated, .. } => activated.clone(),
-                    _ => return Err(GameError::IllegalAction),
-                };
+                let activated = next.activated_abilities_for(&next.players[index].battlefield[position]);
                 let ability = activated
                     .get(usize::from(ability))
                     .cloned()
@@ -3101,16 +3273,7 @@ impl Game {
                 if ability.sacrifice {
                     let object = next.players[index].battlefield.remove(position);
                     let controller_id = next.players[index].id;
-                    if let CardDefinition::Creature { triggers, .. } = &object.definition {
-                        for trigger in triggers.iter().filter(|trigger| trigger.when == TriggerEvent::Dies) {
-                            next.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
-                                controller_id,
-                                object.id,
-                                trigger,
-                            )));
-                        }
-                    }
-                    next.players[index].graveyard.push(object);
+                    next.send_permanent_to_graveyard(controller_id, object, &mut events);
                 }
                 for effect in ability.effects {
                     match effect {
@@ -3262,10 +3425,11 @@ impl Game {
                 }
                 let mut attack_triggers = Vec::new();
                 for id in &attackers {
-                    if let Some(object) = next.players[index].battlefield.iter().find(|c| c.id == *id)
-                        && let CardDefinition::Creature { triggers, .. } = &object.definition
-                    {
-                        for trigger in triggers.iter().filter(|trigger| trigger.when == TriggerEvent::Attacks) {
+                    if let Some(object) = next.players[index].battlefield.iter().find(|c| c.id == *id) {
+                        for trigger in definition_triggers(&object.definition)
+                            .iter()
+                            .filter(|trigger| trigger.when == TriggerEvent::Attacks)
+                        {
                             attack_triggers.push((*id, trigger.clone()));
                         }
                     }
@@ -3380,10 +3544,11 @@ impl Game {
                 let mut upkeep = Vec::new();
                 if let Some(player) = next.players.iter().find(|player| player.id == next_active) {
                     for object in &player.battlefield {
-                        if let CardDefinition::Creature { triggers, .. } = &object.definition {
-                            for trigger in triggers.iter().filter(|trigger| trigger.when == TriggerEvent::Upkeep) {
-                                upkeep.push((object.id, trigger.clone()));
-                            }
+                        for trigger in definition_triggers(&object.definition)
+                            .iter()
+                            .filter(|trigger| trigger.when == TriggerEvent::Upkeep)
+                        {
+                            upkeep.push((object.id, trigger.clone()));
                         }
                     }
                 }
@@ -3448,15 +3613,13 @@ impl Game {
                                     _ => None,
                                 };
                                 object.attached_to = aura_host;
-                                let triggers: Vec<TriggeredAbility> = match &object.definition {
-                                    CardDefinition::Creature { triggers, .. } => triggers
-                                        .iter()
-                                        .filter(|trigger| trigger.when == TriggerEvent::EntersBattlefield)
-                                        .cloned()
-                                        .collect(),
-                                    _ => vec![],
-                                };
+                                let triggers: Vec<TriggeredAbility> = definition_triggers(&object.definition)
+                                    .iter()
+                                    .filter(|trigger| trigger.when == TriggerEvent::EntersBattlefield)
+                                    .cloned()
+                                    .collect();
                                 let is_creature = matches!(object.definition, CardDefinition::Creature { .. });
+                                let is_enchantment = matches!(object.definition, CardDefinition::Enchantment { .. });
                                 next.players[controller].battlefield.push(object);
                                 if let Some(host) = aura_host {
                                     events.push(Event::AuraEntered {
@@ -3469,19 +3632,26 @@ impl Game {
                                         player: spell.controller,
                                         object: entered,
                                     });
-                                    for trigger in triggers {
-                                        next.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
-                                            spell.controller,
-                                            entered,
-                                            &trigger,
-                                        )));
-                                    }
-                                    next.queue_watchers(spell.controller, entered, TriggerEvent::AnotherCreatureEnters);
+                                } else if is_enchantment {
+                                    events.push(Event::EnchantmentEntered {
+                                        player: spell.controller,
+                                        object: entered,
+                                    });
                                 } else {
                                     events.push(Event::ArtifactEntered {
                                         player: spell.controller,
                                         object: entered,
                                     });
+                                }
+                                if is_creature {
+                                    next.queue_watchers(spell.controller, entered, TriggerEvent::AnotherCreatureEnters);
+                                }
+                                for trigger in triggers {
+                                    next.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
+                                        spell.controller,
+                                        entered,
+                                        &trigger,
+                                    )));
                                 }
                             }
                         }
@@ -3603,6 +3773,21 @@ impl Game {
                                     next.pending_choices.push(PendingChoice {
                                         player: trigger.controller,
                                         kind: ChoiceKind::Tap { object },
+                                    });
+                                }
+                                TriggeredEffect::MaySpell(spell) => {
+                                    next.pending_choices.push(PendingChoice {
+                                        player: trigger.controller,
+                                        kind: ChoiceKind::ResolveSpell {
+                                            effect: spell,
+                                            target: trigger.target,
+                                        },
+                                    });
+                                }
+                                TriggeredEffect::MayGainLife { amount } => {
+                                    next.pending_choices.push(PendingChoice {
+                                        player: trigger.controller,
+                                        kind: ChoiceKind::GainLife { amount },
                                     });
                                 }
                                 TriggeredEffect::DrawThenDiscard { draw, discard } => {

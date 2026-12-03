@@ -128,6 +128,83 @@ Supported text: an `Enchant creature` line, then exactly one of:
 - `Enchanted creature gets +N/+M and has <keyword>.`
 No other text; the keyword must be enforceable. Set `keywords: &[]` at the card level even though the catalog lists `Enchant`.
 
+## Land auras
+
+```rust
+CardDef {
+    rules_id: "scryfall-id",
+    name: "Name",
+    cost: "{2}{G}",
+    kind: Kind::Enchantment,
+    keywords: &[],
+    abilities: &[Ability::LandAura {
+        effect: &[Effect::AddMana { amount: 2, color: None }],
+        enters: &[Effect::GainLife(3)],
+    }],
+}
+```
+Supported text: exactly `Enchant land`, then exactly one `Enchanted land has "{T}: <effect>."` and at most one `When this Aura enters, you gain N life.` / `draw a card.` The granted effect may be `AddMana`, `Damage` with `TargetKind::Any`, `Tap`/`Untap` a creature, `Pump` a creature, `GrantKeyword` a creature, `CreateToken`, `Draw`, or `LifeToTarget`. No mana cost or life cost on the granted ability.
+
+## Non-aura enchantments
+
+```rust
+CardDef {
+    rules_id: "scryfall-id",
+    name: "Name",
+    cost: "{1}{W}{W}",
+    kind: Kind::Enchantment,
+    keywords: &[],
+    abilities: &[Ability::Static {
+        anthem: Some((1, 1)),
+        keywords: &[],
+        include_self: true,
+    }],
+}
+```
+Supported static text (one or both, no other text unless listed below):
+- `Creatures you control get +N/+M.` → `include_self: true`
+- `Other creatures you control get +N/+M.` → `include_self: false`
+- `Creatures you control have <keyword>.` → `include_self: true`
+- `Other creatures you control have <keyword>.` → `include_self: false`
+An enchantment may instead (or also) have one supported `Ability::Triggered` using the triggers below, currently `EntersBattlefield`, `Upkeep`, `AnotherCreatureEnters`, `AnotherCreatureDies`, `SpellCast`, `Landfall`, and `YouGainLife`.
+
+## Optional "you may" triggers
+
+```rust
+CardDef::creature("scryfall-id", "Name", "{2}{G}", 2, 1, &[], &[
+    Ability::Triggered {
+        when: Trigger::EntersBattlefield,
+        effect: &[Effect::May(SpellEffect::Destroy {
+            target: TargetKind::ArtifactOrEnchantment,
+        })],
+    },
+])
+```
+The controller chooses a target when the trigger goes on the stack, then answers yes/no when it resolves. Supported wrapped effects are the same as `SpellEffect`: `Damage`, `Destroy`, `Pump`, `Bounce`, `Tap`, `Untap`, `GrantKeyword`, `AddCounter`, `ReturnGraveyardToHand`, `DrawToTarget`, `LifeToTarget`, and `SearchLand`. Use `Effect::MayGainLife(N)` for "you may gain N life" and `Effect::MayDraw(N)` for "you may draw".
+
+Graveyard target kinds for exact wording: `GraveyardCard`, `GraveyardCreatureCard`, `GraveyardPermanentCard`, `GraveyardArtifactCard`, `GraveyardInstantOrSorceryCard`, `GraveyardEnchantmentCard`, `GraveyardCreatureOrEnchantmentCard`.
+
+## Lands with basic land types
+
+```rust
+CardDef {
+    rules_id: "scryfall-id",
+    name: "Idyllic Beachfront",
+    cost: "",
+    kind: Kind::Land,
+    keywords: &[],
+    abilities: &[Ability::LandMana {
+        colors: &[ManaColor::White, ManaColor::Blue],
+        enters_tapped: true,
+    }],
+}
+```
+Use this for a nonbasic land whose type line grants basic land types and whose only rules text is `This land enters tapped.` The colors follow the basic types in the type line.
+
+## Dies triggers
+
+`When this creature dies, ...` and `When this artifact/enchantment dies, ...` now run through the same destroy, sacrifice and combat paths. Use `Trigger::Dies` with any supported `TriggeredEffect`.
+
 ## Rules
 - Exact ids/names/costs/P-T/colors from the catalog.
 - Do not approximate, do not encode partial cards.

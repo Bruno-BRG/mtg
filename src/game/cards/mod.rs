@@ -8,7 +8,7 @@
 pub mod library;
 
 use super::{
-    ActivatedAbility, ActivatedEffect, ArtifactTokenKind, CardDefinition, Cost, DiscardScope, Keywords,
+    ActivatedAbility, ActivatedEffect, ArtifactTokenKind, AuraTarget, CardDefinition, Cost, DiscardScope, Keywords,
     LandDestination, LandFilter, ManaColor, ManaKind, SpellEffect, TargetKind, TriggerEvent, TriggeredAbility,
     TriggeredEffect,
 };
@@ -164,6 +164,10 @@ pub enum Effect {
     MayDraw(u8),
     MaySearchBasicLand,
     MayTapTarget,
+    /// The controller may resolve this spell effect ("you may destroy/return/…").
+    May(SpellEffect),
+    /// The controller may gain this much life.
+    MayGainLife(u16),
     DamageAllCreatures(u16),
     PumpAll {
         power: i16,
@@ -221,6 +225,14 @@ pub enum Ability {
         pump_power: i16,
         pump_toughness: i16,
         keywords: &'static [Keyword],
+    },
+    /// An aura that enchants a land and grants it a `{T}` ability, with an optional
+    /// enter-the-battlefield trigger for the aura itself.
+    LandAura {
+        /// The effects of the `{T}` ability granted to the enchanted land.
+        effect: &'static [Effect],
+        /// The aura's own enter-the-battlefield trigger, if any.
+        enters: &'static [Effect],
     },
     /// The permanent enters the battlefield with this many +1/+1 counters.
     EntersWithCounters(u8),
@@ -300,33 +312,92 @@ impl CardDef {
                         pump_toughness: *pump_toughness,
                         keywords: runtime_keywords(keywords)?,
                         activated,
+                        triggers: Vec::new(),
                     });
+                }
+                let allowed = self.abilities.iter().all(|ability| {
+                    matches!(
+                        ability,
+                        Ability::Triggered { .. } | Ability::Activated { .. } | Ability::SacrificeActivated { .. }
+                    )
+                });
+                if !allowed {
+                    return None;
                 }
                 let activated = activated_abilities(self.abilities)?;
                 Some(CardDefinition::Artifact {
                     oracle_id: self.rules_id.to_owned(),
                     cost,
                     activated,
+                    triggers: runtime_triggers(self.abilities)?,
                 })
             }
             Kind::Enchantment if self.keywords.is_empty() => {
                 let cost = Cost::parse(self.cost)?;
-                let [
+                if let [
                     Ability::Aura {
                         pump_power,
                         pump_toughness,
                         keywords,
                     },
                 ] = self.abilities
-                else {
+                {
+                    return Some(CardDefinition::Aura {
+                        oracle_id: self.rules_id.to_owned(),
+                        cost,
+                        pump_power: *pump_power,
+                        pump_toughness: *pump_toughness,
+                        keywords: runtime_keywords(keywords)?,
+                        target: AuraTarget::Creature,
+                        triggers: Vec::new(),
+                        grant: None,
+                    });
+                }
+                if let [Ability::LandAura { effect, enters }] = self.abilities {
+                    let grant = Some(ActivatedAbility {
+                        tap: true,
+                        sacrifice: false,
+                        mana: None,
+                        effects: activated_effects(effect)?,
+                    });
+                    let triggers = if enters.is_empty() {
+                        Vec::new()
+                    } else {
+                        vec![TriggeredAbility {
+                            when: TriggerEvent::EntersBattlefield,
+                            effect: runtime_effect(enters)?,
+                        }]
+                    };
+                    return Some(CardDefinition::Aura {
+                        oracle_id: self.rules_id.to_owned(),
+                        cost,
+                        pump_power: 0,
+                        pump_toughness: 0,
+                        keywords: Keywords::default(),
+                        target: AuraTarget::Land,
+                        triggers,
+                        grant,
+                    });
+                }
+                let allowed = self
+                    .abilities
+                    .iter()
+                    .all(|ability| matches!(ability, Ability::Static { .. } | Ability::Triggered { .. }));
+                if !allowed {
                     return None;
-                };
-                Some(CardDefinition::Aura {
+                }
+                let (static_anthem, static_keywords, static_include_self) = static_ability(self.abilities)?;
+                let triggers = runtime_triggers(self.abilities)?;
+                if static_anthem.is_none() && static_keywords.is_empty() && triggers.is_empty() {
+                    return None;
+                }
+                Some(CardDefinition::Enchantment {
                     oracle_id: self.rules_id.to_owned(),
                     cost,
-                    pump_power: *pump_power,
-                    pump_toughness: *pump_toughness,
-                    keywords: runtime_keywords(keywords)?,
+                    static_anthem,
+                    static_keywords,
+                    static_include_self,
+                    triggers,
                 })
             }
             Kind::Instant | Kind::Sorcery => {
@@ -553,6 +624,7 @@ fn spell_effects(abilities: &[Ability]) -> Option<Vec<SpellEffect>> {
             | Ability::Static { .. }
             | Ability::LandMana { .. }
             | Ability::Aura { .. }
+            | Ability::LandAura { .. }
             | Ability::SacrificeActivated { .. }
             | Ability::EntersWithCounters(_)
             | Ability::Equipment { .. }
@@ -871,6 +943,8 @@ fn runtime_effect(effect: &[Effect]) -> Option<TriggeredEffect> {
         [Effect::MayDraw(cards)] => Some(TriggeredEffect::MayDraw { cards: *cards }),
         [Effect::MaySearchBasicLand] => Some(TriggeredEffect::MaySearchBasicLand),
         [Effect::MayTapTarget] => Some(TriggeredEffect::MayTapTarget),
+        [Effect::May(spell)] => Some(TriggeredEffect::MaySpell(*spell)),
+        [Effect::MayGainLife(amount)] => Some(TriggeredEffect::MayGainLife { amount: *amount }),
         [Effect::Discard { count, scope }] => Some(TriggeredEffect::Discard {
             count: *count,
             scope: *scope,
