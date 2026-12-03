@@ -1,0 +1,2274 @@
+use app::game::{
+    ActivatedAbility, ActivatedEffect, CardDefinition, CardObject, Combat, Command, Cost, Event, Game, GameError,
+    Keywords, LandDestination, LandFilter, ManaColor, Phase, Player, SpellEffect, StackEntry, Target, TargetKind,
+    TriggerEvent, TriggeredAbility, TriggeredEffect,
+};
+
+fn card(id: u64, definition: CardDefinition) -> CardObject {
+    CardObject {
+        id,
+        definition,
+        tapped: false,
+        entered_turn: 0,
+        damage: 0,
+        pump_power: 0,
+        pump_toughness: 0,
+        plus_one: 0,
+        granted: Keywords::default(),
+        attached_to: None,
+    }
+}
+
+fn game() -> Game {
+    Game {
+        schema_version: 4,
+        revision: 0,
+        seed: 42,
+        active: 1,
+        priority: 1,
+        consecutive_passes: 0,
+        stack: vec![],
+        next_object_id: 10,
+        turn: 1,
+        phase: Phase::Main,
+        combat: Combat::default(),
+        pending_choices: Vec::new(),
+        players: vec![
+            Player {
+                id: 1,
+                life: 20,
+                graveyard: vec![],
+                hand: vec![
+                    card(
+                        1,
+                        CardDefinition::BasicLand {
+                            oracle_id: "land".into(),
+                            name: "Forest".into(),
+                            mana: ManaColor::Green,
+                        },
+                    ),
+                    card(
+                        2,
+                        CardDefinition::Creature {
+                            oracle_id: "creature".into(),
+                            cost: Cost::generic(1),
+                            power: 2,
+                            toughness: 2,
+                            keywords: Keywords::default(),
+                            triggers: vec![],
+                            activated: vec![],
+                            static_anthem: None,
+                            static_keywords: Keywords::default(),
+                            static_include_self: false,
+                            enters_with_counters: 0,
+                        },
+                    ),
+                    card(
+                        3,
+                        CardDefinition::Unsupported {
+                            oracle_id: "unknown".into(),
+                        },
+                    ),
+                ],
+                library: vec![],
+                battlefield: vec![],
+                mana: vec![],
+                land_played: false,
+                pending_discards: 0,
+            },
+            Player {
+                id: 2,
+                life: 20,
+                graveyard: vec![],
+                hand: vec![],
+                library: vec![],
+                battlefield: vec![],
+                mana: vec![],
+                land_played: false,
+                pending_discards: 0,
+            },
+        ],
+    }
+}
+
+#[test]
+fn land_mana_cast_and_all_players_pass_before_resolution() {
+    let start = game();
+    let (state, _) = start.apply(1, Command::PlayLand { card: 1 }).unwrap();
+    assert!(!state.legal_actions(1).unwrap().contains(&Command::PlayLand { card: 1 }));
+    let (state, _) = state
+        .apply(
+            1,
+            Command::TapLand {
+                permanent: 10,
+                mana: None,
+            },
+        )
+        .unwrap();
+    let (state, _) = state.apply(1, Command::CastSpell { card: 2, target: None }).unwrap();
+    assert_eq!(state.stack.len(), 1);
+    let (state, _) = state.apply(1, Command::PassPriority).unwrap();
+    assert_eq!(state.stack.len(), 1);
+    let (state, events) = state.apply(2, Command::PassPriority).unwrap();
+    assert!(state.stack.is_empty());
+    assert!(events.contains(&Event::CreatureEntered { player: 1, object: 12 }));
+    assert_eq!(state.players[0].battlefield.len(), 2);
+    assert_eq!(start, game());
+}
+
+#[test]
+fn enters_trigger_uses_the_stack_and_resolves_after_all_players_pass() {
+    let mut start = game();
+    start.players[0].hand[0] = card(
+        1,
+        CardDefinition::Creature {
+            oracle_id: "etb-life".into(),
+            cost: Cost::generic(0),
+            power: 1,
+            toughness: 1,
+            keywords: Keywords::default(),
+            triggers: vec![TriggeredAbility {
+                when: TriggerEvent::EntersBattlefield,
+                effect: TriggeredEffect::GainLife { amount: 3 },
+            }],
+            activated: vec![],
+            static_anthem: None,
+            static_keywords: Keywords::default(),
+            static_include_self: false,
+            enters_with_counters: 0,
+        },
+    );
+
+    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    assert_eq!(state.players[0].life, 20);
+
+    let (state, _) = state.apply(1, Command::PassPriority).unwrap();
+    let (state, events) = state.apply(2, Command::PassPriority).unwrap();
+    // The creature entered, but its trigger is still on the stack: no life yet.
+    assert_eq!(state.players[0].life, 20);
+    assert!(state.players[0].battlefield.iter().any(|c| c.id == 11));
+    assert_eq!(state.stack.len(), 1);
+    assert!(events.contains(&Event::CreatureEntered { player: 1, object: 11 }));
+
+    let (state, _) = state.apply(1, Command::PassPriority).unwrap();
+    let (state, events) = state.apply(2, Command::PassPriority).unwrap();
+    assert_eq!(state.players[0].life, 23);
+    assert!(state.stack.is_empty());
+    assert!(events.contains(&Event::LifeGained { player: 1, amount: 3 }));
+}
+
+#[test]
+fn illegal_or_unsupported_commands_do_not_mutate_state() {
+    let state = game();
+    assert_eq!(state.apply(2, Command::PassPriority), Err(GameError::NoPriority));
+    assert_eq!(
+        state.apply(1, Command::CastSpell { card: 3, target: None }),
+        Err(GameError::UnsupportedCard)
+    );
+    assert_eq!(
+        state.apply(1, Command::CastSpell { card: 2, target: None }),
+        Err(GameError::IllegalAction)
+    );
+    assert_eq!(state, game());
+}
+
+#[test]
+fn rejects_duplicate_ids_and_invalid_stack_controllers() {
+    let mut state = game();
+    let duplicate = state.players[0].hand[0].clone();
+    state.players[1].library.push(duplicate);
+    assert_eq!(state.legal_actions(1), Err(GameError::InvalidState));
+
+    let mut state = game();
+    state.next_object_id = 1;
+    assert_eq!(state.legal_actions(1), Err(GameError::InvalidState));
+
+    let mut state = game();
+    state.stack.push(app::game::StackEntry::Spell(app::game::StackSpell {
+        controller: 99,
+        card: card(4, CardDefinition::Unsupported { oracle_id: "x".into() }),
+        target: None,
+        mode: None,
+    }));
+    assert_eq!(state.legal_actions(1), Err(GameError::InvalidState));
+}
+
+#[test]
+fn player_views_do_not_expose_hidden_cards_or_seed() {
+    let mut state = game();
+    state.players[1].hand.push(card(
+        4,
+        CardDefinition::Unsupported {
+            oracle_id: "opponent-secret".into(),
+        },
+    ));
+    state.players[0].library.push(card(
+        5,
+        CardDefinition::Unsupported {
+            oracle_id: "library-secret".into(),
+        },
+    ));
+    let view = state.view_for(1).unwrap();
+    let json = serde_json::to_string(&view).unwrap();
+    assert!(!json.contains("opponent-secret"));
+    assert!(!json.contains("library-secret"));
+    assert!(!json.contains("seed"));
+    assert_eq!(view.hand.len(), 3);
+    assert_eq!(view.players[1].hand_count, 1);
+    assert_eq!(state.view_for(99), Err(GameError::InvalidState));
+}
+
+#[test]
+fn bot_choices_are_engine_actions_and_use_the_same_apply_path() {
+    let state = game();
+    let legal = state.legal_actions(1).unwrap();
+    let choice = app::game::choose_bot_action(&state.view_for(1).unwrap(), &legal).unwrap();
+    assert!(legal.contains(&choice));
+    assert_eq!(choice, Command::PlayLand { card: 1 });
+    assert_eq!(state.apply(1, choice.clone()), state.apply(1, choice.clone()));
+    assert_eq!(app::game::choose_bot_action(&state.view_for(2).unwrap(), &legal), None);
+    let (state, _) = state.apply(1, choice).unwrap();
+    let tap = app::game::choose_bot_action(&state.view_for(1).unwrap(), &state.legal_actions(1).unwrap()).unwrap();
+    assert_eq!(
+        tap,
+        Command::TapLand {
+            permanent: 10,
+            mana: None
+        }
+    );
+    let (state, _) = state.apply(1, tap).unwrap();
+    let cast = app::game::choose_bot_action(&state.view_for(1).unwrap(), &state.legal_actions(1).unwrap()).unwrap();
+    assert_eq!(cast, Command::CastSpell { card: 2, target: None });
+    assert!(state.apply(1, cast).is_ok());
+}
+
+#[test]
+fn stale_revision_rejects_command_without_mutation() {
+    let state = game();
+    let (updated, _) = state.apply_at_revision(1, 0, Command::PlayLand { card: 1 }).unwrap();
+    let snapshot = updated.clone();
+    assert_eq!(
+        updated.apply_at_revision(1, 0, Command::PassPriority),
+        Err(GameError::StaleRevision)
+    );
+    assert_eq!(updated, snapshot);
+    assert!(updated.apply_at_revision(1, 1, Command::PassPriority).is_ok());
+}
+
+#[test]
+fn artifacts_cast_and_tap_for_mana() {
+    const SOL_RING: &str = "fc817e07-c1f3-469f-9cf7-0945dea7400f";
+    let seats: &[&[&str]] = &[&[SOL_RING], &[]];
+    let mut start = Game::from_library(7, seats, 1).unwrap();
+    start.players[0].mana = vec![ManaColor::Red];
+
+    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = state.apply(1, Command::PassPriority).unwrap();
+    let (state, events) = state.apply(2, Command::PassPriority).unwrap();
+    assert!(events.contains(&Event::ArtifactEntered { player: 1, object: 3 }));
+
+    let activate = Command::Activate {
+        permanent: 3,
+        ability: 0,
+        mana: None,
+        target: None,
+    };
+    assert!(state.legal_actions(1).unwrap().contains(&activate));
+    let (state, events) = state.apply(1, activate).unwrap();
+    assert_eq!(state.players[0].mana, vec![ManaColor::Colorless, ManaColor::Colorless]);
+    assert!(events.contains(&Event::ManaAdded {
+        player: 1,
+        color: ManaColor::Colorless
+    }));
+}
+
+#[test]
+fn creature_tap_abilities_wait_for_the_next_turn() {
+    const LLANOWAR_ELVES: &str = "6a0b230b-d391-4998-a3f7-7b158a0ec2cd";
+    let seats: &[&[&str]] = &[&[LLANOWAR_ELVES], &[]];
+    let mut start = Game::from_library(7, seats, 1).unwrap();
+    start.players[0].mana = vec![ManaColor::Green];
+
+    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = state.apply(1, Command::PassPriority).unwrap();
+    let (state, _) = state.apply(2, Command::PassPriority).unwrap();
+    assert!(
+        !state
+            .legal_actions(1)
+            .unwrap()
+            .iter()
+            .any(|action| matches!(action, Command::Activate { .. }))
+    );
+
+    let (state, _) = state.apply(1, Command::EndTurn).unwrap();
+    let (state, _) = state.apply(2, Command::EndTurn).unwrap();
+    let activate = Command::Activate {
+        permanent: 3,
+        ability: 0,
+        mana: None,
+        target: None,
+    };
+    assert!(state.legal_actions(1).unwrap().contains(&activate));
+    let (state, _) = state.apply(1, activate).unwrap();
+    assert_eq!(state.players[0].mana, vec![ManaColor::Green]);
+}
+
+#[test]
+fn talisman_mana_costs_life() {
+    const TALISMAN: &str = "5135919f-7b10-4a2e-a98a-83ed1347ad36";
+    let seats: &[&[&str]] = &[&[TALISMAN], &[]];
+    let mut start = Game::from_library(7, seats, 1).unwrap();
+    start.players[0].mana = vec![ManaColor::Red, ManaColor::Red];
+
+    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = state.apply(1, Command::PassPriority).unwrap();
+    let (state, _) = state.apply(2, Command::PassPriority).unwrap();
+    let (state, events) = state
+        .apply(
+            1,
+            Command::Activate {
+                permanent: 3,
+                ability: 1,
+                mana: None,
+                target: None,
+            },
+        )
+        .unwrap();
+    assert_eq!(state.players[0].life, 19);
+    assert_eq!(state.players[0].mana, vec![ManaColor::Red]);
+    assert!(events.contains(&Event::LifeLost { player: 1, amount: 1 }));
+}
+
+fn combatant(id: u64, power: i32, toughness: i32, keywords: Keywords) -> CardObject {
+    card(
+        id,
+        CardDefinition::Creature {
+            oracle_id: format!("combatant-{id}"),
+            cost: Cost::generic(0),
+            power,
+            toughness,
+            keywords,
+            triggers: vec![],
+            activated: vec![],
+            static_anthem: None,
+            static_keywords: Keywords::default(),
+            static_include_self: false,
+            enters_with_counters: 0,
+        },
+    )
+}
+
+fn combat_state(attacker: CardObject, blocker: Option<CardObject>) -> Game {
+    let mut state = game();
+    state.players[0].battlefield.push(attacker);
+    if let Some(blocker) = blocker {
+        state.players[1].battlefield.push(blocker);
+    }
+    state.next_object_id = 100;
+    state
+}
+
+#[test]
+fn flying_cannot_be_blocked_by_a_ground_creature() {
+    let state = combat_state(
+        combatant(20, 2, 2, Keywords::FLYING),
+        Some(combatant(21, 2, 2, Keywords::default())),
+    );
+    let (state, _) = state
+        .apply(
+            1,
+            Command::DeclareAttackers {
+                attackers: vec![20],
+                target: 2,
+            },
+        )
+        .unwrap();
+    assert_eq!(state.phase, Phase::Blockers);
+    assert_eq!(
+        state.apply(2, Command::DeclareBlockers { blocks: vec![(21, 20)] }),
+        Err(GameError::IllegalAction)
+    );
+    let (state, events) = state.apply(2, Command::DeclareBlockers { blocks: vec![] }).unwrap();
+    assert_eq!(state.players[1].life, 18);
+    assert!(events.contains(&Event::DamagedPlayer { player: 2, amount: 2 }));
+    assert_eq!(state.phase, Phase::Main);
+}
+
+#[test]
+fn trample_carries_excess_damage_to_the_player() {
+    let state = combat_state(
+        combatant(20, 5, 5, Keywords::TRAMPLE),
+        Some(combatant(21, 2, 2, Keywords::default())),
+    );
+    let (state, _) = state
+        .apply(
+            1,
+            Command::DeclareAttackers {
+                attackers: vec![20],
+                target: 2,
+            },
+        )
+        .unwrap();
+    let (state, _) = state
+        .apply(2, Command::DeclareBlockers { blocks: vec![(21, 20)] })
+        .unwrap();
+    assert_eq!(state.players[1].life, 17);
+    assert_eq!(state.players[1].graveyard.len(), 1);
+    assert_eq!(state.players[0].battlefield.len(), 1);
+}
+
+#[test]
+fn first_strike_and_lifelink_resolve_before_regular_damage() {
+    let state = combat_state(
+        combatant(20, 2, 2, Keywords::FIRST_STRIKE.union(Keywords::LIFELINK)),
+        Some(combatant(21, 1, 1, Keywords::default())),
+    );
+    let (state, _) = state
+        .apply(
+            1,
+            Command::DeclareAttackers {
+                attackers: vec![20],
+                target: 2,
+            },
+        )
+        .unwrap();
+    let (state, _) = state
+        .apply(2, Command::DeclareBlockers { blocks: vec![(21, 20)] })
+        .unwrap();
+    // Only lethal damage is assigned (1), and the dead blocker deals none back.
+    assert_eq!(state.players[0].life, 21);
+    assert_eq!(state.players[1].graveyard.len(), 1);
+    let attacker = &state.players[0].battlefield[0];
+    assert_eq!(attacker.damage, 0);
+}
+
+#[test]
+fn deathtouch_kills_a_larger_creature() {
+    let state = combat_state(
+        combatant(20, 1, 1, Keywords::DEATHTOUCH),
+        Some(combatant(21, 5, 5, Keywords::default())),
+    );
+    let (state, _) = state
+        .apply(
+            1,
+            Command::DeclareAttackers {
+                attackers: vec![20],
+                target: 2,
+            },
+        )
+        .unwrap();
+    let (state, _) = state
+        .apply(2, Command::DeclareBlockers { blocks: vec![(21, 20)] })
+        .unwrap();
+    assert_eq!(state.players[0].graveyard.len(), 1);
+    assert_eq!(state.players[1].graveyard.len(), 1);
+}
+
+#[test]
+fn vigilance_attacks_without_tapping() {
+    let state = combat_state(combatant(20, 2, 2, Keywords::VIGILANCE), None);
+    let (state, _) = state
+        .apply(
+            1,
+            Command::DeclareAttackers {
+                attackers: vec![20],
+                target: 2,
+            },
+        )
+        .unwrap();
+    assert!(!state.players[0].battlefield[0].tapped);
+    let (state, _) = state.apply(2, Command::DeclareBlockers { blocks: vec![] }).unwrap();
+    assert_eq!(state.players[1].life, 18);
+}
+
+#[test]
+fn menace_needs_two_blockers() {
+    let mut state = combat_state(
+        combatant(20, 2, 2, Keywords::MENACE),
+        Some(combatant(21, 1, 1, Keywords::default())),
+    );
+    state.players[1]
+        .battlefield
+        .push(combatant(22, 1, 1, Keywords::default()));
+    let (state, _) = state
+        .apply(
+            1,
+            Command::DeclareAttackers {
+                attackers: vec![20],
+                target: 2,
+            },
+        )
+        .unwrap();
+    assert_eq!(
+        state.apply(2, Command::DeclareBlockers { blocks: vec![(21, 20)] }),
+        Err(GameError::IllegalAction)
+    );
+    let (state, _) = state
+        .apply(
+            2,
+            Command::DeclareBlockers {
+                blocks: vec![(21, 20), (22, 20)],
+            },
+        )
+        .unwrap();
+    assert_eq!(state.players[1].graveyard.len(), 2);
+}
+
+#[test]
+fn summoning_sick_creatures_cannot_attack() {
+    let mut state = combat_state(combatant(20, 2, 2, Keywords::default()), None);
+    state.players[0].battlefield[0].entered_turn = state.turn;
+    assert_eq!(
+        state.apply(
+            1,
+            Command::DeclareAttackers {
+                attackers: vec![20],
+                target: 2
+            }
+        ),
+        Err(GameError::IllegalAction)
+    );
+}
+
+#[test]
+fn dies_trigger_goes_on_the_stack_and_resolves() {
+    let mut state = game();
+    state.players[0]
+        .battlefield
+        .push(combatant(20, 2, 2, Keywords::default()));
+    let mut blocker = combatant(21, 1, 1, Keywords::default());
+    if let CardDefinition::Creature { triggers, .. } = &mut blocker.definition {
+        triggers.push(TriggeredAbility {
+            when: TriggerEvent::Dies,
+            effect: TriggeredEffect::Draw { cards: 1 },
+        });
+    }
+    state.players[1].battlefield.push(blocker);
+    state.players[1].library.push(card(
+        30,
+        CardDefinition::Unsupported {
+            oracle_id: "lib".into(),
+        },
+    ));
+    state.next_object_id = 100;
+
+    let (state, _) = state
+        .apply(
+            1,
+            Command::DeclareAttackers {
+                attackers: vec![20],
+                target: 2,
+            },
+        )
+        .unwrap();
+    let (mut state, _) = state
+        .apply(2, Command::DeclareBlockers { blocks: vec![(21, 20)] })
+        .unwrap();
+    assert_eq!(state.stack.len(), 1);
+
+    let mut guard = 0;
+    while !state.stack.is_empty() {
+        state = state.apply(state.priority, Command::PassPriority).unwrap().0;
+        guard += 1;
+        assert!(guard < 12);
+    }
+    assert_eq!(state.players[1].hand.len(), 1);
+}
+
+#[test]
+fn enters_with_counter_trigger_increases_the_body() {
+    let mut start = game();
+    start.players[0].hand[0] = card(
+        1,
+        CardDefinition::Creature {
+            oracle_id: "counter".into(),
+            cost: Cost::generic(0),
+            power: 1,
+            toughness: 1,
+            keywords: Keywords::default(),
+            triggers: vec![TriggeredAbility {
+                when: TriggerEvent::EntersBattlefield,
+                effect: TriggeredEffect::AddCounterSelf { count: 1 },
+            }],
+            activated: vec![],
+            static_anthem: None,
+            static_keywords: Keywords::default(),
+            static_include_self: false,
+            enters_with_counters: 0,
+        },
+    );
+
+    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = state.apply(1, Command::PassPriority).unwrap();
+    let (mut state, _) = state.apply(2, Command::PassPriority).unwrap();
+    let mut guard = 0;
+    while !state.stack.is_empty() {
+        state = state.apply(state.priority, Command::PassPriority).unwrap().0;
+        guard += 1;
+        assert!(guard < 12);
+    }
+    let creature = state.players[0]
+        .battlefield
+        .iter()
+        .find(|object| object.id == 11)
+        .unwrap();
+    assert_eq!(creature.plus_one, 1);
+}
+
+#[test]
+fn activated_pump_and_keyword_grants_work() {
+    let mut state = game();
+    state.players[0].battlefield.push(card(
+        20,
+        CardDefinition::Creature {
+            oracle_id: "grant".into(),
+            cost: Cost::generic(0),
+            power: 1,
+            toughness: 1,
+            keywords: Keywords::default(),
+            triggers: vec![],
+            activated: vec![
+                ActivatedAbility {
+                    tap: false,
+                    sacrifice: false,
+                    mana: Some(Cost::generic(1)),
+                    effects: vec![ActivatedEffect::PumpSelf { power: 1, toughness: 1 }],
+                },
+                ActivatedAbility {
+                    tap: false,
+                    sacrifice: false,
+                    mana: None,
+                    effects: vec![ActivatedEffect::GrantSelf {
+                        keyword: Keywords::FLYING,
+                    }],
+                },
+            ],
+            static_anthem: None,
+            static_keywords: Keywords::default(),
+            static_include_self: false,
+            enters_with_counters: 0,
+        },
+    ));
+    state.next_object_id = 100;
+    state.players[0].mana = vec![ManaColor::Red];
+
+    let (state, _) = state
+        .apply(
+            1,
+            Command::Activate {
+                permanent: 20,
+                ability: 0,
+                mana: None,
+                target: None,
+            },
+        )
+        .unwrap();
+    assert_eq!(state.players[0].battlefield[0].pump_power, 1);
+    assert_eq!(state.players[0].battlefield[0].pump_toughness, 1);
+
+    let (state, _) = state
+        .apply(
+            1,
+            Command::Activate {
+                permanent: 20,
+                ability: 1,
+                mana: None,
+                target: None,
+            },
+        )
+        .unwrap();
+    assert!(state.players[0].battlefield[0].granted.contains(Keywords::FLYING));
+}
+
+#[test]
+fn attack_trigger_uses_the_stack_and_hands_off_to_blockers() {
+    let mut state = game();
+    state.players[0].hand.clear();
+    let mut attacker = combatant(20, 2, 2, Keywords::default());
+    if let CardDefinition::Creature { triggers, .. } = &mut attacker.definition {
+        triggers.push(TriggeredAbility {
+            when: TriggerEvent::Attacks,
+            effect: TriggeredEffect::Draw { cards: 1 },
+        });
+    }
+    state.players[0].battlefield.push(attacker);
+    state.players[0].library.push(card(
+        30,
+        CardDefinition::Unsupported {
+            oracle_id: "lib".into(),
+        },
+    ));
+    state.next_object_id = 100;
+
+    let (mut state, _) = state
+        .apply(
+            1,
+            Command::DeclareAttackers {
+                attackers: vec![20],
+                target: 2,
+            },
+        )
+        .unwrap();
+    assert_eq!(state.stack.len(), 1);
+
+    let mut guard = 0;
+    while !state.stack.is_empty() {
+        state = state.apply(state.priority, Command::PassPriority).unwrap().0;
+        guard += 1;
+        assert!(guard < 12);
+    }
+    assert_eq!(state.players[0].hand.len(), 1);
+
+    // Hand the priority to the defender, then decline to block.
+    state = state.apply(state.priority, Command::PassPriority).unwrap().0;
+    state = state.apply(state.priority, Command::PassPriority).unwrap().0;
+    assert_eq!(state.priority, 2);
+    let (state, _) = state.apply(2, Command::DeclareBlockers { blocks: vec![] }).unwrap();
+    assert_eq!(state.players[1].life, 18);
+}
+
+#[test]
+fn upkeep_trigger_fires_on_the_next_turn() {
+    let mut state = game();
+    let mut permanent = combatant(20, 1, 1, Keywords::default());
+    if let CardDefinition::Creature { triggers, .. } = &mut permanent.definition {
+        triggers.push(TriggeredAbility {
+            when: TriggerEvent::Upkeep,
+            effect: TriggeredEffect::Draw { cards: 1 },
+        });
+    }
+    state.players[1].battlefield.push(permanent);
+    state.players[1].library.push(card(
+        30,
+        CardDefinition::Unsupported {
+            oracle_id: "lib".into(),
+        },
+    ));
+    state.next_object_id = 100;
+
+    let (mut state, _) = state.apply(1, Command::EndTurn).unwrap();
+    assert_eq!(state.stack.len(), 1);
+    assert_eq!(state.priority, 2);
+
+    let mut guard = 0;
+    while !state.stack.is_empty() {
+        state = state.apply(state.priority, Command::PassPriority).unwrap().0;
+        guard += 1;
+        assert!(guard < 12);
+    }
+    assert_eq!(state.players[1].hand.len(), 1);
+}
+
+#[test]
+fn static_anthem_and_keyword_grants_apply() {
+    let mut state = game();
+    state.players[0].battlefield.push(card(
+        20,
+        CardDefinition::Creature {
+            oracle_id: "anthem".into(),
+            cost: Cost::generic(0),
+            power: 1,
+            toughness: 1,
+            keywords: Keywords::default(),
+            triggers: vec![],
+            activated: vec![],
+            static_anthem: Some((1, 1)),
+            static_keywords: Keywords::FLYING,
+            static_include_self: false,
+            enters_with_counters: 0,
+        },
+    ));
+    state.players[0]
+        .battlefield
+        .push(combatant(21, 1, 1, Keywords::default()));
+    state.players[1]
+        .battlefield
+        .push(combatant(22, 2, 2, Keywords::default()));
+    state.next_object_id = 100;
+
+    let (state, _) = state
+        .apply(
+            1,
+            Command::DeclareAttackers {
+                attackers: vec![21],
+                target: 2,
+            },
+        )
+        .unwrap();
+    assert_eq!(
+        state.apply(2, Command::DeclareBlockers { blocks: vec![(22, 21)] }),
+        Err(GameError::IllegalAction)
+    );
+    let (state, _) = state.apply(2, Command::DeclareBlockers { blocks: vec![] }).unwrap();
+    assert_eq!(state.players[1].life, 18);
+}
+
+fn resolve_all(mut state: Game) -> Game {
+    let mut guard = 0;
+    while !state.stack.is_empty()
+        || state.players.iter().any(|player| player.pending_discards > 0)
+        || !state.pending_choices.is_empty()
+    {
+        let actions = state
+            .legal_actions(state.priority)
+            .expect("the priority player must have actions");
+        let command = actions
+            .iter()
+            .find(|command| matches!(command, Command::TargetTrigger { .. }))
+            .cloned()
+            .or_else(|| {
+                actions
+                    .iter()
+                    .find(|command| matches!(command, Command::Discard { .. }))
+                    .cloned()
+            })
+            .or_else(|| {
+                actions
+                    .iter()
+                    .find(|command| matches!(command, Command::AnswerChoice { accept: true }))
+                    .cloned()
+            })
+            .unwrap_or(Command::PassPriority);
+        state = state.apply(state.priority, command).expect("stack step").0;
+        guard += 1;
+        assert!(guard < 64);
+    }
+    state
+}
+
+#[test]
+fn mass_damage_kills_creatures_on_both_sides() {
+    let mut state = game();
+    state.players[0].hand.clear();
+    state.players[0].hand.push(card(
+        1,
+        CardDefinition::Spell {
+            oracle_id: "sweep".into(),
+            cost: Cost::generic(0),
+            effect: SpellEffect::DamageAllCreatures { amount: 1 },
+        },
+    ));
+    state.players[0]
+        .battlefield
+        .push(combatant(20, 1, 1, Keywords::default()));
+    state.players[1]
+        .battlefield
+        .push(combatant(21, 1, 1, Keywords::default()));
+    state.next_object_id = 100;
+
+    let (state, _) = state.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let state = resolve_all(state);
+    assert_eq!(state.players[0].graveyard.len(), 2);
+    assert_eq!(state.players[1].graveyard.len(), 1);
+}
+
+#[test]
+fn mass_pump_is_controller_scoped() {
+    let mut state = game();
+    state.players[0].hand.clear();
+    state.players[0].hand.push(card(
+        1,
+        CardDefinition::Spell {
+            oracle_id: "anthem-spell".into(),
+            cost: Cost::generic(0),
+            effect: SpellEffect::PumpAll {
+                power: 1,
+                toughness: 1,
+                controller_only: true,
+            },
+        },
+    ));
+    state.players[0]
+        .battlefield
+        .push(combatant(20, 1, 1, Keywords::default()));
+    state.players[1]
+        .battlefield
+        .push(combatant(21, 1, 1, Keywords::default()));
+    state.next_object_id = 100;
+
+    let (state, _) = state.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let state = resolve_all(state);
+    assert_eq!(state.players[0].battlefield[0].pump_power, 1);
+    assert_eq!(state.players[1].battlefield[0].pump_power, 0);
+}
+
+#[test]
+fn aura_pumps_grants_and_falls_off_when_the_host_dies() {
+    let mut state = game();
+    state.players[0].hand.clear();
+    state.players[0].hand.push(card(
+        1,
+        CardDefinition::Aura {
+            oracle_id: "aura".into(),
+            cost: Cost::generic(0),
+            pump_power: 2,
+            pump_toughness: 2,
+            keywords: Keywords::FLYING,
+        },
+    ));
+    state.players[0].hand.push(card(
+        2,
+        CardDefinition::Spell {
+            oracle_id: "sweep".into(),
+            cost: Cost::generic(0),
+            effect: SpellEffect::DamageAllCreatures { amount: 10 },
+        },
+    ));
+    state.players[0]
+        .battlefield
+        .push(combatant(20, 1, 1, Keywords::default()));
+    state.players[1]
+        .battlefield
+        .push(combatant(21, 2, 2, Keywords::default()));
+    state.next_object_id = 100;
+
+    let aura_action = state
+        .legal_actions(1)
+        .unwrap()
+        .into_iter()
+        .find(|command| {
+            matches!(
+                command,
+                Command::CastSpell {
+                    card: 1,
+                    target: Some(Target::Permanent(20))
+                }
+            )
+        })
+        .expect("the aura must be castable on the host");
+    let (state, _) = state.apply(1, aura_action).unwrap();
+    let state = resolve_all(state);
+    let aura = state.players[0]
+        .battlefield
+        .iter()
+        .find(|object| matches!(object.definition, CardDefinition::Aura { .. }))
+        .expect("aura attached");
+    assert_eq!(aura.attached_to, Some(20));
+
+    // The host is a 3/3 flyer now, so a ground blocker is illegal.
+    let (state, _) = state
+        .apply(
+            1,
+            Command::DeclareAttackers {
+                attackers: vec![20],
+                target: 2,
+            },
+        )
+        .unwrap();
+    assert_eq!(
+        state.apply(2, Command::DeclareBlockers { blocks: vec![(21, 20)] }),
+        Err(GameError::IllegalAction)
+    );
+    let (state, _) = state.apply(2, Command::DeclareBlockers { blocks: vec![] }).unwrap();
+    assert_eq!(state.players[1].life, 17);
+    let state = resolve_all(state);
+
+    let sweep_action = state
+        .legal_actions(1)
+        .unwrap()
+        .into_iter()
+        .find(|command| matches!(command, Command::CastSpell { card: 2, .. }))
+        .expect("the sweep must be castable");
+    let (state, _) = state.apply(1, sweep_action).unwrap();
+    let state = resolve_all(state);
+    assert!(
+        state.players[0]
+            .graveyard
+            .iter()
+            .any(|object| matches!(object.definition, CardDefinition::Aura { .. }))
+    );
+    assert!(state.players[0].graveyard.iter().any(|object| object.id == 20));
+}
+
+#[test]
+fn landfall_and_spellcast_triggers_queue() {
+    let mut state = game();
+    state.players[0].hand.clear();
+    state.players[0].library.clear();
+    let mut oracle = combatant(20, 1, 1, Keywords::default());
+    if let CardDefinition::Creature { triggers, .. } = &mut oracle.definition {
+        triggers.push(TriggeredAbility {
+            when: TriggerEvent::Landfall,
+            effect: TriggeredEffect::Draw { cards: 1 },
+        });
+        triggers.push(TriggeredAbility {
+            when: TriggerEvent::SpellCast,
+            effect: TriggeredEffect::Draw { cards: 1 },
+        });
+    }
+    state.players[0].battlefield.push(oracle);
+    state.players[0]
+        .library
+        .push(card(30, CardDefinition::Unsupported { oracle_id: "a".into() }));
+    state.players[0]
+        .library
+        .push(card(31, CardDefinition::Unsupported { oracle_id: "b".into() }));
+    state.next_object_id = 100;
+    state.players[0].hand.push(card(
+        40,
+        CardDefinition::BasicLand {
+            oracle_id: "land".into(),
+            name: "Forest".into(),
+            mana: ManaColor::Green,
+        },
+    ));
+
+    let (state, _) = state.apply(1, Command::PlayLand { card: 40 }).unwrap();
+    assert_eq!(state.stack.len(), 1);
+    let mut state = resolve_all(state);
+    assert_eq!(state.players[0].hand.len(), 1);
+
+    state.players[0].hand.push(card(
+        41,
+        CardDefinition::Spell {
+            oracle_id: "draw".into(),
+            cost: Cost::generic(0),
+            effect: SpellEffect::Draw { cards: 1 },
+        },
+    ));
+    let hand_before = state.players[0].hand.len();
+    let (state, _) = state.apply(1, Command::CastSpell { card: 41, target: None }).unwrap();
+    assert_eq!(state.stack.len(), 2);
+    let state = resolve_all(state);
+    assert_eq!(state.players[0].hand.len(), hand_before);
+}
+
+#[test]
+fn combat_damage_trigger_queues_after_damage() {
+    let mut state = game();
+    state.players[0].hand.clear();
+    state.players[0].library.clear();
+    let mut attacker = combatant(20, 2, 2, Keywords::default());
+    if let CardDefinition::Creature { triggers, .. } = &mut attacker.definition {
+        triggers.push(TriggeredAbility {
+            when: TriggerEvent::CombatDamage,
+            effect: TriggeredEffect::Draw { cards: 1 },
+        });
+    }
+    state.players[0].battlefield.push(attacker);
+    state.players[0]
+        .library
+        .push(card(30, CardDefinition::Unsupported { oracle_id: "a".into() }));
+    state.next_object_id = 100;
+
+    let (state, _) = state
+        .apply(
+            1,
+            Command::DeclareAttackers {
+                attackers: vec![20],
+                target: 2,
+            },
+        )
+        .unwrap();
+    let (state, _) = state.apply(2, Command::DeclareBlockers { blocks: vec![] }).unwrap();
+    assert_eq!(state.players[1].life, 18);
+    assert_eq!(state.stack.len(), 1);
+    let state = resolve_all(state);
+    assert_eq!(state.players[0].hand.len(), 1);
+}
+
+#[test]
+fn sacrifice_activation_moves_the_permanent_and_searches() {
+    let mut state = game();
+    state.players[0].battlefield.push(card(
+        20,
+        CardDefinition::Creature {
+            oracle_id: "sacrifice-search".into(),
+            cost: Cost::generic(0),
+            power: 1,
+            toughness: 1,
+            keywords: Keywords::default(),
+            triggers: vec![],
+            activated: vec![ActivatedAbility {
+                tap: false,
+                sacrifice: true,
+                mana: None,
+                effects: vec![ActivatedEffect::Spell(SpellEffect::SearchLand {
+                    count: 1,
+                    tapped: true,
+                    filter: LandFilter::Basic,
+                    destination: LandDestination::Battlefield,
+                })],
+            }],
+            static_anthem: None,
+            static_keywords: Keywords::default(),
+            static_include_self: false,
+            enters_with_counters: 0,
+        },
+    ));
+    state.players[0].library.push(card(
+        30,
+        CardDefinition::BasicLand {
+            oracle_id: "forest".into(),
+            name: "Forest".into(),
+            mana: ManaColor::Green,
+        },
+    ));
+    state.next_object_id = 100;
+
+    let (state, _) = state
+        .apply(
+            1,
+            Command::Activate {
+                permanent: 20,
+                ability: 0,
+                mana: None,
+                target: None,
+            },
+        )
+        .unwrap();
+    assert!(state.players[0].graveyard.iter().any(|object| object.id == 20));
+    let land = state.players[0]
+        .battlefield
+        .iter()
+        .find(|object| matches!(object.definition, CardDefinition::BasicLand { .. }))
+        .expect("the searched land entered");
+    assert!(land.tapped);
+}
+
+#[test]
+fn etb_land_search_trigger_resolves() {
+    let mut start = game();
+    start.players[0].hand[0] = card(
+        1,
+        CardDefinition::Creature {
+            oracle_id: "wood-elves".into(),
+            cost: Cost::generic(0),
+            power: 1,
+            toughness: 1,
+            keywords: Keywords::default(),
+            triggers: vec![TriggeredAbility {
+                when: TriggerEvent::EntersBattlefield,
+                effect: TriggeredEffect::Spell(SpellEffect::SearchLand {
+                    count: 1,
+                    tapped: false,
+                    filter: LandFilter::Forest,
+                    destination: LandDestination::Battlefield,
+                }),
+            }],
+            activated: vec![],
+            static_anthem: None,
+            static_keywords: Keywords::default(),
+            static_include_self: false,
+            enters_with_counters: 0,
+        },
+    );
+    start.players[0].library.push(card(
+        30,
+        CardDefinition::BasicLand {
+            oracle_id: "forest".into(),
+            name: "Forest".into(),
+            mana: ManaColor::Green,
+        },
+    ));
+    start.next_object_id = 100;
+
+    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let state = resolve_all(state);
+    let land = state.players[0]
+        .battlefield
+        .iter()
+        .find(|object| matches!(object.definition, CardDefinition::BasicLand { .. }))
+        .expect("the searched land entered");
+    assert!(!land.tapped);
+}
+
+#[test]
+fn modal_spell_applies_the_chosen_mode() {
+    let mut state = game();
+    state.players[0].hand.clear();
+    state.players[0].hand.push(card(
+        1,
+        CardDefinition::ModalSpell {
+            oracle_id: "modal".into(),
+            cost: Cost::generic(0),
+            modes: vec![
+                SpellEffect::Damage {
+                    amount: 3,
+                    target: TargetKind::Any,
+                },
+                SpellEffect::Draw { cards: 2 },
+            ],
+        },
+    ));
+    state.players[1]
+        .battlefield
+        .push(combatant(20, 2, 2, Keywords::default()));
+    state.next_object_id = 100;
+
+    let action = state
+        .legal_actions(1)
+        .unwrap()
+        .into_iter()
+        .find(|command| {
+            matches!(
+                command,
+                Command::CastModal {
+                    card: 1,
+                    mode: 0,
+                    target: Some(Target::Permanent(20))
+                }
+            )
+        })
+        .expect("mode 0 must be castable");
+    let (state, _) = state.apply(1, action).unwrap();
+    let state = resolve_all(state);
+    assert_eq!(state.players[1].graveyard.len(), 1);
+    assert!(
+        state.players[0]
+            .graveyard
+            .iter()
+            .any(|object| matches!(object.definition, CardDefinition::ModalSpell { .. }))
+    );
+}
+
+#[test]
+fn compound_spell_applies_every_effect_to_the_shared_target() {
+    let mut start = game();
+    start.players[0].hand.clear();
+    start.players[0].hand.push(card(
+        1,
+        CardDefinition::CompoundSpell {
+            oracle_id: "pump-grant".into(),
+            cost: Cost::generic(0),
+            effects: vec![
+                SpellEffect::Pump {
+                    power: 1,
+                    toughness: 1,
+                    target: TargetKind::Creature,
+                },
+                SpellEffect::GrantKeyword {
+                    keyword: Keywords::FLYING,
+                    target: TargetKind::Creature,
+                },
+            ],
+        },
+    ));
+    start.players[1]
+        .battlefield
+        .push(combatant(20, 2, 2, Keywords::default()));
+    start.next_object_id = 100;
+
+    let (state, _) = start
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: Some(Target::Permanent(20)),
+            },
+        )
+        .unwrap();
+    let state = resolve_all(state);
+    let object = state.players[1]
+        .battlefield
+        .iter()
+        .find(|object| object.id == 20)
+        .unwrap();
+    assert_eq!((object.pump_power, object.pump_toughness), (1, 1));
+    assert!(object.granted.contains(Keywords::FLYING));
+}
+
+#[test]
+fn creature_enters_with_its_counters() {
+    let mut start = game();
+    start.players[0].hand.clear();
+    start.players[0].hand.push(card(
+        1,
+        CardDefinition::Creature {
+            oracle_id: "watchdog".into(),
+            cost: Cost::generic(0),
+            power: 0,
+            toughness: 0,
+            keywords: Keywords::default(),
+            triggers: vec![],
+            activated: vec![],
+            static_anthem: None,
+            static_keywords: Keywords::default(),
+            static_include_self: false,
+            enters_with_counters: 3,
+        },
+    ));
+
+    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let state = resolve_all(state);
+    let object = state.players[0]
+        .battlefield
+        .iter()
+        .find(|object| matches!(object.definition, CardDefinition::Creature { .. }))
+        .expect("the creature entered");
+    assert_eq!(object.plus_one, 3);
+}
+
+#[test]
+fn equipment_attaches_and_stays_when_its_host_dies() {
+    let mut start = game();
+    start.players[0].hand.clear();
+    start.players[0].hand.push(card(
+        1,
+        CardDefinition::Equipment {
+            oracle_id: "sword".into(),
+            cost: Cost::generic(0),
+            pump_power: 2,
+            pump_toughness: 2,
+            keywords: Keywords::default(),
+            activated: vec![ActivatedAbility {
+                tap: false,
+                sacrifice: false,
+                mana: Some(Cost::generic(0)),
+                effects: vec![ActivatedEffect::AttachSelf],
+            }],
+        },
+    ));
+    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let mut state = resolve_all(state);
+    let equipment = state.players[0]
+        .battlefield
+        .iter()
+        .find(|object| matches!(object.definition, CardDefinition::Equipment { .. }))
+        .unwrap()
+        .id;
+
+    state.players[0]
+        .battlefield
+        .push(combatant(20, 2, 2, Keywords::default()));
+    state.next_object_id = 30;
+    let (state, _) = state
+        .apply(
+            1,
+            Command::Activate {
+                permanent: equipment,
+                ability: 0,
+                mana: None,
+                target: Some(Target::Permanent(20)),
+            },
+        )
+        .unwrap();
+    assert_eq!(
+        state.players[0]
+            .battlefield
+            .iter()
+            .find(|object| object.id == equipment)
+            .unwrap()
+            .attached_to,
+        Some(20)
+    );
+
+    let mut state = state;
+    state.players[0].hand.push(card(
+        2,
+        CardDefinition::Spell {
+            oracle_id: "shatter".into(),
+            cost: Cost::generic(0),
+            effect: SpellEffect::Destroy {
+                target: TargetKind::Creature,
+            },
+        },
+    ));
+    let (state, _) = state
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 2,
+                target: Some(Target::Permanent(20)),
+            },
+        )
+        .unwrap();
+    let state = resolve_all(state);
+    assert!(state.players[0].graveyard.iter().any(|object| object.id == 20));
+    assert!(
+        state.players[0].battlefield.iter().any(|object| object.id == equipment),
+        "equipment must survive its host"
+    );
+}
+
+#[test]
+fn treasure_token_sacrifices_for_any_color() {
+    let mut start = game();
+    start.players[0].hand.clear();
+    start.players[0].hand.push(card(
+        1,
+        CardDefinition::Spell {
+            oracle_id: "loot".into(),
+            cost: Cost::generic(0),
+            effect: SpellEffect::CreateTreasure {
+                count: 1,
+                tapped: false,
+            },
+        },
+    ));
+    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let state = resolve_all(state);
+    let treasure = state.players[0]
+        .battlefield
+        .iter()
+        .find(|object| matches!(object.definition, CardDefinition::Artifact { .. }))
+        .expect("the treasure entered")
+        .id;
+    let action = state
+        .legal_actions(1)
+        .unwrap()
+        .into_iter()
+        .find(|command| matches!(command, Command::Activate { permanent, .. } if *permanent == treasure))
+        .expect("the treasure must be activatable");
+    let (state, _) = state.apply(1, action).unwrap();
+    assert_eq!(state.players[0].mana.len(), 1);
+    assert!(!state.players[0].battlefield.iter().any(|object| object.id == treasure));
+}
+
+#[test]
+fn shroud_and_hexproof_restrict_targeting() {
+    let mut state = game();
+    state.players[0].hand.clear();
+    state.players[0].hand.push(card(
+        1,
+        CardDefinition::Spell {
+            oracle_id: "removal".into(),
+            cost: Cost::generic(0),
+            effect: SpellEffect::Destroy {
+                target: TargetKind::Creature,
+            },
+        },
+    ));
+    state.players[1].battlefield.push(combatant(20, 2, 2, Keywords::SHROUD));
+    state.next_object_id = 100;
+
+    assert!(state.legal_actions(1).unwrap().iter().all(|command| !matches!(
+        command,
+        Command::CastSpell {
+            card: 1,
+            target: Some(_)
+        }
+    )));
+    assert_eq!(
+        state.apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: Some(Target::Permanent(20)),
+            }
+        ),
+        Err(GameError::IllegalAction)
+    );
+
+    state.players[1].battlefield[0] = combatant(20, 2, 2, Keywords::HEXPROOF);
+    state.players[0]
+        .battlefield
+        .push(combatant(21, 2, 2, Keywords::HEXPROOF));
+    assert_eq!(
+        state.apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: Some(Target::Permanent(20)),
+            }
+        ),
+        Err(GameError::IllegalAction)
+    );
+    assert!(
+        state
+            .apply(
+                1,
+                Command::CastSpell {
+                    card: 1,
+                    target: Some(Target::Permanent(21)),
+                }
+            )
+            .is_ok()
+    );
+}
+
+#[test]
+fn land_enters_and_triggers_its_etb() {
+    let mut start = game();
+    start.players[0].hand.clear();
+    start.players[0].hand.push(card(
+        1,
+        CardDefinition::Land {
+            oracle_id: "refuge".into(),
+            name: "Kazandu Refuge".into(),
+            enters_tapped: true,
+            colors: vec![ManaColor::Red, ManaColor::Green],
+            triggers: vec![TriggeredAbility {
+                when: TriggerEvent::EntersBattlefield,
+                effect: TriggeredEffect::GainLife { amount: 1 },
+            }],
+        },
+    ));
+    let (state, _) = start.apply(1, Command::PlayLand { card: 1 }).unwrap();
+    let state = resolve_all(state);
+    assert_eq!(state.players[0].life, 21);
+    assert!(state.players[0].battlefield[0].tapped);
+}
+
+#[test]
+fn raise_dead_returns_a_graveyard_card_to_hand() {
+    let mut start = game();
+    start.players[0].hand.clear();
+    start.players[0].hand.push(card(
+        1,
+        CardDefinition::Spell {
+            oracle_id: "raise-dead".into(),
+            cost: Cost::generic(0),
+            effect: SpellEffect::ReturnGraveyardToHand {
+                target: TargetKind::GraveyardCreatureCard,
+            },
+        },
+    ));
+    start.players[0]
+        .graveyard
+        .push(combatant(20, 2, 2, Keywords::default()));
+    start.next_object_id = 30;
+
+    let action = start
+        .legal_actions(1)
+        .unwrap()
+        .into_iter()
+        .find(|command| {
+            matches!(
+                command,
+                Command::CastSpell {
+                    card: 1,
+                    target: Some(_)
+                }
+            )
+        })
+        .expect("the raise-dead spell must be castable");
+    let (state, _) = start.apply(1, action).unwrap();
+    let state = resolve_all(state);
+    assert!(state.players[0].hand.iter().any(|object| object.id == 20));
+    assert!(state.players[0].graveyard.iter().any(
+        |object| matches!(&object.definition, CardDefinition::Spell { oracle_id, .. } if oracle_id == "raise-dead")
+    ));
+}
+
+#[test]
+fn etb_trigger_chooses_its_target_and_resolves() {
+    let mut start = game();
+    start.players[0].hand.clear();
+    start.players[0].hand.push(card(
+        1,
+        CardDefinition::Creature {
+            oracle_id: "bomber".into(),
+            cost: Cost::generic(0),
+            power: 1,
+            toughness: 1,
+            keywords: Keywords::default(),
+            triggers: vec![TriggeredAbility {
+                when: TriggerEvent::EntersBattlefield,
+                effect: TriggeredEffect::Spell(SpellEffect::Damage {
+                    amount: 2,
+                    target: TargetKind::Creature,
+                }),
+            }],
+            activated: vec![],
+            static_anthem: None,
+            static_keywords: Keywords::default(),
+            static_include_self: false,
+            enters_with_counters: 0,
+        },
+    ));
+    start.players[1]
+        .battlefield
+        .push(combatant(20, 2, 2, Keywords::default()));
+    start.next_object_id = 100;
+
+    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = state.apply(1, Command::PassPriority).unwrap();
+    let (state, _) = state.apply(2, Command::PassPriority).unwrap();
+    let actions = state.legal_actions(1).unwrap();
+    assert!(!actions.is_empty());
+    assert!(
+        actions
+            .iter()
+            .all(|command| matches!(command, Command::TargetTrigger { .. }))
+    );
+    let action = actions
+        .into_iter()
+        .find(|command| {
+            matches!(
+                command,
+                Command::TargetTrigger {
+                    target: Target::Permanent(20),
+                    ..
+                }
+            )
+        })
+        .expect("the trigger can target the opposing creature");
+    let (state, _) = state.apply(1, action).unwrap();
+    let state = resolve_all(state);
+    assert!(state.players[1].graveyard.iter().any(|object| object.id == 20));
+}
+
+#[test]
+fn counterspell_removes_the_target_spell_from_the_stack() {
+    let mut start = game();
+    start.players[0].hand.clear();
+    start.players[0].hand.push(card(
+        1,
+        CardDefinition::Creature {
+            oracle_id: "beater".into(),
+            cost: Cost::generic(0),
+            power: 2,
+            toughness: 2,
+            keywords: Keywords::default(),
+            triggers: vec![],
+            activated: vec![],
+            static_anthem: None,
+            static_keywords: Keywords::default(),
+            static_include_self: false,
+            enters_with_counters: 0,
+        },
+    ));
+    start.players[1].hand.clear();
+    start.players[1].hand.push(card(
+        2,
+        CardDefinition::Spell {
+            oracle_id: "counter".into(),
+            cost: Cost::generic(0),
+            effect: SpellEffect::Counter {
+                target: TargetKind::Spell,
+            },
+        },
+    ));
+
+    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = state.apply(1, Command::PassPriority).unwrap();
+    let stack_spell = state
+        .stack
+        .iter()
+        .find_map(|entry| match entry {
+            StackEntry::Spell(spell) => Some(spell.card.id),
+            StackEntry::Trigger(_) => None,
+        })
+        .expect("the creature spell is on the stack");
+    let action = state
+        .legal_actions(2)
+        .unwrap()
+        .into_iter()
+        .find(|command| {
+            matches!(
+                command,
+                Command::CastSpell {
+                    card: 2,
+                    target: Some(Target::StackSpell(id))
+                } if *id == stack_spell
+            )
+        })
+        .expect("the counterspell must be castable");
+    let (state, _) = state.apply(2, action).unwrap();
+    let state = resolve_all(state);
+    assert!(state.stack.is_empty());
+    assert!(
+        state.players[0]
+            .graveyard
+            .iter()
+            .any(|object| matches!(object.definition, CardDefinition::Creature { .. }))
+    );
+    assert!(
+        state.players[1].graveyard.iter().any(
+            |object| matches!(&object.definition, CardDefinition::Spell { oracle_id, .. } if oracle_id == "counter")
+        )
+    );
+}
+
+#[test]
+fn etb_mass_life_loss_hits_every_opponent() {
+    let mut start = game();
+    start.players[0].hand.clear();
+    start.players[0].hand.push(card(
+        1,
+        CardDefinition::Creature {
+            oracle_id: "mummy".into(),
+            cost: Cost::generic(0),
+            power: 1,
+            toughness: 1,
+            keywords: Keywords::default(),
+            triggers: vec![TriggeredAbility {
+                when: TriggerEvent::EntersBattlefield,
+                effect: TriggeredEffect::EachOpponentLoses { amount: 2 },
+            }],
+            activated: vec![],
+            static_anthem: None,
+            static_keywords: Keywords::default(),
+            static_include_self: false,
+            enters_with_counters: 0,
+        },
+    ));
+    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let state = resolve_all(state);
+    assert_eq!(state.players[0].life, 20);
+    assert_eq!(state.players[1].life, 18);
+}
+
+#[test]
+fn discard_effect_makes_the_target_player_choose() {
+    let mut start = game();
+    start.players[0].hand.clear();
+    start.players[0].hand.push(card(
+        1,
+        CardDefinition::Spell {
+            oracle_id: "mind-rot".into(),
+            cost: Cost::generic(0),
+            effect: SpellEffect::Discard {
+                count: 2,
+                scope: app::game::DiscardScope::TargetOpponent,
+            },
+        },
+    ));
+    start.players[1].hand = vec![
+        combatant(20, 1, 1, Keywords::default()),
+        combatant(21, 1, 1, Keywords::default()),
+        combatant(22, 1, 1, Keywords::default()),
+    ];
+    start.next_object_id = 30;
+
+    let (state, _) = start
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: Some(Target::Player(2)),
+            },
+        )
+        .unwrap();
+    assert!(state.players[1].pending_discards > 0 || !state.stack.is_empty());
+    let state = resolve_all(state);
+    assert_eq!(state.players[1].hand.len(), 1);
+    assert_eq!(state.players[1].graveyard.len(), 2);
+    assert_eq!(state.players[1].pending_discards, 0);
+}
+
+#[test]
+fn another_creature_enter_watcher_triggers() {
+    let mut start = game();
+    start.players[0].battlefield.push(card(
+        20,
+        CardDefinition::Creature {
+            oracle_id: "orator".into(),
+            cost: Cost::generic(0),
+            power: 1,
+            toughness: 1,
+            keywords: Keywords::default(),
+            triggers: vec![TriggeredAbility {
+                when: TriggerEvent::AnotherCreatureEnters,
+                effect: TriggeredEffect::GainLife { amount: 1 },
+            }],
+            activated: vec![],
+            static_anthem: None,
+            static_keywords: Keywords::default(),
+            static_include_self: false,
+            enters_with_counters: 0,
+        },
+    ));
+    start.players[0].hand.clear();
+    start.players[0].hand.push(card(
+        1,
+        CardDefinition::Creature {
+            oracle_id: "friend".into(),
+            cost: Cost::generic(0),
+            power: 1,
+            toughness: 1,
+            keywords: Keywords::default(),
+            triggers: vec![],
+            activated: vec![],
+            static_anthem: None,
+            static_keywords: Keywords::default(),
+            static_include_self: false,
+            enters_with_counters: 0,
+        },
+    ));
+    start.next_object_id = 30;
+
+    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let state = resolve_all(state);
+    assert_eq!(state.players[0].life, 21);
+}
+
+#[test]
+fn lifegain_watcher_triggers_when_you_gain_life() {
+    let mut start = game();
+    start.players[0].battlefield.push(card(
+        20,
+        CardDefinition::Creature {
+            oracle_id: "pridemate".into(),
+            cost: Cost::generic(0),
+            power: 2,
+            toughness: 2,
+            keywords: Keywords::default(),
+            triggers: vec![TriggeredAbility {
+                when: TriggerEvent::YouGainLife,
+                effect: TriggeredEffect::AddCounterSelf { count: 1 },
+            }],
+            activated: vec![],
+            static_anthem: None,
+            static_keywords: Keywords::default(),
+            static_include_self: false,
+            enters_with_counters: 0,
+        },
+    ));
+    start.players[0].hand.clear();
+    start.players[0].hand.push(card(
+        1,
+        CardDefinition::Spell {
+            oracle_id: "heal".into(),
+            cost: Cost::generic(0),
+            effect: SpellEffect::GainLife { amount: 3 },
+        },
+    ));
+    start.next_object_id = 30;
+
+    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let state = resolve_all(state);
+    assert_eq!(state.players[0].life, 23);
+    assert_eq!(
+        state.players[0]
+            .battlefield
+            .iter()
+            .find(|object| object.id == 20)
+            .unwrap()
+            .plus_one,
+        1
+    );
+}
+
+#[test]
+fn pump_and_grant_trigger_applies_both_to_the_target() {
+    let mut start = game();
+    start.players[0].hand.clear();
+    start.players[0].hand.push(card(
+        1,
+        CardDefinition::Creature {
+            oracle_id: "guide".into(),
+            cost: Cost::generic(0),
+            power: 1,
+            toughness: 1,
+            keywords: Keywords::default(),
+            triggers: vec![TriggeredAbility {
+                when: TriggerEvent::EntersBattlefield,
+                effect: TriggeredEffect::PumpAndGrant {
+                    power: 2,
+                    toughness: 2,
+                    keyword: Keywords::FLYING,
+                    target: TargetKind::Creature,
+                },
+            }],
+            activated: vec![],
+            static_anthem: None,
+            static_keywords: Keywords::default(),
+            static_include_self: false,
+            enters_with_counters: 0,
+        },
+    ));
+    start.players[1]
+        .battlefield
+        .push(combatant(20, 2, 2, Keywords::default()));
+    start.next_object_id = 100;
+
+    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = state.apply(1, Command::PassPriority).unwrap();
+    let (state, _) = state.apply(2, Command::PassPriority).unwrap();
+    let action = state
+        .legal_actions(1)
+        .unwrap()
+        .into_iter()
+        .find(|command| {
+            matches!(
+                command,
+                Command::TargetTrigger {
+                    target: Target::Permanent(20),
+                    ..
+                }
+            )
+        })
+        .expect("the trigger can target the opposing creature");
+    let (state, _) = state.apply(1, action).unwrap();
+    let state = resolve_all(state);
+    let object = state.players[1]
+        .battlefield
+        .iter()
+        .find(|object| object.id == 20)
+        .unwrap();
+    assert_eq!((object.pump_power, object.pump_toughness), (2, 2));
+    assert!(object.granted.contains(Keywords::FLYING));
+}
+
+#[test]
+fn cant_block_prevents_being_blocked() {
+    let mut state = game();
+    state.players[0]
+        .battlefield
+        .push(combatant(20, 2, 2, Keywords::default()));
+    state.players[1]
+        .battlefield
+        .push(combatant(21, 2, 2, Keywords::default()));
+    state.players[0].battlefield[0].granted = Keywords::CANT_BLOCK;
+    state.next_object_id = 30;
+
+    let (state, _) = state
+        .apply(
+            1,
+            Command::DeclareAttackers {
+                attackers: vec![20],
+                target: 2,
+            },
+        )
+        .unwrap();
+    assert_eq!(
+        state.apply(2, Command::DeclareBlockers { blocks: vec![(21, 20)] }),
+        Err(GameError::IllegalAction)
+    );
+}
+
+#[test]
+fn cant_be_blocked_prevents_blocking() {
+    let mut state = game();
+    state.players[0]
+        .battlefield
+        .push(combatant(20, 2, 2, Keywords::default()));
+    state.players[1]
+        .battlefield
+        .push(combatant(21, 2, 2, Keywords::default()));
+    state.players[0].battlefield[0].granted = Keywords::CANT_BE_BLOCKED;
+    state.next_object_id = 30;
+
+    let (state, _) = state
+        .apply(
+            1,
+            Command::DeclareAttackers {
+                attackers: vec![20],
+                target: 2,
+            },
+        )
+        .unwrap();
+    assert_eq!(
+        state.apply(2, Command::DeclareBlockers { blocks: vec![(21, 20)] }),
+        Err(GameError::IllegalAction)
+    );
+}
+
+#[test]
+fn clue_token_sacrifices_to_draw_a_card() {
+    let mut start = game();
+    start.players[0].hand.clear();
+    start.players[0].hand.push(card(
+        1,
+        CardDefinition::Spell {
+            oracle_id: "investigate".into(),
+            cost: Cost::generic(0),
+            effect: SpellEffect::CreateArtifactToken {
+                kind: app::game::ArtifactTokenKind::Clue,
+                count: 1,
+            },
+        },
+    ));
+    start.players[0].library.push(basic_land_card(30, "Forest"));
+    start.next_object_id = 100;
+    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let state = resolve_all(state);
+    let clue = state.players[0]
+        .battlefield
+        .iter()
+        .find(|object| matches!(&object.definition, CardDefinition::Artifact { oracle_id, .. } if oracle_id == "clue"))
+        .expect("the clue entered")
+        .id;
+    let mut state = state;
+    state.players[0].mana = vec![ManaColor::Colorless; 2];
+    let action = state
+        .legal_actions(1)
+        .unwrap()
+        .into_iter()
+        .find(|command| matches!(command, Command::Activate { permanent, .. } if *permanent == clue))
+        .expect("the clue must be activatable");
+    let (state, _) = state.apply(1, action).unwrap();
+    assert!(state.players[0].hand.iter().any(|object| object.id == 30));
+    assert!(!state.players[0].battlefield.iter().any(|object| object.id == clue));
+}
+
+fn basic_land_card(id: u64, name: &str) -> CardObject {
+    card(
+        id,
+        CardDefinition::BasicLand {
+            oracle_id: format!("basic-{id}"),
+            name: name.to_string(),
+            mana: ManaColor::Green,
+        },
+    )
+}
+
+#[test]
+fn optional_draw_waits_for_the_players_answer() {
+    let mut start = game();
+    start.players[0].hand.clear();
+    start.players[0].hand.push(card(
+        1,
+        CardDefinition::Creature {
+            oracle_id: "oracle".into(),
+            cost: Cost::generic(0),
+            power: 1,
+            toughness: 1,
+            keywords: Keywords::default(),
+            triggers: vec![TriggeredAbility {
+                when: TriggerEvent::EntersBattlefield,
+                effect: TriggeredEffect::MayDraw { cards: 1 },
+            }],
+            activated: vec![],
+            static_anthem: None,
+            static_keywords: Keywords::default(),
+            static_include_self: false,
+            enters_with_counters: 0,
+        },
+    ));
+    start.players[0].library.push(basic_land_card(30, "Forest"));
+    start.next_object_id = 100;
+
+    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = state.apply(1, Command::PassPriority).unwrap();
+    let (state, _) = state.apply(2, Command::PassPriority).unwrap();
+    let (state, _) = state.apply(1, Command::PassPriority).unwrap();
+    let (state, _) = state.apply(2, Command::PassPriority).unwrap();
+    assert_eq!(state.pending_choices.len(), 1);
+    let actions = state.legal_actions(1).unwrap();
+    assert!(
+        actions
+            .iter()
+            .any(|command| matches!(command, Command::AnswerChoice { accept: false }))
+    );
+    let decline = actions
+        .into_iter()
+        .find(|command| matches!(command, Command::AnswerChoice { accept: false }))
+        .unwrap();
+    let (state, _) = state.apply(1, decline).unwrap();
+    assert!(state.pending_choices.is_empty());
+    assert!(state.players[0].hand.is_empty());
+    assert_eq!(state.players[0].library.len(), 1);
+}
+
+#[test]
+fn costs_pay_colored_pips_before_generic_mana() {
+    let cost = Cost::parse("{4}{G}{G}").unwrap();
+    assert_eq!(cost.total(), 6);
+    assert!(cost.is_affordable(&[ManaColor::Green; 6]));
+    assert!(!cost.is_affordable(&[ManaColor::Red; 6]));
+
+    let mut pool = vec![
+        ManaColor::Red,
+        ManaColor::Red,
+        ManaColor::Green,
+        ManaColor::Green,
+        ManaColor::Green,
+        ManaColor::Green,
+        ManaColor::Green,
+    ];
+    assert!(cost.pay(&mut pool));
+    assert_eq!(pool, vec![ManaColor::Red]);
+    assert!(Cost::parse("{W/U}").is_none());
+}
+
+#[test]
+fn an_audited_card_plays_through_the_engine_from_the_library() {
+    const HILL_GIANT: &str = "b69315cc-c230-4704-9d66-411f624f3e49";
+    let seats: &[&[&str]] = &[&[HILL_GIANT], &[]];
+    let mut start = Game::from_library(7, seats, 1).unwrap();
+    assert_eq!(start.players[0].hand.len(), 1);
+    start.players[0].mana = vec![ManaColor::Green; 6];
+
+    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    assert!(state.players[0].mana.is_empty());
+    let (state, _) = state.apply(1, Command::PassPriority).unwrap();
+    let (state, _) = state.apply(2, Command::PassPriority).unwrap();
+    assert_eq!(state.players[0].life, 20);
+    assert_eq!(state.stack.len(), 1);
+
+    let (state, _) = state.apply(1, Command::PassPriority).unwrap();
+    let (state, events) = state.apply(2, Command::PassPriority).unwrap();
+    assert_eq!(state.players[0].life, 23);
+    assert!(events.contains(&Event::LifeGained { player: 1, amount: 3 }));
+}
+
+#[test]
+fn bounce_and_tap_move_and_tap_the_targeted_permanent() {
+    let mut start = game();
+    start.players[0].hand.clear();
+    start.players[0].hand.push(card(
+        1,
+        CardDefinition::Spell {
+            oracle_id: "bounce".into(),
+            cost: Cost::generic(0),
+            effect: SpellEffect::Bounce {
+                target: TargetKind::Creature,
+            },
+        },
+    ));
+    start.players[1]
+        .battlefield
+        .push(combatant(20, 2, 2, Keywords::default()));
+    start.next_object_id = 100;
+
+    let (state, _) = start
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: Some(Target::Permanent(20)),
+            },
+        )
+        .unwrap();
+    let mut state = resolve_all(state);
+    assert!(state.players[1].battlefield.is_empty());
+    assert!(state.players[1].hand.iter().any(|object| object.id == 20));
+
+    state.players[0].hand.push(card(
+        2,
+        CardDefinition::Spell {
+            oracle_id: "tap".into(),
+            cost: Cost::generic(0),
+            effect: SpellEffect::Tap {
+                target: TargetKind::Creature,
+            },
+        },
+    ));
+    state.players[1]
+        .battlefield
+        .push(combatant(21, 2, 2, Keywords::default()));
+    let (state, _) = state
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 2,
+                target: Some(Target::Permanent(21)),
+            },
+        )
+        .unwrap();
+    let state = resolve_all(state);
+    let tapped = state.players[1]
+        .battlefield
+        .iter()
+        .find(|object| object.id == 21)
+        .unwrap();
+    assert!(tapped.tapped);
+}
+
+#[test]
+fn player_targeted_spells_draw_and_change_life() {
+    let mut start = game();
+    start.players[0].hand.clear();
+    start.players[1].library.push(card(
+        30,
+        CardDefinition::BasicLand {
+            oracle_id: "drawn-land".into(),
+            name: "Forest".into(),
+            mana: ManaColor::Green,
+        },
+    ));
+    start.players[0].hand.push(card(
+        1,
+        CardDefinition::Spell {
+            oracle_id: "draw-for-target".into(),
+            cost: Cost::generic(0),
+            effect: SpellEffect::DrawToTarget { cards: 1 },
+        },
+    ));
+    start.next_object_id = 100;
+
+    let (state, _) = start
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: Some(Target::Player(2)),
+            },
+        )
+        .unwrap();
+    let mut state = resolve_all(state);
+    assert_eq!(state.players[1].hand.len(), 1);
+    assert!(state.players[1].library.is_empty());
+
+    state.players[0].hand.push(card(
+        2,
+        CardDefinition::Spell {
+            oracle_id: "drain".into(),
+            cost: Cost::generic(0),
+            effect: SpellEffect::LifeToTarget { amount: 3, gain: false },
+        },
+    ));
+    let (state, _) = state
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 2,
+                target: Some(Target::Player(2)),
+            },
+        )
+        .unwrap();
+    let state = resolve_all(state);
+    assert_eq!(state.players[1].life, 17);
+}
+
+#[test]
+fn compound_spell_resolves_its_effects_in_order() {
+    let mut start = game();
+    start.players[0].hand.clear();
+    start.players[0].hand.push(card(
+        1,
+        CardDefinition::CompoundSpell {
+            oracle_id: "revitalize".into(),
+            cost: Cost::generic(0),
+            effects: vec![SpellEffect::GainLife { amount: 3 }, SpellEffect::Draw { cards: 1 }],
+        },
+    ));
+    start.players[0].library.push(card(
+        30,
+        CardDefinition::BasicLand {
+            oracle_id: "drawn-land".into(),
+            name: "Forest".into(),
+            mana: ManaColor::Green,
+        },
+    ));
+    start.next_object_id = 100;
+
+    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let state = resolve_all(state);
+    assert_eq!(state.players[0].life, 23);
+    assert_eq!(state.players[0].hand.len(), 1);
+    assert!(
+        state.players[0]
+            .graveyard
+            .iter()
+            .any(|object| matches!(object.definition, CardDefinition::CompoundSpell { .. }))
+    );
+}
+
+#[laravel::test]
+async fn persistence_compare_and_update_guards_revision_and_owner(
+    _app: laravel::foundation::Application,
+) -> laravel::Result<()> {
+    use app::models::AuthoritativeGame;
+    use app::services::authoritative_games::save_if_revision;
+    use laravel::model::create;
+
+    let initial = game();
+    let row = create!(AuthoritativeGame {
+        owner_id: 123_i64,
+        table_code: None,
+        revision: 0_i64,
+        state_json: serde_json::to_string(&initial).unwrap(),
+    })
+    .await?;
+    let (next, _) = initial.apply_at_revision(1, 0, Command::PlayLand { card: 1 }).unwrap();
+    assert!(!save_if_revision(row.id, 999, 0, &next).await?);
+    assert!(save_if_revision(row.id, 123, 0, &next).await?);
+    assert!(!save_if_revision(row.id, 123, 0, &next).await?);
+    let stored = AuthoritativeGame::query().find(row.id).await?.unwrap();
+    assert_eq!(stored.revision, 1);
+    assert_eq!(serde_json::from_str::<Game>(&stored.state_json).unwrap(), next);
+    Ok(())
+}
+
+#[test]
+fn replay_is_deterministic_and_round_trips() {
+    let state = game();
+    let command = Command::PlayLand { card: 1 };
+    assert_eq!(state.apply(1, command.clone()), state.apply(1, command));
+    let json = serde_json::to_string(&state).unwrap();
+    assert_eq!(serde_json::from_str::<Game>(&json).unwrap(), state);
+}

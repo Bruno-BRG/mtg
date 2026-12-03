@@ -1,0 +1,136 @@
+# ManaForge card DSL — supported forms
+
+Normalize Oracle text before matching:
+1. Remove parenthetical reminder text: `\([^)]*\)`.
+2. A line that only names an enforceable keyword (Flying, Trample, First strike, Double strike, Vigilance, Haste, Deathtouch, Lifelink, Reach, Menace, Defender, Indestructible) is represented by the `keywords` argument; ignore that line. Map `First strike`→`Keyword::FirstStrike`, `Double strike`→`Keyword::DoubleStrike`. Any other keyword (Flash, Hexproof, Shroud, Ward, Landwalk, etc.) makes the card unsupported.
+3. The remaining text must be exactly ONE supported form. Anything with targets not listed, "may", conditions, X, kicker, or a second sentence is unsupported.
+
+## Creature entries
+
+```rust
+CardDef::creature("scryfall-id", "Name", "{2}{G}", 3, 3, &[Keyword::Trample], &[ /* abilities */ ])
+```
+
+### Triggered abilities (`&[Ability::Triggered { when, effect: &[ ... ] }]`)
+`when` is `Trigger::EntersBattlefield`, `Trigger::Dies`, `Trigger::Attacks`, `Trigger::Upkeep`, `Trigger::Landfall`, `Trigger::SpellCast`, or `Trigger::CombatDamage`.
+Effects:
+- `Effect::GainLife(N)`
+- `Effect::Draw(N)`
+- `Effect::PumpSelf { power: N, toughness: M }`
+- `Effect::GrantKeywordSelf(Keyword::X)`
+- `Effect::AddCounterSelf(N)`
+- `Effect::CreateToken { power: 1, toughness: 1, count: 1, keywords: &[] }` (add the token's keyword to `keywords` if enforceable)
+
+Matching text (use the card's exact name in place of "this creature" when the Oracle says so):
+- `When this creature enters, you gain N life.` / `draw a card.` / `draw N cards.` / `put a +1/+1 counter on it.` / `create a 1/1 <type> creature token.`
+- `When this creature dies, you gain N life.` / `draw a card.` / `draw N cards.` / `create a 1/1 <type> creature token.`
+- `Whenever this creature attacks, you gain N life.` / `draw a card.` / `draw N cards.` / `put a +1/+1 counter on it.` / `it gets +N/+M until end of turn.` / `it gains <keyword> until end of turn.` / `create a 1/1 <type> creature token.`
+- `At the beginning of your upkeep, you gain N life.` / `draw a card.` / `create a 1/1 <type> creature token.`
+- `Whenever a land you control enters, you gain N life.` / `draw a card.` / `create a 1/1 <type> creature token.` → `Trigger::Landfall` (also accept a leading `Landfall — `)
+- `Whenever you cast a spell, you gain N life.` / `draw a card.` → `Trigger::SpellCast`
+- `Whenever this creature deals combat damage to a player, you gain N life.` / `draw a card.` / `create a 1/1 <type> creature token.` → `Trigger::CombatDamage`
+
+### Activated abilities (`&[Ability::Activated { tap, mana, effect: &[ ... ] }]`)
+`mana: ""` for no mana cost; `"{1}"`, `"{G}"`, `"{1}{W}"`, etc. otherwise. `tap: true/false`.
+Effects: `Effect::AddMana { amount, color: Some(ManaColor::Green) }` (`color: None` = any color), `Effect::GainLife(N)`, `Effect::Draw(N)`, `Effect::LoseLife(N)`, `Effect::PumpSelf { power, toughness }`, `Effect::Pump { power, toughness, target: TargetKind::Creature }`, `Effect::GrantKeywordSelf(Keyword::X)`, `Effect::GrantKeyword { keyword: Keyword::X, target: TargetKind::Creature }`.
+Matching text:
+- `{T}: Add {C}.` / `{T}: Add {G}.` / `{T}: Add {R}{G}.` / `{N}, {T}: Add {...}.` / `{T}: Add one mana of any color.`
+- `{T}: You gain N life.` / `{N}, {T}: You gain N life.`
+- `{T}: Draw a card.` / `{N}, {T}: Draw a card.`
+- `{T}: This creature gets +N/+M until end of turn.` / `<mana>: This creature gets +N/+M until end of turn.`
+- `{T}: Target creature gets +N/+M until end of turn.` / `<mana>, {T}: Target creature gets ...`
+- `{T}: This creature gains <keyword> until end of turn.` / `<mana>: This creature gains ...`
+- `{T}: Target creature gains <keyword> until end of turn.` / `<mana>, {T}: Target creature gains ...`
+
+### Sacrifice-activated abilities (`&[Ability::SacrificeActivated { tap, mana, effect }]`)
+The permanent is sacrificed as a cost. Supported text:
+- `Sacrifice this creature: Search your library for a basic land card, put that card onto the battlefield tapped, then shuffle.` → `Effect::SearchLand { count: 1, tapped: true, filter: LandFilter::Basic, destination: LandDestination::Battlefield }`
+- `{N}, Sacrifice this artifact: You gain N life.` → `Effect::GainLife(N)`
+- `{N}, Sacrifice this artifact: Draw a card.` → `Effect::Draw(1)`
+- `{T}, Sacrifice this artifact: ...` sets `tap: true`.
+
+### Static abilities (`&[Ability::Static { anthem, keywords, include_self }]`)
+- `Creatures you control get +N/+M.` → `anthem: Some((N, M)), keywords: &[], include_self: true`
+- `Other creatures you control get +N/+M.` → `include_self: false`
+- `Creatures you control have <keyword>.` → `keywords: &[Keyword::X], include_self: true`
+- `Other creatures you control have <keyword>.` → `include_self: false`
+
+## Spell entries (Instant/Sorcery)
+
+```rust
+CardDef::spell("scryfall-id", "Name", "{1}{R}", Kind::Instant,
+    &[Ability::Spell { effect: &[Effect::Damage { amount: 3, target: TargetKind::Any }] }])
+```
+Supported text:
+- `<Name> deals N damage to any target.` / `to target creature.` / `to target player.`
+- `Destroy target creature.`
+- `Draw a card.` / `Draw N cards.`
+- `You gain N life.`
+- `Target creature gets +N/+M until end of turn.`
+- `<Name> deals N damage to each creature.` → `Effect::DamageAllCreatures(N)`
+- `Creatures you control get +N/+M until end of turn.` → `Effect::PumpAll { power: N, toughness: M, controller_only: true }`
+- `Create a 1/1 <type> creature token.` → `Effect::CreateToken { ... }`
+- Land search:
+  - `Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.` → `Effect::SearchLand { count: 1, tapped: true, filter: LandFilter::Basic, destination: LandDestination::Battlefield }`
+  - `Search your library for a Plains, Island, Swamp, or Mountain card, put it onto the battlefield tapped, then shuffle.` → `LandFilter::PlainsIslandSwampMountain`
+  - `Search your library for a Forest card, put it onto the battlefield, then shuffle.` → `LandFilter::Forest`, `tapped: false`
+  - `Search your library for up to two Forest cards, put them onto the battlefield tapped, then shuffle.` → count 2, `LandFilter::Forest`
+  - `Search your library for up to two basic land cards, reveal those cards, put one onto the battlefield tapped and the other into your hand, then shuffle.` → `LandDestination::Split`
+
+## Modal spells ("Choose one —")
+
+```rust
+CardDef::spell("scryfall-id", "Name", "{2}{R}", Kind::Instant, &[
+    Ability::Modal { modes: &[
+        &[Effect::Destroy { target: TargetKind::Creature }],
+        &[Effect::Draw(1)],
+    ] },
+])
+```
+Supported text: a `Choose one —` line followed by bullet modes (`• ...`), each mode being exactly one supported spell effect (damage, destroy creature, draw, gain life, pump creature, land search). No other text. `Choose one or more` is not supported.
+
+## Land entries (nonbasic)
+
+```rust
+CardDef {
+    rules_id: "scryfall-id",
+    name: "Name",
+    cost: "",
+    kind: Kind::Land,
+    keywords: &[],
+    abilities: &[Ability::LandMana {
+        colors: &[ManaColor::Blue, ManaColor::Black],
+        enters_tapped: true,
+    }],
+}
+```
+Supported text: an optional first line `This land enters tapped.` then exactly one `{T}: Add {X}.` or `{T}: Add {X} or {Y}.` (X/Y in WUBRG, or `{C}` alone). No other text.
+
+## Aura entries
+
+```rust
+CardDef {
+    rules_id: "scryfall-id",
+    name: "Name",
+    cost: "{1}{G}",
+    kind: Kind::Enchantment,
+    keywords: &[],
+    abilities: &[Ability::Aura {
+        pump_power: 2,
+        pump_toughness: 2,
+        keywords: &[],
+    }],
+}
+```
+Supported text: an `Enchant creature` line, then exactly one of:
+- `Enchanted creature gets +N/+M.`
+- `Enchanted creature has <keyword>.`
+- `Enchanted creature gets +N/+M and has <keyword>.`
+No other text; the keyword must be enforceable. Set `keywords: &[]` at the card level even though the catalog lists `Enchant`.
+
+## Rules
+- Exact ids/names/costs/P-T/colors from the catalog.
+- Do not approximate, do not encode partial cards.
+- Write only your assigned wave file.
+- Do not run cargo.
+- Report count, ids/names added, and skipped reasons.

@@ -1,0 +1,716 @@
+//! One generic harness for every library card: cast it, land it, and activate each of its
+//! abilities. Card-specific expectations live in the data, so this file does not grow with
+//! the library.
+
+use app::game::cards::library;
+use app::game::{
+    ActivatedEffect, CardDefinition, CardObject, Command, Cost, Game, Keywords, LandFilter, ManaColor, Phase,
+    SpellEffect, StackEntry, StackSpell, Target, TargetKind,
+};
+
+fn mana_for(cost: Cost) -> Vec<ManaColor> {
+    let mut pool = Vec::new();
+    for (color, count) in [
+        (ManaColor::White, cost.white),
+        (ManaColor::Blue, cost.blue),
+        (ManaColor::Black, cost.black),
+        (ManaColor::Red, cost.red),
+        (ManaColor::Green, cost.green),
+    ] {
+        for _ in 0..count {
+            pool.push(color);
+        }
+    }
+    for _ in 0..cost.generic {
+        pool.push(ManaColor::Colorless);
+    }
+    pool
+}
+
+fn game_with(rules_id: &str) -> Game {
+    let seats: &[&[&str]] = &[&[rules_id], &[]];
+    Game::from_library(1, seats, 1).unwrap()
+}
+
+fn resolve_stack(mut state: Game) -> Game {
+    let mut passes = 0;
+    while !state.stack.is_empty()
+        || state.players.iter().any(|player| player.pending_discards > 0)
+        || !state.pending_choices.is_empty()
+    {
+        assert!(passes < 64, "the stack or a forced choice never resolved");
+        let actions = state
+            .legal_actions(state.priority)
+            .expect("the priority player must have actions");
+        let command = actions
+            .iter()
+            .filter(|command| matches!(command, Command::TargetTrigger { .. }))
+            .min_by_key(|command| match command {
+                Command::TargetTrigger {
+                    target: Target::Permanent(id),
+                    ..
+                } if !state
+                    .players
+                    .iter()
+                    .find(|player| player.id == state.priority)
+                    .is_some_and(|player| player.battlefield.iter().any(|object| object.id == *id)) =>
+                {
+                    0
+                }
+                Command::TargetTrigger {
+                    target: Target::Player(id),
+                    ..
+                } if *id != state.priority => 1,
+                _ => 2,
+            })
+            .cloned()
+            .or_else(|| {
+                actions
+                    .iter()
+                    .find(|command| matches!(command, Command::Discard { .. }))
+                    .cloned()
+            })
+            .or_else(|| {
+                actions
+                    .iter()
+                    .find(|command| matches!(command, Command::AnswerChoice { accept: true }))
+                    .cloned()
+            })
+            .unwrap_or(Command::PassPriority);
+        state = state
+            .apply(state.priority, command)
+            .expect("the stack step must be legal")
+            .0;
+        passes += 1;
+    }
+    state
+}
+
+fn land_one(rules_id: &str) {
+    let state = game_with(rules_id);
+    let (mut state, _) = state.apply(1, Command::PlayLand { card: 1 }).unwrap();
+    assert!(
+        matches!(
+            state.players[0].battlefield[0].definition,
+            CardDefinition::BasicLand { .. } | CardDefinition::Land { .. }
+        ),
+        "{rules_id} did not land as a land"
+    );
+    // Lands that enter tapped can still be tapped in this isolated check.
+    state.players[0].battlefield[0].tapped = false;
+    let action = state
+        .legal_actions(1)
+        .unwrap()
+        .into_iter()
+        .find(|command| matches!(command, Command::TapLand { .. }))
+        .expect("the land must be tappable");
+    let (state, _) = state.apply(1, action).unwrap();
+    assert_eq!(state.players[0].mana.len(), 1);
+}
+
+fn cast_one(card: &app::game::cards::CardDef, runtime: CardDefinition) {
+    let cost = match &runtime {
+        CardDefinition::Creature { cost, .. } | CardDefinition::Artifact { cost, .. } => *cost,
+        _ => unreachable!(),
+    };
+    let mut state = game_with(card.rules_id);
+    state.players[0].mana = mana_for(cost);
+
+    let (mut state, _) = state.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    // Give the opponent a body while the spell is on the stack, so entry triggers with a
+    // choice can pick it instead of destroying their own source.
+    if free_id(&state, 1) == 1 {
+        state.players[1].battlefield.push(dummy_creature(1));
+    }
+    let mut state = resolve_stack(state);
+    assert_eq!(state.phase, Phase::Main);
+
+    let landed = state.players[0]
+        .battlefield
+        .iter()
+        .find(|object| object.id == 3)
+        .unwrap_or_else(|| panic!("{} did not resolve onto the battlefield", card.name));
+    match (&landed.definition, &runtime) {
+        (
+            CardDefinition::Creature {
+                power,
+                toughness,
+                keywords,
+                ..
+            },
+            CardDefinition::Creature {
+                power: expected_power,
+                toughness: expected_toughness,
+                keywords: expected_keywords,
+                ..
+            },
+        ) => assert_eq!(
+            (power, toughness, keywords),
+            (expected_power, expected_toughness, expected_keywords)
+        ),
+        (CardDefinition::Artifact { .. }, CardDefinition::Artifact { .. }) => {}
+        _ => panic!("{} landed with the wrong kind", card.name),
+    }
+    let expected_counters = match &runtime {
+        CardDefinition::Creature {
+            enters_with_counters, ..
+        } => *enters_with_counters,
+        _ => 0,
+    };
+    assert!(landed.plus_one >= expected_counters, "{} counters", card.name);
+
+    let activated = match &runtime {
+        CardDefinition::Creature { activated, .. } | CardDefinition::Artifact { activated, .. } => activated.clone(),
+        _ => vec![],
+    };
+    if activated.is_empty() {
+        return;
+    }
+
+    if matches!(runtime, CardDefinition::Creature { .. }) {
+        state = state.apply(1, Command::EndTurn).unwrap().0;
+        state = state.apply(2, Command::EndTurn).unwrap().0;
+    }
+
+    for (index, ability) in activated.iter().enumerate() {
+        if !state.players[0].battlefield.iter().any(|object| object.id == 3) {
+            break;
+        }
+        state.players[0].mana = ability.mana.map(mana_for).unwrap_or_default();
+        for effect in &ability.effects {
+            match effect {
+                ActivatedEffect::PumpTarget { .. } | ActivatedEffect::GrantTarget { .. } => {
+                    ensure_dummy_creature(&mut state)
+                }
+                ActivatedEffect::Spell(spell) => seed_target(&mut state, spell),
+                _ => {}
+            }
+        }
+        if ability
+            .effects
+            .iter()
+            .any(|effect| matches!(effect, ActivatedEffect::Spell(SpellEffect::SearchLand { .. })))
+        {
+            state.players[0].library.push(basic_land(60, "Forest"));
+            state.next_object_id = 100;
+        }
+        if let Some(object) = state.players[0].battlefield.iter_mut().find(|object| object.id == 3) {
+            object.tapped = false;
+        }
+        let actions = match state.legal_actions(1) {
+            Ok(actions) => actions,
+            Err(error) => panic!("{} ability {index} legal_actions failed: {error:?}", card.name),
+        };
+        let action = actions.into_iter().find(|command| {
+            matches!(command, Command::Activate { permanent: 3, ability: found, target, .. }
+                    if usize::from(*found) == index
+                        && !matches!(target, Some(Target::Player(1)) | Some(Target::Permanent(3))))
+        });
+        let Some(action) = action else {
+            panic!("{} ability {index} is not activatable", card.name);
+        };
+
+        let before_mana = state.players[0].mana.len() as i32;
+        let before_life = state.players[0].life;
+        let paid = ability.mana.map_or(0, |cost| i32::from(cost.total()));
+        let added: i32 = ability
+            .effects
+            .iter()
+            .map(|effect| match effect {
+                ActivatedEffect::AddMana { amount, .. } => i32::from(*amount),
+                _ => 0,
+            })
+            .sum();
+        let lost: i32 = ability
+            .effects
+            .iter()
+            .map(|effect| match effect {
+                ActivatedEffect::LoseLife { amount } => i32::from(*amount),
+                _ => 0,
+            })
+            .sum();
+        let gained: i32 = ability
+            .effects
+            .iter()
+            .map(|effect| match effect {
+                ActivatedEffect::GainLife { amount } => i32::from(*amount),
+                _ => 0,
+            })
+            .sum();
+
+        let (next, events) = match state.apply(1, action) {
+            Ok(result) => result,
+            Err(error) => panic!("{} ability {index} failed: {error:?}", card.name),
+        };
+        assert_eq!(
+            next.players[0].mana.len() as i32,
+            before_mana + added - paid,
+            "{} ability {index} mana",
+            card.name
+        );
+        assert_eq!(
+            next.players[0].life,
+            before_life - lost + gained,
+            "{} ability {index} life",
+            card.name
+        );
+        assert!(!events.is_empty(), "{} ability {index} produced no event", card.name);
+        state = next;
+    }
+}
+
+fn dummy_creature(id: u64) -> CardObject {
+    dummy_creature_with(id, 2, 2, Keywords::default(), false)
+}
+
+fn dummy_creature_with(id: u64, power: i32, toughness: i32, keywords: Keywords, tapped: bool) -> CardObject {
+    CardObject {
+        id,
+        definition: CardDefinition::Creature {
+            oracle_id: "dummy".to_string(),
+            cost: Cost::generic(0),
+            power,
+            toughness,
+            keywords,
+            triggers: vec![],
+            activated: vec![],
+            static_anthem: None,
+            static_keywords: Keywords::default(),
+            static_include_self: false,
+            enters_with_counters: 0,
+        },
+        tapped,
+        entered_turn: 0,
+        damage: 0,
+        pump_power: 0,
+        pump_toughness: 0,
+        plus_one: 0,
+        granted: Keywords::default(),
+        attached_to: None,
+    }
+}
+
+fn basic_land(id: u64, name: &str) -> CardObject {
+    let mana = match name {
+        "Forest" => ManaColor::Green,
+        "Mountain" => ManaColor::Red,
+        "Island" => ManaColor::Blue,
+        "Plains" => ManaColor::White,
+        _ => ManaColor::Black,
+    };
+    CardObject {
+        id,
+        definition: CardDefinition::BasicLand {
+            oracle_id: format!("searched-land-{id}"),
+            name: name.to_string(),
+            mana,
+        },
+        tapped: false,
+        entered_turn: 0,
+        damage: 0,
+        pump_power: 0,
+        pump_toughness: 0,
+        plus_one: 0,
+        granted: Keywords::default(),
+        attached_to: None,
+    }
+}
+
+fn dummy_artifact(id: u64) -> CardObject {
+    CardObject {
+        id,
+        definition: CardDefinition::Artifact {
+            oracle_id: "dummy-artifact".to_string(),
+            cost: Cost::generic(0),
+            activated: vec![],
+        },
+        tapped: false,
+        entered_turn: 0,
+        damage: 0,
+        pump_power: 0,
+        pump_toughness: 0,
+        plus_one: 0,
+        granted: Keywords::default(),
+        attached_to: None,
+    }
+}
+
+fn dummy_aura(id: u64, host: u64) -> CardObject {
+    CardObject {
+        id,
+        definition: CardDefinition::Aura {
+            oracle_id: "dummy-aura".to_string(),
+            cost: Cost::generic(0),
+            pump_power: 0,
+            pump_toughness: 0,
+            keywords: Keywords::default(),
+        },
+        tapped: false,
+        entered_turn: 0,
+        damage: 0,
+        pump_power: 0,
+        pump_toughness: 0,
+        plus_one: 0,
+        granted: Keywords::default(),
+        attached_to: Some(host),
+    }
+}
+
+fn effect_target_kind(effect: &SpellEffect) -> Option<TargetKind> {
+    match effect {
+        SpellEffect::Damage { target, .. }
+        | SpellEffect::Destroy { target }
+        | SpellEffect::Pump { target, .. }
+        | SpellEffect::Bounce { target }
+        | SpellEffect::Tap { target }
+        | SpellEffect::Untap { target }
+        | SpellEffect::GrantKeyword { target, .. }
+        | SpellEffect::ReturnGraveyardToHand { target }
+        | SpellEffect::AddCounter { target, .. }
+        | SpellEffect::CantBlock { target }
+        | SpellEffect::CantBeBlocked { target } => Some(*target),
+        SpellEffect::DrawToTarget { .. } | SpellEffect::LifeToTarget { .. } => Some(TargetKind::Player),
+        _ => None,
+    }
+}
+
+fn free_id(state: &Game, start: u64) -> u64 {
+    let mut id = start;
+    while state.players.iter().any(|player| {
+        player
+            .hand
+            .iter()
+            .chain(&player.library)
+            .chain(&player.graveyard)
+            .chain(&player.battlefield)
+            .any(|object| object.id == id)
+    }) {
+        id += 1;
+    }
+    id
+}
+
+fn ensure_dummy_creature(state: &mut Game) {
+    let id = free_id(state, 40);
+    state.players[1].battlefield.push(dummy_creature(id));
+    state.next_object_id = state.next_object_id.max(id + 1).max(100);
+}
+
+/// Gives a targeted spell something legal to point at, so the harness can play it.
+fn seed_target(state: &mut Game, effect: &SpellEffect) {
+    let id = free_id(state, 40);
+    let kind = effect_target_kind(effect);
+    let graveyard = matches!(
+        kind,
+        Some(
+            TargetKind::GraveyardCard
+                | TargetKind::GraveyardPermanentCard
+                | TargetKind::GraveyardCreatureCard
+                | TargetKind::GraveyardArtifactCard
+                | TargetKind::GraveyardInstantOrSorceryCard
+        )
+    );
+    let seeded = match kind {
+        Some(TargetKind::Creature | TargetKind::Permanent) => Some(dummy_creature(id)),
+        Some(TargetKind::Artifact | TargetKind::ArtifactOrEnchantment) => Some(dummy_artifact(id)),
+        Some(TargetKind::Enchantment) => {
+            let host = free_id(state, id + 1);
+            state.players[1].battlefield.push(dummy_creature(host));
+            Some(dummy_aura(id, host))
+        }
+        Some(TargetKind::Land) => Some(basic_land(id, "Forest")),
+        Some(TargetKind::CreaturePowerAtLeast(minimum)) => Some(dummy_creature_with(
+            id,
+            i32::from(minimum).max(2),
+            10,
+            Keywords::default(),
+            false,
+        )),
+        Some(TargetKind::FlyingCreature) => Some(dummy_creature_with(id, 2, 2, Keywords::FLYING, false)),
+        Some(TargetKind::TappedCreature) => Some(dummy_creature_with(id, 2, 2, Keywords::default(), true)),
+        Some(TargetKind::GraveyardCard | TargetKind::GraveyardPermanentCard | TargetKind::GraveyardCreatureCard) => {
+            Some(dummy_creature(id))
+        }
+        Some(TargetKind::GraveyardArtifactCard) => Some(dummy_artifact(id)),
+        Some(TargetKind::GraveyardInstantOrSorceryCard) => Some(CardObject {
+            id,
+            definition: CardDefinition::Spell {
+                oracle_id: "dummy-instant".to_string(),
+                cost: Cost::generic(0),
+                effect: SpellEffect::Draw { cards: 1 },
+            },
+            tapped: false,
+            entered_turn: 0,
+            damage: 0,
+            pump_power: 0,
+            pump_toughness: 0,
+            plus_one: 0,
+            granted: Keywords::default(),
+            attached_to: None,
+        }),
+        Some(TargetKind::CreatureYouControl | TargetKind::CreatureOpponentControls) => Some(dummy_creature(id)),
+        _ => None,
+    };
+    if let Some(object) = seeded {
+        if graveyard {
+            state.players[0].graveyard.push(object);
+        } else if matches!(kind, Some(TargetKind::CreatureYouControl)) {
+            state.players[0].battlefield.push(object);
+        } else {
+            state.players[1].battlefield.push(object);
+        }
+        state.next_object_id = state.next_object_id.max(id + 2).max(100);
+    }
+}
+
+fn cast_equipment(card: &app::game::cards::CardDef, runtime: CardDefinition) {
+    let (cost, equip) = match &runtime {
+        CardDefinition::Equipment { cost, activated, .. } => {
+            (*cost, activated.first().and_then(|ability| ability.mana))
+        }
+        _ => unreachable!(),
+    };
+    let mut state = game_with(card.rules_id);
+    state.players[0].mana = mana_for(cost);
+    let action = state
+        .legal_actions(1)
+        .unwrap()
+        .into_iter()
+        .find(|command| matches!(command, Command::CastSpell { card: 1, .. }))
+        .expect("the equipment must be castable");
+    let (state, _) = state.apply(1, action).unwrap();
+    let state = resolve_stack(state);
+    let mut state = state;
+    let equipment_id = state.players[0]
+        .battlefield
+        .iter()
+        .find(|object| matches!(object.definition, CardDefinition::Equipment { .. }))
+        .expect("the equipment entered the battlefield")
+        .id;
+    assert_eq!(
+        state.players[0]
+            .battlefield
+            .iter()
+            .find(|object| object.id == equipment_id)
+            .unwrap()
+            .attached_to,
+        None,
+        "{} entered unattached",
+        card.name
+    );
+    let Some(equip) = equip else {
+        return;
+    };
+    let host = free_id(&state, 40);
+    state.players[0].battlefield.push(dummy_creature(host));
+    state.next_object_id = state.next_object_id.max(host + 1).max(100);
+    state.players[0].mana = mana_for(equip);
+    let action = state
+        .legal_actions(1)
+        .unwrap()
+        .into_iter()
+        .find(|command| matches!(command, Command::Activate { permanent, .. } if *permanent == equipment_id))
+        .expect("the equip ability must be activatable");
+    let (state, events) = state.apply(1, action).unwrap();
+    assert!(!events.is_empty(), "{} equip produced no event", card.name);
+    let equipment = state.players[0]
+        .battlefield
+        .iter()
+        .find(|object| object.id == equipment_id)
+        .unwrap();
+    assert_eq!(equipment.attached_to, Some(host), "{} did not attach", card.name);
+}
+
+fn cast_spell_one(rules_id: &str, cost: Cost, effect: SpellEffect) {
+    let mut state = game_with(rules_id);
+    state.players[0].mana = mana_for(cost);
+    if let SpellEffect::SearchLand { count, filter, .. } = effect {
+        let name = match filter {
+            LandFilter::Forest => "Forest",
+            LandFilter::PlainsIslandSwampMountain => "Mountain",
+            _ => "Forest",
+        };
+        for index in 0..count {
+            state.players[0].library.push(basic_land(41 + u64::from(index), name));
+        }
+        state.next_object_id = 100;
+        let action = state
+            .legal_actions(1)
+            .unwrap()
+            .into_iter()
+            .find(|command| matches!(command, Command::CastSpell { card: 1, .. }))
+            .expect("the ramp spell must be castable");
+        let (state, _) = state.apply(1, action).unwrap();
+        let state = resolve_stack(state);
+        assert!(
+            state.players[0].library.is_empty(),
+            "{rules_id} left lands in the library"
+        );
+        let lands = state.players[0]
+            .battlefield
+            .iter()
+            .chain(state.players[0].hand.iter())
+            .filter(|object| matches!(object.definition, CardDefinition::BasicLand { .. }))
+            .count();
+        assert_eq!(lands, usize::from(count), "{rules_id} searched the wrong count");
+        assert!(state.players[0].graveyard.iter().any(|object| object.id == 100));
+        return;
+    }
+    seed_target(&mut state, &effect);
+    if matches!(effect, SpellEffect::Counter { .. }) {
+        let spell_id = free_id(&state, 40);
+        state.stack.push(StackEntry::Spell(StackSpell {
+            controller: 2,
+            card: CardObject {
+                id: spell_id,
+                definition: CardDefinition::Spell {
+                    oracle_id: "dummy-spell".to_string(),
+                    cost: Cost::generic(0),
+                    effect: SpellEffect::Draw { cards: 1 },
+                },
+                tapped: false,
+                entered_turn: 0,
+                damage: 0,
+                pump_power: 0,
+                pump_toughness: 0,
+                plus_one: 0,
+                granted: Keywords::default(),
+                attached_to: None,
+            },
+            target: None,
+            mode: None,
+        }));
+        state.next_object_id = state.next_object_id.max(spell_id + 1).max(100);
+    }
+    let action = state
+        .legal_actions(1)
+        .unwrap()
+        .into_iter()
+        .find(|command| matches!(command, Command::CastSpell { card: 1, .. }))
+        .expect("the spell must be castable");
+    let (state, _) = state.apply(1, action).unwrap();
+    let state = resolve_stack(state);
+    assert!(
+        state.players[0].graveyard.iter().any(|object| {
+            matches!(
+                &object.definition,
+                CardDefinition::Spell { oracle_id, .. } if oracle_id == rules_id
+            )
+        }),
+        "{} did not reach the graveyard",
+        rules_id
+    );
+}
+
+fn cast_compound(rules_id: &str, cost: Cost, effects: &[SpellEffect]) {
+    let mut state = game_with(rules_id);
+    state.players[0].mana = mana_for(cost);
+    for effect in effects {
+        seed_target(&mut state, effect);
+    }
+    let action = state
+        .legal_actions(1)
+        .unwrap()
+        .into_iter()
+        .find(|command| matches!(command, Command::CastSpell { card: 1, .. }))
+        .expect("the compound spell must be castable");
+    let (state, _) = state.apply(1, action).unwrap();
+    let state = resolve_stack(state);
+    assert!(
+        state.players[0].graveyard.iter().any(|object| {
+            matches!(
+                &object.definition,
+                CardDefinition::CompoundSpell { oracle_id, .. } if oracle_id == rules_id
+            )
+        }),
+        "{} did not reach the graveyard",
+        rules_id
+    );
+}
+
+fn cast_modal(rules_id: &str, cost: Cost, modes: &[SpellEffect]) {
+    for (index, mode) in modes.iter().enumerate() {
+        let mut state = game_with(rules_id);
+        state.players[0].mana = mana_for(cost);
+        seed_target(&mut state, mode);
+        let action = state
+            .legal_actions(1)
+            .unwrap()
+            .into_iter()
+            .find(|command| {
+                matches!(
+                    command,
+                    Command::CastModal {
+                        card: 1,
+                        mode: found,
+                        ..
+                    } if usize::from(*found) == index
+                )
+            })
+            .expect("the modal spell must be castable");
+        let (state, _) = state.apply(1, action).unwrap();
+        let state = resolve_stack(state);
+        assert!(
+            state.players[0].graveyard.iter().any(|object| {
+                matches!(
+                    &object.definition,
+                    CardDefinition::ModalSpell { oracle_id, .. } if oracle_id == rules_id
+                )
+            }),
+            "{} mode {index} did not resolve",
+            rules_id
+        );
+    }
+}
+
+fn cast_aura(rules_id: &str, cost: Cost) {
+    let mut state = game_with(rules_id);
+    state.players[0].mana = mana_for(cost);
+    state.players[1].battlefield.push(dummy_creature(40));
+    state.next_object_id = 100;
+    let action = state
+        .legal_actions(1)
+        .unwrap()
+        .into_iter()
+        .find(|command| matches!(command, Command::CastSpell { card: 1, .. }))
+        .expect("the aura must be castable");
+    let (state, _) = state.apply(1, action).unwrap();
+    let state = resolve_stack(state);
+    let aura = state.players[0]
+        .battlefield
+        .iter()
+        .find(|object| matches!(object.definition, CardDefinition::Aura { .. }))
+        .expect("the aura must have entered attached");
+    assert_eq!(aura.attached_to, Some(40));
+}
+
+#[test]
+fn every_library_card_is_playable() {
+    let mut count = 0;
+    for card in library::all() {
+        let runtime = card.runtime().expect(card.name);
+        match &runtime {
+            CardDefinition::BasicLand { .. } | CardDefinition::Land { .. } => land_one(card.rules_id),
+            CardDefinition::Creature { .. } | CardDefinition::Artifact { .. } => cast_one(card, runtime),
+            CardDefinition::Equipment { .. } => cast_equipment(card, runtime),
+            CardDefinition::Spell { cost, effect, .. } => cast_spell_one(card.rules_id, *cost, *effect),
+            CardDefinition::CompoundSpell { cost, effects, .. } => cast_compound(card.rules_id, *cost, effects),
+            CardDefinition::ModalSpell { cost, modes, .. } => cast_modal(card.rules_id, *cost, modes),
+            CardDefinition::Aura { cost, .. } => cast_aura(card.rules_id, *cost),
+            CardDefinition::Unsupported { .. } => panic!("{} is unsupported", card.name),
+        }
+        count += 1;
+    }
+    assert!(count > 0, "the library must not be empty");
+}
+
+#[test]
+fn keyword_data_survives_a_round_trip() {
+    let card = library::all()
+        .find(|card| matches!(card.name, "Hill Giant Herdgorger"))
+        .unwrap();
+    let CardDefinition::Creature { keywords, .. } = card.runtime().unwrap() else {
+        panic!("expected a creature");
+    };
+    assert_eq!(keywords, Keywords::default());
+}

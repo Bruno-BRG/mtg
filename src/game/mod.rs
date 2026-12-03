@@ -1,0 +1,3746 @@
+//! Experimental rules core. Only the explicitly defined subset is supported.
+//! The authoritative HTTP boundary persists this state; the frontend still plays on the
+//! legacy table. Card data lives in `cards/` and is rejected when the engine cannot
+//! execute all of it.
+
+pub mod cards;
+
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
+
+pub type PlayerId = u8;
+pub type ObjectId = u64;
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CardDefinition {
+    BasicLand {
+        oracle_id: String,
+        name: String,
+        mana: ManaColor,
+    },
+    Land {
+        oracle_id: String,
+        name: String,
+        enters_tapped: bool,
+        colors: Vec<ManaColor>,
+        #[serde(default)]
+        triggers: Vec<TriggeredAbility>,
+    },
+    Creature {
+        oracle_id: String,
+        cost: Cost,
+        power: i32,
+        toughness: i32,
+        #[serde(default)]
+        keywords: Keywords,
+        #[serde(default)]
+        triggers: Vec<TriggeredAbility>,
+        #[serde(default)]
+        activated: Vec<ActivatedAbility>,
+        #[serde(default)]
+        static_anthem: Option<(i16, i16)>,
+        #[serde(default)]
+        static_keywords: Keywords,
+        #[serde(default)]
+        static_include_self: bool,
+        #[serde(default)]
+        enters_with_counters: u8,
+    },
+    Artifact {
+        oracle_id: String,
+        cost: Cost,
+        #[serde(default)]
+        activated: Vec<ActivatedAbility>,
+    },
+    /// An artifact that attaches to a creature it controls and modifies it. Unlike an aura,
+    /// it stays on the battlefield when its host leaves.
+    Equipment {
+        oracle_id: String,
+        cost: Cost,
+        pump_power: i16,
+        pump_toughness: i16,
+        keywords: Keywords,
+        #[serde(default)]
+        activated: Vec<ActivatedAbility>,
+    },
+    Spell {
+        oracle_id: String,
+        cost: Cost,
+        effect: SpellEffect,
+    },
+    /// A spell that resolves several effects in order. At most one of them may target,
+    /// because the engine selects a single target for the whole spell.
+    CompoundSpell {
+        oracle_id: String,
+        cost: Cost,
+        effects: Vec<SpellEffect>,
+    },
+    ModalSpell {
+        oracle_id: String,
+        cost: Cost,
+        modes: Vec<SpellEffect>,
+    },
+    Aura {
+        oracle_id: String,
+        cost: Cost,
+        pump_power: i16,
+        pump_toughness: i16,
+        keywords: Keywords,
+    },
+    Unsupported {
+        oracle_id: String,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Target {
+    Player(PlayerId),
+    Permanent(ObjectId),
+    GraveyardCard(ObjectId),
+    StackSpell(ObjectId),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TargetKind {
+    Any,
+    Creature,
+    Player,
+    Permanent,
+    Artifact,
+    Enchantment,
+    Land,
+    ArtifactOrEnchantment,
+    CreaturePowerAtLeast(u16),
+    FlyingCreature,
+    TappedCreature,
+    GraveyardCard,
+    GraveyardPermanentCard,
+    GraveyardCreatureCard,
+    GraveyardArtifactCard,
+    GraveyardInstantOrSorceryCard,
+    Spell,
+    Opponent,
+    CreatureYouControl,
+    CreatureOpponentControls,
+}
+
+/// The single effect an instant or sorcery can have in this subset.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SpellEffect {
+    Damage {
+        amount: u16,
+        target: TargetKind,
+    },
+    Destroy {
+        target: TargetKind,
+    },
+    Draw {
+        cards: u8,
+    },
+    GainLife {
+        amount: u16,
+    },
+    Pump {
+        power: i16,
+        toughness: i16,
+        target: TargetKind,
+    },
+    SearchLand {
+        count: u8,
+        tapped: bool,
+        filter: LandFilter,
+        destination: LandDestination,
+    },
+    CreateToken(TokenSpec),
+    DamageAllCreatures {
+        amount: u16,
+    },
+    PumpAll {
+        power: i16,
+        toughness: i16,
+        controller_only: bool,
+    },
+    Bounce {
+        target: TargetKind,
+    },
+    Tap {
+        target: TargetKind,
+    },
+    Untap {
+        target: TargetKind,
+    },
+    GrantKeyword {
+        keyword: Keywords,
+        target: TargetKind,
+    },
+    CreateTreasure {
+        count: u8,
+        tapped: bool,
+    },
+    CreateArtifactToken {
+        kind: ArtifactTokenKind,
+        count: u8,
+    },
+    ReturnGraveyardToHand {
+        target: TargetKind,
+    },
+    Counter {
+        target: TargetKind,
+    },
+    AddCounter {
+        count: u8,
+        target: TargetKind,
+    },
+    CantBlock {
+        target: TargetKind,
+    },
+    CantBeBlocked {
+        target: TargetKind,
+    },
+    DrawThenDiscard {
+        draw: u8,
+        discard: u8,
+    },
+    Discard {
+        count: u8,
+        scope: DiscardScope,
+    },
+    DrawToTarget {
+        cards: u8,
+    },
+    LifeToTarget {
+        amount: u16,
+        gain: bool,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LandFilter {
+    Any,
+    Basic,
+    Forest,
+    PlainsIslandSwampMountain,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LandDestination {
+    Battlefield,
+    Hand,
+    /// The first searched land enters tapped; the second goes to hand (Cultivate).
+    Split,
+}
+
+/// An ability the card's controller may activate. Mana abilities resolve immediately and
+/// do not use the stack.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ActivatedAbility {
+    pub tap: bool,
+    #[serde(default)]
+    pub sacrifice: bool,
+    #[serde(default)]
+    pub mana: Option<Cost>,
+    pub effects: Vec<ActivatedEffect>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ActivatedEffect {
+    AddMana {
+        amount: u8,
+        kind: ManaKind,
+    },
+    LoseLife {
+        amount: u16,
+    },
+    GainLife {
+        amount: u16,
+    },
+    Draw {
+        cards: u8,
+    },
+    CreateToken(TokenSpec),
+    CreateTreasure {
+        count: u8,
+        tapped: bool,
+    },
+    CreateArtifactToken {
+        kind: ArtifactTokenKind,
+        count: u8,
+    },
+    PumpSelf {
+        power: i16,
+        toughness: i16,
+    },
+    PumpTarget {
+        power: i16,
+        toughness: i16,
+    },
+    GrantSelf {
+        keyword: Keywords,
+    },
+    GrantTarget {
+        keyword: Keywords,
+    },
+    AddCounterSelf {
+        count: u8,
+    },
+    /// Equip-style ability: attach the source to the chosen creature you control.
+    AttachSelf,
+    Spell(SpellEffect),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ManaKind {
+    Fixed(ManaColor),
+    AnyColor,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DiscardScope {
+    EachOpponent,
+    EachPlayer,
+    TargetPlayer,
+    TargetOpponent,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ArtifactTokenKind {
+    Clue,
+    Food,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ChoiceKind {
+    Draw { cards: u8 },
+    SearchBasicLand,
+    Tap { object: ObjectId },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PendingChoice {
+    pub player: PlayerId,
+    pub kind: ChoiceKind,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TriggerEvent {
+    EntersBattlefield,
+    Dies,
+    Attacks,
+    Upkeep,
+    Landfall,
+    SpellCast,
+    CombatDamage,
+    AnotherCreatureEnters,
+    AnotherCreatureDies,
+    YouGainLife,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TriggeredAbility {
+    pub when: TriggerEvent,
+    pub effect: TriggeredEffect,
+}
+
+/// An effect a triggered ability can execute. Only the explicitly listed kinds are
+/// supported; a card that needs anything else stays `Unsupported`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TriggeredEffect {
+    GainLife {
+        amount: u16,
+    },
+    LoseLife {
+        amount: u16,
+    },
+    Draw {
+        cards: u8,
+    },
+    /// Applies to the trigger's own source while it is still on the battlefield.
+    PumpSelf {
+        power: i16,
+        toughness: i16,
+    },
+    AddCounterSelf {
+        count: u8,
+    },
+    CreateToken(TokenSpec),
+    CreateTreasure {
+        count: u8,
+        tapped: bool,
+    },
+    CreateArtifactToken {
+        kind: ArtifactTokenKind,
+        count: u8,
+    },
+    EachOpponentLoses {
+        amount: u16,
+    },
+    EachPlayerLoses {
+        amount: u16,
+    },
+    EachPlayerDraws {
+        cards: u8,
+    },
+    Discard {
+        count: u8,
+        scope: DiscardScope,
+    },
+    PumpAndGrant {
+        power: i16,
+        toughness: i16,
+        keyword: Keywords,
+        target: TargetKind,
+    },
+    /// Each opponent loses `loss` life and the controller gains `gain` life.
+    Drain {
+        loss: u16,
+        gain: u16,
+    },
+    DrawThenDiscard {
+        draw: u8,
+        discard: u8,
+    },
+    AddCounterEachOther {
+        count: u8,
+    },
+    DrainTarget {
+        loss: u16,
+        gain: u16,
+    },
+    DrawAndLoseLife {
+        draw: u8,
+        life: u16,
+    },
+    MayDraw {
+        cards: u8,
+    },
+    MaySearchBasicLand,
+    MayTapTarget,
+    GrantSelf {
+        keyword: Keywords,
+    },
+    /// A targetless spell-like effect (currently land search) resolved by the trigger.
+    Spell(SpellEffect),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TokenSpec {
+    pub power: i16,
+    pub toughness: i16,
+    pub count: u8,
+    #[serde(default)]
+    pub keywords: Keywords,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ManaColor {
+    White,
+    Blue,
+    Black,
+    Red,
+    Green,
+    Colorless,
+}
+
+impl ManaColor {
+    const fn index(self) -> usize {
+        match self {
+            Self::White => 0,
+            Self::Blue => 1,
+            Self::Black => 2,
+            Self::Red => 3,
+            Self::Green => 4,
+            Self::Colorless => 5,
+        }
+    }
+}
+
+/// Combat keywords the engine enforces. Anything not here is rejected at conversion.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Keywords(u32);
+
+impl Keywords {
+    pub const FLYING: Self = Self(1 << 0);
+    pub const TRAMPLE: Self = Self(1 << 1);
+    pub const FIRST_STRIKE: Self = Self(1 << 2);
+    pub const DOUBLE_STRIKE: Self = Self(1 << 3);
+    pub const VIGILANCE: Self = Self(1 << 4);
+    pub const HASTE: Self = Self(1 << 5);
+    pub const DEATHTOUCH: Self = Self(1 << 6);
+    pub const LIFELINK: Self = Self(1 << 7);
+    pub const REACH: Self = Self(1 << 8);
+    pub const MENACE: Self = Self(1 << 9);
+    pub const DEFENDER: Self = Self(1 << 10);
+    pub const INDESTRUCTIBLE: Self = Self(1 << 11);
+    pub const SHROUD: Self = Self(1 << 12);
+    pub const HEXPROOF: Self = Self(1 << 13);
+    pub const CANT_BLOCK: Self = Self(1 << 14);
+    pub const CANT_BE_BLOCKED: Self = Self(1 << 15);
+
+    pub const fn contains(self, other: Self) -> bool {
+        self.0 & other.0 == other.0
+    }
+
+    pub const fn union(self, other: Self) -> Self {
+        Self(self.0 | other.0)
+    }
+
+    pub const fn is_empty(self) -> bool {
+        self.0 == 0
+    }
+}
+
+/// A printed mana cost. Colored pips must be paid with their color; the generic part
+/// can be paid with any remaining mana.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Cost {
+    pub generic: u8,
+    pub white: u8,
+    pub blue: u8,
+    pub black: u8,
+    pub red: u8,
+    pub green: u8,
+}
+
+impl Cost {
+    pub const fn generic(generic: u8) -> Self {
+        Self {
+            generic,
+            white: 0,
+            blue: 0,
+            black: 0,
+            red: 0,
+            green: 0,
+        }
+    }
+
+    const fn empty() -> Self {
+        Self::generic(0)
+    }
+
+    pub const fn total(&self) -> u8 {
+        self.generic + self.white + self.blue + self.black + self.red + self.green
+    }
+
+    const fn pips(&self) -> [(ManaColor, u8); 5] {
+        [
+            (ManaColor::White, self.white),
+            (ManaColor::Blue, self.blue),
+            (ManaColor::Black, self.black),
+            (ManaColor::Red, self.red),
+            (ManaColor::Green, self.green),
+        ]
+    }
+
+    /// Parses a printed cost such as `{4}{G}{G}`. Any symbol this engine cannot pay
+    /// exactly (hybrid, phyrexian, X, snow, colorless `{C}`) makes the cost unsupported.
+    pub fn parse(cost: &str) -> Option<Self> {
+        let mut parsed = Self::empty();
+        let mut rest = cost;
+        while let Some(start) = rest.find('{') {
+            let end = rest[start..].find('}')? + start;
+            let symbol = &rest[start + 1..end];
+            match symbol {
+                "W" => parsed.white = parsed.white.checked_add(1)?,
+                "U" => parsed.blue = parsed.blue.checked_add(1)?,
+                "B" => parsed.black = parsed.black.checked_add(1)?,
+                "R" => parsed.red = parsed.red.checked_add(1)?,
+                "G" => parsed.green = parsed.green.checked_add(1)?,
+                _ => {
+                    if symbol.len() > 1 && symbol.starts_with('0') {
+                        return None;
+                    }
+                    let generic: u8 = symbol.parse().ok()?;
+                    parsed.generic = parsed.generic.checked_add(generic)?;
+                }
+            }
+            rest = &rest[end + 1..];
+        }
+        rest.trim().is_empty().then_some(parsed)
+    }
+
+    pub fn is_affordable(&self, pool: &[ManaColor]) -> bool {
+        let mut available = [0_u8; 6];
+        for mana in pool {
+            available[mana.index()] += 1;
+        }
+        for (color, need) in self.pips() {
+            let have = available[color.index()];
+            if have < need {
+                return false;
+            }
+            available[color.index()] = have - need;
+        }
+        available.iter().map(|count| u16::from(*count)).sum::<u16>() >= u16::from(self.generic)
+    }
+
+    /// Pays the cost from `pool`, colored pips first, then generic from what remains.
+    /// A false result leaves `pool` unchanged.
+    pub fn pay(&self, pool: &mut Vec<ManaColor>) -> bool {
+        if !self.is_affordable(pool) {
+            return false;
+        }
+        for (color, need) in self.pips() {
+            let mut remaining = need;
+            pool.retain(|mana| {
+                if *mana == color && remaining > 0 {
+                    remaining -= 1;
+                    false
+                } else {
+                    true
+                }
+            });
+        }
+        let keep = pool.len() - usize::from(self.generic);
+        pool.truncate(keep);
+        true
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CardObject {
+    pub id: ObjectId,
+    pub definition: CardDefinition,
+    pub tapped: bool,
+    /// The turn this object entered the battlefield; a creature whose value is the current
+    /// turn is summoning sick unless it has haste.
+    #[serde(default)]
+    pub entered_turn: u32,
+    #[serde(default)]
+    pub damage: u16,
+    #[serde(default)]
+    pub pump_power: i16,
+    #[serde(default)]
+    pub pump_toughness: i16,
+    #[serde(default)]
+    pub plus_one: u8,
+    /// Keywords granted until end of turn.
+    #[serde(default)]
+    pub granted: Keywords,
+    /// For an Aura, the permanent it is attached to.
+    #[serde(default)]
+    pub attached_to: Option<ObjectId>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Player {
+    pub id: PlayerId,
+    pub life: i32,
+    pub hand: Vec<CardObject>,
+    pub library: Vec<CardObject>,
+    pub battlefield: Vec<CardObject>,
+    #[serde(default)]
+    pub graveyard: Vec<CardObject>,
+    pub mana: Vec<ManaColor>,
+    pub land_played: bool,
+    /// Cards this player still owes to discard effects before play can continue.
+    #[serde(default)]
+    pub pending_discards: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StackSpell {
+    pub controller: PlayerId,
+    pub card: CardObject,
+    #[serde(default)]
+    pub target: Option<Target>,
+    #[serde(default)]
+    pub mode: Option<u8>,
+}
+
+/// A triggered ability waiting on the stack. The source may leave the battlefield before
+/// resolution; effects that do not reference it still resolve.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StackTrigger {
+    pub controller: PlayerId,
+    pub source: ObjectId,
+    pub effect: TriggeredEffect,
+    #[serde(default)]
+    pub target: Option<Target>,
+}
+
+impl StackTrigger {
+    fn from_ability(controller: PlayerId, source: ObjectId, ability: &TriggeredAbility) -> Self {
+        Self {
+            controller,
+            source,
+            effect: ability.effect,
+            target: None,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum StackEntry {
+    Spell(StackSpell),
+    Trigger(StackTrigger),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Game {
+    pub schema_version: u32,
+    pub revision: u64,
+    pub seed: u64,
+    pub players: Vec<Player>,
+    pub active: PlayerId,
+    pub priority: PlayerId,
+    pub consecutive_passes: usize,
+    pub stack: Vec<StackEntry>,
+    pub next_object_id: ObjectId,
+    #[serde(default)]
+    pub turn: u32,
+    #[serde(default)]
+    pub phase: Phase,
+    #[serde(default)]
+    pub combat: Combat,
+    /// "You may ..." effects waiting for their controller's yes/no answer.
+    #[serde(default)]
+    pub pending_choices: Vec<PendingChoice>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Phase {
+    #[default]
+    Main,
+    Blockers,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Combat {
+    pub attackers: Vec<ObjectId>,
+    pub target: Option<PlayerId>,
+    pub blockers: Vec<(ObjectId, ObjectId)>,
+    /// True once the defending player has been given priority to block.
+    #[serde(default)]
+    pub handed_off: bool,
+}
+
+/// Public information about a seat; hidden zones are represented only by counts.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlayerView {
+    pub id: PlayerId,
+    pub life: i32,
+    pub hand_count: usize,
+    pub library_count: usize,
+    pub battlefield: Vec<CardObject>,
+    pub graveyard: Vec<CardObject>,
+    pub mana: Vec<ManaColor>,
+    pub land_played: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GameView {
+    pub revision: u64,
+    pub viewer: PlayerId,
+    pub hand: Vec<CardObject>,
+    pub players: Vec<PlayerView>,
+    pub active: PlayerId,
+    pub priority: PlayerId,
+    pub stack: Vec<StackEntry>,
+    pub turn: u32,
+    pub phase: Phase,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Command {
+    PlayLand {
+        card: ObjectId,
+    },
+    TapLand {
+        permanent: ObjectId,
+        /// The chosen color for a land that can add one of several colors.
+        mana: Option<ManaColor>,
+    },
+    CastSpell {
+        card: ObjectId,
+        target: Option<Target>,
+    },
+    /// Casts one mode of a "choose one" modal spell.
+    CastModal {
+        card: ObjectId,
+        mode: u8,
+        target: Option<Target>,
+    },
+    Activate {
+        permanent: ObjectId,
+        ability: u8,
+        /// The color chosen for an "add one mana of any color" effect.
+        mana: Option<ManaColor>,
+        target: Option<Target>,
+    },
+    /// Chooses the target of a triggered ability that is waiting on top of the stack.
+    TargetTrigger {
+        trigger: usize,
+        target: Target,
+    },
+    /// Discards one card to satisfy a pending discard effect.
+    Discard {
+        card: ObjectId,
+    },
+    /// Answers a pending "you may ..." choice.
+    AnswerChoice {
+        accept: bool,
+    },
+    DeclareAttackers {
+        attackers: Vec<ObjectId>,
+        target: PlayerId,
+    },
+    DeclareBlockers {
+        blocks: Vec<(ObjectId, ObjectId)>,
+    },
+    EndTurn,
+    PassPriority,
+}
+
+/// Selects from engine-provided actions without access to hidden game state.
+/// This simple policy is a starting point, not a complete bot strategy.
+pub fn choose_bot_action(view: &GameView, legal: &[Command]) -> Option<Command> {
+    if view.viewer != view.priority {
+        return None;
+    }
+    if let Some(target) = legal
+        .iter()
+        .find(|action| matches!(action, Command::TargetTrigger { .. }))
+    {
+        return Some(target.clone());
+    }
+    if let Some(discard) = legal.iter().find(|action| matches!(action, Command::Discard { .. })) {
+        return Some(discard.clone());
+    }
+    if let Some(answer) = legal
+        .iter()
+        .find(|action| matches!(action, Command::AnswerChoice { accept: true }))
+    {
+        return Some(answer.clone());
+    }
+    if view.phase == Phase::Blockers {
+        return Some(Command::DeclareBlockers { blocks: vec![] });
+    }
+    if view.phase == Phase::Main && view.active == view.viewer && view.stack.is_empty() {
+        let attackers: Vec<ObjectId> = view
+            .players
+            .iter()
+            .find(|player| player.id == view.viewer)
+            .map(|player| {
+                player
+                    .battlefield
+                    .iter()
+                    .filter(|card| match &card.definition {
+                        CardDefinition::Creature { keywords, .. } => {
+                            !card.tapped
+                                && !keywords.contains(Keywords::DEFENDER)
+                                && !(card.entered_turn == view.turn && !keywords.contains(Keywords::HASTE))
+                        }
+                        _ => false,
+                    })
+                    .map(|card| card.id)
+                    .collect()
+            })
+            .unwrap_or_default();
+        if !attackers.is_empty()
+            && let Some(target) = view.players.iter().find(|p| p.id != view.viewer)
+        {
+            return Some(Command::DeclareAttackers {
+                attackers,
+                target: target.id,
+            });
+        }
+    }
+    let available_lands = legal
+        .iter()
+        .filter(|action| matches!(action, Command::TapLand { .. }))
+        .count();
+    let mana = view
+        .players
+        .iter()
+        .find(|p| p.id == view.viewer)
+        .map_or(0, |p| p.mana.len());
+    let should_tap = view.active == view.viewer
+        && view.stack.is_empty()
+        && view.hand.iter().any(|card| {
+            matches!(card.definition, CardDefinition::Creature { cost, .. }
+            if usize::from(cost.total()) > mana && usize::from(cost.total()) <= mana + available_lands)
+        });
+    legal
+        .iter()
+        .find(|action| matches!(action, Command::PlayLand { .. }))
+        .or_else(|| legal.iter().find(|action| matches!(action, Command::CastSpell { .. })))
+        .or_else(|| {
+            should_tap
+                .then(|| legal.iter().find(|action| matches!(action, Command::TapLand { .. })))
+                .flatten()
+        })
+        .or_else(|| legal.iter().find(|action| matches!(action, Command::PassPriority)))
+        .cloned()
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Event {
+    LandPlayed {
+        player: PlayerId,
+        object: ObjectId,
+    },
+    ManaAdded {
+        player: PlayerId,
+        color: ManaColor,
+    },
+    SpellCast {
+        player: PlayerId,
+        object: ObjectId,
+    },
+    PriorityPassed {
+        player: PlayerId,
+    },
+    CreatureEntered {
+        player: PlayerId,
+        object: ObjectId,
+    },
+    ArtifactEntered {
+        player: PlayerId,
+        object: ObjectId,
+    },
+    LifeGained {
+        player: PlayerId,
+        amount: u16,
+    },
+    LifeLost {
+        player: PlayerId,
+        amount: u16,
+    },
+    CardsDrawn {
+        player: PlayerId,
+        count: u8,
+    },
+    TurnStarted {
+        player: PlayerId,
+        turn: u32,
+    },
+    AttackersDeclared {
+        player: PlayerId,
+        attackers: Vec<ObjectId>,
+        target: PlayerId,
+    },
+    BlockersDeclared {
+        player: PlayerId,
+        blocks: Vec<(ObjectId, ObjectId)>,
+    },
+    DamagedPlayer {
+        player: PlayerId,
+        amount: u16,
+    },
+    DamagedCreature {
+        object: ObjectId,
+        amount: u16,
+    },
+    CreatureDied {
+        player: PlayerId,
+        object: ObjectId,
+    },
+    PermanentDestroyed {
+        player: PlayerId,
+        object: ObjectId,
+    },
+    LandSearched {
+        player: PlayerId,
+        object: ObjectId,
+    },
+    TokenCreated {
+        player: PlayerId,
+        object: ObjectId,
+    },
+    AuraEntered {
+        player: PlayerId,
+        object: ObjectId,
+        host: ObjectId,
+    },
+    AuraDestroyed {
+        player: PlayerId,
+        object: ObjectId,
+    },
+    Pumped {
+        object: ObjectId,
+    },
+    Tapped {
+        object: ObjectId,
+    },
+    Untapped {
+        object: ObjectId,
+    },
+    ReturnedToHand {
+        player: PlayerId,
+        object: ObjectId,
+    },
+    Attached {
+        object: ObjectId,
+        host: ObjectId,
+    },
+    SpellCountered {
+        player: PlayerId,
+        object: ObjectId,
+    },
+    Discarded {
+        player: PlayerId,
+        object: ObjectId,
+    },
+    KeywordGranted {
+        object: ObjectId,
+        keyword: Keywords,
+    },
+    CounterAdded {
+        object: ObjectId,
+        count: u8,
+    },
+    AllPassed,
+}
+
+fn trigger_target_kind(effect: &TriggeredEffect) -> Option<TargetKind> {
+    match effect {
+        TriggeredEffect::Spell(spell) => spell_target_kind(spell),
+        TriggeredEffect::Discard {
+            scope: DiscardScope::TargetPlayer,
+            ..
+        } => Some(TargetKind::Player),
+        TriggeredEffect::Discard {
+            scope: DiscardScope::TargetOpponent,
+            ..
+        } => Some(TargetKind::Opponent),
+        TriggeredEffect::PumpAndGrant { target, .. } => Some(*target),
+        TriggeredEffect::DrainTarget { .. } => Some(TargetKind::Opponent),
+        TriggeredEffect::MayTapTarget => Some(TargetKind::Creature),
+        _ => None,
+    }
+}
+
+fn is_permanent_card(definition: &CardDefinition) -> bool {
+    matches!(
+        definition,
+        CardDefinition::Creature { .. }
+            | CardDefinition::Artifact { .. }
+            | CardDefinition::Equipment { .. }
+            | CardDefinition::Aura { .. }
+            | CardDefinition::Land { .. }
+            | CardDefinition::BasicLand { .. }
+    )
+}
+
+fn card_matches_target(object: &CardObject, kind: TargetKind) -> bool {
+    match kind {
+        TargetKind::GraveyardCard => true,
+        TargetKind::GraveyardPermanentCard => is_permanent_card(&object.definition),
+        TargetKind::GraveyardCreatureCard => matches!(object.definition, CardDefinition::Creature { .. }),
+        TargetKind::GraveyardArtifactCard => matches!(
+            object.definition,
+            CardDefinition::Artifact { .. } | CardDefinition::Equipment { .. }
+        ),
+        TargetKind::GraveyardInstantOrSorceryCard => matches!(
+            object.definition,
+            CardDefinition::Spell { .. } | CardDefinition::ModalSpell { .. } | CardDefinition::CompoundSpell { .. }
+        ),
+        _ => false,
+    }
+}
+
+fn spell_target_kind(effect: &SpellEffect) -> Option<TargetKind> {
+    match effect {
+        SpellEffect::Damage { target, .. }
+        | SpellEffect::Destroy { target }
+        | SpellEffect::Pump { target, .. }
+        | SpellEffect::Bounce { target }
+        | SpellEffect::Tap { target }
+        | SpellEffect::Untap { target }
+        | SpellEffect::GrantKeyword { target, .. } => Some(*target),
+        SpellEffect::DrawToTarget { .. } | SpellEffect::LifeToTarget { .. } => Some(TargetKind::Player),
+        SpellEffect::ReturnGraveyardToHand { target } | SpellEffect::Counter { target } => Some(*target),
+        SpellEffect::AddCounter { target, .. } => Some(*target),
+        SpellEffect::CantBlock { target } => Some(*target),
+        SpellEffect::CantBeBlocked { target } => Some(*target),
+        SpellEffect::Discard { scope, .. } => match scope {
+            DiscardScope::TargetPlayer => Some(TargetKind::Player),
+            DiscardScope::TargetOpponent => Some(TargetKind::Opponent),
+            DiscardScope::EachOpponent | DiscardScope::EachPlayer => None,
+        },
+        _ => None,
+    }
+}
+
+/// The shared target of a spell that resolves several effects, when every targeting effect
+/// wants the same kind of target.
+fn spell_targets(effects: &[SpellEffect]) -> Option<TargetKind> {
+    let mut kinds = effects.iter().filter_map(spell_target_kind);
+    let first = kinds.next()?;
+    kinds.all(|kind| kind == first).then_some(first)
+}
+
+/// The target an activated ability needs, if any of its effects targets.
+fn activated_target_kind(ability: &ActivatedAbility) -> Option<TargetKind> {
+    for effect in &ability.effects {
+        match effect {
+            ActivatedEffect::PumpTarget { .. } | ActivatedEffect::GrantTarget { .. } | ActivatedEffect::AttachSelf => {
+                return Some(TargetKind::Creature);
+            }
+            ActivatedEffect::Spell(spell) => return spell_target_kind(spell),
+            _ => {}
+        }
+    }
+    None
+}
+
+fn land_matches(definition: &CardDefinition, filter: LandFilter) -> bool {
+    let CardDefinition::BasicLand { name, .. } = definition else {
+        return false;
+    };
+    match filter {
+        LandFilter::Any | LandFilter::Basic => true,
+        LandFilter::Forest => name == "Forest",
+        LandFilter::PlainsIslandSwampMountain => {
+            matches!(name.as_str(), "Plains" | "Island" | "Swamp" | "Mountain")
+        }
+    }
+}
+
+/// Draws up to `count` cards. Decking out is outside this subset and is not modeled.
+fn draw_cards(player: &mut Player, count: usize) -> usize {
+    let drawn = count.min(player.library.len());
+    for _ in 0..drawn {
+        if let Some(card) = player.library.pop() {
+            player.hand.push(card);
+        }
+    }
+    drawn
+}
+
+#[derive(Clone, Debug, Error, PartialEq, Eq)]
+pub enum GameError {
+    #[error("Invalid game state")]
+    InvalidState,
+    #[error("Player does not have priority")]
+    NoPriority,
+    #[error("Action is not legal")]
+    IllegalAction,
+    #[error("Card definition is not supported")]
+    UnsupportedCard,
+    #[error("Game revision is stale")]
+    StaleRevision,
+}
+
+impl Game {
+    /// Builds the fixed starter the experimental online mode begins from. It holds only
+    /// definitions this core implements, so any other card arrives as `Unsupported` and is
+    /// rejected instead of falling back to heuristics.
+    pub fn experimental_starter(seed: u64) -> Self {
+        fn make(next: &mut ObjectId, definition: CardDefinition) -> CardObject {
+            let object = CardObject {
+                id: *next,
+                definition,
+                tapped: false,
+                entered_turn: 0,
+                damage: 0,
+                pump_power: 0,
+                pump_toughness: 0,
+                plus_one: 0,
+                granted: Keywords::default(),
+                attached_to: None,
+            };
+            *next += 1;
+            object
+        }
+
+        fn deck(next: &mut ObjectId) -> (Vec<CardObject>, Vec<CardObject>) {
+            let forest = || CardDefinition::BasicLand {
+                oracle_id: "basic-forest".to_owned(),
+                name: "Forest".to_owned(),
+                mana: ManaColor::Green,
+            };
+            let bears = || CardDefinition::Creature {
+                oracle_id: "grizzly-bears".to_owned(),
+                cost: Cost::generic(1),
+                power: 2,
+                toughness: 2,
+                keywords: Keywords::default(),
+                triggers: vec![],
+                activated: vec![],
+                static_anthem: None,
+                static_keywords: Keywords::default(),
+                static_include_self: false,
+                enters_with_counters: 0,
+            };
+            let hand = vec![
+                make(next, forest()),
+                make(next, forest()),
+                make(next, forest()),
+                make(next, bears()),
+                make(next, bears()),
+            ];
+            let mut library = Vec::with_capacity(15);
+            for _ in 0..10 {
+                library.push(make(next, forest()));
+            }
+            for _ in 0..5 {
+                library.push(make(next, bears()));
+            }
+            (hand, library)
+        }
+
+        let mut next = 1;
+        let (hand_one, library_one) = deck(&mut next);
+        let (hand_two, library_two) = deck(&mut next);
+
+        Self {
+            schema_version: 4,
+            revision: 0,
+            seed,
+            players: vec![
+                Player {
+                    id: 1,
+                    life: 20,
+                    hand: hand_one,
+                    library: library_one,
+                    battlefield: vec![],
+                    graveyard: vec![],
+                    mana: vec![],
+                    land_played: false,
+                    pending_discards: 0,
+                },
+                Player {
+                    id: 2,
+                    life: 20,
+                    hand: hand_two,
+                    library: library_two,
+                    battlefield: vec![],
+                    graveyard: vec![],
+                    mana: vec![],
+                    land_played: false,
+                    pending_discards: 0,
+                },
+            ],
+            active: 1,
+            priority: 1,
+            consecutive_passes: 0,
+            stack: vec![],
+            next_object_id: next,
+            turn: 1,
+            phase: Phase::Main,
+            combat: Combat::default(),
+            pending_choices: Vec::new(),
+        }
+    }
+
+    /// Builds a game from library ids: the first `hand_size` cards of each seat start in
+    /// hand, the rest in the library. Any card the engine cannot execute rejects the
+    /// whole deck, so a game never contains a partially understood card.
+    pub fn from_library(seed: u64, seats: &[&[&str]], hand_size: usize) -> Result<Self, GameError> {
+        if seats.is_empty() || seats.len() > usize::from(PlayerId::MAX) {
+            return Err(GameError::InvalidState);
+        }
+        let mut next_object_id = 1;
+        let mut players = Vec::with_capacity(seats.len());
+        for (index, ids) in seats.iter().enumerate() {
+            let mut hand = Vec::new();
+            let mut library = Vec::new();
+            for rules_id in *ids {
+                let definition = cards::library::find(rules_id)
+                    .and_then(|card| card.runtime())
+                    .ok_or(GameError::UnsupportedCard)?;
+                let object = CardObject {
+                    id: next_object_id,
+                    definition,
+                    tapped: false,
+                    entered_turn: 0,
+                    damage: 0,
+                    pump_power: 0,
+                    pump_toughness: 0,
+                    plus_one: 0,
+                    granted: Keywords::default(),
+                    attached_to: None,
+                };
+                next_object_id += 1;
+                if hand.len() < hand_size {
+                    hand.push(object);
+                } else {
+                    library.push(object);
+                }
+            }
+            players.push(Player {
+                id: PlayerId::try_from(index + 1).map_err(|_| GameError::InvalidState)?,
+                life: 20,
+                hand,
+                library,
+                battlefield: vec![],
+                graveyard: vec![],
+                mana: vec![],
+                land_played: false,
+                pending_discards: 0,
+            });
+        }
+        let game = Self {
+            schema_version: 4,
+            revision: 0,
+            seed,
+            players,
+            active: 1,
+            priority: 1,
+            consecutive_passes: 0,
+            stack: vec![],
+            next_object_id,
+            turn: 1,
+            phase: Phase::Main,
+            combat: Combat::default(),
+            pending_choices: Vec::new(),
+        };
+        game.validate()?;
+        Ok(game)
+    }
+
+    fn validate(&self) -> Result<(), GameError> {
+        if self.players.is_empty()
+            || self.schema_version != 4
+            || !self.players.iter().any(|p| p.id == self.active)
+            || !self.players.iter().any(|p| p.id == self.priority)
+            || self
+                .players
+                .iter()
+                .enumerate()
+                .any(|(i, p)| self.players[..i].iter().any(|q| q.id == p.id))
+            || self.consecutive_passes >= self.players.len()
+        {
+            return Err(GameError::InvalidState);
+        }
+        let mut ids = std::collections::HashSet::new();
+        let objects = self
+            .players
+            .iter()
+            .flat_map(|player| player.hand.iter().chain(&player.library).chain(&player.battlefield))
+            .chain(self.stack.iter().filter_map(|entry| match entry {
+                StackEntry::Spell(spell) => Some(&spell.card),
+                StackEntry::Trigger(_) => None,
+            }));
+        for object in objects {
+            if object.id >= self.next_object_id || !ids.insert(object.id) {
+                return Err(GameError::InvalidState);
+            }
+        }
+        if self.revision == u64::MAX
+            || self.next_object_id == u64::MAX
+            || self.stack.iter().any(|entry| {
+                let (controller, invalid_source) = match entry {
+                    StackEntry::Spell(spell) => (spell.controller, false),
+                    StackEntry::Trigger(trigger) => (trigger.controller, trigger.source >= self.next_object_id),
+                };
+                invalid_source || !self.players.iter().any(|p| p.id == controller)
+            })
+        {
+            return Err(GameError::InvalidState);
+        }
+        Ok(())
+    }
+
+    /// Creates a player-scoped projection; the caller must authenticate the viewer.
+    pub fn view_for(&self, viewer: PlayerId) -> Result<GameView, GameError> {
+        self.validate()?;
+        let player = self
+            .players
+            .iter()
+            .find(|p| p.id == viewer)
+            .ok_or(GameError::InvalidState)?;
+        Ok(GameView {
+            revision: self.revision,
+            viewer,
+            hand: player.hand.clone(),
+            players: self
+                .players
+                .iter()
+                .map(|p| PlayerView {
+                    id: p.id,
+                    life: p.life,
+                    hand_count: p.hand.len(),
+                    library_count: p.library.len(),
+                    battlefield: p.battlefield.clone(),
+                    graveyard: p.graveyard.clone(),
+                    mana: p.mana.clone(),
+                    land_played: p.land_played,
+                })
+                .collect(),
+            active: self.active,
+            priority: self.priority,
+            stack: self.stack.clone(),
+            turn: self.turn,
+            phase: self.phase,
+        })
+    }
+
+    /// Enumerates only the actions currently implemented by this experimental core.
+    pub fn legal_actions(&self, player: PlayerId) -> Result<Vec<Command>, GameError> {
+        self.validate()?;
+        if player != self.priority {
+            return Err(GameError::NoPriority);
+        }
+        if let Some(StackEntry::Trigger(trigger)) = self.stack.last()
+            && let Some(kind) = trigger_target_kind(&trigger.effect)
+            && trigger.target.is_none()
+        {
+            if trigger.controller != player {
+                return Ok(Vec::new());
+            }
+            let index = self.stack.len() - 1;
+            return Ok(self
+                .legal_targets_for(player, kind)
+                .into_iter()
+                .map(|target| Command::TargetTrigger { trigger: index, target })
+                .collect());
+        }
+        if let Some(player_state) = self.players.iter().find(|state| state.id == player)
+            && player_state.pending_discards > 0
+        {
+            return Ok(player_state
+                .hand
+                .iter()
+                .map(|card| Command::Discard { card: card.id })
+                .collect());
+        }
+        if self
+            .pending_choices
+            .first()
+            .is_some_and(|choice| choice.player == player)
+        {
+            return Ok(vec![
+                Command::AnswerChoice { accept: true },
+                Command::AnswerChoice { accept: false },
+            ]);
+        }
+        let p = self
+            .players
+            .iter()
+            .find(|p| p.id == player)
+            .ok_or(GameError::InvalidState)?;
+        let mut actions = vec![Command::PassPriority];
+        for object in &p.battlefield {
+            match &object.definition {
+                CardDefinition::BasicLand { .. } if !object.tapped => {
+                    actions.push(Command::TapLand {
+                        permanent: object.id,
+                        mana: None,
+                    });
+                }
+                CardDefinition::Land { colors, .. } if !object.tapped => {
+                    for color in colors {
+                        actions.push(Command::TapLand {
+                            permanent: object.id,
+                            mana: Some(*color),
+                        });
+                    }
+                }
+                CardDefinition::Creature { activated, .. }
+                | CardDefinition::Artifact { activated, .. }
+                | CardDefinition::Equipment { activated, .. } => {
+                    let sick = matches!(object.definition, CardDefinition::Creature { .. })
+                        && object.entered_turn == self.turn;
+                    for (index, ability) in activated.iter().enumerate() {
+                        let Ok(ability_index) = u8::try_from(index) else {
+                            continue;
+                        };
+                        if ability.tap && (object.tapped || sick) {
+                            continue;
+                        }
+                        if ability.mana.is_some_and(|cost| !cost.is_affordable(&p.mana)) {
+                            continue;
+                        }
+                        let any_color = ability.effects.iter().any(|effect| {
+                            matches!(
+                                effect,
+                                ActivatedEffect::AddMana {
+                                    kind: ManaKind::AnyColor,
+                                    ..
+                                }
+                            )
+                        });
+                        let needs_target = activated_target_kind(ability);
+                        if any_color {
+                            for color in [
+                                ManaColor::White,
+                                ManaColor::Blue,
+                                ManaColor::Black,
+                                ManaColor::Red,
+                                ManaColor::Green,
+                            ] {
+                                actions.push(Command::Activate {
+                                    permanent: object.id,
+                                    ability: ability_index,
+                                    mana: Some(color),
+                                    target: None,
+                                });
+                            }
+                        } else if let Some(kind) = needs_target {
+                            for target in self.legal_targets_for(player, kind) {
+                                actions.push(Command::Activate {
+                                    permanent: object.id,
+                                    ability: ability_index,
+                                    mana: None,
+                                    target: Some(target),
+                                });
+                            }
+                        } else {
+                            actions.push(Command::Activate {
+                                permanent: object.id,
+                                ability: ability_index,
+                                mana: None,
+                                target: None,
+                            });
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        if self.stack.iter().any(|entry| matches!(entry, StackEntry::Spell(_))) {
+            for card in &p.hand {
+                if let CardDefinition::Spell { cost, effect, .. } = &card.definition
+                    && matches!(effect, SpellEffect::Counter { .. })
+                    && cost.is_affordable(&p.mana)
+                {
+                    for target in self.legal_targets_for(player, TargetKind::Spell) {
+                        actions.push(Command::CastSpell {
+                            card: card.id,
+                            target: Some(target),
+                        });
+                    }
+                }
+            }
+        }
+        if self.phase == Phase::Blockers && player == self.priority {
+            actions.push(Command::DeclareBlockers { blocks: vec![] });
+        }
+        if player == self.active && self.stack.is_empty() && self.phase == Phase::Main {
+            if let Some(target) = self.players.iter().find(|p| p.id != player) {
+                actions.push(Command::DeclareAttackers {
+                    attackers: vec![],
+                    target: target.id,
+                });
+            }
+            for card in &p.hand {
+                match card.definition {
+                    CardDefinition::BasicLand { .. } | CardDefinition::Land { .. } if !p.land_played => {
+                        actions.push(Command::PlayLand { card: card.id })
+                    }
+                    CardDefinition::Creature { cost, .. }
+                    | CardDefinition::Artifact { cost, .. }
+                    | CardDefinition::Equipment { cost, .. } => {
+                        if cost.is_affordable(&p.mana) {
+                            actions.push(Command::CastSpell {
+                                card: card.id,
+                                target: None,
+                            });
+                        }
+                    }
+                    CardDefinition::Aura { cost, .. } if cost.is_affordable(&p.mana) => {
+                        for target in self.legal_targets_for(player, TargetKind::Creature) {
+                            actions.push(Command::CastSpell {
+                                card: card.id,
+                                target: Some(target),
+                            });
+                        }
+                    }
+                    CardDefinition::ModalSpell { cost, ref modes, .. } if cost.is_affordable(&p.mana) => {
+                        for (index, mode) in modes.iter().enumerate() {
+                            let Ok(mode_index) = u8::try_from(index) else {
+                                continue;
+                            };
+                            match spell_target_kind(mode) {
+                                None => actions.push(Command::CastModal {
+                                    card: card.id,
+                                    mode: mode_index,
+                                    target: None,
+                                }),
+                                Some(kind) => {
+                                    for target in self.legal_targets_for(player, kind) {
+                                        actions.push(Command::CastModal {
+                                            card: card.id,
+                                            mode: mode_index,
+                                            target: Some(target),
+                                        });
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    CardDefinition::Spell { cost, effect, .. } if cost.is_affordable(&p.mana) => {
+                        let kind = spell_target_kind(&effect);
+                        match kind {
+                            None => actions.push(Command::CastSpell {
+                                card: card.id,
+                                target: None,
+                            }),
+                            Some(kind) => {
+                                for target in self.legal_targets_for(player, kind) {
+                                    actions.push(Command::CastSpell {
+                                        card: card.id,
+                                        target: Some(target),
+                                    });
+                                }
+                            }
+                        }
+                    }
+                    CardDefinition::CompoundSpell { cost, ref effects, .. } if cost.is_affordable(&p.mana) => {
+                        match spell_targets(effects) {
+                            None => actions.push(Command::CastSpell {
+                                card: card.id,
+                                target: None,
+                            }),
+                            Some(kind) => {
+                                for target in self.legal_targets_for(player, kind) {
+                                    actions.push(Command::CastSpell {
+                                        card: card.id,
+                                        target: Some(target),
+                                    });
+                                }
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            actions.push(Command::EndTurn);
+        }
+        Ok(actions)
+    }
+
+    fn legal_targets(&self, kind: TargetKind) -> Vec<Target> {
+        let mut targets = Vec::new();
+        if matches!(kind, TargetKind::Any | TargetKind::Player) {
+            targets.extend(self.players.iter().map(|player| Target::Player(player.id)));
+        }
+        if matches!(kind, TargetKind::Any | TargetKind::Creature) {
+            for player in &self.players {
+                for object in &player.battlefield {
+                    if matches!(object.definition, CardDefinition::Creature { .. }) {
+                        targets.push(Target::Permanent(object.id));
+                    }
+                }
+            }
+        }
+        if matches!(
+            kind,
+            TargetKind::CreaturePowerAtLeast(_) | TargetKind::FlyingCreature | TargetKind::TappedCreature
+        ) {
+            for player in &self.players {
+                for object in &player.battlefield {
+                    let Some((_, power, _, keywords, _)) = self.creature_stats(object.id) else {
+                        continue;
+                    };
+                    let eligible = match kind {
+                        TargetKind::CreaturePowerAtLeast(minimum) => power >= i32::from(minimum),
+                        TargetKind::FlyingCreature => keywords.contains(Keywords::FLYING),
+                        TargetKind::TappedCreature => object.tapped,
+                        _ => false,
+                    };
+                    if eligible {
+                        targets.push(Target::Permanent(object.id));
+                    }
+                }
+            }
+        }
+        if matches!(
+            kind,
+            TargetKind::Permanent
+                | TargetKind::Artifact
+                | TargetKind::Enchantment
+                | TargetKind::Land
+                | TargetKind::ArtifactOrEnchantment
+        ) {
+            for player in &self.players {
+                for object in &player.battlefield {
+                    let eligible = match kind {
+                        TargetKind::Permanent => true,
+                        TargetKind::Artifact => {
+                            matches!(object.definition, CardDefinition::Artifact { .. })
+                        }
+                        TargetKind::Enchantment => {
+                            matches!(object.definition, CardDefinition::Aura { .. })
+                        }
+                        TargetKind::Land => matches!(
+                            object.definition,
+                            CardDefinition::BasicLand { .. } | CardDefinition::Land { .. }
+                        ),
+                        TargetKind::ArtifactOrEnchantment => matches!(
+                            object.definition,
+                            CardDefinition::Artifact { .. } | CardDefinition::Aura { .. }
+                        ),
+                        _ => false,
+                    };
+                    if eligible {
+                        targets.push(Target::Permanent(object.id));
+                    }
+                }
+            }
+        }
+        targets
+    }
+
+    fn target_is_legal(&self, kind: TargetKind, target: Target) -> bool {
+        match (kind, target) {
+            (TargetKind::Any | TargetKind::Player, Target::Player(id)) => {
+                self.players.iter().any(|player| player.id == id)
+            }
+            (TargetKind::Any | TargetKind::Creature, Target::Permanent(id)) => self.creature_stats(id).is_some(),
+            (TargetKind::Permanent, Target::Permanent(id)) => self
+                .players
+                .iter()
+                .any(|player| player.battlefield.iter().any(|object| object.id == id)),
+            (TargetKind::Artifact, Target::Permanent(id)) => self.players.iter().any(|player| {
+                player
+                    .battlefield
+                    .iter()
+                    .any(|object| object.id == id && matches!(object.definition, CardDefinition::Artifact { .. }))
+            }),
+            (TargetKind::Enchantment, Target::Permanent(id)) => self.players.iter().any(|player| {
+                player
+                    .battlefield
+                    .iter()
+                    .any(|object| object.id == id && matches!(object.definition, CardDefinition::Aura { .. }))
+            }),
+            (TargetKind::Land, Target::Permanent(id)) => self.players.iter().any(|player| {
+                player.battlefield.iter().any(|object| {
+                    object.id == id
+                        && matches!(
+                            object.definition,
+                            CardDefinition::BasicLand { .. } | CardDefinition::Land { .. }
+                        )
+                })
+            }),
+            (TargetKind::ArtifactOrEnchantment, Target::Permanent(id)) => self.players.iter().any(|player| {
+                player.battlefield.iter().any(|object| {
+                    object.id == id
+                        && matches!(
+                            object.definition,
+                            CardDefinition::Artifact { .. } | CardDefinition::Aura { .. }
+                        )
+                })
+            }),
+            (TargetKind::CreaturePowerAtLeast(minimum), Target::Permanent(id)) => self
+                .creature_stats(id)
+                .is_some_and(|(_, power, _, _, _)| power >= i32::from(minimum)),
+            (TargetKind::FlyingCreature, Target::Permanent(id)) => self
+                .creature_stats(id)
+                .is_some_and(|(_, _, _, keywords, _)| keywords.contains(Keywords::FLYING)),
+            (TargetKind::TappedCreature, Target::Permanent(id)) => self.players.iter().any(|player| {
+                player.battlefield.iter().any(|object| {
+                    object.id == id && object.tapped && matches!(object.definition, CardDefinition::Creature { .. })
+                })
+            }),
+            _ => false,
+        }
+    }
+
+    /// Whether `caster` may choose `target` for a spell or ability of `kind`.
+    fn can_target(&self, caster: PlayerId, kind: TargetKind, target: Target) -> bool {
+        if matches!(kind, TargetKind::Opponent) {
+            return matches!(target, Target::Player(id) if id != caster);
+        }
+        if let Target::GraveyardCard(id) = target {
+            return self
+                .players
+                .iter()
+                .find(|player| player.id == caster)
+                .is_some_and(|player| {
+                    player
+                        .graveyard
+                        .iter()
+                        .any(|object| object.id == id && card_matches_target(object, kind))
+                });
+        }
+        if let Target::StackSpell(id) = target {
+            return matches!(kind, TargetKind::Spell)
+                && self
+                    .stack
+                    .iter()
+                    .any(|entry| matches!(entry, StackEntry::Spell(spell) if spell.card.id == id));
+        }
+        let type_ok = match kind {
+            TargetKind::CreatureYouControl | TargetKind::CreatureOpponentControls => match target {
+                Target::Permanent(id) => self.creature_stats(id).is_some_and(|(index, _, _, _, _)| {
+                    let controller = self.players[index].id;
+                    if matches!(kind, TargetKind::CreatureYouControl) {
+                        controller == caster
+                    } else {
+                        controller != caster
+                    }
+                }),
+                _ => false,
+            },
+            _ => self.target_is_legal(kind, target),
+        };
+        if !type_ok {
+            return false;
+        }
+        let Target::Permanent(id) = target else {
+            return true;
+        };
+        let Some((index, _, _, keywords, _)) = self.creature_stats(id) else {
+            return true;
+        };
+        let controller = self.players[index].id;
+        if keywords.contains(Keywords::SHROUD) {
+            return false;
+        }
+        if keywords.contains(Keywords::HEXPROOF) && controller != caster {
+            return false;
+        }
+        true
+    }
+
+    fn legal_targets_for(&self, caster: PlayerId, kind: TargetKind) -> Vec<Target> {
+        if matches!(
+            kind,
+            TargetKind::CreatureYouControl | TargetKind::CreatureOpponentControls
+        ) {
+            let mut targets = Vec::new();
+            for player in &self.players {
+                let controlled_by_caster = player.id == caster;
+                let eligible = match kind {
+                    TargetKind::CreatureYouControl => controlled_by_caster,
+                    TargetKind::CreatureOpponentControls => !controlled_by_caster,
+                    _ => false,
+                };
+                if !eligible {
+                    continue;
+                }
+                for object in &player.battlefield {
+                    if matches!(object.definition, CardDefinition::Creature { .. })
+                        && self.can_target(caster, kind, Target::Permanent(object.id))
+                    {
+                        targets.push(Target::Permanent(object.id));
+                    }
+                }
+            }
+            return targets;
+        }
+        if matches!(kind, TargetKind::Opponent) {
+            return self
+                .players
+                .iter()
+                .filter(|player| player.id != caster)
+                .map(|player| Target::Player(player.id))
+                .collect();
+        }
+        if matches!(kind, TargetKind::Spell) {
+            return self
+                .stack
+                .iter()
+                .filter_map(|entry| match entry {
+                    StackEntry::Spell(spell) => Some(Target::StackSpell(spell.card.id)),
+                    StackEntry::Trigger(_) => None,
+                })
+                .collect();
+        }
+        if matches!(
+            kind,
+            TargetKind::GraveyardCard
+                | TargetKind::GraveyardPermanentCard
+                | TargetKind::GraveyardCreatureCard
+                | TargetKind::GraveyardArtifactCard
+                | TargetKind::GraveyardInstantOrSorceryCard
+        ) {
+            let Some(player) = self.players.iter().find(|player| player.id == caster) else {
+                return Vec::new();
+            };
+            return player
+                .graveyard
+                .iter()
+                .filter(|object| card_matches_target(object, kind))
+                .map(|object| Target::GraveyardCard(object.id))
+                .collect();
+        }
+        self.legal_targets(kind)
+            .into_iter()
+            .filter(|target| self.can_target(caster, kind, *target))
+            .collect()
+    }
+
+    fn apply_spell_effect(
+        &mut self,
+        controller: PlayerId,
+        target: Option<Target>,
+        effect: SpellEffect,
+        events: &mut Vec<Event>,
+    ) -> Result<(), GameError> {
+        match effect {
+            SpellEffect::Damage { amount, .. } => match target {
+                Some(Target::Player(player)) => {
+                    let index = self
+                        .players
+                        .iter()
+                        .position(|seat| seat.id == player)
+                        .ok_or(GameError::InvalidState)?;
+                    self.players[index].life -= i32::from(amount);
+                    events.push(Event::DamagedPlayer { player, amount });
+                }
+                Some(Target::Permanent(permanent)) => {
+                    self.damage_creature(permanent, amount, false);
+                    events.push(Event::DamagedCreature {
+                        object: permanent,
+                        amount,
+                    });
+                }
+                None | Some(Target::GraveyardCard(_)) | Some(Target::StackSpell(_)) => {
+                    return Err(GameError::InvalidState);
+                }
+            },
+            SpellEffect::Destroy { .. } => {
+                let Some(Target::Permanent(permanent)) = target else {
+                    return Err(GameError::InvalidState);
+                };
+                if let Some((_, _, _, keywords, _)) = self.creature_stats(permanent)
+                    && keywords.contains(Keywords::INDESTRUCTIBLE)
+                {
+                    return Ok(());
+                }
+                for index in 0..self.players.len() {
+                    if let Some(position) = self.players[index]
+                        .battlefield
+                        .iter()
+                        .position(|object| object.id == permanent)
+                    {
+                        let object = self.players[index].battlefield.remove(position);
+                        events.push(Event::PermanentDestroyed {
+                            player: self.players[index].id,
+                            object: permanent,
+                        });
+                        self.players[index].graveyard.push(object);
+                        break;
+                    }
+                }
+            }
+            SpellEffect::Draw { cards } => {
+                let index = self
+                    .players
+                    .iter()
+                    .position(|seat| seat.id == controller)
+                    .ok_or(GameError::InvalidState)?;
+                let drawn = draw_cards(&mut self.players[index], usize::from(cards));
+                events.push(Event::CardsDrawn {
+                    player: controller,
+                    count: drawn as u8,
+                });
+            }
+            SpellEffect::GainLife { amount } => {
+                self.gain_life(controller, amount, events);
+            }
+            SpellEffect::SearchLand {
+                count,
+                tapped,
+                filter,
+                destination,
+            } => {
+                let index = self
+                    .players
+                    .iter()
+                    .position(|seat| seat.id == controller)
+                    .ok_or(GameError::InvalidState)?;
+                for _ in 0..count {
+                    let position = self.players[index]
+                        .library
+                        .iter()
+                        .position(|card| land_matches(&card.definition, filter));
+                    let Some(position) = position else {
+                        break;
+                    };
+                    let mut land = self.players[index].library.remove(position);
+                    let landed = match destination {
+                        LandDestination::Battlefield => {
+                            land.id = self.next_object_id;
+                            self.next_object_id += 1;
+                            land.tapped = tapped;
+                            land.entered_turn = self.turn;
+                            let id = land.id;
+                            self.players[index].battlefield.push(land);
+                            self.queue_triggers(controller, TriggerEvent::Landfall);
+                            id
+                        }
+                        LandDestination::Hand => {
+                            let id = land.id;
+                            self.players[index].hand.push(land);
+                            id
+                        }
+                        LandDestination::Split => {
+                            if events.iter().any(|event| matches!(event, Event::LandSearched { .. })) {
+                                let id = land.id;
+                                self.players[index].hand.push(land);
+                                id
+                            } else {
+                                land.id = self.next_object_id;
+                                self.next_object_id += 1;
+                                land.tapped = true;
+                                land.entered_turn = self.turn;
+                                let id = land.id;
+                                self.players[index].battlefield.push(land);
+                                self.queue_triggers(controller, TriggerEvent::Landfall);
+                                id
+                            }
+                        }
+                    };
+                    events.push(Event::LandSearched {
+                        player: controller,
+                        object: landed,
+                    });
+                }
+            }
+            SpellEffect::CreateToken(spec) => {
+                let created = self.create_tokens(controller, spec)?;
+                events.extend(created);
+            }
+            SpellEffect::CreateTreasure { count, tapped } => {
+                let created = self.create_treasures(controller, count, tapped)?;
+                events.extend(created);
+            }
+            SpellEffect::CreateArtifactToken { kind, count } => {
+                let created = self.create_artifact_tokens(controller, kind, count)?;
+                events.extend(created);
+            }
+            SpellEffect::Counter { .. } => {
+                let Some(Target::StackSpell(id)) = target else {
+                    return Err(GameError::InvalidState);
+                };
+                let Some(position) = self
+                    .stack
+                    .iter()
+                    .position(|entry| matches!(entry, StackEntry::Spell(spell) if spell.card.id == id))
+                else {
+                    return Ok(());
+                };
+                let StackEntry::Spell(spell) = self.stack.remove(position) else {
+                    return Ok(());
+                };
+                let controller = spell.controller;
+                events.push(Event::SpellCountered {
+                    player: controller,
+                    object: id,
+                });
+                if let Some(index) = self.players.iter().position(|player| player.id == controller) {
+                    self.players[index].graveyard.push(spell.card);
+                }
+            }
+            SpellEffect::Discard { count, scope } => {
+                let affected: Vec<usize> = match scope {
+                    DiscardScope::EachOpponent => (0..self.players.len())
+                        .filter(|index| self.players[*index].id != controller)
+                        .collect(),
+                    DiscardScope::EachPlayer => (0..self.players.len()).collect(),
+                    DiscardScope::TargetPlayer | DiscardScope::TargetOpponent => {
+                        let Some(Target::Player(id)) = target else {
+                            return Err(GameError::InvalidState);
+                        };
+                        vec![
+                            self.players
+                                .iter()
+                                .position(|player| player.id == id)
+                                .ok_or(GameError::InvalidState)?,
+                        ]
+                    }
+                };
+                for index in affected {
+                    self.players[index].pending_discards += u32::from(count);
+                }
+            }
+            SpellEffect::AddCounter { count, .. } => {
+                let Some(Target::Permanent(permanent)) = target else {
+                    return Err(GameError::InvalidState);
+                };
+                for player in self.players.iter_mut() {
+                    if let Some(object) = player.battlefield.iter_mut().find(|object| object.id == permanent) {
+                        object.plus_one = object.plus_one.saturating_add(count);
+                        break;
+                    }
+                }
+                events.push(Event::CounterAdded {
+                    object: permanent,
+                    count,
+                });
+            }
+            SpellEffect::CantBlock { .. } => {
+                let Some(Target::Permanent(permanent)) = target else {
+                    return Err(GameError::InvalidState);
+                };
+                self.grant_keyword(permanent, Keywords::CANT_BLOCK)?;
+                events.push(Event::KeywordGranted {
+                    object: permanent,
+                    keyword: Keywords::CANT_BLOCK,
+                });
+            }
+            SpellEffect::CantBeBlocked { .. } => {
+                let Some(Target::Permanent(permanent)) = target else {
+                    return Err(GameError::InvalidState);
+                };
+                self.grant_keyword(permanent, Keywords::CANT_BE_BLOCKED)?;
+                events.push(Event::KeywordGranted {
+                    object: permanent,
+                    keyword: Keywords::CANT_BE_BLOCKED,
+                });
+            }
+            SpellEffect::DrawThenDiscard { draw, discard } => {
+                let index = self
+                    .players
+                    .iter()
+                    .position(|player| player.id == controller)
+                    .ok_or(GameError::InvalidState)?;
+                let drawn = draw_cards(&mut self.players[index], usize::from(draw));
+                events.push(Event::CardsDrawn {
+                    player: controller,
+                    count: drawn as u8,
+                });
+                self.players[index].pending_discards += u32::from(discard);
+            }
+            SpellEffect::ReturnGraveyardToHand { .. } => {
+                let Some(Target::GraveyardCard(card)) = target else {
+                    return Err(GameError::InvalidState);
+                };
+                let index = self
+                    .players
+                    .iter()
+                    .position(|player| player.id == controller)
+                    .ok_or(GameError::InvalidState)?;
+                let position = self.players[index]
+                    .graveyard
+                    .iter()
+                    .position(|object| object.id == card)
+                    .ok_or(GameError::InvalidState)?;
+                let object = self.players[index].graveyard.remove(position);
+                self.players[index].hand.push(object);
+                events.push(Event::ReturnedToHand {
+                    player: controller,
+                    object: card,
+                });
+            }
+            SpellEffect::DamageAllCreatures { amount } => {
+                let ids: Vec<ObjectId> = self
+                    .players
+                    .iter()
+                    .flat_map(|player| player.battlefield.iter())
+                    .filter(|object| matches!(object.definition, CardDefinition::Creature { .. }))
+                    .map(|object| object.id)
+                    .collect();
+                for id in ids {
+                    self.damage_creature(id, amount, false);
+                }
+            }
+            SpellEffect::PumpAll {
+                power,
+                toughness,
+                controller_only,
+            } => {
+                for player in self.players.iter_mut() {
+                    if controller_only && player.id != controller {
+                        continue;
+                    }
+                    for object in player.battlefield.iter_mut() {
+                        if matches!(object.definition, CardDefinition::Creature { .. }) {
+                            object.pump_power += power;
+                            object.pump_toughness += toughness;
+                        }
+                    }
+                }
+            }
+            SpellEffect::Bounce { .. } => {
+                let Some(Target::Permanent(permanent)) = target else {
+                    return Err(GameError::InvalidState);
+                };
+                for index in 0..self.players.len() {
+                    if let Some(position) = self.players[index]
+                        .battlefield
+                        .iter()
+                        .position(|object| object.id == permanent)
+                    {
+                        let object = self.players[index].battlefield.remove(position);
+                        let object_id = object.id;
+                        self.players[index].hand.push(object);
+                        events.push(Event::ReturnedToHand {
+                            player: self.players[index].id,
+                            object: object_id,
+                        });
+                        break;
+                    }
+                }
+            }
+            SpellEffect::Tap { .. } => {
+                let Some(Target::Permanent(permanent)) = target else {
+                    return Err(GameError::InvalidState);
+                };
+                for player in self.players.iter_mut() {
+                    if let Some(object) = player.battlefield.iter_mut().find(|object| object.id == permanent) {
+                        object.tapped = true;
+                        break;
+                    }
+                }
+                events.push(Event::Tapped { object: permanent });
+            }
+            SpellEffect::Untap { .. } => {
+                let Some(Target::Permanent(permanent)) = target else {
+                    return Err(GameError::InvalidState);
+                };
+                for player in self.players.iter_mut() {
+                    if let Some(object) = player.battlefield.iter_mut().find(|object| object.id == permanent) {
+                        object.tapped = false;
+                        break;
+                    }
+                }
+                events.push(Event::Untapped { object: permanent });
+            }
+            SpellEffect::GrantKeyword { keyword, .. } => {
+                let Some(Target::Permanent(permanent)) = target else {
+                    return Err(GameError::InvalidState);
+                };
+                self.grant_keyword(permanent, keyword)?;
+                events.push(Event::KeywordGranted {
+                    object: permanent,
+                    keyword,
+                });
+            }
+            SpellEffect::DrawToTarget { cards } => {
+                let Some(Target::Player(player)) = target else {
+                    return Err(GameError::InvalidState);
+                };
+                let index = self
+                    .players
+                    .iter()
+                    .position(|seat| seat.id == player)
+                    .ok_or(GameError::InvalidState)?;
+                let drawn = draw_cards(&mut self.players[index], usize::from(cards));
+                events.push(Event::CardsDrawn {
+                    player,
+                    count: drawn as u8,
+                });
+            }
+            SpellEffect::LifeToTarget { amount, gain } => {
+                let Some(Target::Player(player)) = target else {
+                    return Err(GameError::InvalidState);
+                };
+                let index = self
+                    .players
+                    .iter()
+                    .position(|seat| seat.id == player)
+                    .ok_or(GameError::InvalidState)?;
+                if gain {
+                    self.gain_life(player, amount, events);
+                } else {
+                    self.players[index].life -= i32::from(amount);
+                    events.push(Event::LifeLost { player, amount });
+                }
+            }
+            SpellEffect::Pump { power, toughness, .. } => {
+                let Some(Target::Permanent(permanent)) = target else {
+                    return Err(GameError::InvalidState);
+                };
+                for player in self.players.iter_mut() {
+                    if let Some(object) = player.battlefield.iter_mut().find(|object| object.id == permanent) {
+                        object.pump_power += power;
+                        object.pump_toughness += toughness;
+                        break;
+                    }
+                }
+            }
+        }
+        self.check_deaths(events);
+        Ok(())
+    }
+
+    /// A creature's controller, effective power and toughness, keywords, and marked damage.
+    fn creature_stats(&self, id: ObjectId) -> Option<(usize, i32, i32, Keywords, u16)> {
+        for (index, player) in self.players.iter().enumerate() {
+            if let Some(object) = player.battlefield.iter().find(|card| card.id == id)
+                && let CardDefinition::Creature {
+                    power,
+                    toughness,
+                    keywords,
+                    static_anthem,
+                    static_keywords,
+                    static_include_self,
+                    ..
+                } = &object.definition
+            {
+                let mut bonus_power = 0;
+                let mut bonus_toughness = 0;
+                let mut effective_keywords = keywords.union(object.granted);
+                for source in player.battlefield.iter() {
+                    if !*static_include_self && source.id == id {
+                        continue;
+                    }
+                    if let CardDefinition::Creature {
+                        static_anthem: source_anthem,
+                        static_keywords: source_keywords,
+                        ..
+                    } = &source.definition
+                    {
+                        if let Some((p, t)) = source_anthem {
+                            bonus_power += i32::from(*p);
+                            bonus_toughness += i32::from(*t);
+                        }
+                        effective_keywords = effective_keywords.union(*source_keywords);
+                    }
+                }
+                for aura_owner in self.players.iter() {
+                    for source in aura_owner.battlefield.iter() {
+                        if source.attached_to != Some(id) {
+                            continue;
+                        }
+                        if let CardDefinition::Aura {
+                            pump_power,
+                            pump_toughness,
+                            keywords: aura_keywords,
+                            ..
+                        } = &source.definition
+                        {
+                            bonus_power += i32::from(*pump_power);
+                            bonus_toughness += i32::from(*pump_toughness);
+                            effective_keywords = effective_keywords.union(*aura_keywords);
+                        }
+                        if let CardDefinition::Equipment {
+                            pump_power,
+                            pump_toughness,
+                            keywords: equipment_keywords,
+                            ..
+                        } = &source.definition
+                        {
+                            bonus_power += i32::from(*pump_power);
+                            bonus_toughness += i32::from(*pump_toughness);
+                            effective_keywords = effective_keywords.union(*equipment_keywords);
+                        }
+                    }
+                }
+                let _ = (static_anthem, static_keywords, static_include_self);
+                return Some((
+                    index,
+                    *power + i32::from(object.pump_power) + i32::from(object.plus_one) + bonus_power,
+                    *toughness + i32::from(object.pump_toughness) + i32::from(object.plus_one) + bonus_toughness,
+                    effective_keywords,
+                    object.damage,
+                ));
+            }
+        }
+        None
+    }
+
+    fn pump_permanent(&mut self, id: ObjectId, power: i16, toughness: i16) -> Result<(), GameError> {
+        for player in self.players.iter_mut() {
+            if let Some(object) = player.battlefield.iter_mut().find(|object| object.id == id) {
+                object.pump_power += power;
+                object.pump_toughness += toughness;
+                return Ok(());
+            }
+        }
+        Err(GameError::IllegalAction)
+    }
+
+    fn grant_keyword(&mut self, id: ObjectId, keyword: Keywords) -> Result<(), GameError> {
+        for player in self.players.iter_mut() {
+            if let Some(object) = player.battlefield.iter_mut().find(|object| object.id == id) {
+                object.granted = object.granted.union(keyword);
+                return Ok(());
+            }
+        }
+        Err(GameError::IllegalAction)
+    }
+
+    /// Gives priority to the controller of a trigger that still needs a target, removing
+    /// triggers that have no legal target (they are simply not put on the stack).
+    #[allow(clippy::while_let_loop)]
+    fn settle_trigger_priority(&mut self) {
+        loop {
+            let Some(StackEntry::Trigger(trigger)) = self.stack.last() else {
+                break;
+            };
+            let Some(kind) = trigger_target_kind(&trigger.effect) else {
+                break;
+            };
+            if trigger.target.is_some() {
+                break;
+            }
+            let controller = trigger.controller;
+            if self.legal_targets_for(controller, kind).is_empty() {
+                self.stack.pop();
+                continue;
+            }
+            self.priority = controller;
+            self.consecutive_passes = 0;
+            return;
+        }
+        for player in self.players.iter_mut() {
+            if player.pending_discards > 0 && player.hand.is_empty() {
+                player.pending_discards = 0;
+            }
+        }
+        if let Some(player) = self.players.iter().find(|player| player.pending_discards > 0) {
+            self.priority = player.id;
+            self.consecutive_passes = 0;
+            return;
+        }
+        if let Some(choice) = self.pending_choices.first() {
+            self.priority = choice.player;
+            self.consecutive_passes = 0;
+        }
+    }
+
+    /// Gains life and queues the player's "whenever you gain life" triggers.
+    fn gain_life(&mut self, player: PlayerId, amount: u16, events: &mut Vec<Event>) {
+        if let Some(index) = self.players.iter().position(|state| state.id == player) {
+            self.players[index].life += i32::from(amount);
+        }
+        events.push(Event::LifeGained { player, amount });
+        self.queue_watchers(player, 0, TriggerEvent::YouGainLife);
+    }
+
+    /// Queues triggers on the other creatures the controller has for a creature event.
+    fn queue_watchers(&mut self, controller: PlayerId, subject: ObjectId, event: TriggerEvent) {
+        let Some(index) = self.players.iter().position(|player| player.id == controller) else {
+            return;
+        };
+        let mut found = Vec::new();
+        for object in &self.players[index].battlefield {
+            if object.id == subject {
+                continue;
+            }
+            if let CardDefinition::Creature { triggers, .. } = &object.definition {
+                for trigger in triggers.iter().filter(|trigger| trigger.when == event) {
+                    found.push((object.id, trigger.clone()));
+                }
+            }
+        }
+        for (source, trigger) in found {
+            self.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
+                controller, source, &trigger,
+            )));
+        }
+    }
+
+    fn queue_triggers(&mut self, controller: PlayerId, event: TriggerEvent) {
+        let Some(index) = self.players.iter().position(|player| player.id == controller) else {
+            return;
+        };
+        let mut found = Vec::new();
+        for object in &self.players[index].battlefield {
+            if let CardDefinition::Creature { triggers, .. } = &object.definition {
+                for trigger in triggers.iter().filter(|trigger| trigger.when == event) {
+                    found.push((object.id, trigger.clone()));
+                }
+            }
+        }
+        for (source, trigger) in found {
+            self.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
+                controller, source, &trigger,
+            )));
+        }
+    }
+
+    fn create_tokens(&mut self, controller: PlayerId, spec: TokenSpec) -> Result<Vec<Event>, GameError> {
+        let index = self
+            .players
+            .iter()
+            .position(|player| player.id == controller)
+            .ok_or(GameError::InvalidState)?;
+        let mut events = Vec::new();
+        for _ in 0..spec.count {
+            let object = CardObject {
+                id: self.next_object_id,
+                definition: CardDefinition::Creature {
+                    oracle_id: "token".to_owned(),
+                    cost: Cost::generic(0),
+                    power: i32::from(spec.power),
+                    toughness: i32::from(spec.toughness),
+                    keywords: spec.keywords,
+                    triggers: vec![],
+                    activated: vec![],
+                    static_anthem: None,
+                    static_keywords: Keywords::default(),
+                    static_include_self: false,
+                    enters_with_counters: 0,
+                },
+                tapped: false,
+                entered_turn: self.turn,
+                damage: 0,
+                pump_power: 0,
+                pump_toughness: 0,
+                plus_one: 0,
+                granted: Keywords::default(),
+                attached_to: None,
+            };
+            self.next_object_id += 1;
+            events.push(Event::TokenCreated {
+                player: controller,
+                object: object.id,
+            });
+            let token = object.id;
+            self.players[index].battlefield.push(object);
+            self.queue_watchers(controller, token, TriggerEvent::AnotherCreatureEnters);
+        }
+        Ok(events)
+    }
+
+    fn create_treasures(&mut self, controller: PlayerId, count: u8, tapped: bool) -> Result<Vec<Event>, GameError> {
+        let index = self
+            .players
+            .iter()
+            .position(|player| player.id == controller)
+            .ok_or(GameError::InvalidState)?;
+        let mut events = Vec::new();
+        for _ in 0..count {
+            let object = CardObject {
+                id: self.next_object_id,
+                definition: CardDefinition::Artifact {
+                    oracle_id: "treasure".to_owned(),
+                    cost: Cost::generic(0),
+                    activated: vec![ActivatedAbility {
+                        tap: true,
+                        sacrifice: true,
+                        mana: None,
+                        effects: vec![ActivatedEffect::AddMana {
+                            amount: 1,
+                            kind: ManaKind::AnyColor,
+                        }],
+                    }],
+                },
+                tapped,
+                entered_turn: self.turn,
+                damage: 0,
+                pump_power: 0,
+                pump_toughness: 0,
+                plus_one: 0,
+                granted: Keywords::default(),
+                attached_to: None,
+            };
+            self.next_object_id += 1;
+            events.push(Event::TokenCreated {
+                player: controller,
+                object: object.id,
+            });
+            self.players[index].battlefield.push(object);
+        }
+        Ok(events)
+    }
+
+    fn create_artifact_tokens(
+        &mut self,
+        controller: PlayerId,
+        kind: ArtifactTokenKind,
+        count: u8,
+    ) -> Result<Vec<Event>, GameError> {
+        let index = self
+            .players
+            .iter()
+            .position(|player| player.id == controller)
+            .ok_or(GameError::InvalidState)?;
+        let (oracle_id, tap, effects) = match kind {
+            ArtifactTokenKind::Clue => ("clue", false, vec![ActivatedEffect::Draw { cards: 1 }]),
+            ArtifactTokenKind::Food => ("food", true, vec![ActivatedEffect::GainLife { amount: 3 }]),
+        };
+        let mut events = Vec::new();
+        for _ in 0..count {
+            let object = CardObject {
+                id: self.next_object_id,
+                definition: CardDefinition::Artifact {
+                    oracle_id: oracle_id.to_owned(),
+                    cost: Cost::generic(0),
+                    activated: vec![ActivatedAbility {
+                        tap,
+                        sacrifice: true,
+                        mana: Some(Cost::generic(2)),
+                        effects: effects.clone(),
+                    }],
+                },
+                tapped: false,
+                entered_turn: self.turn,
+                damage: 0,
+                pump_power: 0,
+                pump_toughness: 0,
+                plus_one: 0,
+                granted: Keywords::default(),
+                attached_to: None,
+            };
+            self.next_object_id += 1;
+            events.push(Event::TokenCreated {
+                player: controller,
+                object: object.id,
+            });
+            self.players[index].battlefield.push(object);
+        }
+        Ok(events)
+    }
+
+    fn damage_creature(&mut self, id: ObjectId, amount: u16, deathtouch: bool) {
+        for player in self.players.iter_mut() {
+            if let Some(object) = player.battlefield.iter_mut().find(|card| card.id == id) {
+                object.damage = object.damage.saturating_add(amount);
+                if deathtouch && let CardDefinition::Creature { toughness, .. } = &object.definition {
+                    object.damage = object.damage.max(u16::try_from(*toughness).unwrap_or(0));
+                }
+                return;
+            }
+        }
+    }
+
+    fn check_deaths(&mut self, events: &mut Vec<Event>) {
+        let effective_toughness: Vec<(ObjectId, i32)> = self
+            .players
+            .iter()
+            .flat_map(|player| player.battlefield.iter())
+            .filter_map(|object| {
+                self.creature_stats(object.id)
+                    .map(|(_, _, toughness, _, _)| (object.id, toughness))
+            })
+            .collect();
+        let mut dying_triggers = Vec::new();
+        for index in 0..self.players.len() {
+            let mut alive = Vec::new();
+            let mut died_ids = Vec::new();
+            for object in std::mem::take(&mut self.players[index].battlefield) {
+                let dies = match &object.definition {
+                    CardDefinition::Creature {
+                        toughness, keywords, ..
+                    } => {
+                        let effective = effective_toughness
+                            .iter()
+                            .find(|(id, _)| *id == object.id)
+                            .map(|(_, toughness)| *toughness)
+                            .unwrap_or(*toughness);
+                        object.damage >= u16::try_from(effective).unwrap_or(0)
+                            && !keywords.union(object.granted).contains(Keywords::INDESTRUCTIBLE)
+                    }
+                    _ => false,
+                };
+                if dies {
+                    if let CardDefinition::Creature { triggers, .. } = &object.definition {
+                        for trigger in triggers.iter().filter(|trigger| trigger.when == TriggerEvent::Dies) {
+                            dying_triggers.push((self.players[index].id, object.id, trigger.clone()));
+                        }
+                    }
+                    died_ids.push(object.id);
+                    events.push(Event::CreatureDied {
+                        player: self.players[index].id,
+                        object: object.id,
+                    });
+                    self.players[index].graveyard.push(object);
+                } else {
+                    alive.push(object);
+                }
+            }
+            self.players[index].battlefield = alive;
+            for _ in died_ids {
+                let controller = self.players[index].id;
+                let mut watchers = Vec::new();
+                for object in &self.players[index].battlefield {
+                    if let CardDefinition::Creature { triggers, .. } = &object.definition {
+                        for trigger in triggers
+                            .iter()
+                            .filter(|trigger| trigger.when == TriggerEvent::AnotherCreatureDies)
+                        {
+                            watchers.push((object.id, trigger.clone()));
+                        }
+                    }
+                }
+                for (source, trigger) in watchers {
+                    dying_triggers.push((controller, source, trigger));
+                }
+            }
+        }
+        let alive_ids: std::collections::HashSet<ObjectId> = self
+            .players
+            .iter()
+            .flat_map(|player| player.battlefield.iter().map(|object| object.id))
+            .collect();
+        for index in 0..self.players.len() {
+            let mut kept = Vec::new();
+            for object in std::mem::take(&mut self.players[index].battlefield) {
+                let orphan = matches!(&object.definition, CardDefinition::Aura { .. })
+                    && object.attached_to.is_some_and(|host| !alive_ids.contains(&host));
+                if orphan {
+                    events.push(Event::AuraDestroyed {
+                        player: self.players[index].id,
+                        object: object.id,
+                    });
+                    self.players[index].graveyard.push(object);
+                } else {
+                    kept.push(object);
+                }
+            }
+            self.players[index].battlefield = kept;
+        }
+        for (controller, source, trigger) in dying_triggers {
+            self.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
+                controller, source, &trigger,
+            )));
+        }
+    }
+
+    fn resolve_combat(&mut self, events: &mut Vec<Event>) -> Result<(), GameError> {
+        let attackers = self.combat.attackers.clone();
+        let blocks = self.combat.blockers.clone();
+        let target = self.combat.target.ok_or(GameError::InvalidState)?;
+
+        for first_strike_pass in [true, false] {
+            for attacker_id in &attackers {
+                let Some((controller, power, _, keywords, _)) = self.creature_stats(*attacker_id) else {
+                    continue;
+                };
+                let strikes = keywords.contains(Keywords::FIRST_STRIKE) || keywords.contains(Keywords::DOUBLE_STRIKE);
+                let deals_now = if first_strike_pass {
+                    strikes
+                } else {
+                    !keywords.contains(Keywords::FIRST_STRIKE) || keywords.contains(Keywords::DOUBLE_STRIKE)
+                };
+                if !deals_now {
+                    continue;
+                }
+                let mut remaining = u16::try_from(power.max(0)).unwrap_or(0);
+                let assigned: Vec<ObjectId> = blocks
+                    .iter()
+                    .filter(|(_, attacker)| attacker == attacker_id)
+                    .map(|(blocker, _)| *blocker)
+                    .collect();
+                for blocker_id in &assigned {
+                    let (_, _, toughness, _, damage) =
+                        self.creature_stats(*blocker_id).ok_or(GameError::InvalidState)?;
+                    let lethal = if keywords.contains(Keywords::DEATHTOUCH) {
+                        1
+                    } else {
+                        u16::try_from((toughness - i32::from(damage)).max(1)).unwrap_or(1)
+                    };
+                    let amount = remaining.min(lethal);
+                    if amount == 0 {
+                        continue;
+                    }
+                    self.damage_creature(*blocker_id, amount, keywords.contains(Keywords::DEATHTOUCH));
+                    remaining -= amount;
+                    if keywords.contains(Keywords::LIFELINK) {
+                        let lifelink_player = self.players[controller].id;
+                        self.gain_life(lifelink_player, amount, events);
+                    }
+                }
+                let to_player = if assigned.is_empty() || keywords.contains(Keywords::TRAMPLE) {
+                    remaining
+                } else {
+                    0
+                };
+                if to_player > 0 {
+                    let target_index = self
+                        .players
+                        .iter()
+                        .position(|player| player.id == target)
+                        .ok_or(GameError::InvalidState)?;
+                    self.players[target_index].life -= i32::from(to_player);
+                    events.push(Event::DamagedPlayer {
+                        player: target,
+                        amount: to_player,
+                    });
+                    if keywords.contains(Keywords::LIFELINK) {
+                        let lifelink_player = self.players[controller].id;
+                        self.gain_life(lifelink_player, to_player, events);
+                    }
+                    let attacker_controller = self.players[controller].id;
+                    self.queue_triggers(attacker_controller, TriggerEvent::CombatDamage);
+                }
+            }
+
+            for (blocker_id, attacker_id) in &blocks {
+                let Some((controller, power, _, keywords, _)) = self.creature_stats(*blocker_id) else {
+                    continue;
+                };
+                let strikes = keywords.contains(Keywords::FIRST_STRIKE) || keywords.contains(Keywords::DOUBLE_STRIKE);
+                let deals_now = if first_strike_pass {
+                    strikes
+                } else {
+                    !keywords.contains(Keywords::FIRST_STRIKE) || keywords.contains(Keywords::DOUBLE_STRIKE)
+                };
+                if !deals_now {
+                    continue;
+                }
+                let amount = u16::try_from(power.max(0)).unwrap_or(0);
+                if amount == 0 {
+                    continue;
+                }
+                self.damage_creature(*attacker_id, amount, keywords.contains(Keywords::DEATHTOUCH));
+                if keywords.contains(Keywords::LIFELINK) {
+                    let lifelink_player = self.players[controller].id;
+                    self.gain_life(lifelink_player, amount, events);
+                }
+            }
+
+            self.check_deaths(events);
+        }
+        Ok(())
+    }
+
+    /// Checks a client's revision before applying a command. Persistence must also
+    /// compare and update the revision atomically; this check alone cannot prevent races.
+    pub fn apply_at_revision(
+        &self,
+        player: PlayerId,
+        expected_revision: u64,
+        command: Command,
+    ) -> Result<(Self, Vec<Event>), GameError> {
+        if expected_revision != self.revision {
+            return Err(GameError::StaleRevision);
+        }
+        self.apply(player, command)
+    }
+
+    /// Applies a player's command. The caller is responsible for authenticating the player.
+    pub fn apply(&self, player: PlayerId, command: Command) -> Result<(Self, Vec<Event>), GameError> {
+        let legal = self.legal_actions(player)?;
+        let declaration = matches!(
+            command,
+            Command::DeclareAttackers { .. } | Command::DeclareBlockers { .. }
+        );
+        if !declaration && !legal.contains(&command) {
+            let card_id = match command {
+                Command::PlayLand { card } | Command::CastSpell { card, .. } => Some(card),
+                _ => None,
+            };
+            if card_id.is_some_and(|id| {
+                self.players.iter().find(|p| p.id == player).is_some_and(|p| {
+                    p.hand
+                        .iter()
+                        .any(|c| c.id == id && matches!(c.definition, CardDefinition::Unsupported { .. }))
+                })
+            }) {
+                return Err(GameError::UnsupportedCard);
+            }
+            return Err(GameError::IllegalAction);
+        }
+        let mut next = self.clone();
+        let index = next
+            .players
+            .iter()
+            .position(|p| p.id == player)
+            .ok_or(GameError::InvalidState)?;
+        let mut events = Vec::new();
+        match command {
+            Command::PlayLand { card } => {
+                let pos = next.players[index]
+                    .hand
+                    .iter()
+                    .position(|c| c.id == card)
+                    .ok_or(GameError::InvalidState)?;
+                let mut object = next.players[index].hand.remove(pos);
+                object.id = next.next_object_id;
+                next.next_object_id += 1;
+                object.tapped = matches!(
+                    &object.definition,
+                    CardDefinition::Land {
+                        enters_tapped: true,
+                        ..
+                    }
+                );
+                next.players[index].land_played = true;
+                let entered = object.id;
+                events.push(Event::LandPlayed {
+                    player,
+                    object: object.id,
+                });
+                let triggers = match &object.definition {
+                    CardDefinition::Land { triggers, .. } => triggers.clone(),
+                    _ => vec![],
+                };
+                next.players[index].battlefield.push(object);
+                for trigger in triggers {
+                    next.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
+                        player, entered, &trigger,
+                    )));
+                }
+                next.queue_triggers(player, TriggerEvent::Landfall);
+                next.consecutive_passes = 0;
+            }
+            Command::TapLand { permanent, mana } => {
+                let object = next.players[index]
+                    .battlefield
+                    .iter_mut()
+                    .find(|c| c.id == permanent)
+                    .ok_or(GameError::InvalidState)?;
+                let color = match &object.definition {
+                    CardDefinition::BasicLand { mana, .. } => *mana,
+                    CardDefinition::Land { colors, .. } => {
+                        let chosen = mana.ok_or(GameError::IllegalAction)?;
+                        if !colors.contains(&chosen) {
+                            return Err(GameError::IllegalAction);
+                        }
+                        chosen
+                    }
+                    _ => return Err(GameError::InvalidState),
+                };
+                object.tapped = true;
+                next.players[index].mana.push(color);
+                next.consecutive_passes = 0;
+                events.push(Event::ManaAdded { player, color });
+            }
+            Command::CastSpell { card, target } => {
+                let pos = next.players[index]
+                    .hand
+                    .iter()
+                    .position(|c| c.id == card)
+                    .ok_or(GameError::InvalidState)?;
+                let mut object = next.players[index].hand.remove(pos);
+                let cost = match &object.definition {
+                    CardDefinition::Creature { cost, .. }
+                    | CardDefinition::Artifact { cost, .. }
+                    | CardDefinition::Spell { cost, .. }
+                    | CardDefinition::CompoundSpell { cost, .. }
+                    | CardDefinition::Equipment { cost, .. }
+                    | CardDefinition::Aura { cost, .. } => *cost,
+                    _ => return Err(GameError::IllegalAction),
+                };
+                match &object.definition {
+                    CardDefinition::Aura { .. } => {
+                        let Some(Target::Permanent(host)) = target else {
+                            return Err(GameError::IllegalAction);
+                        };
+                        if !self.can_target(player, TargetKind::Creature, Target::Permanent(host)) {
+                            return Err(GameError::IllegalAction);
+                        }
+                    }
+                    CardDefinition::Spell { effect, .. } => {
+                        let kind = spell_target_kind(effect);
+                        match (kind, target) {
+                            (None, None) => {}
+                            (Some(kind), Some(target)) if self.can_target(player, kind, target) => {}
+                            _ => return Err(GameError::IllegalAction),
+                        }
+                    }
+                    CardDefinition::CompoundSpell { effects, .. } => {
+                        let kind = spell_targets(effects);
+                        match (kind, target) {
+                            (None, None) => {}
+                            (Some(kind), Some(target)) if self.can_target(player, kind, target) => {}
+                            _ => return Err(GameError::IllegalAction),
+                        }
+                    }
+                    _ if target.is_some() => return Err(GameError::IllegalAction),
+                    _ => {}
+                }
+                if !cost.pay(&mut next.players[index].mana) {
+                    return Err(GameError::IllegalAction);
+                }
+                object.id = next.next_object_id;
+                next.next_object_id += 1;
+                events.push(Event::SpellCast {
+                    player,
+                    object: object.id,
+                });
+                next.stack.push(StackEntry::Spell(StackSpell {
+                    controller: player,
+                    card: object,
+                    target,
+                    mode: None,
+                }));
+                next.queue_triggers(player, TriggerEvent::SpellCast);
+                next.consecutive_passes = 0;
+            }
+            Command::CastModal { card, mode, target } => {
+                let pos = next.players[index]
+                    .hand
+                    .iter()
+                    .position(|c| c.id == card)
+                    .ok_or(GameError::InvalidState)?;
+                let mut object = next.players[index].hand.remove(pos);
+                let (cost, effect) = match &object.definition {
+                    CardDefinition::ModalSpell { cost, modes, .. } => {
+                        let effect = modes.get(usize::from(mode)).copied().ok_or(GameError::IllegalAction)?;
+                        (*cost, effect)
+                    }
+                    _ => return Err(GameError::IllegalAction),
+                };
+                match spell_target_kind(&effect) {
+                    None => {
+                        if target.is_some() {
+                            return Err(GameError::IllegalAction);
+                        }
+                    }
+                    Some(kind) => {
+                        let Some(target) = target else {
+                            return Err(GameError::IllegalAction);
+                        };
+                        if !self.can_target(player, kind, target) {
+                            return Err(GameError::IllegalAction);
+                        }
+                    }
+                }
+                if !cost.pay(&mut next.players[index].mana) {
+                    return Err(GameError::IllegalAction);
+                }
+                object.id = next.next_object_id;
+                next.next_object_id += 1;
+                events.push(Event::SpellCast {
+                    player,
+                    object: object.id,
+                });
+                next.stack.push(StackEntry::Spell(StackSpell {
+                    controller: player,
+                    card: object,
+                    target,
+                    mode: Some(mode),
+                }));
+                next.queue_triggers(player, TriggerEvent::SpellCast);
+                next.consecutive_passes = 0;
+            }
+            Command::TargetTrigger { trigger, target } => {
+                let Some(StackEntry::Trigger(entry)) = next.stack.get_mut(trigger) else {
+                    return Err(GameError::IllegalAction);
+                };
+                let Some(kind) = trigger_target_kind(&entry.effect) else {
+                    return Err(GameError::IllegalAction);
+                };
+                if entry.target.is_some() || !self.can_target(player, kind, target) {
+                    return Err(GameError::IllegalAction);
+                }
+                entry.target = Some(target);
+                next.priority = next.active;
+                next.consecutive_passes = 0;
+            }
+            Command::Discard { card } => {
+                let Some(state) = next.players.iter_mut().find(|state| state.id == player) else {
+                    return Err(GameError::InvalidState);
+                };
+                if state.pending_discards == 0 {
+                    return Err(GameError::IllegalAction);
+                }
+                let Some(position) = state.hand.iter().position(|object| object.id == card) else {
+                    return Err(GameError::IllegalAction);
+                };
+                let object = state.hand.remove(position);
+                state.pending_discards -= 1;
+                state.graveyard.push(object);
+                events.push(Event::Discarded { player, object: card });
+                if next.players.iter().all(|state| state.pending_discards == 0) {
+                    next.priority = next.active;
+                }
+                next.consecutive_passes = 0;
+            }
+            Command::AnswerChoice { accept } => {
+                let Some(position) = next.pending_choices.iter().position(|choice| choice.player == player) else {
+                    return Err(GameError::IllegalAction);
+                };
+                let choice = next.pending_choices.remove(position);
+                let index = next
+                    .players
+                    .iter()
+                    .position(|state| state.id == player)
+                    .ok_or(GameError::InvalidState)?;
+                if accept {
+                    match choice.kind {
+                        ChoiceKind::Draw { cards } => {
+                            let drawn = draw_cards(&mut next.players[index], usize::from(cards));
+                            events.push(Event::CardsDrawn {
+                                player,
+                                count: drawn as u8,
+                            });
+                        }
+                        ChoiceKind::SearchBasicLand => {
+                            if let Some(found) = next.players[index]
+                                .library
+                                .iter()
+                                .position(|object| matches!(object.definition, CardDefinition::BasicLand { .. }))
+                            {
+                                let object = next.players[index].library.remove(found);
+                                let id = object.id;
+                                next.players[index].hand.push(object);
+                                events.push(Event::LandSearched { player, object: id });
+                            }
+                        }
+                        ChoiceKind::Tap { object } => {
+                            for state in next.players.iter_mut() {
+                                if let Some(permanent) =
+                                    state.battlefield.iter_mut().find(|permanent| permanent.id == object)
+                                {
+                                    permanent.tapped = true;
+                                    break;
+                                }
+                            }
+                            events.push(Event::Tapped { object });
+                        }
+                    }
+                }
+                next.priority = next.active;
+                next.consecutive_passes = 0;
+            }
+            Command::Activate {
+                permanent,
+                ability,
+                mana,
+                target,
+            } => {
+                let position = next.players[index]
+                    .battlefield
+                    .iter()
+                    .position(|c| c.id == permanent)
+                    .ok_or(GameError::IllegalAction)?;
+                let activated = match &next.players[index].battlefield[position].definition {
+                    CardDefinition::Creature { activated, .. }
+                    | CardDefinition::Artifact { activated, .. }
+                    | CardDefinition::Equipment { activated, .. } => activated.clone(),
+                    _ => return Err(GameError::IllegalAction),
+                };
+                let ability = activated
+                    .get(usize::from(ability))
+                    .cloned()
+                    .ok_or(GameError::IllegalAction)?;
+                let sick = matches!(
+                    next.players[index].battlefield[position].definition,
+                    CardDefinition::Creature { .. }
+                ) && next.players[index].battlefield[position].entered_turn == next.turn;
+                if ability.tap {
+                    if next.players[index].battlefield[position].tapped || sick {
+                        return Err(GameError::IllegalAction);
+                    }
+                    next.players[index].battlefield[position].tapped = true;
+                }
+                if let Some(target) = target {
+                    let kind = activated_target_kind(&ability).ok_or(GameError::IllegalAction)?;
+                    if !self.can_target(player, kind, target) {
+                        return Err(GameError::IllegalAction);
+                    }
+                }
+                if let Some(cost) = ability.mana
+                    && !cost.pay(&mut next.players[index].mana)
+                {
+                    return Err(GameError::IllegalAction);
+                }
+                if ability.sacrifice {
+                    let object = next.players[index].battlefield.remove(position);
+                    let controller_id = next.players[index].id;
+                    if let CardDefinition::Creature { triggers, .. } = &object.definition {
+                        for trigger in triggers.iter().filter(|trigger| trigger.when == TriggerEvent::Dies) {
+                            next.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
+                                controller_id,
+                                object.id,
+                                trigger,
+                            )));
+                        }
+                    }
+                    next.players[index].graveyard.push(object);
+                }
+                for effect in ability.effects {
+                    match effect {
+                        ActivatedEffect::AddMana { amount, kind } => {
+                            let color = match kind {
+                                ManaKind::Fixed(color) => color,
+                                ManaKind::AnyColor => match mana {
+                                    Some(color) if color != ManaColor::Colorless => color,
+                                    _ => return Err(GameError::IllegalAction),
+                                },
+                            };
+                            for _ in 0..amount {
+                                next.players[index].mana.push(color);
+                            }
+                            events.push(Event::ManaAdded { player, color });
+                        }
+                        ActivatedEffect::LoseLife { amount } => {
+                            next.players[index].life -= i32::from(amount);
+                            events.push(Event::LifeLost { player, amount });
+                        }
+                        ActivatedEffect::GainLife { amount } => {
+                            next.gain_life(player, amount, &mut events);
+                        }
+                        ActivatedEffect::Draw { cards } => {
+                            let drawn = draw_cards(&mut next.players[index], usize::from(cards));
+                            events.push(Event::CardsDrawn {
+                                player,
+                                count: drawn as u8,
+                            });
+                        }
+                        ActivatedEffect::CreateToken(spec) => {
+                            let created = next.create_tokens(player, spec)?;
+                            events.extend(created);
+                        }
+                        ActivatedEffect::CreateTreasure { count, tapped } => {
+                            let created = next.create_treasures(player, count, tapped)?;
+                            events.extend(created);
+                        }
+                        ActivatedEffect::CreateArtifactToken { kind, count } => {
+                            let created = next.create_artifact_tokens(player, kind, count)?;
+                            events.extend(created);
+                        }
+                        ActivatedEffect::PumpSelf { power, toughness } => {
+                            next.pump_permanent(permanent, power, toughness)?;
+                            events.push(Event::Pumped { object: permanent });
+                        }
+                        ActivatedEffect::PumpTarget { power, toughness } => {
+                            let Some(Target::Permanent(object)) = target else {
+                                return Err(GameError::IllegalAction);
+                            };
+                            next.pump_permanent(object, power, toughness)?;
+                            events.push(Event::Pumped { object });
+                        }
+                        ActivatedEffect::GrantSelf { keyword } => {
+                            next.grant_keyword(permanent, keyword)?;
+                            events.push(Event::KeywordGranted {
+                                object: permanent,
+                                keyword,
+                            });
+                        }
+                        ActivatedEffect::GrantTarget { keyword } => {
+                            let Some(Target::Permanent(object)) = target else {
+                                return Err(GameError::IllegalAction);
+                            };
+                            next.grant_keyword(object, keyword)?;
+                            events.push(Event::KeywordGranted { object, keyword });
+                        }
+                        ActivatedEffect::AddCounterSelf { count } => {
+                            for player in next.players.iter_mut() {
+                                if let Some(object) =
+                                    player.battlefield.iter_mut().find(|object| object.id == permanent)
+                                {
+                                    object.plus_one = object.plus_one.saturating_add(count);
+                                    break;
+                                }
+                            }
+                            events.push(Event::CounterAdded {
+                                object: permanent,
+                                count,
+                            });
+                        }
+                        ActivatedEffect::AttachSelf => {
+                            let Some(Target::Permanent(host)) = target else {
+                                return Err(GameError::IllegalAction);
+                            };
+                            if !next.players[index].battlefield.iter().any(|object| {
+                                object.id == host && matches!(object.definition, CardDefinition::Creature { .. })
+                            }) {
+                                return Err(GameError::IllegalAction);
+                            }
+                            for player in next.players.iter_mut() {
+                                if let Some(object) =
+                                    player.battlefield.iter_mut().find(|object| object.id == permanent)
+                                {
+                                    object.attached_to = Some(host);
+                                    break;
+                                }
+                            }
+                            events.push(Event::Attached {
+                                object: permanent,
+                                host,
+                            });
+                        }
+                        ActivatedEffect::Spell(spell) => {
+                            next.apply_spell_effect(player, target, spell, &mut events)?;
+                        }
+                    }
+                }
+                next.consecutive_passes = 0;
+            }
+            Command::DeclareAttackers { attackers, target } => {
+                if self.phase != Phase::Main || player != self.active || !self.stack.is_empty() || target == player {
+                    return Err(GameError::IllegalAction);
+                }
+                if !next.players.iter().any(|p| p.id == target) {
+                    return Err(GameError::IllegalAction);
+                }
+                let mut unique = std::collections::HashSet::new();
+                for id in &attackers {
+                    if !unique.insert(*id) {
+                        return Err(GameError::IllegalAction);
+                    }
+                    let object = next.players[index]
+                        .battlefield
+                        .iter()
+                        .find(|c| c.id == *id)
+                        .ok_or(GameError::IllegalAction)?;
+                    let CardDefinition::Creature { keywords, .. } = object.definition else {
+                        return Err(GameError::IllegalAction);
+                    };
+                    let keywords = keywords.union(object.granted);
+                    let sick = object.entered_turn == next.turn && !keywords.contains(Keywords::HASTE);
+                    if object.tapped || sick || keywords.contains(Keywords::DEFENDER) {
+                        return Err(GameError::IllegalAction);
+                    }
+                }
+                for id in &attackers {
+                    let object = next.players[index]
+                        .battlefield
+                        .iter_mut()
+                        .find(|c| c.id == *id)
+                        .ok_or(GameError::IllegalAction)?;
+                    let CardDefinition::Creature { keywords, .. } = &object.definition else {
+                        return Err(GameError::IllegalAction);
+                    };
+                    if !keywords.union(object.granted).contains(Keywords::VIGILANCE) {
+                        object.tapped = true;
+                    }
+                }
+                let mut attack_triggers = Vec::new();
+                for id in &attackers {
+                    if let Some(object) = next.players[index].battlefield.iter().find(|c| c.id == *id)
+                        && let CardDefinition::Creature { triggers, .. } = &object.definition
+                    {
+                        for trigger in triggers.iter().filter(|trigger| trigger.when == TriggerEvent::Attacks) {
+                            attack_triggers.push((*id, trigger.clone()));
+                        }
+                    }
+                }
+                let priority_now = if attack_triggers.is_empty() { target } else { player };
+                next.combat = Combat {
+                    attackers: attackers.clone(),
+                    target: Some(target),
+                    blockers: vec![],
+                    handed_off: attack_triggers.is_empty(),
+                };
+                next.phase = Phase::Blockers;
+                next.priority = priority_now;
+                next.consecutive_passes = 0;
+                events.push(Event::AttackersDeclared {
+                    player,
+                    attackers,
+                    target,
+                });
+                for (source, trigger) in attack_triggers {
+                    next.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
+                        player, source, &trigger,
+                    )));
+                }
+            }
+            Command::DeclareBlockers { blocks } => {
+                if self.phase != Phase::Blockers || next.combat.target != Some(player) || !self.stack.is_empty() {
+                    return Err(GameError::IllegalAction);
+                }
+                let mut blocked = std::collections::HashMap::new();
+                for (blocker_id, attacker_id) in &blocks {
+                    if !next.combat.attackers.contains(attacker_id) {
+                        return Err(GameError::IllegalAction);
+                    }
+                    let blocker = next.players[index]
+                        .battlefield
+                        .iter()
+                        .find(|c| c.id == *blocker_id)
+                        .ok_or(GameError::IllegalAction)?;
+                    let CardDefinition::Creature {
+                        keywords: blocker_keywords,
+                        ..
+                    } = blocker.definition
+                    else {
+                        return Err(GameError::IllegalAction);
+                    };
+                    if blocker.tapped {
+                        return Err(GameError::IllegalAction);
+                    }
+                    let attacker_keywords = next
+                        .creature_stats(*attacker_id)
+                        .map(|(_, _, _, keywords, _)| keywords)
+                        .ok_or(GameError::IllegalAction)?;
+                    let can_block_flyer =
+                        blocker_keywords.contains(Keywords::FLYING) || blocker_keywords.contains(Keywords::REACH);
+                    if attacker_keywords.contains(Keywords::FLYING) && !can_block_flyer {
+                        return Err(GameError::IllegalAction);
+                    }
+                    if attacker_keywords.contains(Keywords::CANT_BLOCK) {
+                        return Err(GameError::IllegalAction);
+                    }
+                    if attacker_keywords.contains(Keywords::CANT_BE_BLOCKED) {
+                        return Err(GameError::IllegalAction);
+                    }
+                    *blocked.entry(*attacker_id).or_insert(0_usize) += 1;
+                }
+                for (attacker_id, count) in blocked {
+                    let keywords = next
+                        .creature_stats(attacker_id)
+                        .map(|(_, _, _, keywords, _)| keywords)
+                        .ok_or(GameError::IllegalAction)?;
+                    if keywords.contains(Keywords::MENACE) && count == 1 {
+                        return Err(GameError::IllegalAction);
+                    }
+                }
+                next.combat.blockers = blocks.clone();
+                events.push(Event::BlockersDeclared { player, blocks });
+                next.resolve_combat(&mut events)?;
+                next.combat = Combat::default();
+                next.phase = Phase::Main;
+                next.priority = next.active;
+                next.consecutive_passes = 0;
+            }
+            Command::EndTurn => {
+                let active_index = next
+                    .players
+                    .iter()
+                    .position(|p| p.id == next.active)
+                    .ok_or(GameError::InvalidState)?;
+                let next_active = next.players[(active_index + 1) % next.players.len()].id;
+                next.active = next_active;
+                next.priority = next_active;
+                next.turn += 1;
+                next.consecutive_passes = 0;
+                next.combat = Combat::default();
+                next.phase = Phase::Main;
+                for player in next.players.iter_mut() {
+                    player.land_played = false;
+                    player.mana.clear();
+                    for object in player.battlefield.iter_mut() {
+                        object.tapped = false;
+                        object.damage = 0;
+                        object.pump_power = 0;
+                        object.pump_toughness = 0;
+                        object.granted = Keywords::default();
+                    }
+                }
+                events.push(Event::TurnStarted {
+                    player: next_active,
+                    turn: next.turn,
+                });
+                let mut upkeep = Vec::new();
+                if let Some(player) = next.players.iter().find(|player| player.id == next_active) {
+                    for object in &player.battlefield {
+                        if let CardDefinition::Creature { triggers, .. } = &object.definition {
+                            for trigger in triggers.iter().filter(|trigger| trigger.when == TriggerEvent::Upkeep) {
+                                upkeep.push((object.id, trigger.clone()));
+                            }
+                        }
+                    }
+                }
+                for (source, trigger) in upkeep {
+                    next.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
+                        next_active,
+                        source,
+                        &trigger,
+                    )));
+                }
+            }
+            Command::PassPriority => {
+                events.push(Event::PriorityPassed { player });
+                next.consecutive_passes += 1;
+                if next.consecutive_passes == next.players.len() {
+                    next.consecutive_passes = 0;
+                    let resolved = next.stack.pop();
+                    if resolved.is_some() {
+                        next.priority = next.active;
+                    }
+                    match resolved {
+                        Some(StackEntry::Spell(spell)) => {
+                            let spell_effects = match &spell.card.definition {
+                                CardDefinition::Spell { effect, .. } => Some(vec![*effect]),
+                                CardDefinition::CompoundSpell { effects, .. } => Some(effects.clone()),
+                                CardDefinition::ModalSpell { modes, .. } => spell
+                                    .mode
+                                    .and_then(|mode| modes.get(usize::from(mode)).copied())
+                                    .map(|effect| vec![effect]),
+                                _ => None,
+                            };
+                            if let Some(effects) = spell_effects {
+                                for effect in effects {
+                                    next.apply_spell_effect(spell.controller, spell.target, effect, &mut events)?;
+                                }
+                                let controller = next
+                                    .players
+                                    .iter()
+                                    .position(|p| p.id == spell.controller)
+                                    .ok_or(GameError::InvalidState)?;
+                                next.players[controller].graveyard.push(spell.card);
+                            } else {
+                                let controller = next
+                                    .players
+                                    .iter()
+                                    .position(|p| p.id == spell.controller)
+                                    .ok_or(GameError::InvalidState)?;
+                                let mut object = spell.card;
+                                object.id = next.next_object_id;
+                                next.next_object_id += 1;
+                                object.tapped = false;
+                                object.entered_turn = next.turn;
+                                object.plus_one = match &object.definition {
+                                    CardDefinition::Creature {
+                                        enters_with_counters, ..
+                                    } => *enters_with_counters,
+                                    _ => 0,
+                                };
+                                let entered = object.id;
+                                let aura_host = match (&object.definition, spell.target) {
+                                    (CardDefinition::Aura { .. }, Some(Target::Permanent(host))) => Some(host),
+                                    _ => None,
+                                };
+                                object.attached_to = aura_host;
+                                let triggers: Vec<TriggeredAbility> = match &object.definition {
+                                    CardDefinition::Creature { triggers, .. } => triggers
+                                        .iter()
+                                        .filter(|trigger| trigger.when == TriggerEvent::EntersBattlefield)
+                                        .cloned()
+                                        .collect(),
+                                    _ => vec![],
+                                };
+                                let is_creature = matches!(object.definition, CardDefinition::Creature { .. });
+                                next.players[controller].battlefield.push(object);
+                                if let Some(host) = aura_host {
+                                    events.push(Event::AuraEntered {
+                                        player: spell.controller,
+                                        object: entered,
+                                        host,
+                                    });
+                                } else if is_creature {
+                                    events.push(Event::CreatureEntered {
+                                        player: spell.controller,
+                                        object: entered,
+                                    });
+                                    for trigger in triggers {
+                                        next.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
+                                            spell.controller,
+                                            entered,
+                                            &trigger,
+                                        )));
+                                    }
+                                    next.queue_watchers(spell.controller, entered, TriggerEvent::AnotherCreatureEnters);
+                                } else {
+                                    events.push(Event::ArtifactEntered {
+                                        player: spell.controller,
+                                        object: entered,
+                                    });
+                                }
+                            }
+                        }
+                        Some(StackEntry::Trigger(trigger)) => {
+                            let controller = next
+                                .players
+                                .iter()
+                                .position(|p| p.id == trigger.controller)
+                                .ok_or(GameError::InvalidState)?;
+                            match trigger.effect {
+                                TriggeredEffect::GainLife { amount } => {
+                                    next.gain_life(trigger.controller, amount, &mut events);
+                                }
+                                TriggeredEffect::LoseLife { amount } => {
+                                    next.players[controller].life -= i32::from(amount);
+                                    events.push(Event::LifeLost {
+                                        player: trigger.controller,
+                                        amount,
+                                    });
+                                }
+                                TriggeredEffect::Draw { cards } => {
+                                    let drawn = draw_cards(&mut next.players[controller], usize::from(cards));
+                                    events.push(Event::CardsDrawn {
+                                        player: trigger.controller,
+                                        count: drawn as u8,
+                                    });
+                                }
+                                TriggeredEffect::PumpSelf { power, toughness } => {
+                                    for player in next.players.iter_mut() {
+                                        if let Some(object) =
+                                            player.battlefield.iter_mut().find(|object| object.id == trigger.source)
+                                        {
+                                            object.pump_power += power;
+                                            object.pump_toughness += toughness;
+                                            break;
+                                        }
+                                    }
+                                }
+                                TriggeredEffect::AddCounterSelf { count } => {
+                                    for player in next.players.iter_mut() {
+                                        if let Some(object) =
+                                            player.battlefield.iter_mut().find(|object| object.id == trigger.source)
+                                        {
+                                            object.plus_one = object.plus_one.saturating_add(count);
+                                            break;
+                                        }
+                                    }
+                                }
+                                TriggeredEffect::CreateToken(spec) => {
+                                    let created = next.create_tokens(trigger.controller, spec)?;
+                                    events.extend(created);
+                                }
+                                TriggeredEffect::CreateTreasure { count, tapped } => {
+                                    let created = next.create_treasures(trigger.controller, count, tapped)?;
+                                    events.extend(created);
+                                }
+                                TriggeredEffect::CreateArtifactToken { kind, count } => {
+                                    let created = next.create_artifact_tokens(trigger.controller, kind, count)?;
+                                    events.extend(created);
+                                }
+                                TriggeredEffect::Drain { loss, gain } => {
+                                    for player in next.players.iter_mut() {
+                                        if player.id != trigger.controller {
+                                            player.life -= i32::from(loss);
+                                            events.push(Event::LifeLost {
+                                                player: player.id,
+                                                amount: loss,
+                                            });
+                                        }
+                                    }
+                                    next.gain_life(trigger.controller, gain, &mut events);
+                                }
+                                TriggeredEffect::DrainTarget { loss, gain } => {
+                                    let Some(Target::Player(id)) = trigger.target else {
+                                        return Err(GameError::InvalidState);
+                                    };
+                                    if let Some(player) = next.players.iter_mut().find(|player| player.id == id) {
+                                        player.life -= i32::from(loss);
+                                    }
+                                    events.push(Event::LifeLost {
+                                        player: id,
+                                        amount: loss,
+                                    });
+                                    next.gain_life(trigger.controller, gain, &mut events);
+                                }
+                                TriggeredEffect::DrawAndLoseLife { draw, life } => {
+                                    let index = next
+                                        .players
+                                        .iter()
+                                        .position(|player| player.id == trigger.controller)
+                                        .ok_or(GameError::InvalidState)?;
+                                    let drawn = draw_cards(&mut next.players[index], usize::from(draw));
+                                    next.players[index].life -= i32::from(life);
+                                    events.push(Event::CardsDrawn {
+                                        player: trigger.controller,
+                                        count: drawn as u8,
+                                    });
+                                    events.push(Event::LifeLost {
+                                        player: trigger.controller,
+                                        amount: life,
+                                    });
+                                }
+                                TriggeredEffect::MayDraw { cards } => {
+                                    next.pending_choices.push(PendingChoice {
+                                        player: trigger.controller,
+                                        kind: ChoiceKind::Draw { cards },
+                                    });
+                                }
+                                TriggeredEffect::MaySearchBasicLand => {
+                                    next.pending_choices.push(PendingChoice {
+                                        player: trigger.controller,
+                                        kind: ChoiceKind::SearchBasicLand,
+                                    });
+                                }
+                                TriggeredEffect::MayTapTarget => {
+                                    let Some(Target::Permanent(object)) = trigger.target else {
+                                        return Err(GameError::InvalidState);
+                                    };
+                                    next.pending_choices.push(PendingChoice {
+                                        player: trigger.controller,
+                                        kind: ChoiceKind::Tap { object },
+                                    });
+                                }
+                                TriggeredEffect::DrawThenDiscard { draw, discard } => {
+                                    let index = next
+                                        .players
+                                        .iter()
+                                        .position(|player| player.id == trigger.controller)
+                                        .ok_or(GameError::InvalidState)?;
+                                    let drawn = draw_cards(&mut next.players[index], usize::from(draw));
+                                    events.push(Event::CardsDrawn {
+                                        player: trigger.controller,
+                                        count: drawn as u8,
+                                    });
+                                    next.players[index].pending_discards += u32::from(discard);
+                                }
+                                TriggeredEffect::AddCounterEachOther { count } => {
+                                    let index = next
+                                        .players
+                                        .iter()
+                                        .position(|player| player.id == trigger.controller)
+                                        .ok_or(GameError::InvalidState)?;
+                                    for object in next.players[index].battlefield.iter_mut() {
+                                        if object.id != trigger.source
+                                            && matches!(object.definition, CardDefinition::Creature { .. })
+                                        {
+                                            object.plus_one = object.plus_one.saturating_add(count);
+                                            events.push(Event::CounterAdded {
+                                                object: object.id,
+                                                count,
+                                            });
+                                        }
+                                    }
+                                }
+                                TriggeredEffect::EachOpponentLoses { amount } => {
+                                    for player in next.players.iter_mut() {
+                                        if player.id != trigger.controller {
+                                            player.life -= i32::from(amount);
+                                            events.push(Event::LifeLost {
+                                                player: player.id,
+                                                amount,
+                                            });
+                                        }
+                                    }
+                                }
+                                TriggeredEffect::EachPlayerLoses { amount } => {
+                                    for player in next.players.iter_mut() {
+                                        player.life -= i32::from(amount);
+                                        events.push(Event::LifeLost {
+                                            player: player.id,
+                                            amount,
+                                        });
+                                    }
+                                }
+                                TriggeredEffect::EachPlayerDraws { cards } => {
+                                    for index in 0..next.players.len() {
+                                        let drawn = draw_cards(&mut next.players[index], usize::from(cards));
+                                        events.push(Event::CardsDrawn {
+                                            player: next.players[index].id,
+                                            count: drawn as u8,
+                                        });
+                                    }
+                                }
+                                TriggeredEffect::Discard { count, scope } => {
+                                    let affected: Vec<usize> = match scope {
+                                        DiscardScope::EachOpponent => (0..next.players.len())
+                                            .filter(|index| next.players[*index].id != trigger.controller)
+                                            .collect(),
+                                        DiscardScope::EachPlayer => (0..next.players.len()).collect(),
+                                        DiscardScope::TargetPlayer | DiscardScope::TargetOpponent => {
+                                            let Some(Target::Player(id)) = trigger.target else {
+                                                return Err(GameError::InvalidState);
+                                            };
+                                            vec![
+                                                next.players
+                                                    .iter()
+                                                    .position(|player| player.id == id)
+                                                    .ok_or(GameError::InvalidState)?,
+                                            ]
+                                        }
+                                    };
+                                    for index in affected {
+                                        next.players[index].pending_discards += u32::from(count);
+                                    }
+                                }
+                                TriggeredEffect::GrantSelf { keyword } => {
+                                    for player in next.players.iter_mut() {
+                                        if let Some(object) =
+                                            player.battlefield.iter_mut().find(|object| object.id == trigger.source)
+                                        {
+                                            object.granted = object.granted.union(keyword);
+                                            break;
+                                        }
+                                    }
+                                }
+                                TriggeredEffect::PumpAndGrant {
+                                    power,
+                                    toughness,
+                                    keyword,
+                                    ..
+                                } => {
+                                    let Some(Target::Permanent(object)) = trigger.target else {
+                                        return Err(GameError::InvalidState);
+                                    };
+                                    next.pump_permanent(object, power, toughness)?;
+                                    next.grant_keyword(object, keyword)?;
+                                    events.push(Event::Pumped { object });
+                                    events.push(Event::KeywordGranted { object, keyword });
+                                }
+                                TriggeredEffect::Spell(effect) => {
+                                    next.apply_spell_effect(trigger.controller, trigger.target, effect, &mut events)?;
+                                }
+                            }
+                            next.check_deaths(&mut events);
+                        }
+                        None if next.phase == Phase::Blockers && next.combat.target.is_some() => {
+                            if next.combat.handed_off {
+                                next.resolve_combat(&mut events)?;
+                                next.combat = Combat::default();
+                                next.phase = Phase::Main;
+                                next.priority = next.active;
+                            } else {
+                                next.combat.handed_off = true;
+                                next.priority = next.combat.target.unwrap_or(next.active);
+                                events.push(Event::AllPassed);
+                            }
+                        }
+                        None => {
+                            next.priority = next.active;
+                            events.push(Event::AllPassed);
+                        }
+                    }
+                } else {
+                    next.priority = next.players[(index + 1) % next.players.len()].id;
+                }
+            }
+        }
+        next.revision += 1;
+        next.settle_trigger_priority();
+        Ok((next, events))
+    }
+}

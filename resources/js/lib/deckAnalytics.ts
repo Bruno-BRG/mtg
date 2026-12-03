@@ -1,0 +1,911 @@
+import type { Card, DeckCardWithCard } from '../types/mtg';
+
+export type ManaColor = 'W' | 'U' | 'B' | 'R' | 'G' | 'C';
+
+export type DeckRole =
+    | 'lands'
+    | 'ramp'
+    | 'draw'
+    | 'removal'
+    | 'wipes'
+    | 'tutors'
+    | 'counters';
+
+export type HealthSeverity = 'ok' | 'warn' | 'critical';
+
+export type BracketNumber = 1 | 2 | 3 | 4 | 5;
+export type BracketRoman = 'I' | 'II' | 'III' | 'IV' | 'V';
+
+export interface ComboDefinition {
+    name: string;
+    cards: string[];
+    description: string;
+}
+
+export interface DetectedCombo {
+    combo: ComboDefinition;
+    presentCards: string[];
+    missingCards: string[];
+}
+
+export interface RoleGauge {
+    role: DeckRole;
+    label: string;
+    count: number;
+    minTarget: number;
+    maxTarget: number;
+    status: HealthSeverity;
+    description: string;
+}
+
+export interface TuningTip {
+    severity: HealthSeverity;
+    title: string;
+    detail: string;
+}
+
+export interface OpeningHandStats {
+    librarySize: number;
+    landCount: number;
+    earlyPlayCount: number;
+    prob2PlusLands: number;
+    prob3PlusLands: number;
+    probEarlyPlayT2: number;
+}
+
+export interface DeckAnalyticsResult {
+    totalCards: number;
+    libraryCards: number;
+    isCommanderFormat: boolean;
+    averageCmc: number;
+    bracket: BracketNumber;
+    bracketRoman: BracketRoman;
+    bracketLabel: string;
+    playsLike: string;
+    score: number;
+    reasons: string[];
+    gameChangers: string[];
+    fastMana: string[];
+    massLandDenial: string[];
+    extraTurns: string[];
+    roleCounts: Record<DeckRole, number>;
+    roleGauges: RoleGauge[];
+    cardRoles: Record<number, DeckRole[]>;
+    pipCounts: Record<ManaColor, number>;
+    totalPips: number;
+    openingHand: OpeningHandStats;
+    completeCombos: DetectedCombo[];
+    nearCombos: DetectedCombo[];
+    tuningTips: TuningTip[];
+}
+
+export const GAME_CHANGERS: readonly string[] = [
+    'Rhystic Study',
+    'Cyclonic Rift',
+    'Demonic Tutor',
+    'Vampiric Tutor',
+    'Imperial Seal',
+    'Mystical Tutor',
+    'Enlightened Tutor',
+    'Worldly Tutor',
+    'Fierce Guardianship',
+    'Deflecting Swat',
+    'Deadly Rollick',
+    'Force of Will',
+    'Force of Negation',
+    'Smothering Tithe',
+    'The One Ring',
+    'Ancient Tomb',
+    "Gaea's Cradle",
+    'Mana Vault',
+    'Grim Monolith',
+    'Chrome Mox',
+    'Mox Diamond',
+    "Jeska's Will",
+    "Bolas's Citadel",
+    "Teferi's Protection",
+    "Thassa's Oracle",
+    'Ad Nauseam',
+    'Underworld Breach',
+    'Esper Sentinel',
+    'Trouble in Pairs',
+    'Drannith Magistrate',
+    'Opposition Agent',
+    'Notion Thief',
+    'Expropriate',
+    'Vorinclex, Voice of Hunger',
+    'Jin-Gitaxias, Core Augur',
+    'Survival of the Fittest',
+    'Demonic Consultation',
+    'Tainted Pact',
+    'Necropotence',
+    'Grand Arbiter Augustin IV',
+    'Tergrid, God of Fright',
+    'Armageddon',
+    'Ravages of War',
+    'Winter Orb',
+    'Static Orb',
+    'Stasis',
+];
+
+export const FAST_MANA: readonly string[] = [
+    'Sol Ring',
+    'Mana Vault',
+    'Chrome Mox',
+    'Mox Diamond',
+    'Grim Monolith',
+    'Lotus Petal',
+    'Ancient Tomb',
+    'Dark Ritual',
+    'Cabal Ritual',
+    "Jeska's Will",
+    'Simian Spirit Guide',
+    'Elvish Spirit Guide',
+    "Gaea's Cradle",
+];
+
+const MASS_LAND_DENIAL_NAMES: readonly string[] = [
+    'Armageddon',
+    'Ravages of War',
+    'Winter Orb',
+    'Static Orb',
+    'Stasis',
+    'Blood Moon',
+    'Ruination',
+    'Obliterate',
+    'Jokulhaups',
+    'Sunder',
+    'Cataclysm',
+    'Destructive Force',
+];
+
+const EXTRA_TURN_NAMES: readonly string[] = [
+    'Expropriate',
+    'Time Warp',
+    'Time Stretch',
+    'Temporal Manipulation',
+    'Capture of Jingzhou',
+    'Nexus of Fate',
+    'Temporal Trespass',
+    "Alrund's Epiphany",
+    'Walk the Aeons',
+    'Karn’s Temporal Sundering',
+    "Karn's Temporal Sundering",
+];
+
+export const KNOWN_COMBOS: readonly ComboDefinition[] = [
+    {
+        name: 'Oracle Consultation (ThOracle)',
+        cards: ["Thassa's Oracle", 'Demonic Consultation'],
+        description: 'Exiles your entire library and wins immediately on the devotion trigger.',
+    },
+    {
+        name: 'Tainted Oracle Pact',
+        cards: ["Thassa's Oracle", 'Tainted Pact'],
+        description: 'Exiles your library in a singleton deck for an instant win on ETB.',
+    },
+    {
+        name: 'Exquisite Blood + Sanguine Bond',
+        cards: ['Exquisite Blood', 'Sanguine Bond'],
+        description: 'Infinite life gain and life loss loop to drain the entire table.',
+    },
+    {
+        name: 'Vito + Exquisite Blood',
+        cards: ['Vito, Thorn of the Dusk Rose', 'Exquisite Blood'],
+        description: 'Any life gain or opponent damage starts a lethal infinite drain loop.',
+    },
+    {
+        name: 'Heliod + Walking Ballista',
+        cards: ['Heliod, Sun-Crowned', 'Walking Ballista'],
+        description: 'With lifelink on Walking Ballista, deals infinite damage to all opponents.',
+    },
+    {
+        name: 'Isochron Scepter + Dramatic Reversal',
+        cards: ['Dramatic Reversal', 'Isochron Scepter'],
+        description: 'Generates infinite mana and untaps with mana rocks producing 3+ mana.',
+    },
+    {
+        name: 'Kiki-Jiki + Zealous Conscripts',
+        cards: ['Kiki-Jiki, Mirror Breaker', 'Zealous Conscripts'],
+        description: 'Creates infinite hasty tokens for lethal combat on the same turn.',
+    },
+    {
+        name: 'Mikaeus + Triskelion',
+        cards: ['Mikaeus, the Unhallowed', 'Triskelion'],
+        description: 'Infinite Undying loop dealing unlimited lethal damage.',
+    },
+    {
+        name: 'Niv-Mizzet, Parun + Curiosity',
+        cards: ['Niv-Mizzet, Parun', 'Curiosity'],
+        description: 'Draws cards and deals 1 damage in a loop until opponents or library run out.',
+    },
+    {
+        name: 'Splinter Twin + Pestermite',
+        cards: ['Splinter Twin', 'Pestermite'],
+        description: 'Classic infinite copy loop with Haste and Flying.',
+    },
+    {
+        name: 'Kinnan + Basalt Monolith',
+        cards: ['Kinnan, Bonder Prodigy', 'Basalt Monolith'],
+        description: 'Generates infinite colorless mana to activate Kinnan or close out the game.',
+    },
+    {
+        name: "Underworld Breach + Lion's Eye Diamond",
+        cards: ['Underworld Breach', "Lion's Eye Diamond"],
+        description: 'Recursive graveyard engine for infinite mana and storm count.',
+    },
+];
+
+const GAME_CHANGER_SET = new Set(GAME_CHANGERS.map((n) => normalizeName(n)));
+const FAST_MANA_SET = new Set(FAST_MANA.map((n) => normalizeName(n)));
+const MLD_SET = new Set(MASS_LAND_DENIAL_NAMES.map((n) => normalizeName(n)));
+const EXTRA_TURN_SET = new Set(EXTRA_TURN_NAMES.map((n) => normalizeName(n)));
+
+function normalizeName(name: string): string {
+    return name.trim().toLowerCase();
+}
+
+function getCardBaseNames(name: string): string[] {
+    const trimmed = name.trim();
+    const parts = trimmed.split('//').map((p) => normalizeName(p));
+    return [normalizeName(trimmed), ...parts];
+}
+
+function matchesNameSet(name: string, set: Set<string>): boolean {
+    return getCardBaseNames(name).some((n) => set.has(n));
+}
+
+export function classifyCardRoles(card: Card): DeckRole[] {
+    const roles: DeckRole[] = [];
+    const typeLine = (card.type_line || '').toLowerCase();
+    const oracle = (card.oracle_text || '').toLowerCase();
+    const isLand = typeLine.includes('land');
+
+    if (isLand) {
+        roles.push('lands');
+    }
+
+    const isWipe =
+        !isLand &&
+        /(destroy all|exile all|each creature gets -|all creatures get -|deals? \d+ damage to each creature|each player sacrifices (all|a|two|half))/i.test(
+            oracle
+        );
+
+    if (isWipe) {
+        roles.push('wipes');
+    }
+
+    const isCounter = !isLand && /counter target\b/i.test(oracle);
+    if (isCounter) {
+        roles.push('counters');
+    }
+
+    const isTargetedRemoval =
+        !isLand &&
+        !isWipe &&
+        /(destroy target|exile target|deals? (?:\d+|x) damage to target|target creature gets -|return target .* to its owner's hand|target opponent sacrifices|target player sacrifices)/i.test(
+            oracle
+        );
+
+    if (isTargetedRemoval) {
+        roles.push('removal');
+    }
+
+    const searchesBasicLandOnly =
+        /search your library for (?:up to (?:one|two|three|\d+) )?(?:a |an )?(?:basic )?(?:land|plains|island|swamp|mountain|forest)/i.test(
+            oracle
+        );
+    const searchesAnyCard =
+        /search your library for (?:a |an |up to )/i.test(oracle) && !searchesBasicLandOnly;
+
+    if (!isLand && searchesAnyCard) {
+        roles.push('tutors');
+    }
+
+    const addsMana =
+        /add (?:\{[wubrgc]\}|one mana|two mana|three mana|mana of any)/i.test(oracle);
+    const rampsLands =
+        /search your library for .*?(?:land|plains|island|swamp|mountain|forest).*?onto the battlefield/i.test(
+            oracle
+        );
+    const makesTreasureEarly =
+        card.cmc <= 4 && /create (?:a|two|three|x) treasure token/i.test(oracle);
+
+    if (!isLand && (addsMana || rampsLands || makesTreasureEarly || matchesNameSet(card.name, FAST_MANA_SET))) {
+        roles.push('ramp');
+    }
+
+    const drawsCards =
+        /draw (?:a|an|two|three|four|x|\d+) cards?|draws? (?:a|two|three|x) cards?|whenever .*? draw a card|look at the top .*? put .*? into your hand|exile the top .*? you may play/i.test(
+            oracle
+        );
+
+    if (!isLand && drawsCards) {
+        roles.push('draw');
+    }
+
+    return roles;
+}
+
+function combinations(n: number, k: number): number {
+    if (k < 0 || k > n) return 0;
+    if (k === 0 || k === n) return 1;
+    const effectiveK = Math.min(k, n - k);
+    let result = 1n;
+    const bigN = BigInt(n);
+    for (let i = 1n; i <= BigInt(effectiveK); i++) {
+        result = (result * (bigN - BigInt(effectiveK) + i)) / i;
+    }
+    return Number(result);
+}
+
+function hypergeometricAtLeast(
+    population: number,
+    successesInPop: number,
+    sampleSize: number,
+    minSuccesses: number
+): number {
+    if (population <= 0 || sampleSize <= 0) return 0;
+    const draw = Math.min(sampleSize, population);
+    if (successesInPop < minSuccesses) return 0;
+    const totalWays = combinations(population, draw);
+    if (totalWays <= 0) return 0;
+
+    let favorableWays = 0;
+    const maxK = Math.min(draw, successesInPop);
+    for (let k = minSuccesses; k <= maxK; k++) {
+        const ways = combinations(successesInPop, k) * combinations(population - successesInPop, draw - k);
+        favorableWays += ways;
+    }
+    return Math.min(1, Math.max(0, favorableWays / totalWays));
+}
+
+function calculateOpeningHand(
+    librarySize: number,
+    landCount: number,
+    earlyPlayCount: number
+): OpeningHandStats {
+    if (librarySize < 7) {
+        return {
+            librarySize,
+            landCount,
+            earlyPlayCount,
+            prob2PlusLands: hypergeometricAtLeast(librarySize, landCount, librarySize, 2) * 100,
+            prob3PlusLands: hypergeometricAtLeast(librarySize, landCount, librarySize, 3) * 100,
+            probEarlyPlayT2: 0,
+        };
+    }
+
+    const prob2PlusLands = hypergeometricAtLeast(librarySize, landCount, 7, 2) * 100;
+    const prob3PlusLands = hypergeometricAtLeast(librarySize, landCount, 7, 3) * 100;
+
+    const totalWays = combinations(librarySize, 7);
+    const waysZeroLands = combinations(Math.max(0, librarySize - landCount), 7);
+    const waysZeroEarly = combinations(Math.max(0, librarySize - earlyPlayCount), 7);
+    const neitherCount = Math.max(0, librarySize - landCount - earlyPlayCount);
+    const waysNeither = combinations(neitherCount, 7);
+
+    const probEarlyPlayT2 =
+        totalWays > 0 && landCount > 0 && earlyPlayCount > 0
+            ? Math.min(1, Math.max(0, 1 - (waysZeroLands + waysZeroEarly - waysNeither) / totalWays)) * 100
+            : 0;
+
+    return {
+        librarySize,
+        landCount,
+        earlyPlayCount,
+        prob2PlusLands,
+        prob3PlusLands,
+        probEarlyPlayT2,
+    };
+}
+
+function evaluateGaugeStatus(
+    count: number,
+    minTarget: number,
+    maxTarget: number,
+    criticalLow: number,
+    criticalHigh: number | null = null
+): HealthSeverity {
+    if (count < criticalLow) return 'critical';
+    if (criticalHigh !== null && count > criticalHigh) return 'critical';
+    if (count < minTarget || count > maxTarget) return 'warn';
+    return 'ok';
+}
+
+const BRACKET_META: Record<
+    BracketNumber,
+    { roman: BracketRoman; label: string; playsLike: string }
+> = {
+    1: {
+        roman: 'I',
+        label: 'Exhibition',
+        playsLike: 'Theme- and lore-driven table focused on casual fun without competitive pressure.',
+    },
+    2: {
+        roman: 'II',
+        label: 'Core',
+        playsLike: 'Comparable to a modern, well-structured Commander Precon.',
+    },
+    3: {
+        roman: 'III',
+        label: 'Upgraded',
+        playsLike: 'Focused deck with strong synergies, efficient interaction, and a few Game Changers.',
+    },
+    4: {
+        roman: 'IV',
+        label: 'Optimized',
+        playsLike: 'High-power build featuring tutors, fast mana, and explosive win conditions.',
+    },
+    5: {
+        roman: 'V',
+        label: 'cEDH',
+        playsLike: 'Tuned for the competitive meta: maximum speed, compact combos, and free interaction.',
+    },
+};
+
+export function analyzeDeck(cards: DeckCardWithCard[], format: string): DeckAnalyticsResult {
+    const playableItems = cards.filter(
+        (item) => item.zone !== 'sideboard' && item.zone !== 'maybeboard'
+    );
+
+    const totalCards = playableItems.reduce((sum, item) => sum + item.quantity, 0);
+    const commanderCards = playableItems
+        .filter((item) => item.zone === 'commander')
+        .reduce((sum, item) => sum + item.quantity, 0);
+    const libraryCards = Math.max(0, totalCards - commanderCards);
+
+    const normalizedFormat = (format || '').toLowerCase();
+    const isCommanderFormat =
+        normalizedFormat === 'commander' ||
+        normalizedFormat === 'edh' ||
+        normalizedFormat === 'brawl' ||
+        commanderCards > 0 ||
+        totalCards > 65;
+
+    const roleCounts: Record<DeckRole, number> = {
+        lands: 0,
+        ramp: 0,
+        draw: 0,
+        removal: 0,
+        wipes: 0,
+        tutors: 0,
+        counters: 0,
+    };
+
+    const cardRoles: Record<number, DeckRole[]> = {};
+    const pipCounts: Record<ManaColor, number> = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 };
+
+    const gameChangersSet = new Set<string>();
+    const fastManaSet = new Set<string>();
+    const mldSet = new Set<string>();
+    const extraTurnsSet = new Set<string>();
+    const presentNameSet = new Set<string>();
+
+    let nonLandCmcSum = 0;
+    let nonLandCount = 0;
+    let libraryLandCount = 0;
+    let earlyPlayCount = 0;
+
+    for (const item of playableItems) {
+        const { card, quantity, zone } = item;
+        const roles = classifyCardRoles(card);
+        cardRoles[card.id] = roles;
+
+        for (const role of roles) {
+            roleCounts[role] += quantity;
+        }
+
+        const isLand = roles.includes('lands');
+        if (!isLand) {
+            nonLandCmcSum += (card.cmc || 0) * quantity;
+            nonLandCount += quantity;
+            if (zone !== 'commander' && card.cmc <= 2) {
+                earlyPlayCount += quantity;
+            }
+        } else if (zone !== 'commander') {
+            libraryLandCount += quantity;
+        }
+
+        for (const baseName of getCardBaseNames(card.name)) {
+            presentNameSet.add(baseName);
+        }
+
+        if (matchesNameSet(card.name, GAME_CHANGER_SET)) {
+            gameChangersSet.add(card.name);
+        }
+        if (matchesNameSet(card.name, FAST_MANA_SET)) {
+            fastManaSet.add(card.name);
+        }
+
+        const oracle = (card.oracle_text || '').toLowerCase();
+        if (
+            matchesNameSet(card.name, MLD_SET) ||
+            /destroy all lands|lands don't untap|players skip their untap/i.test(oracle)
+        ) {
+            mldSet.add(card.name);
+        }
+
+        if (
+            matchesNameSet(card.name, EXTRA_TURN_SET) ||
+            /take an extra turn/i.test(oracle)
+        ) {
+            extraTurnsSet.add(card.name);
+        }
+
+        const symbols = (card.mana_cost || '').match(/\{[^}]+\}/g) ?? [];
+        for (const rawSym of symbols) {
+            const inner = rawSym.slice(1, -1).toUpperCase();
+            const parts = inner.split('/');
+            for (const part of parts) {
+                if (part === 'W' || part === 'U' || part === 'B' || part === 'R' || part === 'G' || part === 'C') {
+                    pipCounts[part] += quantity;
+                }
+            }
+        }
+    }
+
+    const totalPips = Object.values(pipCounts).reduce((a, b) => a + b, 0);
+    const averageCmc = nonLandCount > 0 ? nonLandCmcSum / nonLandCount : 0;
+
+    const completeCombos: DetectedCombo[] = [];
+    const nearCombos: DetectedCombo[] = [];
+
+    for (const combo of KNOWN_COMBOS) {
+        const presentCards: string[] = [];
+        const missingCards: string[] = [];
+        for (const reqCard of combo.cards) {
+            if (presentNameSet.has(normalizeName(reqCard))) {
+                presentCards.push(reqCard);
+            } else {
+                missingCards.push(reqCard);
+            }
+        }
+        if (missingCards.length === 0) {
+            completeCombos.push({ combo, presentCards, missingCards });
+        } else if (missingCards.length === 1) {
+            nearCombos.push({ combo, presentCards, missingCards });
+        }
+    }
+
+    const gameChangers = Array.from(gameChangersSet);
+    const fastMana = Array.from(fastManaSet);
+    const massLandDenial = Array.from(mldSet);
+    const extraTurns = Array.from(extraTurnsSet);
+
+    // Calculate power score (0-100) and Bracket (I-V)
+    let score = 18;
+    score += Math.min(36, gameChangers.length * 8);
+    score += Math.min(18, fastMana.length * 4);
+    score += Math.min(15, roleCounts.tutors * 3.5);
+    score += Math.min(20, completeCombos.length * 14);
+    score += Math.min(6, nearCombos.length * 2);
+    score += Math.min(10, massLandDenial.length * 6);
+    score += Math.min(8, extraTurns.length * 4);
+
+    if (nonLandCount > 0) {
+        if (averageCmc <= 2.1) score += 12;
+        else if (averageCmc <= 2.6) score += 7;
+        else if (averageCmc <= 3.1) score += 3;
+        else if (averageCmc >= 3.9) score -= 6;
+    }
+
+    if (totalCards === 0) {
+        score = 0;
+    } else {
+        score = Math.max(5, Math.min(100, Math.round(score)));
+    }
+
+    let bracket: BracketNumber = 2;
+    if (
+        (gameChangers.length >= 6 && fastMana.length >= 4 && roleCounts.tutors >= 3 && averageCmc <= 2.6) ||
+        (score >= 84 && completeCombos.length >= 1 && fastMana.length >= 3)
+    ) {
+        bracket = 5;
+    } else if (
+        gameChangers.length >= 4 ||
+        massLandDenial.length > 0 ||
+        (completeCombos.length >= 1 && (roleCounts.tutors >= 2 || fastMana.length >= 3)) ||
+        score >= 64
+    ) {
+        bracket = 4;
+    } else if (
+        gameChangers.length >= 1 ||
+        completeCombos.length >= 1 ||
+        roleCounts.tutors >= 2 ||
+        fastMana.length >= 2 ||
+        extraTurns.length >= 2 ||
+        score >= 42
+    ) {
+        bracket = 3;
+    } else if (
+        totalCards > 0 &&
+        gameChangers.length === 0 &&
+        fastMana.length === 0 &&
+        roleCounts.tutors === 0 &&
+        completeCombos.length === 0 &&
+        (averageCmc >= 3.4 || score <= 22)
+    ) {
+        bracket = 1;
+    } else {
+        bracket = 2;
+    }
+
+    const reasons: string[] = [];
+    if (gameChangers.length > 0) {
+        reasons.push(`${gameChangers.length} Game Changer${gameChangers.length > 1 ? 's' : ''} detected`);
+    } else {
+        reasons.push('No listed Game Changers');
+    }
+    if (completeCombos.length > 0) {
+        reasons.push(`${completeCombos.length} complete 2-card combo${completeCombos.length > 1 ? 's' : ''}`);
+    }
+    if (fastMana.length > 0) {
+        reasons.push(`${fastMana.length} fast mana piece${fastMana.length > 1 ? 's' : ''}`);
+    }
+    if (roleCounts.tutors > 0) {
+        reasons.push(`${roleCounts.tutors} non-land tutor${roleCounts.tutors > 1 ? 's' : ''}`);
+    }
+    if (massLandDenial.length > 0) {
+        reasons.push(`${massLandDenial.length} mass land denial (MLD) effect${massLandDenial.length > 1 ? 's' : ''}`);
+    }
+    if (extraTurns.length > 0) {
+        reasons.push(`${extraTurns.length} extra turn spell${extraTurns.length > 1 ? 's' : ''}`);
+    }
+    if (nonLandCount > 0) {
+        reasons.push(`Average CMC of ${averageCmc.toFixed(2)}`);
+    }
+
+    const roleGauges: RoleGauge[] = isCommanderFormat
+        ? [
+              {
+                  role: 'lands',
+                  label: 'Lands',
+                  count: roleCounts.lands,
+                  minTarget: 35,
+                  maxTarget: 38,
+                  status: evaluateGaugeStatus(roleCounts.lands, 35, 38, 32, 42),
+                  description: 'Recommended mana base: 35–38 lands for a 100-card deck.',
+              },
+              {
+                  role: 'ramp',
+                  label: 'Ramp',
+                  count: roleCounts.ramp,
+                  minTarget: 10,
+                  maxTarget: 13,
+                  status: evaluateGaugeStatus(roleCounts.ramp, 10, 13, 7),
+                  description: 'Mana acceleration (rocks, dorks, rituals, and land ramp).',
+              },
+              {
+                  role: 'draw',
+                  label: 'Card Draw',
+                  count: roleCounts.draw,
+                  minTarget: 9,
+                  maxTarget: 12,
+                  status: evaluateGaugeStatus(roleCounts.draw, 9, 12, 6),
+                  description: 'Draw engines and card advantage to keep your hand full.',
+              },
+              {
+                  role: 'removal',
+                  label: 'Targeted Removal',
+                  count: roleCounts.removal,
+                  minTarget: 7,
+                  maxTarget: 10,
+                  status: evaluateGaugeStatus(roleCounts.removal, 7, 10, 4),
+                  description: 'Direct answers to threats and combo pieces.',
+              },
+              {
+                  role: 'wipes',
+                  label: 'Board Wipes',
+                  count: roleCounts.wipes,
+                  minTarget: 2,
+                  maxTarget: 4,
+                  status: evaluateGaugeStatus(roleCounts.wipes, 2, 4, 1, 6),
+                  description: 'Mass removal to reset unfavorable boards.',
+              },
+              {
+                  role: 'tutors',
+                  label: 'Tutors',
+                  count: roleCounts.tutors,
+                  minTarget: bracket >= 4 ? 4 : bracket === 3 ? 1 : 0,
+                  maxTarget: bracket >= 4 ? 10 : bracket === 3 ? 3 : 1,
+                  status:
+                      bracket <= 2 && roleCounts.tutors > 1
+                          ? 'warn'
+                          : bracket >= 4 && roleCounts.tutors < 3
+                            ? 'warn'
+                            : 'ok',
+                  description: 'Reduces variance; high impact on Bracket placement.',
+              },
+          ]
+        : [
+              {
+                  role: 'lands',
+                  label: 'Lands',
+                  count: roleCounts.lands,
+                  minTarget: 21,
+                  maxTarget: 25,
+                  status: evaluateGaugeStatus(roleCounts.lands, 21, 25, 18, 28),
+                  description: 'Recommended base of 21–25 lands for 60-card formats.',
+              },
+              {
+                  role: 'ramp',
+                  label: 'Ramp',
+                  count: roleCounts.ramp,
+                  minTarget: 0,
+                  maxTarget: 8,
+                  status: roleCounts.ramp > 10 ? 'warn' : 'ok',
+                  description: 'Optional in 60-card decks; mainly for Big Mana archetypes.',
+              },
+              {
+                  role: 'draw',
+                  label: 'Card Draw',
+                  count: roleCounts.draw,
+                  minTarget: 4,
+                  maxTarget: 8,
+                  status: evaluateGaugeStatus(roleCounts.draw, 4, 8, 2),
+                  description: 'Cantrips and card advantage for consistency.',
+              },
+              {
+                  role: 'removal',
+                  label: 'Targeted Removal',
+                  count: roleCounts.removal,
+                  minTarget: 6,
+                  maxTarget: 10,
+                  status: evaluateGaugeStatus(roleCounts.removal, 6, 10, 3),
+                  description: 'Cheap interaction to answer early threats.',
+              },
+              {
+                  role: 'wipes',
+                  label: 'Board Wipes',
+                  count: roleCounts.wipes,
+                  minTarget: 0,
+                  maxTarget: 3,
+                  status: roleCounts.wipes > 4 ? 'warn' : 'ok',
+                  description: 'Sweepers tailored to Control or Midrange game plans.',
+              },
+              {
+                  role: 'tutors',
+                  label: 'Tutors',
+                  count: roleCounts.tutors,
+                  minTarget: 0,
+                  maxTarget: 4,
+                  status: 'ok',
+                  description: 'Targeted search effects for key pieces.',
+              },
+          ];
+
+    const openingHand = calculateOpeningHand(libraryCards, libraryLandCount, earlyPlayCount);
+    const tuningTips: TuningTip[] = [];
+
+    if (totalCards === 0) {
+        tuningTips.push({
+            severity: 'warn',
+            title: 'Empty deck',
+            detail: 'Add cards to the Mainboard to calculate Bracket, mana curve, and tuning recommendations.',
+        });
+    } else {
+        // Land and hand probability tips
+        const landGauge = roleGauges.find((g) => g.role === 'lands');
+        if (landGauge && landGauge.status !== 'ok') {
+            if (landGauge.count < landGauge.minTarget) {
+                tuningTips.push({
+                    severity: landGauge.status,
+                    title: `Low land count (${landGauge.count}/${landGauge.minTarget})`,
+                    detail: `Your odds of opening 2+ lands are ${openingHand.prob2PlusLands.toFixed(1)}%. Add ${landGauge.minTarget - landGauge.count} lands to avoid mana screw.`,
+                });
+            } else {
+                tuningTips.push({
+                    severity: landGauge.status,
+                    title: `High land count (${landGauge.count}/${landGauge.maxTarget})`,
+                    detail: `You can trim ${landGauge.count - landGauge.maxTarget} lands for higher-impact spells or card draw.`,
+                });
+            }
+        }
+
+        const rampGauge = roleGauges.find((g) => g.role === 'ramp');
+        if (rampGauge && rampGauge.status !== 'ok' && rampGauge.count < rampGauge.minTarget) {
+            tuningTips.push({
+                severity: rampGauge.status,
+                title: `Low mana acceleration (${rampGauge.count}/${rampGauge.minTarget})`,
+                detail: `Add ${rampGauge.minTarget - rampGauge.count} more mana rocks (Arcane Signet, Signets/Talismans) or 2-mana ramp.`,
+            });
+        }
+
+        const drawGauge = roleGauges.find((g) => g.role === 'draw');
+        if (drawGauge && drawGauge.status !== 'ok' && drawGauge.count < drawGauge.minTarget) {
+            tuningTips.push({
+                severity: drawGauge.status,
+                title: `Low card draw (${drawGauge.count}/${drawGauge.minTarget})`,
+                detail: `Include ${drawGauge.minTarget - drawGauge.count} more recurring draw sources so you do not run out of gas mid-game.`,
+            });
+        }
+
+        const removalGauge = roleGauges.find((g) => g.role === 'removal');
+        if (removalGauge && removalGauge.status !== 'ok' && removalGauge.count < removalGauge.minTarget) {
+            tuningTips.push({
+                severity: removalGauge.status,
+                title: `Light targeted interaction (${removalGauge.count}/${removalGauge.minTarget})`,
+                detail: `Modern tables punish low interaction. Add ${removalGauge.minTarget - removalGauge.count} cheap instant-speed removal spells.`,
+            });
+        }
+
+        const wipeGauge = roleGauges.find((g) => g.role === 'wipes');
+        if (wipeGauge && isCommanderFormat && wipeGauge.count === 0) {
+            tuningTips.push({
+                severity: 'critical',
+                title: 'No Board Wipes in Commander',
+                detail: 'Add 2–3 mass removal spells to answer wide or developed boards.',
+            });
+        }
+
+        if (nearCombos.length > 0) {
+            const firstNear = nearCombos[0];
+            tuningTips.push({
+                severity: 'warn',
+                title: `1 card away from combo (${firstNear.combo.name})`,
+                detail: `You already run ${firstNear.presentCards.join(', ')}. Add ${firstNear.missingCards.join(', ')} to raise your ceiling — or omit it to keep the deck more casual.`,
+            });
+        }
+
+        if (bracket <= 2) {
+            tuningTips.push({
+                severity: 'ok',
+                title: 'Moving up to Bracket III (Upgraded)',
+                detail: 'Include 1 to 3 Game Changers, trim tapped lands for faster mana, and bring average CMC below 3.0.',
+            });
+        } else if (bracket === 3) {
+            tuningTips.push({
+                severity: 'ok',
+                title: 'Bracket Tuning (II ↔ IV)',
+                detail:
+                    gameChangers.length > 0
+                        ? `To step down to Bracket II (Core): cut ${gameChangers.slice(0, 3).join(', ')}. To push to Bracket IV: add 2-card combos and 1–2 mana tutors.`
+                        : 'To push to Bracket IV: add efficient tutors, fast mana, and a compact 2-card combo.',
+            });
+        } else if (bracket === 4) {
+            tuningTips.push({
+                severity: 'ok',
+                title: 'Bracket Tuning (III ↔ V)',
+                detail:
+                    gameChangers.length > 3
+                        ? `To drop to Bracket III: cap Game Changers at 3 (currently ${gameChangers.length}) and cut MLD. For cEDH (V): lower average CMC to ≤ 2.2 with free interaction.`
+                        : 'To compete in cEDH (Bracket V): maximize fast mana, free counterspells, and tutors to threaten a turn 3–4 win.',
+            });
+        } else {
+            tuningTips.push({
+                severity: 'ok',
+                title: 'cEDH-ready build (Bracket V)',
+                detail: 'Highly competitive list. To play at Bracket III–IV tables, cut 2-card combos, fast mana, and some free interaction.',
+            });
+        }
+    }
+
+    const meta = BRACKET_META[bracket];
+
+    return {
+        totalCards,
+        libraryCards,
+        isCommanderFormat,
+        averageCmc,
+        bracket,
+        bracketRoman: meta.roman,
+        bracketLabel: meta.label,
+        playsLike: meta.playsLike,
+        score,
+        reasons,
+        gameChangers,
+        fastMana,
+        massLandDenial,
+        extraTurns,
+        roleCounts,
+        roleGauges,
+        cardRoles,
+        pipCounts,
+        totalPips,
+        openingHand,
+        completeCombos,
+        nearCombos,
+        tuningTips,
+    };
+}

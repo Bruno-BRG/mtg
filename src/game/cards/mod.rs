@@ -1,0 +1,1037 @@
+//! Data-driven card definitions.
+//!
+//! A card entry is data: identity, printed cost, kind, keywords, and the abilities the
+//! engine can execute. Mechanics live in the engine, so teaching the engine a new card
+//! is usually a small entry here plus a test. Cards whose rules need primitives the
+//! engine does not have stay out of the library and are rejected as unsupported.
+
+pub mod library;
+
+use super::{
+    ActivatedAbility, ActivatedEffect, ArtifactTokenKind, CardDefinition, Cost, DiscardScope, Keywords,
+    LandDestination, LandFilter, ManaColor, ManaKind, SpellEffect, TargetKind, TriggerEvent, TriggeredAbility,
+    TriggeredEffect,
+};
+
+/// The data behind one card. `rules_id` starts as the printing's Scryfall id until a
+/// shared rules identity exists; the engine only relies on it being stable.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CardDef {
+    pub rules_id: &'static str,
+    pub name: &'static str,
+    /// Printed mana cost as text, kept compact so a card stays one entry. The engine
+    /// parses it when it needs the generic component or the colored pips.
+    pub cost: &'static str,
+    pub kind: Kind,
+    pub keywords: &'static [Keyword],
+    pub abilities: &'static [Ability],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Land,
+    Creature { power: i32, toughness: i32 },
+    Instant,
+    Sorcery,
+    Enchantment,
+    Artifact,
+    Planeswalker { loyalty: u8 },
+    Other,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Keyword {
+    Flying,
+    Trample,
+    FirstStrike,
+    DoubleStrike,
+    Vigilance,
+    Haste,
+    Deathtouch,
+    Lifelink,
+    Reach,
+    Menace,
+    Defender,
+    Flash,
+    Hexproof,
+    Shroud,
+    Indestructible,
+}
+
+/// The events the engine can trigger on today.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Trigger {
+    EntersBattlefield,
+    Dies,
+    Attacks,
+    Upkeep,
+    Landfall,
+    SpellCast,
+    CombatDamage,
+    AnotherCreatureEnters,
+    AnotherCreatureDies,
+    YouGainLife,
+}
+
+/// Effects the engine can resolve today. A card that needs anything else is exotic for
+/// now and must not be approximated with these.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Effect {
+    GainLife(u16),
+    Draw(u8),
+    LoseLife(u16),
+    /// `None` means "one mana of any color" and requires the activator's choice.
+    AddMana {
+        amount: u8,
+        color: Option<ManaColor>,
+    },
+    Damage {
+        amount: u16,
+        target: TargetKind,
+    },
+    Destroy {
+        target: TargetKind,
+    },
+    Pump {
+        power: i16,
+        toughness: i16,
+        target: TargetKind,
+    },
+    SearchLand {
+        count: u8,
+        tapped: bool,
+        filter: LandFilter,
+        destination: LandDestination,
+    },
+    PumpSelf {
+        power: i16,
+        toughness: i16,
+    },
+    AddCounterSelf(u8),
+    GrantKeyword {
+        keyword: Keyword,
+        target: TargetKind,
+    },
+    GrantKeywordSelf(Keyword),
+    CreateToken {
+        power: i16,
+        toughness: i16,
+        count: u8,
+        keywords: &'static [Keyword],
+    },
+    CreateTreasure {
+        count: u8,
+        tapped: bool,
+    },
+    CreateClue(u8),
+    CreateFood(u8),
+    EachOpponentLoses(u16),
+    EachPlayerLoses(u16),
+    EachPlayerDraws(u8),
+    Discard {
+        count: u8,
+        scope: DiscardScope,
+    },
+    ReturnFromGraveyard {
+        target: TargetKind,
+    },
+    Counter {
+        target: TargetKind,
+    },
+    AddCounter {
+        count: u8,
+        target: TargetKind,
+    },
+    CantBlock {
+        target: TargetKind,
+    },
+    CantBeBlocked {
+        target: TargetKind,
+    },
+    DrawThenDiscard {
+        draw: u8,
+        discard: u8,
+    },
+    AddCounterEachOther(u8),
+    DrainTarget {
+        loss: u16,
+        gain: u16,
+    },
+    DrawAndLoseLife {
+        draw: u8,
+        life: u16,
+    },
+    MayDraw(u8),
+    MaySearchBasicLand,
+    MayTapTarget,
+    DamageAllCreatures(u16),
+    PumpAll {
+        power: i16,
+        toughness: i16,
+        controller_only: bool,
+    },
+    Bounce {
+        target: TargetKind,
+    },
+    Tap {
+        target: TargetKind,
+    },
+    Untap {
+        target: TargetKind,
+    },
+    DrawToTarget(u8),
+    LifeToTarget {
+        amount: u16,
+        gain: bool,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ability {
+    Triggered {
+        when: Trigger,
+        effect: &'static [Effect],
+    },
+    Activated {
+        tap: bool,
+        mana: &'static str,
+        effect: &'static [Effect],
+    },
+    SacrificeActivated {
+        tap: bool,
+        mana: &'static str,
+        effect: &'static [Effect],
+    },
+    Spell {
+        effect: &'static [Effect],
+    },
+    Modal {
+        modes: &'static [&'static [Effect]],
+    },
+    Static {
+        anthem: Option<(i16, i16)>,
+        keywords: &'static [Keyword],
+        include_self: bool,
+    },
+    LandMana {
+        colors: &'static [ManaColor],
+        enters_tapped: bool,
+    },
+    Aura {
+        pump_power: i16,
+        pump_toughness: i16,
+        keywords: &'static [Keyword],
+    },
+    /// The permanent enters the battlefield with this many +1/+1 counters.
+    EntersWithCounters(u8),
+    /// An equipment's static bonus for the equipped creature plus its equip cost.
+    Equipment {
+        pump_power: i16,
+        pump_toughness: i16,
+        keywords: &'static [Keyword],
+        equip: &'static str,
+    },
+}
+
+impl CardDef {
+    /// The runtime definition the engine can execute for this card, or `None` when any
+    /// part of the card needs a primitive the engine does not have. Rejecting the whole
+    /// card is deliberate: partial execution would be a rules bug.
+    pub fn runtime(&self) -> Option<CardDefinition> {
+        match self.kind {
+            Kind::Creature { power, toughness } => {
+                let cost = Cost::parse(self.cost)?;
+                let keywords = runtime_keywords(self.keywords)?;
+                let triggers = runtime_triggers(self.abilities)?;
+                let activated = activated_abilities(self.abilities)?;
+                let (static_anthem, static_keywords, static_include_self) = static_ability(self.abilities)?;
+                let mut enters_with_counters = 0;
+                for ability in self.abilities {
+                    if let Ability::EntersWithCounters(count) = ability {
+                        if enters_with_counters > 0 {
+                            return None;
+                        }
+                        enters_with_counters = *count;
+                    }
+                }
+                Some(CardDefinition::Creature {
+                    oracle_id: self.rules_id.to_owned(),
+                    cost,
+                    power,
+                    toughness,
+                    keywords,
+                    triggers,
+                    activated,
+                    static_anthem,
+                    static_keywords,
+                    static_include_self,
+                    enters_with_counters,
+                })
+            }
+            Kind::Artifact if self.keywords.is_empty() => {
+                let cost = Cost::parse(self.cost)?;
+                if let [
+                    Ability::Equipment {
+                        pump_power,
+                        pump_toughness,
+                        keywords,
+                        equip,
+                    },
+                ] = self.abilities
+                {
+                    let equip = if equip.is_empty() {
+                        None
+                    } else {
+                        Some(Cost::parse(equip)?)
+                    };
+                    let activated = match equip {
+                        None => Vec::new(),
+                        Some(equip) => vec![ActivatedAbility {
+                            tap: false,
+                            sacrifice: false,
+                            mana: Some(equip),
+                            effects: vec![ActivatedEffect::AttachSelf],
+                        }],
+                    };
+                    return Some(CardDefinition::Equipment {
+                        oracle_id: self.rules_id.to_owned(),
+                        cost,
+                        pump_power: *pump_power,
+                        pump_toughness: *pump_toughness,
+                        keywords: runtime_keywords(keywords)?,
+                        activated,
+                    });
+                }
+                let activated = activated_abilities(self.abilities)?;
+                Some(CardDefinition::Artifact {
+                    oracle_id: self.rules_id.to_owned(),
+                    cost,
+                    activated,
+                })
+            }
+            Kind::Enchantment if self.keywords.is_empty() => {
+                let cost = Cost::parse(self.cost)?;
+                let [
+                    Ability::Aura {
+                        pump_power,
+                        pump_toughness,
+                        keywords,
+                    },
+                ] = self.abilities
+                else {
+                    return None;
+                };
+                Some(CardDefinition::Aura {
+                    oracle_id: self.rules_id.to_owned(),
+                    cost,
+                    pump_power: *pump_power,
+                    pump_toughness: *pump_toughness,
+                    keywords: runtime_keywords(keywords)?,
+                })
+            }
+            Kind::Instant | Kind::Sorcery => {
+                let cost = Cost::parse(self.cost)?;
+                if let Some(modes) = modal_effects(self.abilities) {
+                    return Some(CardDefinition::ModalSpell {
+                        oracle_id: self.rules_id.to_owned(),
+                        cost,
+                        modes,
+                    });
+                }
+                let mut effects = spell_effects(self.abilities)?;
+                if effects.len() == 1 {
+                    let effect = effects.remove(0);
+                    return Some(CardDefinition::Spell {
+                        oracle_id: self.rules_id.to_owned(),
+                        cost,
+                        effect,
+                    });
+                }
+                Some(CardDefinition::CompoundSpell {
+                    oracle_id: self.rules_id.to_owned(),
+                    cost,
+                    effects,
+                })
+            }
+            Kind::Land => {
+                if let Some(mana) = basic_land_mana(self.name) {
+                    return (self.keywords.is_empty() && self.abilities.is_empty()).then(|| {
+                        CardDefinition::BasicLand {
+                            oracle_id: self.rules_id.to_owned(),
+                            name: self.name.to_owned(),
+                            mana,
+                        }
+                    });
+                }
+                if !self.keywords.is_empty() {
+                    return None;
+                }
+                let mut land = None;
+                for ability in self.abilities {
+                    match ability {
+                        Ability::LandMana { colors, enters_tapped } => {
+                            if land.is_some() || colors.is_empty() {
+                                return None;
+                            }
+                            land = Some((*colors, *enters_tapped));
+                        }
+                        Ability::Triggered { .. } => {}
+                        _ => return None,
+                    }
+                }
+                let (colors, enters_tapped) = land?;
+                Some(CardDefinition::Land {
+                    oracle_id: self.rules_id.to_owned(),
+                    name: self.name.to_owned(),
+                    enters_tapped,
+                    colors: colors.to_vec(),
+                    triggers: runtime_triggers(self.abilities)?,
+                })
+            }
+            _ => None,
+        }
+    }
+
+    pub const fn creature(
+        rules_id: &'static str,
+        name: &'static str,
+        cost: &'static str,
+        power: i32,
+        toughness: i32,
+        keywords: &'static [Keyword],
+        abilities: &'static [Ability],
+    ) -> Self {
+        Self {
+            rules_id,
+            name,
+            cost,
+            kind: Kind::Creature { power, toughness },
+            keywords,
+            abilities,
+        }
+    }
+
+    pub const fn land(rules_id: &'static str, name: &'static str) -> Self {
+        Self {
+            rules_id,
+            name,
+            cost: "",
+            kind: Kind::Land,
+            keywords: &[],
+            abilities: &[],
+        }
+    }
+
+    pub const fn artifact(
+        rules_id: &'static str,
+        name: &'static str,
+        cost: &'static str,
+        abilities: &'static [Ability],
+    ) -> Self {
+        Self {
+            rules_id,
+            name,
+            cost,
+            kind: Kind::Artifact,
+            keywords: &[],
+            abilities,
+        }
+    }
+
+    pub const fn spell(
+        rules_id: &'static str,
+        name: &'static str,
+        cost: &'static str,
+        kind: Kind,
+        abilities: &'static [Ability],
+    ) -> Self {
+        Self {
+            rules_id,
+            name,
+            cost,
+            kind,
+            keywords: &[],
+            abilities,
+        }
+    }
+}
+
+/// The ETB effect the engine can run, if any. `None` (the inner one) means the card has
+/// no entry trigger; the outer `None` means its abilities are not runnable.
+fn runtime_triggers(abilities: &[Ability]) -> Option<Vec<TriggeredAbility>> {
+    let mut triggers = Vec::new();
+    for ability in abilities {
+        let Ability::Triggered { when, effect } = ability else {
+            if matches!(ability, Ability::Spell { .. }) {
+                return None;
+            }
+            continue;
+        };
+        let when = match when {
+            Trigger::EntersBattlefield => TriggerEvent::EntersBattlefield,
+            Trigger::Dies => TriggerEvent::Dies,
+            Trigger::Attacks => TriggerEvent::Attacks,
+            Trigger::Upkeep => TriggerEvent::Upkeep,
+            Trigger::Landfall => TriggerEvent::Landfall,
+            Trigger::SpellCast => TriggerEvent::SpellCast,
+            Trigger::CombatDamage => TriggerEvent::CombatDamage,
+            Trigger::AnotherCreatureEnters => TriggerEvent::AnotherCreatureEnters,
+            Trigger::AnotherCreatureDies => TriggerEvent::AnotherCreatureDies,
+            Trigger::YouGainLife => TriggerEvent::YouGainLife,
+        };
+        triggers.push(TriggeredAbility {
+            when,
+            effect: runtime_effect(effect)?,
+        });
+    }
+    Some(triggers)
+}
+
+type StaticAbility = (Option<(i16, i16)>, Keywords, bool);
+
+fn static_ability(abilities: &[Ability]) -> Option<StaticAbility> {
+    let mut found = None;
+    for ability in abilities {
+        if let Ability::Static {
+            anthem,
+            keywords,
+            include_self,
+        } = ability
+        {
+            if found.is_some() {
+                return None;
+            }
+            found = Some((*anthem, runtime_keywords(keywords)?, *include_self));
+        }
+    }
+    Some(found.unwrap_or((None, Keywords::default(), false)))
+}
+
+fn modal_effects(abilities: &[Ability]) -> Option<Vec<SpellEffect>> {
+    let mut modes = None;
+    for ability in abilities {
+        match ability {
+            Ability::Modal { modes: raw } => {
+                if modes.is_some() {
+                    return None;
+                }
+                let mut built = Vec::with_capacity(raw.len());
+                for mode in *raw {
+                    built.push(runtime_spell_effect(mode)?);
+                }
+                modes = Some(built);
+            }
+            _ => return None,
+        }
+    }
+    modes
+}
+
+fn spell_effects(abilities: &[Ability]) -> Option<Vec<SpellEffect>> {
+    let mut found = None;
+    for ability in abilities {
+        match ability {
+            Ability::Spell { effect } => {
+                if found.is_some() {
+                    return None;
+                }
+                let kinds: Vec<TargetKind> = effect.iter().filter_map(effect_target_kind).collect();
+                if kinds.windows(2).any(|pair| pair[0] != pair[1]) {
+                    return None;
+                }
+                let mut built = Vec::with_capacity(effect.len());
+                for one in *effect {
+                    built.push(runtime_spell_effect(std::slice::from_ref(one))?);
+                }
+                if built.is_empty() {
+                    return None;
+                }
+                found = Some(built);
+            }
+            Ability::Triggered { .. }
+            | Ability::Activated { .. }
+            | Ability::Static { .. }
+            | Ability::LandMana { .. }
+            | Ability::Aura { .. }
+            | Ability::SacrificeActivated { .. }
+            | Ability::EntersWithCounters(_)
+            | Ability::Equipment { .. }
+            | Ability::Modal { .. } => return None,
+        }
+    }
+    found
+}
+
+fn effect_target_kind(effect: &Effect) -> Option<TargetKind> {
+    match effect {
+        Effect::Damage { target, .. }
+        | Effect::Destroy { target }
+        | Effect::Pump { target, .. }
+        | Effect::Bounce { target }
+        | Effect::Tap { target }
+        | Effect::Untap { target }
+        | Effect::GrantKeyword { target, .. } => Some(*target),
+        Effect::DrawToTarget(_) | Effect::LifeToTarget { .. } => Some(TargetKind::Player),
+        Effect::ReturnFromGraveyard { target } | Effect::Counter { target } => Some(*target),
+        Effect::AddCounter { target, .. } => Some(*target),
+        Effect::CantBlock { target } => Some(*target),
+        Effect::CantBeBlocked { target } => Some(*target),
+        Effect::DrainTarget { .. } => Some(TargetKind::Opponent),
+        Effect::MayTapTarget => Some(TargetKind::Creature),
+        Effect::Discard {
+            scope: DiscardScope::TargetPlayer,
+            ..
+        } => Some(TargetKind::Player),
+        Effect::Discard {
+            scope: DiscardScope::TargetOpponent,
+            ..
+        } => Some(TargetKind::Opponent),
+        _ => None,
+    }
+}
+
+fn runtime_spell_effect(effect: &[Effect]) -> Option<SpellEffect> {
+    match effect {
+        [Effect::Damage { amount, target }] => Some(SpellEffect::Damage {
+            amount: *amount,
+            target: *target,
+        }),
+        [Effect::Destroy { target }] => Some(SpellEffect::Destroy { target: *target }),
+        [Effect::Draw(cards)] => Some(SpellEffect::Draw { cards: *cards }),
+        [Effect::GainLife(amount)] => Some(SpellEffect::GainLife { amount: *amount }),
+        [
+            Effect::Pump {
+                power,
+                toughness,
+                target,
+            },
+        ] => Some(SpellEffect::Pump {
+            power: *power,
+            toughness: *toughness,
+            target: *target,
+        }),
+        [
+            Effect::CreateToken {
+                power,
+                toughness,
+                count,
+                keywords,
+            },
+        ] => Some(SpellEffect::CreateToken(super::TokenSpec {
+            power: *power,
+            toughness: *toughness,
+            count: *count,
+            keywords: runtime_keywords(keywords)?,
+        })),
+        [Effect::CreateTreasure { count, tapped }] => Some(SpellEffect::CreateTreasure {
+            count: *count,
+            tapped: *tapped,
+        }),
+        [Effect::CreateClue(count)] => Some(SpellEffect::CreateArtifactToken {
+            kind: ArtifactTokenKind::Clue,
+            count: *count,
+        }),
+        [Effect::CreateFood(count)] => Some(SpellEffect::CreateArtifactToken {
+            kind: ArtifactTokenKind::Food,
+            count: *count,
+        }),
+        [Effect::ReturnFromGraveyard { target }] => Some(SpellEffect::ReturnGraveyardToHand { target: *target }),
+        [Effect::Counter { target }] => Some(SpellEffect::Counter { target: *target }),
+        [Effect::AddCounter { count, target }] => Some(SpellEffect::AddCounter {
+            count: *count,
+            target: *target,
+        }),
+        [Effect::CantBlock { target }] => Some(SpellEffect::CantBlock { target: *target }),
+        [Effect::CantBeBlocked { target }] => Some(SpellEffect::CantBeBlocked { target: *target }),
+        [Effect::DrawThenDiscard { draw, discard }] => Some(SpellEffect::DrawThenDiscard {
+            draw: *draw,
+            discard: *discard,
+        }),
+        [Effect::Discard { count, scope }] => Some(SpellEffect::Discard {
+            count: *count,
+            scope: *scope,
+        }),
+        [Effect::DamageAllCreatures(amount)] => Some(SpellEffect::DamageAllCreatures { amount: *amount }),
+        [
+            Effect::PumpAll {
+                power,
+                toughness,
+                controller_only,
+            },
+        ] => Some(SpellEffect::PumpAll {
+            power: *power,
+            toughness: *toughness,
+            controller_only: *controller_only,
+        }),
+        [Effect::Bounce { target }] => Some(SpellEffect::Bounce { target: *target }),
+        [Effect::Tap { target }] => Some(SpellEffect::Tap { target: *target }),
+        [Effect::Untap { target }] => Some(SpellEffect::Untap { target: *target }),
+        [Effect::GrantKeyword { keyword, target }] => Some(SpellEffect::GrantKeyword {
+            keyword: runtime_keywords(std::slice::from_ref(keyword))?,
+            target: *target,
+        }),
+        [Effect::DrawToTarget(cards)] => Some(SpellEffect::DrawToTarget { cards: *cards }),
+        [Effect::LifeToTarget { amount, gain }] => Some(SpellEffect::LifeToTarget {
+            amount: *amount,
+            gain: *gain,
+        }),
+        [
+            Effect::SearchLand {
+                count,
+                tapped,
+                filter,
+                destination,
+            },
+        ] => Some(SpellEffect::SearchLand {
+            count: *count,
+            tapped: *tapped,
+            filter: *filter,
+            destination: *destination,
+        }),
+        _ => None,
+    }
+}
+
+fn activated_abilities(abilities: &[Ability]) -> Option<Vec<ActivatedAbility>> {
+    let mut activated = Vec::new();
+    for ability in abilities {
+        let (tap, sacrifice, mana, effect) = match ability {
+            Ability::Activated { tap, mana, effect } => (*tap, false, *mana, *effect),
+            Ability::SacrificeActivated { tap, mana, effect } => (*tap, true, *mana, *effect),
+            _ => continue,
+        };
+        let mana = if mana.is_empty() {
+            None
+        } else {
+            Some(Cost::parse(mana)?)
+        };
+        activated.push(ActivatedAbility {
+            tap,
+            sacrifice,
+            mana,
+            effects: activated_effects(effect)?,
+        });
+    }
+    Some(activated)
+}
+
+fn activated_effects(effect: &[Effect]) -> Option<Vec<ActivatedEffect>> {
+    let mut effects = Vec::with_capacity(effect.len());
+    for effect in effect {
+        effects.push(match effect {
+            Effect::AddMana { amount, color } => ActivatedEffect::AddMana {
+                amount: *amount,
+                kind: match color {
+                    Some(color) => ManaKind::Fixed(*color),
+                    None => ManaKind::AnyColor,
+                },
+            },
+            Effect::LoseLife(amount) => ActivatedEffect::LoseLife { amount: *amount },
+            Effect::GainLife(amount) => ActivatedEffect::GainLife { amount: *amount },
+            Effect::Draw(cards) => ActivatedEffect::Draw { cards: *cards },
+            Effect::PumpSelf { power, toughness } => ActivatedEffect::PumpSelf {
+                power: *power,
+                toughness: *toughness,
+            },
+            Effect::Pump {
+                power,
+                toughness,
+                target: TargetKind::Creature,
+            } => ActivatedEffect::PumpTarget {
+                power: *power,
+                toughness: *toughness,
+            },
+            Effect::GrantKeywordSelf(keyword) => ActivatedEffect::GrantSelf {
+                keyword: runtime_keywords(std::slice::from_ref(keyword))?,
+            },
+            Effect::GrantKeyword {
+                keyword,
+                target: TargetKind::Creature,
+            } => ActivatedEffect::GrantTarget {
+                keyword: runtime_keywords(std::slice::from_ref(keyword))?,
+            },
+            Effect::CreateToken {
+                power,
+                toughness,
+                count,
+                keywords,
+            } => ActivatedEffect::CreateToken(super::TokenSpec {
+                power: *power,
+                toughness: *toughness,
+                count: *count,
+                keywords: runtime_keywords(keywords)?,
+            }),
+            Effect::AddCounterSelf(count) => ActivatedEffect::AddCounterSelf { count: *count },
+            Effect::SearchLand {
+                count,
+                tapped,
+                filter,
+                destination,
+            } => ActivatedEffect::Spell(SpellEffect::SearchLand {
+                count: *count,
+                tapped: *tapped,
+                filter: *filter,
+                destination: *destination,
+            }),
+            Effect::Damage { amount, target } => ActivatedEffect::Spell(SpellEffect::Damage {
+                amount: *amount,
+                target: *target,
+            }),
+            Effect::Destroy { target } => ActivatedEffect::Spell(SpellEffect::Destroy { target: *target }),
+            Effect::Bounce { target } => ActivatedEffect::Spell(SpellEffect::Bounce { target: *target }),
+            Effect::Tap { target } => ActivatedEffect::Spell(SpellEffect::Tap { target: *target }),
+            Effect::Untap { target } => ActivatedEffect::Spell(SpellEffect::Untap { target: *target }),
+            Effect::DrawToTarget(cards) => ActivatedEffect::Spell(SpellEffect::DrawToTarget { cards: *cards }),
+            Effect::LifeToTarget { amount, gain } => ActivatedEffect::Spell(SpellEffect::LifeToTarget {
+                amount: *amount,
+                gain: *gain,
+            }),
+            Effect::GrantKeyword { keyword, target } => ActivatedEffect::Spell(SpellEffect::GrantKeyword {
+                keyword: runtime_keywords(std::slice::from_ref(keyword))?,
+                target: *target,
+            }),
+            Effect::CreateTreasure { count, tapped } => ActivatedEffect::CreateTreasure {
+                count: *count,
+                tapped: *tapped,
+            },
+            Effect::ReturnFromGraveyard { target } => {
+                ActivatedEffect::Spell(SpellEffect::ReturnGraveyardToHand { target: *target })
+            }
+            Effect::Counter { target } => ActivatedEffect::Spell(SpellEffect::Counter { target: *target }),
+            Effect::AddCounter { count, target } => ActivatedEffect::Spell(SpellEffect::AddCounter {
+                count: *count,
+                target: *target,
+            }),
+            Effect::CantBlock { target } => ActivatedEffect::Spell(SpellEffect::CantBlock { target: *target }),
+            Effect::CantBeBlocked { target } => ActivatedEffect::Spell(SpellEffect::CantBeBlocked { target: *target }),
+            Effect::DrawThenDiscard { draw, discard } => ActivatedEffect::Spell(SpellEffect::DrawThenDiscard {
+                draw: *draw,
+                discard: *discard,
+            }),
+            _ => return None,
+        });
+    }
+    Some(effects)
+}
+
+fn runtime_effect(effect: &[Effect]) -> Option<TriggeredEffect> {
+    match effect {
+        [Effect::GainLife(amount)] => Some(TriggeredEffect::GainLife { amount: *amount }),
+        [Effect::LoseLife(amount)] => Some(TriggeredEffect::LoseLife { amount: *amount }),
+        [Effect::Draw(cards)] => Some(TriggeredEffect::Draw { cards: *cards }),
+        [Effect::PumpSelf { power, toughness }] => Some(TriggeredEffect::PumpSelf {
+            power: *power,
+            toughness: *toughness,
+        }),
+        [Effect::AddCounterSelf(count)] => Some(TriggeredEffect::AddCounterSelf { count: *count }),
+        [Effect::GrantKeywordSelf(keyword)] => Some(TriggeredEffect::GrantSelf {
+            keyword: runtime_keywords(std::slice::from_ref(keyword))?,
+        }),
+        [
+            Effect::CreateToken {
+                power,
+                toughness,
+                count,
+                keywords,
+            },
+        ] => Some(TriggeredEffect::CreateToken(super::TokenSpec {
+            power: *power,
+            toughness: *toughness,
+            count: *count,
+            keywords: runtime_keywords(keywords)?,
+        })),
+        [Effect::CreateTreasure { count, tapped }] => Some(TriggeredEffect::CreateTreasure {
+            count: *count,
+            tapped: *tapped,
+        }),
+        [Effect::CreateClue(count)] => Some(TriggeredEffect::CreateArtifactToken {
+            kind: ArtifactTokenKind::Clue,
+            count: *count,
+        }),
+        [Effect::CreateFood(count)] => Some(TriggeredEffect::CreateArtifactToken {
+            kind: ArtifactTokenKind::Food,
+            count: *count,
+        }),
+        [Effect::EachOpponentLoses(amount)] => Some(TriggeredEffect::EachOpponentLoses { amount: *amount }),
+        [Effect::EachPlayerLoses(amount)] => Some(TriggeredEffect::EachPlayerLoses { amount: *amount }),
+        [Effect::EachPlayerDraws(cards)] => Some(TriggeredEffect::EachPlayerDraws { cards: *cards }),
+        [Effect::DrawThenDiscard { draw, discard }] => Some(TriggeredEffect::DrawThenDiscard {
+            draw: *draw,
+            discard: *discard,
+        }),
+        [Effect::AddCounterEachOther(count)] => Some(TriggeredEffect::AddCounterEachOther { count: *count }),
+        [Effect::DrainTarget { loss, gain }] => Some(TriggeredEffect::DrainTarget {
+            loss: *loss,
+            gain: *gain,
+        }),
+        [Effect::DrawAndLoseLife { draw, life }] => Some(TriggeredEffect::DrawAndLoseLife {
+            draw: *draw,
+            life: *life,
+        }),
+        [Effect::MayDraw(cards)] => Some(TriggeredEffect::MayDraw { cards: *cards }),
+        [Effect::MaySearchBasicLand] => Some(TriggeredEffect::MaySearchBasicLand),
+        [Effect::MayTapTarget] => Some(TriggeredEffect::MayTapTarget),
+        [Effect::Discard { count, scope }] => Some(TriggeredEffect::Discard {
+            count: *count,
+            scope: *scope,
+        }),
+        [
+            Effect::SearchLand {
+                count,
+                tapped,
+                filter,
+                destination,
+            },
+        ] => Some(TriggeredEffect::Spell(SpellEffect::SearchLand {
+            count: *count,
+            tapped: *tapped,
+            filter: *filter,
+            destination: *destination,
+        })),
+        [Effect::EachOpponentLoses(loss), Effect::GainLife(gain)] => Some(TriggeredEffect::Drain {
+            loss: *loss,
+            gain: *gain,
+        }),
+        [
+            Effect::PumpAll {
+                power,
+                toughness,
+                controller_only,
+            },
+        ] => Some(TriggeredEffect::Spell(SpellEffect::PumpAll {
+            power: *power,
+            toughness: *toughness,
+            controller_only: *controller_only,
+        })),
+        [one] if effect_target_kind(one).is_some() => {
+            Some(TriggeredEffect::Spell(runtime_spell_effect(std::slice::from_ref(one))?))
+        }
+        [
+            Effect::Pump {
+                power,
+                toughness,
+                target: TargetKind::Creature,
+            },
+            Effect::GrantKeyword {
+                keyword,
+                target: TargetKind::Creature,
+            },
+        ] => Some(TriggeredEffect::PumpAndGrant {
+            power: *power,
+            toughness: *toughness,
+            keyword: runtime_keywords(std::slice::from_ref(keyword))?,
+            target: TargetKind::Creature,
+        }),
+        _ => None,
+    }
+}
+
+fn runtime_keywords(keywords: &[Keyword]) -> Option<Keywords> {
+    let mut set = Keywords::default();
+    for keyword in keywords {
+        set = set.union(match keyword {
+            Keyword::Flying => Keywords::FLYING,
+            Keyword::Trample => Keywords::TRAMPLE,
+            Keyword::FirstStrike => Keywords::FIRST_STRIKE,
+            Keyword::DoubleStrike => Keywords::DOUBLE_STRIKE,
+            Keyword::Vigilance => Keywords::VIGILANCE,
+            Keyword::Haste => Keywords::HASTE,
+            Keyword::Deathtouch => Keywords::DEATHTOUCH,
+            Keyword::Lifelink => Keywords::LIFELINK,
+            Keyword::Reach => Keywords::REACH,
+            Keyword::Menace => Keywords::MENACE,
+            Keyword::Defender => Keywords::DEFENDER,
+            Keyword::Indestructible => Keywords::INDESTRUCTIBLE,
+            Keyword::Shroud => Keywords::SHROUD,
+            Keyword::Hexproof => Keywords::HEXPROOF,
+            // Not enforced yet: Flash changes when the spell may be cast.
+            Keyword::Flash => return None,
+        });
+    }
+    Some(set)
+}
+
+fn basic_land_mana(name: &str) -> Option<ManaColor> {
+    match name {
+        "Plains" => Some(ManaColor::White),
+        "Island" => Some(ManaColor::Blue),
+        "Swamp" => Some(ManaColor::Black),
+        "Mountain" => Some(ManaColor::Red),
+        "Forest" => Some(ManaColor::Green),
+        "Wastes" => Some(ManaColor::Colorless),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::game::{CardDefinition, TriggerEvent, TriggeredAbility, TriggeredEffect};
+
+    const HILL_GIANT: CardDef = CardDef::creature(
+        "b69315cc-c230-4704-9d66-411f624f3e49",
+        "Hill Giant Herdgorger",
+        "{4}{G}{G}",
+        7,
+        6,
+        &[],
+        &[Ability::Triggered {
+            when: Trigger::EntersBattlefield,
+            effect: &[Effect::GainLife(3)],
+        }],
+    );
+
+    #[test]
+    fn a_card_is_a_compact_data_entry() {
+        assert_eq!(HILL_GIANT.kind, Kind::Creature { power: 7, toughness: 6 });
+        assert!(matches!(
+            HILL_GIANT.abilities[0],
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::GainLife(3)],
+            }
+        ));
+    }
+
+    #[test]
+    fn audited_cards_convert_to_runnable_definitions() {
+        let CardDefinition::Creature {
+            cost,
+            power,
+            toughness,
+            triggers,
+            ..
+        } = HILL_GIANT.runtime().unwrap()
+        else {
+            panic!("expected a creature");
+        };
+        assert_eq!((cost.generic, cost.green, power, toughness), (4, 2, 7, 6));
+        assert_eq!(
+            triggers,
+            vec![TriggeredAbility {
+                when: TriggerEvent::EntersBattlefield,
+                effect: TriggeredEffect::GainLife { amount: 3 },
+            }]
+        );
+    }
+
+    #[test]
+    fn unsupported_material_keeps_the_card_out_of_the_engine() {
+        const FLASHY: CardDef = CardDef::creature("flashy", "Flashy", "{1}{U}", 2, 2, &[Keyword::Flash], &[]);
+        assert!(FLASHY.runtime().is_none());
+
+        const EXOTIC: CardDef = CardDef::creature(
+            "exotic",
+            "Exotic",
+            "{2}",
+            2,
+            2,
+            &[],
+            &[Ability::Triggered {
+                when: Trigger::Attacks,
+                effect: &[Effect::DamageAllCreatures(1)],
+            }],
+        );
+        assert!(EXOTIC.runtime().is_none());
+    }
+}

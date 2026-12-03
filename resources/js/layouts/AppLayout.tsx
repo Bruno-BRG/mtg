@@ -1,0 +1,116 @@
+import React from 'react';
+import { Link, router, usePage } from '@inertiajs/react';
+import { LogOut } from 'lucide-react';
+import type { SharedPageProps } from '../types/mtg';
+import { getAvatar } from '../lib/cosmetics';
+
+interface AppLayoutProps {
+    children: React.ReactNode;
+    fullWidth?: boolean;
+    /** Card art blurred behind the whole page, so the page takes its colour from the art. */
+    backdropArt?: string | null;
+}
+
+export const AppLayout: React.FC<AppLayoutProps> = ({ children, fullWidth = false, backdropArt = null }) => {
+    const page = usePage<SharedPageProps>();
+    const user = page.props.auth?.user;
+    const toast = page.props.flash?.toast;
+    const currentUrl = page.url;
+
+    const navItems = [
+        { href: '/', label: 'Play', active: currentUrl === '/' || currentUrl.startsWith('/tables') },
+        { href: '/decks', label: 'Decks', active: currentUrl.startsWith('/decks') },
+        { href: '/cards', label: 'Cards', active: currentUrl.startsWith('/cards') },
+    ];
+
+    const avatar = getAvatar(user?.avatar_icon);
+
+    return (
+        <div className="relative min-h-screen bg-void text-ink">
+            {backdropArt && (
+                <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
+                    <img src={backdropArt} alt="" className="h-full w-full scale-110 object-cover opacity-35 blur-3xl" />
+                    <div className="absolute inset-0 bg-gradient-to-b from-void/40 via-void/70 to-void" />
+                </div>
+            )}
+
+            <header className="sticky top-0 z-40 border-b border-line/70 bg-void/80 backdrop-blur-md">
+                <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-8 px-4 sm:px-8">
+                    <Link href="/" className="flex items-center gap-2.5">
+                        <span className="flex h-6 w-6 items-center justify-center" aria-hidden="true">
+                            <span className="h-3 w-3 rotate-45 border-[1.5px] border-gold" />
+                        </span>
+                        <span className="font-display text-[17px] font-semibold uppercase tracking-[0.18em] text-ink">
+                            ManaForge
+                        </span>
+                    </Link>
+
+                    <nav className="flex h-full items-center gap-1">
+                        {navItems.map((item) => (
+                            <Link
+                                key={item.href}
+                                href={item.href}
+                                className={`relative flex h-full items-center px-3 text-sm font-medium transition-colors ${
+                                    item.active ? 'text-ink' : 'text-ink-muted hover:text-ink'
+                                }`}
+                            >
+                                {item.label}
+                                {item.active && <span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-gold" />}
+                            </Link>
+                        ))}
+                    </nav>
+
+                    <div className="ml-auto flex items-center gap-2">
+                        {user ? (
+                            <>
+                                <Link
+                                    href="/profile"
+                                    className="flex items-center gap-2.5 rounded-full border border-line bg-surface-1/80 py-1 pl-1 pr-3.5 transition-colors hover:border-line-strong"
+                                >
+                                    <span
+                                        className="flex h-7 w-7 items-center justify-center rounded-full bg-surface-3 text-sm"
+                                        style={{ boxShadow: `inset 0 0 0 1.5px ${user.avatar_color}` }}
+                                    >
+                                        {avatar.glyph}
+                                    </span>
+                                    <span className="hidden leading-tight sm:block">
+                                        <span className="block text-[13px] font-medium text-ink">{user.name}</span>
+                                        <span className="block text-[11px] text-ink-faint">{user.title}</span>
+                                    </span>
+                                </Link>
+                                <button
+                                    type="button"
+                                    onClick={() => router.post('/logout')}
+                                    title="Sign out"
+                                    aria-label="Sign out"
+                                    className="flex h-9 w-9 items-center justify-center rounded-full text-ink-faint transition-colors hover:bg-surface-2 hover:text-danger"
+                                >
+                                    <LogOut className="h-4 w-4" strokeWidth={1.75} />
+                                </button>
+                            </>
+                        ) : (
+                            <>
+                                <Link href="/login" className="px-3 py-1.5 text-sm font-medium text-ink-muted hover:text-ink">
+                                    Sign in
+                                </Link>
+                                <Link href="/register" className="arcane-btn-gold rounded-full px-4 py-1.5 text-sm font-semibold">
+                                    Create account
+                                </Link>
+                            </>
+                        )}
+                    </div>
+                </div>
+            </header>
+
+            {typeof toast === 'string' && toast.length > 0 && (
+                <div className="fixed bottom-5 right-5 z-50 rounded-md border border-line-strong bg-surface-3 px-4 py-3 text-sm text-ink shadow-lg">
+                    {toast}
+                </div>
+            )}
+
+            <main className={`relative ${fullWidth ? '' : 'mx-auto w-full max-w-[1400px] px-4 py-8 sm:px-8'}`}>
+                {children}
+            </main>
+        </div>
+    );
+};
