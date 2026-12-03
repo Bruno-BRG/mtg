@@ -269,6 +269,16 @@ pub enum Ability {
         /// The aura's own enter-the-battlefield trigger, if any.
         enters: &'static [Effect],
     },
+    /// A creature aura with a static bonus plus an activated ability granted to the host.
+    AuraGrant {
+        pump_power: i16,
+        pump_toughness: i16,
+        keywords: &'static [Keyword],
+        tap: bool,
+        mana: &'static str,
+        effect: &'static [Effect],
+        enters: &'static [Effect],
+    },
     /// The permanent enters the battlefield with this many +1/+1 counters.
     EntersWithCounters(u8),
     /// An equipment's static bonus for the equipped creature plus its equip cost.
@@ -287,6 +297,22 @@ impl CardDef {
     pub fn runtime(&self) -> Option<CardDefinition> {
         match self.kind {
             Kind::Creature { power, toughness } => {
+                let allowed = self.abilities.iter().all(|ability| {
+                    matches!(
+                        ability,
+                        Ability::Triggered { .. }
+                            | Ability::Activated { .. }
+                            | Ability::SacrificeActivated { .. }
+                            | Ability::DiscardActivated { .. }
+                            | Ability::DiscardSacrificeActivated { .. }
+                            | Ability::SacrificeOtherActivated { .. }
+                            | Ability::Static { .. }
+                            | Ability::EntersWithCounters(_)
+                    )
+                });
+                if !allowed {
+                    return None;
+                }
                 let cost = Cost::parse(self.cost)?;
                 let keywords = runtime_keywords(self.keywords)?;
                 let triggers = runtime_triggers(self.abilities)?;
@@ -393,6 +419,50 @@ impl CardDef {
                         target: AuraTarget::Creature,
                         triggers: Vec::new(),
                         grant: None,
+                    });
+                }
+                if let [
+                    Ability::AuraGrant {
+                        pump_power,
+                        pump_toughness,
+                        keywords,
+                        tap,
+                        mana,
+                        effect,
+                        enters,
+                    },
+                ] = self.abilities
+                {
+                    let mana = if mana.is_empty() {
+                        None
+                    } else {
+                        Some(Cost::parse(mana)?)
+                    };
+                    let grant = Some(ActivatedAbility {
+                        tap: *tap,
+                        sacrifice: false,
+                        discard: false,
+                        sacrifice_other: false,
+                        mana,
+                        effects: activated_effects(effect)?,
+                    });
+                    let triggers = if enters.is_empty() {
+                        Vec::new()
+                    } else {
+                        vec![TriggeredAbility {
+                            when: TriggerEvent::EntersBattlefield,
+                            effect: runtime_effect(enters)?,
+                        }]
+                    };
+                    return Some(CardDefinition::Aura {
+                        oracle_id: self.rules_id.to_owned(),
+                        cost,
+                        pump_power: *pump_power,
+                        pump_toughness: *pump_toughness,
+                        keywords: runtime_keywords(keywords)?,
+                        target: AuraTarget::Creature,
+                        triggers,
+                        grant,
                     });
                 }
                 if let [Ability::LandAura { effect, enters }] = self.abilities {
@@ -669,6 +739,7 @@ fn spell_effects(abilities: &[Ability]) -> Option<Vec<SpellEffect>> {
             | Ability::LandMana { .. }
             | Ability::Aura { .. }
             | Ability::LandAura { .. }
+            | Ability::AuraGrant { .. }
             | Ability::SacrificeActivated { .. }
             | Ability::DiscardActivated { .. }
             | Ability::DiscardSacrificeActivated { .. }

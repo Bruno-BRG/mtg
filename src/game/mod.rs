@@ -1228,6 +1228,14 @@ fn spell_target_kind(effect: &SpellEffect) -> Option<TargetKind> {
         | SpellEffect::ReturnGraveyardToBattlefield { target }
         | SpellEffect::Counter { target } => Some(*target),
         SpellEffect::CounterUnlessPays { target, .. } => Some(*target),
+        SpellEffect::Mill {
+            scope: MillScope::TargetPlayer,
+            ..
+        } => Some(TargetKind::Player),
+        SpellEffect::Mill {
+            scope: MillScope::TargetOpponent,
+            ..
+        } => Some(TargetKind::Opponent),
         SpellEffect::AddCounter { target, .. } => Some(*target),
         SpellEffect::CantBlock { target } => Some(*target),
         SpellEffect::CantBeBlocked { target } => Some(*target),
