@@ -153,6 +153,10 @@ pub enum TargetKind {
     GraveyardEnchantmentCard,
     GraveyardCreatureOrEnchantmentCard,
     Spell,
+    NonartifactSpell,
+    ArtifactOrCreatureSpell,
+    NoncreatureSpell,
+    InstantOrSorcerySpell,
     Opponent,
     CreatureYouControl,
     CreatureOpponentControls,
@@ -184,6 +188,16 @@ pub enum SpellEffect {
         tapped: bool,
         filter: LandFilter,
         destination: LandDestination,
+    },
+    /// Puts the top cards of a library into their owner's graveyard.
+    Mill {
+        count: u8,
+        scope: MillScope,
+    },
+    /// Searches the controller's library for matching cards and puts them into hand.
+    SearchLibrary {
+        count: u8,
+        filter: LibraryFilter,
     },
     CreateToken(TokenSpec),
     DamageAllCreatures {
@@ -218,7 +232,16 @@ pub enum SpellEffect {
     ReturnGraveyardToHand {
         target: TargetKind,
     },
+    /// Moves a creature card from the controller's graveyard onto the battlefield.
+    ReturnGraveyardToBattlefield {
+        target: TargetKind,
+    },
     Counter {
+        target: TargetKind,
+    },
+    /// Counters the target spell unless its controller pays generic mana.
+    CounterUnlessPays {
+        amount: u8,
         target: TargetKind,
     },
     AddCounter {
@@ -271,6 +294,12 @@ pub struct ActivatedAbility {
     pub tap: bool,
     #[serde(default)]
     pub sacrifice: bool,
+    /// Discards a card as an additional cost; the command chooses which one.
+    #[serde(default)]
+    pub discard: bool,
+    /// Sacrifices another creature you control as an additional cost.
+    #[serde(default)]
+    pub sacrifice_other: bool,
     #[serde(default)]
     pub mana: Option<Cost>,
     pub effects: Vec<ActivatedEffect>,
@@ -317,6 +346,12 @@ pub enum ActivatedEffect {
     AddCounterSelf {
         count: u8,
     },
+    UntapSelf,
+    /// Each opponent loses `loss` life and the controller gains `gain` life.
+    Drain {
+        loss: u16,
+        gain: u16,
+    },
     /// Equip-style ability: attach the source to the chosen creature you control.
     AttachSelf,
     Spell(SpellEffect),
@@ -337,9 +372,29 @@ pub enum DiscardScope {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum MillScope {
+    Controller,
+    TargetPlayer,
+    TargetOpponent,
+    EachPlayer,
+    EachOpponent,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum LibraryFilter {
+    Any,
+    Creature,
+    Artifact,
+    Enchantment,
+    Permanent,
+    InstantOrSorcery,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ArtifactTokenKind {
     Clue,
     Food,
+    Blood,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -358,6 +413,11 @@ pub enum ChoiceKind {
     },
     GainLife {
         amount: u16,
+    },
+    /// The controller of `spell` may pay `amount` generic mana to stop the counter.
+    PayCounter {
+        amount: u8,
+        spell: ObjectId,
     },
 }
 
@@ -819,6 +879,12 @@ pub enum Command {
         /// The color chosen for an "add one mana of any color" effect.
         mana: Option<ManaColor>,
         target: Option<Target>,
+        /// The card discarded to pay a discard cost.
+        #[serde(default)]
+        discard: Option<ObjectId>,
+        /// The other creature sacrificed to pay a sacrifice cost.
+        #[serde(default)]
+        sacrifice: Option<ObjectId>,
     },
     /// Chooses the target of a triggered ability that is waiting on top of the stack.
     TargetTrigger {
@@ -1000,6 +1066,14 @@ pub enum Event {
         player: PlayerId,
         object: ObjectId,
     },
+    CardSearched {
+        player: PlayerId,
+        object: ObjectId,
+    },
+    Milled {
+        player: PlayerId,
+        count: u8,
+    },
     TokenCreated {
         player: PlayerId,
         object: ObjectId,
@@ -1150,7 +1224,10 @@ fn spell_target_kind(effect: &SpellEffect) -> Option<TargetKind> {
         | SpellEffect::Untap { target }
         | SpellEffect::GrantKeyword { target, .. } => Some(*target),
         SpellEffect::DrawToTarget { .. } | SpellEffect::LifeToTarget { .. } => Some(TargetKind::Player),
-        SpellEffect::ReturnGraveyardToHand { target } | SpellEffect::Counter { target } => Some(*target),
+        SpellEffect::ReturnGraveyardToHand { target }
+        | SpellEffect::ReturnGraveyardToBattlefield { target }
+        | SpellEffect::Counter { target } => Some(*target),
+        SpellEffect::CounterUnlessPays { target, .. } => Some(*target),
         SpellEffect::AddCounter { target, .. } => Some(*target),
         SpellEffect::CantBlock { target } => Some(*target),
         SpellEffect::CantBeBlocked { target } => Some(*target),
@@ -1160,6 +1237,26 @@ fn spell_target_kind(effect: &SpellEffect) -> Option<TargetKind> {
             DiscardScope::EachOpponent | DiscardScope::EachPlayer => None,
         },
         _ => None,
+    }
+}
+
+/// Whether a card on the stack is a legal target for a spell-targeting restriction.
+fn spell_definition_matches(definition: &CardDefinition, kind: TargetKind) -> bool {
+    let creature = matches!(definition, CardDefinition::Creature { .. });
+    let artifact = matches!(
+        definition,
+        CardDefinition::Artifact { .. } | CardDefinition::Equipment { .. }
+    );
+    match kind {
+        TargetKind::Spell => true,
+        TargetKind::NonartifactSpell => !artifact,
+        TargetKind::ArtifactOrCreatureSpell => artifact || creature,
+        TargetKind::NoncreatureSpell => !creature,
+        TargetKind::InstantOrSorcerySpell => matches!(
+            definition,
+            CardDefinition::Spell { .. } | CardDefinition::ModalSpell { .. } | CardDefinition::CompoundSpell { .. }
+        ),
+        _ => false,
     }
 }
 
@@ -1183,6 +1280,26 @@ fn activated_target_kind(ability: &ActivatedAbility) -> Option<TargetKind> {
         }
     }
     None
+}
+
+fn library_matches(definition: &CardDefinition, filter: LibraryFilter) -> bool {
+    match filter {
+        LibraryFilter::Any => true,
+        LibraryFilter::Creature => matches!(definition, CardDefinition::Creature { .. }),
+        LibraryFilter::Artifact => matches!(
+            definition,
+            CardDefinition::Artifact { .. } | CardDefinition::Equipment { .. }
+        ),
+        LibraryFilter::Enchantment => matches!(
+            definition,
+            CardDefinition::Aura { .. } | CardDefinition::Enchantment { .. }
+        ),
+        LibraryFilter::Permanent => is_permanent_card(definition),
+        LibraryFilter::InstantOrSorcery => matches!(
+            definition,
+            CardDefinition::Spell { .. } | CardDefinition::ModalSpell { .. } | CardDefinition::CompoundSpell { .. }
+        ),
+    }
 }
 
 fn land_matches(definition: &CardDefinition, filter: LandFilter) -> bool {
@@ -1551,7 +1668,31 @@ impl Game {
                         }
                     )
                 });
-                let needs_target = activated_target_kind(ability);
+                let discard_cards: Vec<Option<ObjectId>> = if ability.discard {
+                    if p.hand.is_empty() {
+                        continue;
+                    }
+                    p.hand.iter().map(|card| Some(card.id)).collect()
+                } else {
+                    vec![None]
+                };
+                let sacrifice_cards: Vec<Option<ObjectId>> = if ability.sacrifice_other {
+                    let ids: Vec<ObjectId> = p
+                        .battlefield
+                        .iter()
+                        .filter(|candidate| {
+                            candidate.id != object.id && matches!(candidate.definition, CardDefinition::Creature { .. })
+                        })
+                        .map(|candidate| candidate.id)
+                        .collect();
+                    if ids.is_empty() {
+                        continue;
+                    }
+                    ids.into_iter().map(Some).collect()
+                } else {
+                    vec![None]
+                };
+                let mut choices = Vec::new();
                 if any_color {
                     for color in [
                         ManaColor::White,
@@ -1560,44 +1701,64 @@ impl Game {
                         ManaColor::Red,
                         ManaColor::Green,
                     ] {
-                        actions.push(Command::Activate {
-                            permanent: object.id,
-                            ability: ability_index,
-                            mana: Some(color),
-                            target: None,
-                        });
+                        choices.push((Some(color), None));
                     }
-                } else if let Some(kind) = needs_target {
+                } else if let Some(kind) = activated_target_kind(ability) {
                     for target in self.legal_targets_for(player, kind) {
-                        actions.push(Command::Activate {
-                            permanent: object.id,
-                            ability: ability_index,
-                            mana: None,
-                            target: Some(target),
-                        });
+                        choices.push((None, Some(target)));
                     }
                 } else {
-                    actions.push(Command::Activate {
-                        permanent: object.id,
-                        ability: ability_index,
-                        mana: None,
-                        target: None,
-                    });
+                    choices.push((None, None));
+                }
+                for (mana, target) in choices {
+                    for discard in &discard_cards {
+                        for sacrifice in &sacrifice_cards {
+                            actions.push(Command::Activate {
+                                permanent: object.id,
+                                ability: ability_index,
+                                mana,
+                                target,
+                                discard: *discard,
+                                sacrifice: *sacrifice,
+                            });
+                        }
+                    }
                 }
             }
         }
         if self.stack.iter().any(|entry| matches!(entry, StackEntry::Spell(_))) {
             for card in &p.hand {
-                if let CardDefinition::Spell { cost, effect, .. } = &card.definition
-                    && matches!(effect, SpellEffect::Counter { .. })
-                    && cost.is_affordable(&p.mana)
-                {
-                    for target in self.legal_targets_for(player, TargetKind::Spell) {
-                        actions.push(Command::CastSpell {
-                            card: card.id,
-                            target: Some(target),
-                        });
+                let (cost, kind) = match &card.definition {
+                    CardDefinition::Spell { cost, effect, .. } => {
+                        let kind = match effect {
+                            SpellEffect::Counter { .. } => TargetKind::Spell,
+                            SpellEffect::CounterUnlessPays { target, .. } => *target,
+                            _ => continue,
+                        };
+                        (*cost, kind)
                     }
+                    CardDefinition::CompoundSpell { cost, effects, .. } => {
+                        let counters = effects.iter().any(|effect| {
+                            matches!(
+                                effect,
+                                SpellEffect::Counter { .. } | SpellEffect::CounterUnlessPays { .. }
+                            )
+                        });
+                        match (counters, spell_targets(effects)) {
+                            (true, Some(kind)) => (*cost, kind),
+                            _ => continue,
+                        }
+                    }
+                    _ => continue,
+                };
+                if !cost.is_affordable(&p.mana) {
+                    continue;
+                }
+                for target in self.legal_targets_for(player, kind) {
+                    actions.push(Command::CastSpell {
+                        card: card.id,
+                        target: Some(target),
+                    });
                 }
             }
         }
@@ -1881,11 +2042,10 @@ impl Game {
                 });
         }
         if let Target::StackSpell(id) = target {
-            return matches!(kind, TargetKind::Spell)
-                && self
-                    .stack
-                    .iter()
-                    .any(|entry| matches!(entry, StackEntry::Spell(spell) if spell.card.id == id));
+            return self.stack.iter().any(|entry| {
+                matches!(entry, StackEntry::Spell(spell) if spell.card.id == id
+                    && spell_definition_matches(&spell.card.definition, kind))
+            });
         }
         let type_ok = match kind {
             TargetKind::CreatureYouControl | TargetKind::CreatureOpponentControls => match target {
@@ -1954,13 +2114,22 @@ impl Game {
                 .map(|player| Target::Player(player.id))
                 .collect();
         }
-        if matches!(kind, TargetKind::Spell) {
+        if matches!(
+            kind,
+            TargetKind::Spell
+                | TargetKind::NonartifactSpell
+                | TargetKind::ArtifactOrCreatureSpell
+                | TargetKind::NoncreatureSpell
+                | TargetKind::InstantOrSorcerySpell
+        ) {
             return self
                 .stack
                 .iter()
                 .filter_map(|entry| match entry {
-                    StackEntry::Spell(spell) => Some(Target::StackSpell(spell.card.id)),
-                    StackEntry::Trigger(_) => None,
+                    StackEntry::Spell(spell) if spell_definition_matches(&spell.card.definition, kind) => {
+                        Some(Target::StackSpell(spell.card.id))
+                    }
+                    _ => None,
                 })
                 .collect();
         }
@@ -2099,6 +2268,68 @@ impl Game {
                     });
                 }
             }
+            SpellEffect::Mill { count, scope } => {
+                let affected: Vec<usize> = match scope {
+                    MillScope::Controller => vec![
+                        self.players
+                            .iter()
+                            .position(|player| player.id == controller)
+                            .ok_or(GameError::InvalidState)?,
+                    ],
+                    MillScope::TargetPlayer | MillScope::TargetOpponent => {
+                        let Some(Target::Player(id)) = target else {
+                            return Err(GameError::InvalidState);
+                        };
+                        vec![
+                            self.players
+                                .iter()
+                                .position(|player| player.id == id)
+                                .ok_or(GameError::InvalidState)?,
+                        ]
+                    }
+                    MillScope::EachPlayer => (0..self.players.len()).collect(),
+                    MillScope::EachOpponent => (0..self.players.len())
+                        .filter(|index| self.players[*index].id != controller)
+                        .collect(),
+                };
+                for index in affected {
+                    let mut milled = 0_u8;
+                    for _ in 0..count {
+                        let Some(card) = self.players[index].library.pop() else {
+                            break;
+                        };
+                        self.players[index].graveyard.push(card);
+                        milled += 1;
+                    }
+                    events.push(Event::Milled {
+                        player: self.players[index].id,
+                        count: milled,
+                    });
+                }
+            }
+            SpellEffect::SearchLibrary { count, filter } => {
+                let index = self
+                    .players
+                    .iter()
+                    .position(|player| player.id == controller)
+                    .ok_or(GameError::InvalidState)?;
+                for _ in 0..count {
+                    let Some(position) = self.players[index]
+                        .library
+                        .iter()
+                        .position(|card| library_matches(&card.definition, filter))
+                    else {
+                        break;
+                    };
+                    let card = self.players[index].library.remove(position);
+                    let id = card.id;
+                    self.players[index].hand.push(card);
+                    events.push(Event::CardSearched {
+                        player: controller,
+                        object: id,
+                    });
+                }
+            }
             SpellEffect::CreateToken(spec) => {
                 let created = self.create_tokens(controller, spec)?;
                 events.extend(created);
@@ -2115,24 +2346,22 @@ impl Game {
                 let Some(Target::StackSpell(id)) = target else {
                     return Err(GameError::InvalidState);
                 };
-                let Some(position) = self
-                    .stack
-                    .iter()
-                    .position(|entry| matches!(entry, StackEntry::Spell(spell) if spell.card.id == id))
-                else {
+                self.counter_spell(id, events);
+            }
+            SpellEffect::CounterUnlessPays { amount, .. } => {
+                let Some(Target::StackSpell(id)) = target else {
+                    return Err(GameError::InvalidState);
+                };
+                let Some(controller) = self.stack.iter().find_map(|entry| match entry {
+                    StackEntry::Spell(spell) if spell.card.id == id => Some(spell.controller),
+                    _ => None,
+                }) else {
                     return Ok(());
                 };
-                let StackEntry::Spell(spell) = self.stack.remove(position) else {
-                    return Ok(());
-                };
-                let controller = spell.controller;
-                events.push(Event::SpellCountered {
+                self.pending_choices.push(PendingChoice {
                     player: controller,
-                    object: id,
+                    kind: ChoiceKind::PayCounter { amount, spell: id },
                 });
-                if let Some(index) = self.players.iter().position(|player| player.id == controller) {
-                    self.players[index].graveyard.push(spell.card);
-                }
             }
             SpellEffect::Discard { count, scope } => {
                 let affected: Vec<usize> = match scope {
@@ -2224,6 +2453,12 @@ impl Game {
                     player: controller,
                     object: card,
                 });
+            }
+            SpellEffect::ReturnGraveyardToBattlefield { .. } => {
+                let Some(Target::GraveyardCard(card)) = target else {
+                    return Err(GameError::InvalidState);
+                };
+                self.return_graveyard_card_to_battlefield(controller, card, events)?;
             }
             SpellEffect::DamageAllCreatures { amount } => {
                 let ids: Vec<ObjectId> = self
@@ -2598,6 +2833,8 @@ impl Game {
                     activated: vec![ActivatedAbility {
                         tap: true,
                         sacrifice: true,
+                        discard: false,
+                        sacrifice_other: false,
                         mana: None,
                         effects: vec![ActivatedEffect::AddMana {
                             amount: 1,
@@ -2636,9 +2873,28 @@ impl Game {
             .iter()
             .position(|player| player.id == controller)
             .ok_or(GameError::InvalidState)?;
-        let (oracle_id, tap, effects) = match kind {
-            ArtifactTokenKind::Clue => ("clue", false, vec![ActivatedEffect::Draw { cards: 1 }]),
-            ArtifactTokenKind::Food => ("food", true, vec![ActivatedEffect::GainLife { amount: 3 }]),
+        let (oracle_id, tap, mana, discard, effects) = match kind {
+            ArtifactTokenKind::Clue => (
+                "clue",
+                false,
+                Some(Cost::generic(2)),
+                false,
+                vec![ActivatedEffect::Draw { cards: 1 }],
+            ),
+            ArtifactTokenKind::Food => (
+                "food",
+                true,
+                Some(Cost::generic(2)),
+                false,
+                vec![ActivatedEffect::GainLife { amount: 3 }],
+            ),
+            ArtifactTokenKind::Blood => (
+                "blood",
+                true,
+                Some(Cost::generic(1)),
+                true,
+                vec![ActivatedEffect::Draw { cards: 1 }],
+            ),
         };
         let mut events = Vec::new();
         for _ in 0..count {
@@ -2650,7 +2906,9 @@ impl Game {
                     activated: vec![ActivatedAbility {
                         tap,
                         sacrifice: true,
-                        mana: Some(Cost::generic(2)),
+                        discard,
+                        sacrifice_other: false,
+                        mana,
                         effects: effects.clone(),
                     }],
                     triggers: Vec::new(),
@@ -2684,6 +2942,89 @@ impl Game {
                 return;
             }
         }
+    }
+
+    /// Removes a spell from the stack and moves it to its controller's graveyard.
+    fn counter_spell(&mut self, id: ObjectId, events: &mut Vec<Event>) {
+        let Some(position) = self
+            .stack
+            .iter()
+            .position(|entry| matches!(entry, StackEntry::Spell(spell) if spell.card.id == id))
+        else {
+            return;
+        };
+        let StackEntry::Spell(spell) = self.stack.remove(position) else {
+            return;
+        };
+        let controller = spell.controller;
+        events.push(Event::SpellCountered {
+            player: controller,
+            object: id,
+        });
+        if let Some(index) = self.players.iter().position(|player| player.id == controller) {
+            self.players[index].graveyard.push(spell.card);
+        }
+    }
+
+    /// Moves a card from the controller's graveyard onto the battlefield with a fresh
+    /// identity, queueing its enter triggers and any watcher triggers.
+    fn return_graveyard_card_to_battlefield(
+        &mut self,
+        controller: PlayerId,
+        id: ObjectId,
+        events: &mut Vec<Event>,
+    ) -> Result<(), GameError> {
+        let index = self
+            .players
+            .iter()
+            .position(|player| player.id == controller)
+            .ok_or(GameError::InvalidState)?;
+        let Some(position) = self.players[index].graveyard.iter().position(|object| object.id == id) else {
+            return Ok(());
+        };
+        let mut object = self.players[index].graveyard.remove(position);
+        object.id = self.next_object_id;
+        self.next_object_id += 1;
+        object.tapped = false;
+        object.entered_turn = self.turn;
+        object.damage = 0;
+        object.pump_power = 0;
+        object.pump_toughness = 0;
+        object.plus_one = 0;
+        object.granted = Keywords::default();
+        object.attached_to = None;
+        let entered = object.id;
+        let is_creature = matches!(object.definition, CardDefinition::Creature { .. });
+        let is_enchantment = matches!(object.definition, CardDefinition::Enchantment { .. });
+        let triggers: Vec<TriggeredAbility> = definition_triggers(&object.definition)
+            .iter()
+            .filter(|trigger| trigger.when == TriggerEvent::EntersBattlefield)
+            .cloned()
+            .collect();
+        self.players[index].battlefield.push(object);
+        if is_creature {
+            events.push(Event::CreatureEntered {
+                player: controller,
+                object: entered,
+            });
+            self.queue_watchers(controller, entered, TriggerEvent::AnotherCreatureEnters);
+        } else if is_enchantment {
+            events.push(Event::EnchantmentEntered {
+                player: controller,
+                object: entered,
+            });
+        } else {
+            events.push(Event::ArtifactEntered {
+                player: controller,
+                object: entered,
+            });
+        }
+        for trigger in triggers {
+            self.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
+                controller, entered, &trigger,
+            )));
+        }
+        Ok(())
     }
 
     /// Moves a permanent that already left the battlefield into its controller's graveyard,
@@ -3228,6 +3569,13 @@ impl Game {
                         ChoiceKind::GainLife { amount } => {
                             next.gain_life(player, amount, &mut events);
                         }
+                        ChoiceKind::PayCounter { .. } => {}
+                    }
+                }
+                if let ChoiceKind::PayCounter { amount, spell } = choice.kind {
+                    let paid = accept && Cost::generic(amount).pay(&mut next.players[index].mana);
+                    if !paid {
+                        next.counter_spell(spell, &mut events);
                     }
                 }
                 next.priority = next.active;
@@ -3238,6 +3586,8 @@ impl Game {
                 ability,
                 mana,
                 target,
+                discard,
+                sacrifice,
             } => {
                 let position = next.players[index]
                     .battlefield
@@ -3270,10 +3620,36 @@ impl Game {
                 {
                     return Err(GameError::IllegalAction);
                 }
+                if ability.discard {
+                    let Some(card) = discard else {
+                        return Err(GameError::IllegalAction);
+                    };
+                    let Some(position) = next.players[index].hand.iter().position(|held| held.id == card) else {
+                        return Err(GameError::IllegalAction);
+                    };
+                    let object = next.players[index].hand.remove(position);
+                    next.players[index].graveyard.push(object);
+                    events.push(Event::Discarded { player, object: card });
+                }
                 if ability.sacrifice {
                     let object = next.players[index].battlefield.remove(position);
                     let controller_id = next.players[index].id;
                     next.send_permanent_to_graveyard(controller_id, object, &mut events);
+                }
+                if ability.sacrifice_other {
+                    let Some(other) = sacrifice else {
+                        return Err(GameError::IllegalAction);
+                    };
+                    if other == permanent {
+                        return Err(GameError::IllegalAction);
+                    }
+                    let Some(position) = next.players[index].battlefield.iter().position(|object| {
+                        object.id == other && matches!(object.definition, CardDefinition::Creature { .. })
+                    }) else {
+                        return Err(GameError::IllegalAction);
+                    };
+                    let object = next.players[index].battlefield.remove(position);
+                    next.send_permanent_to_graveyard(player, object, &mut events);
                 }
                 for effect in ability.effects {
                     match effect {
@@ -3296,6 +3672,18 @@ impl Game {
                         }
                         ActivatedEffect::GainLife { amount } => {
                             next.gain_life(player, amount, &mut events);
+                        }
+                        ActivatedEffect::Drain { loss, gain } => {
+                            for seat in next.players.iter_mut() {
+                                if seat.id != player {
+                                    seat.life -= i32::from(loss);
+                                    events.push(Event::LifeLost {
+                                        player: seat.id,
+                                        amount: loss,
+                                    });
+                                }
+                            }
+                            next.gain_life(player, gain, &mut events);
                         }
                         ActivatedEffect::Draw { cards } => {
                             let drawn = draw_cards(&mut next.players[index], usize::from(cards));
@@ -3354,6 +3742,17 @@ impl Game {
                                 object: permanent,
                                 count,
                             });
+                        }
+                        ActivatedEffect::UntapSelf => {
+                            for player in next.players.iter_mut() {
+                                if let Some(object) =
+                                    player.battlefield.iter_mut().find(|object| object.id == permanent)
+                                {
+                                    object.tapped = false;
+                                    break;
+                                }
+                            }
+                            events.push(Event::Untapped { object: permanent });
                         }
                         ActivatedEffect::AttachSelf => {
                             let Some(Target::Permanent(host)) = target else {

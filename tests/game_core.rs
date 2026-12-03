@@ -1,7 +1,7 @@
 use app::game::{
-    ActivatedAbility, ActivatedEffect, AuraTarget, CardDefinition, CardObject, Combat, Command, Cost, Event, Game,
-    GameError, Keywords, LandDestination, LandFilter, ManaColor, ManaKind, Phase, Player, SpellEffect, StackEntry,
-    Target, TargetKind, TriggerEvent, TriggeredAbility, TriggeredEffect,
+    ActivatedAbility, ActivatedEffect, ArtifactTokenKind, AuraTarget, CardDefinition, CardObject, Combat, Command,
+    Cost, Event, Game, GameError, Keywords, LandDestination, LandFilter, ManaColor, ManaKind, Phase, Player,
+    SpellEffect, StackEntry, Target, TargetKind, TriggerEvent, TriggeredAbility, TriggeredEffect,
 };
 
 fn card(id: u64, definition: CardDefinition) -> CardObject {
@@ -272,6 +272,8 @@ fn artifacts_cast_and_tap_for_mana() {
         ability: 0,
         mana: None,
         target: None,
+        discard: None,
+        sacrifice: None,
     };
     assert!(state.legal_actions(1).unwrap().contains(&activate));
     let (state, events) = state.apply(1, activate).unwrap();
@@ -307,6 +309,8 @@ fn creature_tap_abilities_wait_for_the_next_turn() {
         ability: 0,
         mana: None,
         target: None,
+        discard: None,
+        sacrifice: None,
     };
     assert!(state.legal_actions(1).unwrap().contains(&activate));
     let (state, _) = state.apply(1, activate).unwrap();
@@ -331,6 +335,8 @@ fn talisman_mana_costs_life() {
                 ability: 1,
                 mana: None,
                 target: None,
+                discard: None,
+                sacrifice: None,
             },
         )
         .unwrap();
@@ -633,6 +639,8 @@ fn activated_pump_and_keyword_grants_work() {
                     sacrifice: false,
                     mana: Some(Cost::generic(1)),
                     effects: vec![ActivatedEffect::PumpSelf { power: 1, toughness: 1 }],
+                    discard: false,
+                    sacrifice_other: false,
                 },
                 ActivatedAbility {
                     tap: false,
@@ -641,6 +649,8 @@ fn activated_pump_and_keyword_grants_work() {
                     effects: vec![ActivatedEffect::GrantSelf {
                         keyword: Keywords::FLYING,
                     }],
+                    discard: false,
+                    sacrifice_other: false,
                 },
             ],
             static_anthem: None,
@@ -660,6 +670,8 @@ fn activated_pump_and_keyword_grants_work() {
                 ability: 0,
                 mana: None,
                 target: None,
+                discard: None,
+                sacrifice: None,
             },
         )
         .unwrap();
@@ -674,6 +686,8 @@ fn activated_pump_and_keyword_grants_work() {
                 ability: 1,
                 mana: None,
                 target: None,
+                discard: None,
+                sacrifice: None,
             },
         )
         .unwrap();
@@ -1092,6 +1106,8 @@ fn sacrifice_activation_moves_the_permanent_and_searches() {
                     filter: LandFilter::Basic,
                     destination: LandDestination::Battlefield,
                 })],
+                discard: false,
+                sacrifice_other: false,
             }],
             static_anthem: None,
             static_keywords: Keywords::default(),
@@ -1117,6 +1133,8 @@ fn sacrifice_activation_moves_the_permanent_and_searches() {
                 ability: 0,
                 mana: None,
                 target: None,
+                discard: None,
+                sacrifice: None,
             },
         )
         .unwrap();
@@ -1319,6 +1337,8 @@ fn equipment_attaches_and_stays_when_its_host_dies() {
                 sacrifice: false,
                 mana: Some(Cost::generic(0)),
                 effects: vec![ActivatedEffect::AttachSelf],
+                discard: false,
+                sacrifice_other: false,
             }],
             triggers: vec![],
         },
@@ -1344,6 +1364,8 @@ fn equipment_attaches_and_stays_when_its_host_dies() {
                 ability: 0,
                 mana: None,
                 target: Some(Target::Permanent(20)),
+                discard: None,
+                sacrifice: None,
             },
         )
         .unwrap();
@@ -2311,6 +2333,8 @@ fn land_aura_grants_mana_and_runs_its_enter_trigger() {
                     amount: 1,
                     kind: ManaKind::AnyColor,
                 }],
+                discard: false,
+                sacrifice_other: false,
             }),
         },
     ));
@@ -2342,7 +2366,9 @@ fn land_aura_grants_mana_and_runs_its_enter_trigger() {
                     permanent: 20,
                     ability: 0,
                     mana: Some(ManaColor::Green),
-                    target: None
+                    target: None,
+                    discard: None,
+                    sacrifice: None,
                 }
             )
         })
@@ -2556,4 +2582,336 @@ fn destroying_a_creature_runs_its_dies_triggers() {
     assert_eq!(state.players[0].library.len(), 0);
     assert!(state.players[0].hand.iter().any(|object| object.id == 40));
     assert!(state.players[0].graveyard.iter().any(|object| object.id == 20));
+}
+
+#[test]
+fn blood_token_activation_discards_and_sacrifices_itself() {
+    let mut state = game();
+    state.next_object_id = 100;
+    state.players[0].hand.clear();
+    state.players[0].hand.push(card(
+        1,
+        CardDefinition::Spell {
+            oracle_id: "blood-maker".into(),
+            cost: Cost::generic(0),
+            effect: SpellEffect::CreateArtifactToken {
+                kind: ArtifactTokenKind::Blood,
+                count: 1,
+            },
+        },
+    ));
+    state.players[0].library.push(card(
+        60,
+        CardDefinition::BasicLand {
+            oracle_id: "forest".into(),
+            name: "Forest".into(),
+            mana: ManaColor::Green,
+        },
+    ));
+    state.players[0].mana = vec![ManaColor::Colorless];
+    let (state, _) = state.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let mut state = resolve_all(state);
+    let blood_id = state.players[0]
+        .battlefield
+        .iter()
+        .find(|object| {
+            matches!(
+                &object.definition,
+                CardDefinition::Artifact { oracle_id, .. } if oracle_id == "blood"
+            )
+        })
+        .expect("the blood token must enter")
+        .id;
+    state.players[0].hand.push(card(
+        70,
+        CardDefinition::BasicLand {
+            oracle_id: "discard-me".into(),
+            name: "Island".into(),
+            mana: ManaColor::Blue,
+        },
+    ));
+    let action = state
+        .legal_actions(1)
+        .unwrap()
+        .into_iter()
+        .find(|command| {
+            matches!(
+                command,
+                Command::Activate {
+                    permanent: id,
+                    discard: Some(70),
+                    ..
+                } if *id == blood_id
+            )
+        })
+        .expect("the blood ability must be activatable with a discard");
+    let (state, events) = state.apply(1, action).unwrap();
+    assert!(events.contains(&Event::Discarded { player: 1, object: 70 }));
+    assert_eq!(state.players[0].life, 20);
+    assert!(state.players[0].hand.iter().any(|object| object.id == 60));
+    assert!(state.players[0].graveyard.iter().any(|object| object.id == 70));
+    assert!(!state.players[0].battlefield.iter().any(|object| object.id == blood_id));
+}
+
+#[test]
+fn sacrifice_another_creature_is_an_activation_cost() {
+    let mut state = game();
+    state.next_object_id = 100;
+    state.players[0].hand.clear();
+    state.players[0].battlefield.push(card(
+        20,
+        CardDefinition::Creature {
+            oracle_id: "devourer".into(),
+            cost: Cost::generic(0),
+            power: 1,
+            toughness: 1,
+            keywords: Keywords::default(),
+            triggers: vec![],
+            activated: vec![ActivatedAbility {
+                tap: false,
+                sacrifice: false,
+                discard: false,
+                sacrifice_other: true,
+                mana: None,
+                effects: vec![ActivatedEffect::Draw { cards: 1 }],
+            }],
+            static_anthem: None,
+            static_keywords: Keywords::default(),
+            static_include_self: false,
+            enters_with_counters: 0,
+        },
+    ));
+    state.players[0]
+        .battlefield
+        .push(combatant(21, 1, 1, Keywords::default()));
+    state.players[0].library.push(card(
+        60,
+        CardDefinition::BasicLand {
+            oracle_id: "forest".into(),
+            name: "Forest".into(),
+            mana: ManaColor::Green,
+        },
+    ));
+    let action = state
+        .legal_actions(1)
+        .unwrap()
+        .into_iter()
+        .find(|command| {
+            matches!(
+                command,
+                Command::Activate {
+                    permanent: 20,
+                    sacrifice: Some(21),
+                    ..
+                }
+            )
+        })
+        .expect("the sacrifice ability must offer the other creature");
+    let (state, _) = state.apply(1, action).unwrap();
+    assert!(state.players[0].graveyard.iter().any(|object| object.id == 21));
+    assert!(state.players[0].battlefield.iter().any(|object| object.id == 20));
+    assert!(state.players[0].hand.iter().any(|object| object.id == 60));
+}
+
+#[test]
+fn counter_unless_pays_counters_when_the_controller_declines() {
+    let mut state = game();
+    state.next_object_id = 100;
+    state.players[0].hand.clear();
+    state.players[0].hand.push(card(
+        1,
+        CardDefinition::Spell {
+            oracle_id: "tax".into(),
+            cost: Cost::generic(0),
+            effect: SpellEffect::CounterUnlessPays {
+                amount: 2,
+                target: TargetKind::Spell,
+            },
+        },
+    ));
+    let dummy = CardObject {
+        id: 50,
+        definition: CardDefinition::Spell {
+            oracle_id: "threat".into(),
+            cost: Cost::generic(0),
+            effect: SpellEffect::Draw { cards: 1 },
+        },
+        tapped: false,
+        entered_turn: 0,
+        damage: 0,
+        pump_power: 0,
+        pump_toughness: 0,
+        plus_one: 0,
+        granted: Keywords::default(),
+        attached_to: None,
+    };
+    state.stack.push(StackEntry::Spell(app::game::StackSpell {
+        controller: 2,
+        card: dummy,
+        target: None,
+        mode: None,
+    }));
+    let action = state
+        .legal_actions(1)
+        .unwrap()
+        .into_iter()
+        .find(|command| {
+            matches!(
+                command,
+                Command::CastSpell {
+                    card: 1,
+                    target: Some(Target::StackSpell(50))
+                }
+            )
+        })
+        .expect("the counter spell must target the spell on the stack");
+    let (state, _) = state.apply(1, action).unwrap();
+    let (state, _) = state.apply(1, Command::PassPriority).unwrap();
+    let (state, _) = state.apply(2, Command::PassPriority).unwrap();
+    assert_eq!(state.pending_choices.len(), 1);
+    assert_eq!(state.pending_choices[0].player, 2);
+    let (state, _) = state.apply(2, Command::AnswerChoice { accept: false }).unwrap();
+    assert!(!state.stack.iter().any(|entry| matches!(
+        entry,
+        StackEntry::Spell(spell) if spell.card.id == 50
+    )));
+    assert!(state.players[1].graveyard.iter().any(|object| object.id == 50));
+}
+
+#[test]
+fn counter_unless_pays_lets_the_controller_pay_to_keep_the_spell() {
+    let mut state = game();
+    state.next_object_id = 100;
+    state.players[0].hand.clear();
+    state.players[0].hand.push(card(
+        1,
+        CardDefinition::Spell {
+            oracle_id: "tax".into(),
+            cost: Cost::generic(0),
+            effect: SpellEffect::CounterUnlessPays {
+                amount: 2,
+                target: TargetKind::Spell,
+            },
+        },
+    ));
+    state.players[1].mana = vec![ManaColor::Colorless, ManaColor::Colorless];
+    let dummy = CardObject {
+        id: 50,
+        definition: CardDefinition::Spell {
+            oracle_id: "threat".into(),
+            cost: Cost::generic(0),
+            effect: SpellEffect::Draw { cards: 1 },
+        },
+        tapped: false,
+        entered_turn: 0,
+        damage: 0,
+        pump_power: 0,
+        pump_toughness: 0,
+        plus_one: 0,
+        granted: Keywords::default(),
+        attached_to: None,
+    };
+    state.stack.push(StackEntry::Spell(app::game::StackSpell {
+        controller: 2,
+        card: dummy,
+        target: None,
+        mode: None,
+    }));
+    let action = state
+        .legal_actions(1)
+        .unwrap()
+        .into_iter()
+        .find(|command| {
+            matches!(
+                command,
+                Command::CastSpell {
+                    card: 1,
+                    target: Some(Target::StackSpell(50))
+                }
+            )
+        })
+        .expect("the counter spell must target the spell on the stack");
+    let (state, _) = state.apply(1, action).unwrap();
+    let (state, _) = state.apply(1, Command::PassPriority).unwrap();
+    let (state, _) = state.apply(2, Command::PassPriority).unwrap();
+    let (state, _) = state.apply(2, Command::AnswerChoice { accept: true }).unwrap();
+    assert_eq!(state.players[1].mana.len(), 0);
+    assert!(state.stack.iter().any(|entry| matches!(
+        entry,
+        StackEntry::Spell(spell) if spell.card.id == 50
+    )));
+}
+
+#[test]
+fn reanimation_returns_a_creature_card_with_a_new_identity() {
+    let mut state = game();
+    state.next_object_id = 100;
+    state.players[0].hand.clear();
+    state.players[0].graveyard.push(card(
+        60,
+        CardDefinition::Creature {
+            oracle_id: "returned".into(),
+            cost: Cost::generic(0),
+            power: 2,
+            toughness: 2,
+            keywords: Keywords::default(),
+            triggers: vec![TriggeredAbility {
+                when: TriggerEvent::EntersBattlefield,
+                effect: TriggeredEffect::Draw { cards: 1 },
+            }],
+            activated: vec![],
+            static_anthem: None,
+            static_keywords: Keywords::default(),
+            static_include_self: false,
+            enters_with_counters: 0,
+        },
+    ));
+    state.players[0].library.push(card(
+        61,
+        CardDefinition::BasicLand {
+            oracle_id: "forest".into(),
+            name: "Forest".into(),
+            mana: ManaColor::Green,
+        },
+    ));
+    state.players[0].hand.push(card(
+        1,
+        CardDefinition::Spell {
+            oracle_id: "raise".into(),
+            cost: Cost::generic(0),
+            effect: SpellEffect::ReturnGraveyardToBattlefield {
+                target: TargetKind::GraveyardCreatureCard,
+            },
+        },
+    ));
+    let action = state
+        .legal_actions(1)
+        .unwrap()
+        .into_iter()
+        .find(|command| {
+            matches!(
+                command,
+                Command::CastSpell {
+                    card: 1,
+                    target: Some(Target::GraveyardCard(60))
+                }
+            )
+        })
+        .expect("the reanimation spell must be castable");
+    let (state, _) = state.apply(1, action).unwrap();
+    let state = resolve_all(state);
+    assert!(!state.players[0].graveyard.iter().any(|object| object.id == 60));
+    let returned = state.players[0]
+        .battlefield
+        .iter()
+        .find(|object| {
+            matches!(
+                &object.definition,
+                CardDefinition::Creature { oracle_id, .. } if oracle_id == "returned"
+            )
+        })
+        .expect("the creature must return to the battlefield");
+    assert_ne!(returned.id, 60);
+    assert_eq!(returned.entered_turn, state.turn);
+    assert!(state.players[0].hand.iter().any(|object| object.id == 61));
 }

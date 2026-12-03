@@ -72,7 +72,18 @@ pub mod wave_148;
 pub mod wave_149;
 pub mod wave_15;
 pub mod wave_150;
+pub mod wave_151;
+pub mod wave_152;
+pub mod wave_153;
+pub mod wave_154;
+pub mod wave_155;
+pub mod wave_156;
+pub mod wave_157;
+pub mod wave_158;
+pub mod wave_159;
 pub mod wave_16;
+pub mod wave_160;
+pub mod wave_161;
 pub mod wave_17;
 pub mod wave_18;
 pub mod wave_19;
@@ -259,6 +270,17 @@ pub fn all() -> impl Iterator<Item = &'static CardDef> {
         wave_148::CARDS,
         wave_149::CARDS,
         wave_150::CARDS,
+        wave_151::CARDS,
+        wave_152::CARDS,
+        wave_153::CARDS,
+        wave_154::CARDS,
+        wave_155::CARDS,
+        wave_156::CARDS,
+        wave_157::CARDS,
+        wave_158::CARDS,
+        wave_159::CARDS,
+        wave_160::CARDS,
+        wave_161::CARDS,
     ]
     .into_iter()
     .flatten()

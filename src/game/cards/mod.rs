@@ -9,8 +9,8 @@ pub mod library;
 
 use super::{
     ActivatedAbility, ActivatedEffect, ArtifactTokenKind, AuraTarget, CardDefinition, Cost, DiscardScope, Keywords,
-    LandDestination, LandFilter, ManaColor, ManaKind, SpellEffect, TargetKind, TriggerEvent, TriggeredAbility,
-    TriggeredEffect,
+    LandDestination, LandFilter, LibraryFilter, ManaColor, ManaKind, MillScope, SpellEffect, TargetKind, TriggerEvent,
+    TriggeredAbility, TriggeredEffect,
 };
 
 /// The data behind one card. `rules_id` starts as the printing's Scryfall id until a
@@ -103,6 +103,14 @@ pub enum Effect {
         filter: LandFilter,
         destination: LandDestination,
     },
+    Mill {
+        count: u8,
+        scope: MillScope,
+    },
+    SearchLibrary {
+        count: u8,
+        filter: LibraryFilter,
+    },
     PumpSelf {
         power: i16,
         toughness: i16,
@@ -125,6 +133,12 @@ pub enum Effect {
     },
     CreateClue(u8),
     CreateFood(u8),
+    CreateBlood(u8),
+    CounterUnlessPays {
+        amount: u8,
+        target: TargetKind,
+    },
+    UntapSelf,
     EachOpponentLoses(u16),
     EachPlayerLoses(u16),
     EachPlayerDraws(u8),
@@ -133,6 +147,9 @@ pub enum Effect {
         scope: DiscardScope,
     },
     ReturnFromGraveyard {
+        target: TargetKind,
+    },
+    ReturnFromGraveyardToBattlefield {
         target: TargetKind,
     },
     Counter {
@@ -202,6 +219,24 @@ pub enum Ability {
         effect: &'static [Effect],
     },
     SacrificeActivated {
+        tap: bool,
+        mana: &'static str,
+        effect: &'static [Effect],
+    },
+    /// The controller discards a card as an additional cost.
+    DiscardActivated {
+        tap: bool,
+        mana: &'static str,
+        effect: &'static [Effect],
+    },
+    /// The controller discards a card and sacrifices the source as additional costs.
+    DiscardSacrificeActivated {
+        tap: bool,
+        mana: &'static str,
+        effect: &'static [Effect],
+    },
+    /// The controller sacrifices another creature as an additional cost.
+    SacrificeOtherActivated {
         tap: bool,
         mana: &'static str,
         effect: &'static [Effect],
@@ -301,6 +336,8 @@ impl CardDef {
                         Some(equip) => vec![ActivatedAbility {
                             tap: false,
                             sacrifice: false,
+                            discard: false,
+                            sacrifice_other: false,
                             mana: Some(equip),
                             effects: vec![ActivatedEffect::AttachSelf],
                         }],
@@ -318,7 +355,12 @@ impl CardDef {
                 let allowed = self.abilities.iter().all(|ability| {
                     matches!(
                         ability,
-                        Ability::Triggered { .. } | Ability::Activated { .. } | Ability::SacrificeActivated { .. }
+                        Ability::Triggered { .. }
+                            | Ability::Activated { .. }
+                            | Ability::SacrificeActivated { .. }
+                            | Ability::DiscardActivated { .. }
+                            | Ability::DiscardSacrificeActivated { .. }
+                            | Ability::SacrificeOtherActivated { .. }
                     )
                 });
                 if !allowed {
@@ -357,6 +399,8 @@ impl CardDef {
                     let grant = Some(ActivatedAbility {
                         tap: true,
                         sacrifice: false,
+                        discard: false,
+                        sacrifice_other: false,
                         mana: None,
                         effects: activated_effects(effect)?,
                     });
@@ -626,6 +670,9 @@ fn spell_effects(abilities: &[Ability]) -> Option<Vec<SpellEffect>> {
             | Ability::Aura { .. }
             | Ability::LandAura { .. }
             | Ability::SacrificeActivated { .. }
+            | Ability::DiscardActivated { .. }
+            | Ability::DiscardSacrificeActivated { .. }
+            | Ability::SacrificeOtherActivated { .. }
             | Ability::EntersWithCounters(_)
             | Ability::Equipment { .. }
             | Ability::Modal { .. } => return None,
@@ -644,7 +691,10 @@ fn effect_target_kind(effect: &Effect) -> Option<TargetKind> {
         | Effect::Untap { target }
         | Effect::GrantKeyword { target, .. } => Some(*target),
         Effect::DrawToTarget(_) | Effect::LifeToTarget { .. } => Some(TargetKind::Player),
-        Effect::ReturnFromGraveyard { target } | Effect::Counter { target } => Some(*target),
+        Effect::ReturnFromGraveyard { target }
+        | Effect::ReturnFromGraveyardToBattlefield { target }
+        | Effect::Counter { target } => Some(*target),
+        Effect::CounterUnlessPays { target, .. } => Some(*target),
         Effect::AddCounter { target, .. } => Some(*target),
         Effect::CantBlock { target } => Some(*target),
         Effect::CantBeBlocked { target } => Some(*target),
@@ -656,6 +706,14 @@ fn effect_target_kind(effect: &Effect) -> Option<TargetKind> {
         } => Some(TargetKind::Player),
         Effect::Discard {
             scope: DiscardScope::TargetOpponent,
+            ..
+        } => Some(TargetKind::Opponent),
+        Effect::Mill {
+            scope: MillScope::TargetPlayer,
+            ..
+        } => Some(TargetKind::Player),
+        Effect::Mill {
+            scope: MillScope::TargetOpponent,
             ..
         } => Some(TargetKind::Opponent),
         _ => None,
@@ -707,7 +765,18 @@ fn runtime_spell_effect(effect: &[Effect]) -> Option<SpellEffect> {
             kind: ArtifactTokenKind::Food,
             count: *count,
         }),
+        [Effect::CreateBlood(count)] => Some(SpellEffect::CreateArtifactToken {
+            kind: ArtifactTokenKind::Blood,
+            count: *count,
+        }),
+        [Effect::CounterUnlessPays { amount, target }] => Some(SpellEffect::CounterUnlessPays {
+            amount: *amount,
+            target: *target,
+        }),
         [Effect::ReturnFromGraveyard { target }] => Some(SpellEffect::ReturnGraveyardToHand { target: *target }),
+        [Effect::ReturnFromGraveyardToBattlefield { target }] => {
+            Some(SpellEffect::ReturnGraveyardToBattlefield { target: *target })
+        }
         [Effect::Counter { target }] => Some(SpellEffect::Counter { target: *target }),
         [Effect::AddCounter { count, target }] => Some(SpellEffect::AddCounter {
             count: *count,
@@ -760,6 +829,14 @@ fn runtime_spell_effect(effect: &[Effect]) -> Option<SpellEffect> {
             filter: *filter,
             destination: *destination,
         }),
+        [Effect::Mill { count, scope }] => Some(SpellEffect::Mill {
+            count: *count,
+            scope: *scope,
+        }),
+        [Effect::SearchLibrary { count, filter }] => Some(SpellEffect::SearchLibrary {
+            count: *count,
+            filter: *filter,
+        }),
         _ => None,
     }
 }
@@ -767,9 +844,12 @@ fn runtime_spell_effect(effect: &[Effect]) -> Option<SpellEffect> {
 fn activated_abilities(abilities: &[Ability]) -> Option<Vec<ActivatedAbility>> {
     let mut activated = Vec::new();
     for ability in abilities {
-        let (tap, sacrifice, mana, effect) = match ability {
-            Ability::Activated { tap, mana, effect } => (*tap, false, *mana, *effect),
-            Ability::SacrificeActivated { tap, mana, effect } => (*tap, true, *mana, *effect),
+        let (tap, sacrifice, discard, sacrifice_other, mana, effect) = match ability {
+            Ability::Activated { tap, mana, effect } => (*tap, false, false, false, *mana, *effect),
+            Ability::SacrificeActivated { tap, mana, effect } => (*tap, true, false, false, *mana, *effect),
+            Ability::DiscardActivated { tap, mana, effect } => (*tap, false, true, false, *mana, *effect),
+            Ability::DiscardSacrificeActivated { tap, mana, effect } => (*tap, true, true, false, *mana, *effect),
+            Ability::SacrificeOtherActivated { tap, mana, effect } => (*tap, false, false, true, *mana, *effect),
             _ => continue,
         };
         let mana = if mana.is_empty() {
@@ -780,6 +860,8 @@ fn activated_abilities(abilities: &[Ability]) -> Option<Vec<ActivatedAbility>> {
         activated.push(ActivatedAbility {
             tap,
             sacrifice,
+            discard,
+            sacrifice_other,
             mana,
             effects: activated_effects(effect)?,
         });
@@ -788,6 +870,12 @@ fn activated_abilities(abilities: &[Ability]) -> Option<Vec<ActivatedAbility>> {
 }
 
 fn activated_effects(effect: &[Effect]) -> Option<Vec<ActivatedEffect>> {
+    if let [Effect::EachOpponentLoses(loss), Effect::GainLife(gain)] = effect {
+        return Some(vec![ActivatedEffect::Drain {
+            loss: *loss,
+            gain: *gain,
+        }]);
+    }
     let mut effects = Vec::with_capacity(effect.len());
     for effect in effect {
         effects.push(match effect {
@@ -834,6 +922,7 @@ fn activated_effects(effect: &[Effect]) -> Option<Vec<ActivatedEffect>> {
                 keywords: runtime_keywords(keywords)?,
             }),
             Effect::AddCounterSelf(count) => ActivatedEffect::AddCounterSelf { count: *count },
+            Effect::UntapSelf => ActivatedEffect::UntapSelf,
             Effect::SearchLand {
                 count,
                 tapped,
@@ -844,6 +933,14 @@ fn activated_effects(effect: &[Effect]) -> Option<Vec<ActivatedEffect>> {
                 tapped: *tapped,
                 filter: *filter,
                 destination: *destination,
+            }),
+            Effect::Mill { count, scope } => ActivatedEffect::Spell(SpellEffect::Mill {
+                count: *count,
+                scope: *scope,
+            }),
+            Effect::SearchLibrary { count, filter } => ActivatedEffect::Spell(SpellEffect::SearchLibrary {
+                count: *count,
+                filter: *filter,
             }),
             Effect::Damage { amount, target } => ActivatedEffect::Spell(SpellEffect::Damage {
                 amount: *amount,
@@ -866,8 +963,23 @@ fn activated_effects(effect: &[Effect]) -> Option<Vec<ActivatedEffect>> {
                 count: *count,
                 tapped: *tapped,
             },
+            Effect::CreateClue(count) => ActivatedEffect::CreateArtifactToken {
+                kind: ArtifactTokenKind::Clue,
+                count: *count,
+            },
+            Effect::CreateFood(count) => ActivatedEffect::CreateArtifactToken {
+                kind: ArtifactTokenKind::Food,
+                count: *count,
+            },
+            Effect::CreateBlood(count) => ActivatedEffect::CreateArtifactToken {
+                kind: ArtifactTokenKind::Blood,
+                count: *count,
+            },
             Effect::ReturnFromGraveyard { target } => {
                 ActivatedEffect::Spell(SpellEffect::ReturnGraveyardToHand { target: *target })
+            }
+            Effect::ReturnFromGraveyardToBattlefield { target } => {
+                ActivatedEffect::Spell(SpellEffect::ReturnGraveyardToBattlefield { target: *target })
             }
             Effect::Counter { target } => ActivatedEffect::Spell(SpellEffect::Counter { target: *target }),
             Effect::AddCounter { count, target } => ActivatedEffect::Spell(SpellEffect::AddCounter {
@@ -924,6 +1036,10 @@ fn runtime_effect(effect: &[Effect]) -> Option<TriggeredEffect> {
             kind: ArtifactTokenKind::Food,
             count: *count,
         }),
+        [Effect::CreateBlood(count)] => Some(TriggeredEffect::CreateArtifactToken {
+            kind: ArtifactTokenKind::Blood,
+            count: *count,
+        }),
         [Effect::EachOpponentLoses(amount)] => Some(TriggeredEffect::EachOpponentLoses { amount: *amount }),
         [Effect::EachPlayerLoses(amount)] => Some(TriggeredEffect::EachPlayerLoses { amount: *amount }),
         [Effect::EachPlayerDraws(cards)] => Some(TriggeredEffect::EachPlayerDraws { cards: *cards }),
@@ -949,6 +1065,14 @@ fn runtime_effect(effect: &[Effect]) -> Option<TriggeredEffect> {
             count: *count,
             scope: *scope,
         }),
+        [Effect::Mill { count, scope }] => Some(TriggeredEffect::Spell(SpellEffect::Mill {
+            count: *count,
+            scope: *scope,
+        })),
+        [Effect::SearchLibrary { count, filter }] => Some(TriggeredEffect::Spell(SpellEffect::SearchLibrary {
+            count: *count,
+            filter: *filter,
+        })),
         [
             Effect::SearchLand {
                 count,

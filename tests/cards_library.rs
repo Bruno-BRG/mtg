@@ -179,6 +179,16 @@ fn cast_one(card: &app::game::cards::CardDef, runtime: CardDefinition) {
         if !state.players[0].battlefield.iter().any(|object| object.id == 3) {
             break;
         }
+        if ability.discard {
+            let id = free_id(&state, 200);
+            state.players[0].hand.push(basic_land(id, "Forest"));
+            state.next_object_id = state.next_object_id.max(id + 1).max(300);
+        }
+        if ability.sacrifice_other {
+            let id = free_id(&state, 220);
+            state.players[0].battlefield.push(dummy_creature(id));
+            state.next_object_id = state.next_object_id.max(id + 1).max(300);
+        }
         state.players[0].mana = ability.mana.map(mana_for).unwrap_or_default();
         for effect in &ability.effects {
             match effect {
@@ -194,8 +204,9 @@ fn cast_one(card: &app::game::cards::CardDef, runtime: CardDefinition) {
             .iter()
             .any(|effect| matches!(effect, ActivatedEffect::Spell(SpellEffect::SearchLand { .. })))
         {
-            state.players[0].library.push(basic_land(60, "Forest"));
-            state.next_object_id = 100;
+            let id = free_id(&state, 60);
+            state.players[0].library.push(basic_land(id, "Forest"));
+            state.next_object_id = state.next_object_id.max(id + 1).max(100);
         }
         if let Some(object) = state.players[0].battlefield.iter_mut().find(|object| object.id == 3) {
             object.tapped = false;
@@ -237,6 +248,7 @@ fn cast_one(card: &app::game::cards::CardDef, runtime: CardDefinition) {
             .iter()
             .map(|effect| match effect {
                 ActivatedEffect::GainLife { amount } => i32::from(*amount),
+                ActivatedEffect::Drain { gain, .. } => i32::from(*gain),
                 _ => 0,
             })
             .sum();
@@ -363,6 +375,48 @@ fn dummy_aura(id: u64, host: u64) -> CardObject {
     }
 }
 
+fn counter_target_kind(effect: &SpellEffect) -> Option<TargetKind> {
+    match effect {
+        SpellEffect::Counter { .. } => Some(TargetKind::Spell),
+        SpellEffect::CounterUnlessPays { target, .. } => Some(*target),
+        _ => None,
+    }
+}
+
+fn seed_counter_spell(state: &mut Game, effect: &SpellEffect) {
+    let Some(kind) = counter_target_kind(effect) else {
+        return;
+    };
+    let spell_id = free_id(state, 40);
+    let card = if matches!(kind, TargetKind::ArtifactOrCreatureSpell) {
+        dummy_creature(spell_id)
+    } else {
+        CardObject {
+            id: spell_id,
+            definition: CardDefinition::Spell {
+                oracle_id: "dummy-spell".to_string(),
+                cost: Cost::generic(0),
+                effect: SpellEffect::Draw { cards: 1 },
+            },
+            tapped: false,
+            entered_turn: 0,
+            damage: 0,
+            pump_power: 0,
+            pump_toughness: 0,
+            plus_one: 0,
+            granted: Keywords::default(),
+            attached_to: None,
+        }
+    };
+    state.stack.push(StackEntry::Spell(StackSpell {
+        controller: 2,
+        card,
+        target: None,
+        mode: None,
+    }));
+    state.next_object_id = state.next_object_id.max(spell_id + 1).max(100);
+}
+
 fn effect_target_kind(effect: &SpellEffect) -> Option<TargetKind> {
     match effect {
         SpellEffect::Damage { target, .. }
@@ -373,6 +427,7 @@ fn effect_target_kind(effect: &SpellEffect) -> Option<TargetKind> {
         | SpellEffect::Untap { target }
         | SpellEffect::GrantKeyword { target, .. }
         | SpellEffect::ReturnGraveyardToHand { target }
+        | SpellEffect::ReturnGraveyardToBattlefield { target }
         | SpellEffect::AddCounter { target, .. }
         | SpellEffect::CantBlock { target }
         | SpellEffect::CantBeBlocked { target } => Some(*target),
@@ -568,31 +623,7 @@ fn cast_spell_one(rules_id: &str, cost: Cost, effect: SpellEffect) {
         return;
     }
     seed_target(&mut state, &effect);
-    if matches!(effect, SpellEffect::Counter { .. }) {
-        let spell_id = free_id(&state, 40);
-        state.stack.push(StackEntry::Spell(StackSpell {
-            controller: 2,
-            card: CardObject {
-                id: spell_id,
-                definition: CardDefinition::Spell {
-                    oracle_id: "dummy-spell".to_string(),
-                    cost: Cost::generic(0),
-                    effect: SpellEffect::Draw { cards: 1 },
-                },
-                tapped: false,
-                entered_turn: 0,
-                damage: 0,
-                pump_power: 0,
-                pump_toughness: 0,
-                plus_one: 0,
-                granted: Keywords::default(),
-                attached_to: None,
-            },
-            target: None,
-            mode: None,
-        }));
-        state.next_object_id = state.next_object_id.max(spell_id + 1).max(100);
-    }
+    seed_counter_spell(&mut state, &effect);
     let action = state
         .legal_actions(1)
         .unwrap()
@@ -618,13 +649,14 @@ fn cast_compound(rules_id: &str, cost: Cost, effects: &[SpellEffect]) {
     state.players[0].mana = mana_for(cost);
     for effect in effects {
         seed_target(&mut state, effect);
+        seed_counter_spell(&mut state, effect);
     }
     let action = state
         .legal_actions(1)
         .unwrap()
         .into_iter()
         .find(|command| matches!(command, Command::CastSpell { card: 1, .. }))
-        .expect("the compound spell must be castable");
+        .unwrap_or_else(|| panic!("{rules_id} compound spell must be castable"));
     let (state, _) = state.apply(1, action).unwrap();
     let state = resolve_stack(state);
     assert!(
