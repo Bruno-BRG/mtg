@@ -15,13 +15,8 @@ forge/**/target/
 # Local runtime data: the card image cache (Docker bind mount) and H2 files
 /data/
 
-# Catalog source and card image cache (never committed)
+# Catalog source (never committed)
 /import/
-storage/app/card_images/
-storage/app/*.sqlite
-storage/app/*.sqlite-journal
-storage/app/*.sqlite-wal
-storage/app/*.sqlite-shm
 
 # Logs and editors
 *.log

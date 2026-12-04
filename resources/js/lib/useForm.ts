@@ -10,7 +10,7 @@ interface SubmitOptions<R> {
     onSuccess?: (response: R) => void;
 }
 
-/** Form state for JSON API calls: same shape as the Inertia form it replaces. */
+/** Form state for JSON API calls. */
 export function useForm<T extends object>(initial: T) {
     const [data, setState] = useState<T>(initial);
     const [errors, setErrors] = useState<FormErrors>({});

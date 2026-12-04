@@ -21,7 +21,7 @@ Only tracked files from the pinned commit were copied (`git archive`). The Java 
 
 Modules not vendored: `forge-gui-desktop`, `forge-gui-android`, `forge-gui-ios`, `forge-gui-mobile`, `forge-gui-mobile-dev`, `forge-installer`, `forge-lda`, `adventure-editor`. They are UI shells, installers and editors. The engine host loads none of them.
 
-Upstream files not vendored: `docs/`, `.github/`, `.mvn/` (points at upstream's local settings), the upstream `README.md`, `CONTRIBUTING.md` and `AppIcon.png`.
+Upstream files not vendored: `docs/`, `.github/`, `.mvn/` (points at upstream's local settings), the upstream `README.md`, `CONTRIBUTING.md`, `AppIcon.png`, `forge-gui/tools/` (scripts for card data, scrapers and translations; nothing reads them at build or run time) and `forge-gui/release-files/` (upstream release notes). `forge-gui/res/blockdata/printtags.txt` is generated upstream by `forge-gui/tools/printtags.py`. Regenerate it from the pinned commit if it has to change.
 
 Resource folders removed from `forge-gui/res`: `adventure`, `conquest`, `quest`, `rogue`, `puzzle`, `tutorial`, `draft`, `sealed`, `cube`, `deckgendecks`, `geneticaidecks`, `skins`, `fonts`, `music`, `sound`, `effects`, and `howto.txt`. None of them is read by `FModel.initialize`, the AI, or the engine. A headless init with three card lookups loads without a missing-resource error.
 

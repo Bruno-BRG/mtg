@@ -7,8 +7,8 @@ The Rust engine and the Laravel/Inertia server were removed. Git keeps them at t
 ## Layout
 
 - `forge/`: vendored Forge at `b1eebd8c` (GPL-3.0). Only `forge-core`, `forge-game`, `forge-ai`, `forge-gui` and the resources they load. The pin and trim list are in `forge/README.md`.
-- `engine/`: the engine module. Engine code currently sits under `backend/src/main/java/com/manaforge/engine/`, and its contract is in `engine/api/` there. Confirm the location before adding engine files.
-- `backend/`: Spring Boot 3.5, Java 21, Maven. Packages: `engine`, `auth`, `cards`, `decks`, `tables`, `web`, `persistence`. Flyway migrations are in `src/main/resources/db/migration`. `src/main/resources/static` is filled from `dist/` only during the Docker build. Do not commit built assets there.
+- `engine/`: the Maven module `com.manaforge.engine`, the Forge host. Its contract is in `engine/src/main/java/com/manaforge/engine/api/`. The match runtime, the controllers and the Forge wiring are in `.../internal/`.
+- `backend/`: Spring Boot 3.5, Java 21, Maven. Packages: `auth`, `cards`, `config`, `decks`, `persistence`, `tables`, `web`. Flyway migrations are in `src/main/resources/db/migration`. `src/main/resources/static` is filled from `dist/` only during the Docker build. Do not commit built assets there.
 - `resources/js/`: the React and TypeScript front end, using react-router and `fetch`. `resources/css/`, `index.html`, `vite.config.ts` and `package.json` sit at the root.
 - `docs/`: `API.md` is the HTTP contract and the source for JSON shapes. `FORGE-JAVA-MIGRATION.md` holds the architecture, verification gates and open items.
 - `Dockerfile`, `docker-compose.yml`, `.dockerignore`: the image and local stack. `.env.example` lists the environment variables.
@@ -17,6 +17,7 @@ The Rust engine and the Laravel/Inertia server were removed. Git keeps them at t
 
 - Backend build and tests, from the repo root: `mvn -B -ntp verify`
 - One backend test class: `mvn -B -ntp -f backend/pom.xml test -Dtest=ClassName`
+- One engine test class: `mvn -B -ntp -pl engine -am test -Dtest=ClassName -Dsurefire.failIfNoSpecifiedTests=false`
 - Backend with the local H2 database on port 8080: `mvn -f backend/pom.xml -Dspring-boot.run.profiles=local spring-boot:run`
 - Front end: `npm ci`, then `npm run dev` (Vite on port 5173, proxies `/api`)
 - Front end checks: `npm run types:check`; `npm run check` to lint and format, `npm run check:fix` to fix
@@ -45,7 +46,7 @@ The Rust engine and the Laravel/Inertia server were removed. Git keeps them at t
 - Write direct code with clear names. Avoid speculative repositories, interfaces and wrappers with a single implementation. Comment only where the why is not obvious.
 - JSON keys are snake_case (Jackson `SNAKE_CASE`). Errors use `{ message, errors?, unresolved? }`. See `docs/API.md`.
 - Schema changes are new Flyway migrations. Do not edit a migration that has already run.
-- Tests are JUnit under `backend/src/test`. Boundary and recovery changes need tests for a stale revision, a stale prompt, an unoffered option, hidden zones and journal replay. Test behaviour through the HTTP layer or the engine API, not framework internals.
+- Tests are JUnit under `backend/src/test` and `engine/src/test`. Boundary and recovery changes need tests for a stale revision, a stale prompt, an unoffered option, hidden zones and journal replay. Test behaviour through the HTTP layer or the engine API, not framework internals.
 
 ### Secrets and configuration
 
