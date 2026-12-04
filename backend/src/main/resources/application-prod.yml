@@ -4,3 +4,11 @@
 manaforge:
     forge:
         res-dir: ${MANAFORGE_FORGE_RES_DIR}
+
+server:
+    # Served behind a TLS proxy: trust its X-Forwarded-* headers and keep the session cookie HTTPS-only.
+    forward-headers-strategy: framework
+    servlet:
+        session:
+            cookie:
+                secure: true

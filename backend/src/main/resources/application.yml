@@ -9,6 +9,10 @@ spring:
     flyway:
         enabled: true
         locations: classpath:db/migration
+    mvc:
+        contentnegotiation:
+            media-types:
+                webmanifest: application/manifest+json
 
 server:
     port: 8080
