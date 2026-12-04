@@ -2,7 +2,7 @@
 
 Normalize Oracle text before matching:
 1. Remove parenthetical reminder text: `\([^)]*\)`.
-2. A line that only names an enforceable keyword (Flying, Trample, First strike, Double strike, Vigilance, Haste, Deathtouch, Lifelink, Reach, Menace, Defender, Indestructible) is represented by the `keywords` argument; ignore that line. Map `First strike`→`Keyword::FirstStrike`, `Double strike`→`Keyword::DoubleStrike`. Any other keyword (Flash, Hexproof, Shroud, Ward, Landwalk, etc.) makes the card unsupported.
+2. A line that only names an enforceable keyword (Flying, Trample, First strike, Double strike, Vigilance, Haste, Deathtouch, Lifelink, Reach, Menace, Defender, Indestructible) is represented by the `keywords` argument; ignore that line. Map `First strike`→`Keyword::FirstStrike`, `Double strike`→`Keyword::DoubleStrike`. `Flash` is also allowed on permanents (see “Flash” below). Any other keyword (Hexproof, Shroud, Ward, Landwalk, etc.) makes the card unsupported.
 3. The remaining text must be exactly ONE supported form. Anything with targets not listed, "may", conditions, kicker, or a second sentence is unsupported. A single `{X}` cost is supported for the X spell forms below.
 
 ## Creature entries
@@ -222,6 +222,23 @@ Use this for a nonbasic land whose type line grants basic land types and whose o
 ## Dies triggers
 
 `When this creature dies, ...` and `When this artifact/enchantment dies, ...` now run through the same destroy, sacrifice and combat paths. Use `Trigger::Dies` with any supported `TriggeredEffect`.
+
+## Flash
+
+Add `Keyword::Flash` to the card-level `keywords` list of a creature, artifact, equipment,
+aura, or non-aura enchantment:
+
+```rust
+CardDef::creature("scryfall-id", "Name", "{1}{U}", 2, 2, &[Keyword::Flash], &[])
+```
+
+`runtime()` records flash on the printed cost (`Cost::cast_keywords = Keywords::FLASH`), so
+the permanent may be cast any time its controller has priority: on either player's turn, in
+the blockers phase, and while a spell is on the stack. Everything else about the card is
+unchanged (an aura still needs a legal host; a creature still enters normally). `Flash` is
+the only card-level keyword accepted on artifacts and enchantments; any other keyword there
+keeps the card unsupported. Instants and sorceries keep their existing (sorcery-speed)
+timing.
 
 ## Trigger events
 

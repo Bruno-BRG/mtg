@@ -376,7 +376,7 @@ impl CardDef {
                 if !allowed {
                     return None;
                 }
-                let cost = Cost::parse(self.cost)?;
+                let cost = flash_cost(Cost::parse(self.cost)?, self.keywords);
                 let keywords = runtime_keywords(self.keywords)?;
                 let triggers = runtime_triggers(self.abilities)?;
                 let activated = activated_abilities(self.abilities)?;
@@ -404,8 +404,8 @@ impl CardDef {
                     enters_with_counters,
                 })
             }
-            Kind::Artifact if self.keywords.is_empty() => {
-                let cost = Cost::parse(self.cost)?;
+            Kind::Artifact if only_cast_keywords(self.keywords) => {
+                let cost = flash_cost(Cost::parse(self.cost)?, self.keywords);
                 if let [
                     Ability::Equipment {
                         pump_power,
@@ -463,8 +463,8 @@ impl CardDef {
                     triggers: runtime_triggers(self.abilities)?,
                 })
             }
-            Kind::Enchantment if self.keywords.is_empty() => {
-                let cost = Cost::parse(self.cost)?;
+            Kind::Enchantment if only_cast_keywords(self.keywords) => {
+                let cost = flash_cost(Cost::parse(self.cost)?, self.keywords);
                 if let [
                     Ability::Aura {
                         pump_power,
@@ -1441,11 +1441,25 @@ fn runtime_keywords(keywords: &[Keyword]) -> Option<Keywords> {
             Keyword::Indestructible => Keywords::INDESTRUCTIBLE,
             Keyword::Shroud => Keywords::SHROUD,
             Keyword::Hexproof => Keywords::HEXPROOF,
-            // Not enforced yet: Flash changes when the spell may be cast.
-            Keyword::Flash => return None,
+            Keyword::Flash => Keywords::FLASH,
         });
     }
     Some(set)
+}
+
+/// Only `Flash` may sit on the card-level keyword list of an artifact or enchantment;
+/// every other keyword changes combat rules the card does not otherwise model.
+fn only_cast_keywords(keywords: &[Keyword]) -> bool {
+    keywords.iter().all(|keyword| matches!(keyword, Keyword::Flash))
+}
+
+/// Records flash on the printed cost, where the engine reads cast timing.
+fn flash_cost(cost: Cost, keywords: &[Keyword]) -> Cost {
+    if keywords.contains(&Keyword::Flash) {
+        cost.with_flash()
+    } else {
+        cost
+    }
 }
 
 fn basic_land_mana(name: &str) -> Option<ManaColor> {
@@ -1513,10 +1527,17 @@ mod tests {
     }
 
     #[test]
-    fn unsupported_material_keeps_the_card_out_of_the_engine() {
+    fn flash_converts_to_an_instant_speed_definition() {
         const FLASHY: CardDef = CardDef::creature("flashy", "Flashy", "{1}{U}", 2, 2, &[Keyword::Flash], &[]);
-        assert!(FLASHY.runtime().is_none());
+        let CardDefinition::Creature { cost, keywords, .. } = FLASHY.runtime().unwrap() else {
+            panic!("expected a creature");
+        };
+        assert!(keywords.contains(Keywords::FLASH));
+        assert!(cost.cast_keywords.contains(Keywords::FLASH));
+    }
 
+    #[test]
+    fn unsupported_material_keeps_the_card_out_of_the_engine() {
         const EXOTIC: CardDef = CardDef::creature(
             "exotic",
             "Exotic",

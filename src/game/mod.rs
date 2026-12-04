@@ -661,6 +661,9 @@ impl Keywords {
     pub const HEXPROOF: Self = Self(1 << 13);
     pub const CANT_BLOCK: Self = Self(1 << 14);
     pub const CANT_BE_BLOCKED: Self = Self(1 << 15);
+    /// Changes when the card may be cast; it has no combat effect.
+    pub const FLASH: Self = Self(1 << 16);
+    pub const NONE: Self = Self(0);
 
     pub const fn contains(self, other: Self) -> bool {
         self.0 & other.0 == other.0
@@ -688,6 +691,11 @@ pub struct Cost {
     /// Number of `{X}` symbols in the printed cost. At most one is supported.
     #[serde(default)]
     pub x: u8,
+    /// Keywords that only affect when the spell may be cast (currently `Flash`). They ride
+    /// on the printed cost so every card shape carries its cast timing without widening each
+    /// permanent variant.
+    #[serde(default)]
+    pub cast_keywords: Keywords,
 }
 
 impl Cost {
@@ -700,7 +708,14 @@ impl Cost {
             red: 0,
             green: 0,
             x: 0,
+            cast_keywords: Keywords::NONE,
         }
+    }
+
+    /// Marks this cost as castable any time its controller has priority.
+    pub const fn with_flash(mut self) -> Self {
+        self.cast_keywords = Keywords::FLASH;
+        self
     }
 
     const fn empty() -> Self {
@@ -1056,8 +1071,26 @@ pub fn choose_bot_action(view: &GameView, legal: &[Command]) -> Option<Command> 
     {
         return Some(answer.clone());
     }
-    if view.phase == Phase::Blockers {
-        return Some(Command::DeclareBlockers { blocks: vec![] });
+    // Flash permanents are cast at instant speed when priority is available outside the
+    // bot's own main phase (for example during the opponent's blockers phase).
+    if (view.viewer != view.active || !view.stack.is_empty())
+        && let Some(flash) = legal.iter().find(|action| match action {
+            Command::CastSpell { card, .. } => view
+                .hand
+                .iter()
+                .any(|candidate| candidate.id == *card && has_flash(&candidate.definition)),
+            _ => false,
+        })
+    {
+        return Some(flash.clone());
+    }
+    if view.phase == Phase::Blockers
+        && view.stack.is_empty()
+        && let Some(declare) = legal
+            .iter()
+            .find(|action| matches!(action, Command::DeclareBlockers { .. }))
+    {
+        return Some(declare.clone());
     }
     if view.phase == Phase::Main && view.active == view.viewer && view.stack.is_empty() {
         let attackers: Vec<ObjectId> = view
@@ -1288,6 +1321,18 @@ fn is_permanent_card(definition: &CardDefinition) -> bool {
             | CardDefinition::Land { .. }
             | CardDefinition::BasicLand { .. }
     )
+}
+
+/// True when a permanent card may be cast at instant speed.
+fn has_flash(definition: &CardDefinition) -> bool {
+    match definition {
+        CardDefinition::Creature { cost, .. }
+        | CardDefinition::Artifact { cost, .. }
+        | CardDefinition::Equipment { cost, .. }
+        | CardDefinition::Aura { cost, .. }
+        | CardDefinition::Enchantment { cost, .. } => cost.cast_keywords.contains(Keywords::FLASH),
+        _ => false,
+    }
 }
 
 /// The continuous bonus a permanent contributes to creatures its controller controls.
@@ -1954,7 +1999,51 @@ impl Game {
                 }
             }
         }
-        if self.phase == Phase::Blockers && player == self.priority {
+        // Flash permanents follow instant timing: any time their controller has priority,
+        // on either turn and while the stack is non-empty. The sorcery-speed block below
+        // already covers their own main phase with an empty stack, so skip it here.
+        let instant_speed = self.phase != Phase::Main || !self.stack.is_empty() || player != self.active;
+        if instant_speed {
+            for card in &p.hand {
+                if !has_flash(&card.definition) {
+                    continue;
+                }
+                let cost = match &card.definition {
+                    CardDefinition::Creature { cost, .. }
+                    | CardDefinition::Artifact { cost, .. }
+                    | CardDefinition::Equipment { cost, .. }
+                    | CardDefinition::Enchantment { cost, .. }
+                    | CardDefinition::Aura { cost, .. } => *cost,
+                    _ => continue,
+                };
+                if !cost.is_affordable(&p.mana) {
+                    continue;
+                }
+                match &card.definition {
+                    CardDefinition::Aura {
+                        target: aura_target, ..
+                    } => {
+                        let kind = match aura_target {
+                            AuraTarget::Creature => TargetKind::Creature,
+                            AuraTarget::Land => TargetKind::Land,
+                        };
+                        for target in self.legal_targets_for(player, kind) {
+                            actions.push(Command::CastSpell {
+                                card: card.id,
+                                target: Some(target),
+                                x: None,
+                            });
+                        }
+                    }
+                    _ => actions.push(Command::CastSpell {
+                        card: card.id,
+                        target: None,
+                        x: None,
+                    }),
+                }
+            }
+        }
+        if self.phase == Phase::Blockers && self.combat.target == Some(player) {
             actions.push(Command::DeclareBlockers { blocks: vec![] });
         }
         if player == self.active && self.stack.is_empty() && self.phase == Phase::Main {
