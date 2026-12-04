@@ -569,7 +569,8 @@ fn seed_target(state: &mut Game, effect: &SpellEffect) {
             TargetKind::Creature
             | TargetKind::Permanent
             | TargetKind::NonlandPermanent
-            | TargetKind::CreatureOrPlaneswalker,
+            | TargetKind::CreatureOrPlaneswalker
+            | TargetKind::NonblackCreature,
         ) => Some(dummy_creature(id)),
         Some(TargetKind::AttackingCreature) => {
             state.combat.attackers.push(id);
@@ -1043,6 +1044,7 @@ fn seed_target_kind(state: &mut Game, kind: TargetKind) {
         | TargetKind::CreaturePowerAtLeast(_)
         | TargetKind::CreatureManaValueAtMost(_)
         | TargetKind::CreatureOrPlaneswalker
+        | TargetKind::NonblackCreature
         | TargetKind::FlyingCreature
         | TargetKind::TappedCreature => {
             let object = match kind {
