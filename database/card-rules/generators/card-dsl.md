@@ -70,6 +70,10 @@ Supported text:
 - `<Name> deals N damage to each creature.` → `Effect::DamageAllCreatures(N)`
 - `Creatures you control get +N/+M until end of turn.` → `Effect::PumpAll { power: N, toughness: M, controller_only: true }`
 - `Create a 1/1 <type> creature token.` → `Effect::CreateToken { ... }`
+- `Scry N.` → `Effect::Scry(N)`; `Surveil N.` → `Effect::Surveil(N)`. The engine looks at
+  up to N top cards and asks the controller, one card at a time, to keep it on top or put it
+  on the bottom (scry) / into the graveyard (surveil). Kept cards stay on top in their
+  original relative order. Also valid as the effect of a triggered or activated ability.
 - Land search:
   - `Search your library for a basic land card, put it onto the battlefield tapped, then shuffle.` → `Effect::SearchLand { count: 1, tapped: true, filter: LandFilter::Basic, destination: LandDestination::Battlefield }`
   - `Search your library for a Plains, Island, Swamp, or Mountain card, put it onto the battlefield tapped, then shuffle.` → `LandFilter::PlainsIslandSwampMountain`

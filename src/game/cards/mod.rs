@@ -1129,8 +1129,8 @@ fn runtime_spell_effect(effect: &[Effect]) -> Option<SpellEffect> {
             target: *target,
         }),
         [Effect::DrawToTarget(cards)] => Some(SpellEffect::DrawToTarget { cards: *cards }),
-        [Effect::Scry(1)] => Some(SpellEffect::Scry { count: 1 }),
-        [Effect::Surveil(1)] => Some(SpellEffect::Surveil { count: 1 }),
+        [Effect::Scry(count)] => Some(SpellEffect::Scry { count: *count }),
+        [Effect::Surveil(count)] => Some(SpellEffect::Surveil { count: *count }),
         [Effect::LifeToTarget { amount, gain }] => Some(SpellEffect::LifeToTarget {
             amount: *amount,
             gain: *gain,
@@ -1293,8 +1293,8 @@ fn activated_effects(effect: &[Effect]) -> Option<Vec<ActivatedEffect>> {
             Effect::Tap { target } => ActivatedEffect::Spell(SpellEffect::Tap { target: *target }),
             Effect::Untap { target } => ActivatedEffect::Spell(SpellEffect::Untap { target: *target }),
             Effect::DrawToTarget(cards) => ActivatedEffect::Spell(SpellEffect::DrawToTarget { cards: *cards }),
-            Effect::Scry(1) => ActivatedEffect::Spell(SpellEffect::Scry { count: 1 }),
-            Effect::Surveil(1) => ActivatedEffect::Spell(SpellEffect::Surveil { count: 1 }),
+            Effect::Scry(count) => ActivatedEffect::Spell(SpellEffect::Scry { count: *count }),
+            Effect::Surveil(count) => ActivatedEffect::Spell(SpellEffect::Surveil { count: *count }),
             Effect::LifeToTarget { amount, gain } => ActivatedEffect::Spell(SpellEffect::LifeToTarget {
                 amount: *amount,
                 gain: *gain,
@@ -1484,8 +1484,8 @@ fn runtime_effect(effect: &[Effect]) -> Option<TriggeredEffect> {
             toughness: *toughness,
             controller_only: *controller_only,
         })),
-        [Effect::Scry(1)] => Some(TriggeredEffect::Spell(SpellEffect::Scry { count: 1 })),
-        [Effect::Surveil(1)] => Some(TriggeredEffect::Spell(SpellEffect::Surveil { count: 1 })),
+        [Effect::Scry(count)] => Some(TriggeredEffect::Spell(SpellEffect::Scry { count: *count })),
+        [Effect::Surveil(count)] => Some(TriggeredEffect::Spell(SpellEffect::Surveil { count: *count })),
         [Effect::GainControl { target }] => Some(TriggeredEffect::GainControl {
             target: *target,
             duration: Duration::Permanent,

@@ -485,9 +485,9 @@ pub enum ChoiceKind {
         amount: u8,
         spell: ObjectId,
     },
-    /// Keep the top card on top (accept) or put it on the bottom (decline).
+    /// Keep the card being decided on top (accept) or put it on the bottom (decline).
     Scry,
-    /// Keep the top card on top (accept) or put it into the graveyard (decline).
+    /// Keep the card being decided on top (accept) or put it into the graveyard (decline).
     Surveil,
 }
 
@@ -495,6 +495,17 @@ pub enum ChoiceKind {
 pub struct PendingChoice {
     pub player: PlayerId,
     pub kind: ChoiceKind,
+    /// For scry/surveil: the cards under decision, top-first, frozen when the effect
+    /// resolved. Empty for every other choice.
+    #[serde(default)]
+    pub cards: Vec<ObjectId>,
+    /// Index into `cards` of the card currently being decided.
+    #[serde(default)]
+    pub decided: u8,
+    /// For scry/surveil: how many cards have been kept on top so far. Kept cards stay
+    /// together at the top of the library, in their original relative order.
+    #[serde(default)]
+    pub kept: u8,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1083,6 +1094,10 @@ pub struct GameView {
     pub stack: Vec<StackEntry>,
     pub turn: u32,
     pub phase: Phase,
+    /// The single card the viewer is deciding on for a scry/surveil; only populated for
+    /// the seat that owns the pending choice, so no other seat learns hidden cards.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pending_card: Option<CardObject>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1164,6 +1179,37 @@ pub fn choose_bot_action(view: &GameView, legal: &[Command]) -> Option<Command> 
     }
     if let Some(discard) = legal.iter().find(|action| matches!(action, Command::Discard { .. })) {
         return Some(discard.clone());
+    }
+    if let Some(card) = &view.pending_card {
+        let land = matches!(
+            card.definition,
+            CardDefinition::BasicLand { .. } | CardDefinition::Land { .. }
+        );
+        let lands = view
+            .players
+            .iter()
+            .find(|player| player.id == view.viewer)
+            .map(|player| {
+                player
+                    .battlefield
+                    .iter()
+                    .filter(|object| {
+                        matches!(
+                            object.definition,
+                            CardDefinition::BasicLand { .. } | CardDefinition::Land { .. }
+                        )
+                    })
+                    .count()
+            })
+            .unwrap_or(0);
+        // Keep lands while low on mana, otherwise keep nonland cards; never both.
+        let keep = if lands < 3 { land } else { !land };
+        if let Some(answer) = legal
+            .iter()
+            .find(|action| matches!(action, Command::AnswerChoice { accept } if *accept == keep))
+        {
+            return Some(answer.clone());
+        }
     }
     if let Some(answer) = legal
         .iter()
@@ -1338,9 +1384,15 @@ pub enum Event {
     },
     Scried {
         player: PlayerId,
+        /// Number of cards looked at (already bounded by the library size).
+        #[serde(default)]
+        count: u8,
     },
     Surveilled {
         player: PlayerId,
+        /// Number of cards looked at (already bounded by the library size).
+        #[serde(default)]
+        count: u8,
     },
     TokenCreated {
         player: PlayerId,
@@ -1901,6 +1953,14 @@ impl Game {
             .iter()
             .find(|p| p.id == viewer)
             .ok_or(GameError::InvalidState)?;
+        let pending_card = self
+            .pending_choices
+            .first()
+            .filter(|choice| choice.player == viewer)
+            .filter(|choice| matches!(choice.kind, ChoiceKind::Scry | ChoiceKind::Surveil))
+            .and_then(|choice| choice.cards.get(usize::from(choice.decided)))
+            .and_then(|id| player.library.iter().find(|card| card.id == *id))
+            .cloned();
         Ok(GameView {
             revision: self.revision,
             viewer,
@@ -1925,6 +1985,7 @@ impl Game {
             stack: self.stack.clone(),
             turn: self.turn,
             phase: self.phase,
+            pending_card,
         })
     }
 
@@ -3013,6 +3074,9 @@ impl Game {
                 self.pending_choices.push(PendingChoice {
                     player: controller,
                     kind: ChoiceKind::PayCounter { amount, spell: id },
+                    cards: Vec::new(),
+                    decided: 0,
+                    kept: 0,
                 });
             }
             SpellEffect::Discard { count, scope } => {
@@ -3220,33 +3284,11 @@ impl Game {
                 };
                 self.draw_for(player, cards, events);
             }
-            SpellEffect::Scry { .. } => {
-                let has_card = self
-                    .players
-                    .iter()
-                    .find(|player| player.id == controller)
-                    .is_some_and(|player| !player.library.is_empty());
-                if has_card {
-                    self.pending_choices.push(PendingChoice {
-                        player: controller,
-                        kind: ChoiceKind::Scry,
-                    });
-                }
-                events.push(Event::Scried { player: controller });
+            SpellEffect::Scry { count } => {
+                self.begin_scry_or_surveil(controller, count, ChoiceKind::Scry, events);
             }
-            SpellEffect::Surveil { .. } => {
-                let has_card = self
-                    .players
-                    .iter()
-                    .find(|player| player.id == controller)
-                    .is_some_and(|player| !player.library.is_empty());
-                if has_card {
-                    self.pending_choices.push(PendingChoice {
-                        player: controller,
-                        kind: ChoiceKind::Surveil,
-                    });
-                }
-                events.push(Event::Surveilled { player: controller });
+            SpellEffect::Surveil { count } => {
+                self.begin_scry_or_surveil(controller, count, ChoiceKind::Surveil, events);
             }
             SpellEffect::LifeToTarget { amount, gain } => {
                 let Some(Target::Player(player)) = target else {
@@ -3420,6 +3462,86 @@ impl Game {
             self.priority = choice.player;
             self.consecutive_passes = 0;
         }
+    }
+
+    /// Starts a scry or surveil of up to `count` top cards. The cards stay in the library;
+    /// the first pending choice freezes their order, and each answer resolves one card.
+    fn begin_scry_or_surveil(&mut self, player: PlayerId, count: u8, kind: ChoiceKind, events: &mut Vec<Event>) {
+        let Some(index) = self.players.iter().position(|state| state.id == player) else {
+            return;
+        };
+        let looked = usize::from(count).min(self.players[index].library.len());
+        let cards: Vec<ObjectId> = self.players[index]
+            .library
+            .iter()
+            .rev()
+            .take(looked)
+            .map(|object| object.id)
+            .collect();
+        if !cards.is_empty() {
+            self.pending_choices.push(PendingChoice {
+                player,
+                kind,
+                cards,
+                decided: 0,
+                kept: 0,
+            });
+        }
+        let looked = u8::try_from(looked).unwrap_or(u8::MAX);
+        events.push(match kind {
+            ChoiceKind::Surveil => Event::Surveilled { player, count: looked },
+            _ => Event::Scried { player, count: looked },
+        });
+    }
+
+    /// Resolves the current card of a scry/surveil choice and, while cards remain, queues
+    /// the next choice so the player decides them one at a time in order.
+    fn resolve_topdeck_choice(
+        &mut self,
+        player: PlayerId,
+        choice: &PendingChoice,
+        keep: bool,
+    ) -> Result<(), GameError> {
+        let index = self
+            .players
+            .iter()
+            .position(|state| state.id == player)
+            .ok_or(GameError::InvalidState)?;
+        let card = *choice
+            .cards
+            .get(usize::from(choice.decided))
+            .ok_or(GameError::InvalidState)?;
+        // A card drawn by a later effect of the same spell has left the library; its decision is moot.
+        let position = self.players[index].library.iter().position(|object| object.id == card);
+        let mut kept = keep;
+        if let Some(position) = position {
+            let object = self.players[index].library.remove(position);
+            match (choice.kind, keep) {
+                (ChoiceKind::Surveil, false) => self.players[index].graveyard.push(object),
+                (_, true) => {
+                    let at = self.players[index]
+                        .library
+                        .len()
+                        .checked_sub(usize::from(choice.kept))
+                        .ok_or(GameError::InvalidState)?;
+                    self.players[index].library.insert(at, object);
+                }
+                (_, false) => self.players[index].library.insert(0, object),
+            }
+        } else {
+            kept = false;
+        }
+        let decided = choice.decided.saturating_add(1);
+        if usize::from(decided) < choice.cards.len() {
+            self.pending_choices.push(PendingChoice {
+                player,
+                kind: choice.kind,
+                cards: choice.cards.clone(),
+                decided,
+                kept: choice.kept.saturating_add(u8::from(kept)),
+            });
+        }
+        Ok(())
     }
 
     /// Gains life and queues the player's "whenever you gain life" triggers.
@@ -4784,7 +4906,9 @@ impl Game {
                             next.gain_life(player, amount, &mut events);
                         }
                         ChoiceKind::PayCounter { .. } => {}
-                        ChoiceKind::Scry | ChoiceKind::Surveil => {}
+                        ChoiceKind::Scry | ChoiceKind::Surveil => {
+                            next.resolve_topdeck_choice(player, &choice, true)?;
+                        }
                     }
                 }
                 if let ChoiceKind::PayCounter { amount, spell } = choice.kind {
@@ -4795,15 +4919,8 @@ impl Game {
                 }
                 if !accept {
                     match choice.kind {
-                        ChoiceKind::Scry => {
-                            if let Some(card) = next.players[index].library.pop() {
-                                next.players[index].library.insert(0, card);
-                            }
-                        }
-                        ChoiceKind::Surveil => {
-                            if let Some(card) = next.players[index].library.pop() {
-                                next.players[index].graveyard.push(card);
-                            }
+                        ChoiceKind::Scry | ChoiceKind::Surveil => {
+                            next.resolve_topdeck_choice(player, &choice, false)?;
                         }
                         _ => {}
                     }
@@ -5438,12 +5555,18 @@ impl Game {
                                     next.pending_choices.push(PendingChoice {
                                         player: trigger.controller,
                                         kind: ChoiceKind::Draw { cards },
+                                        cards: Vec::new(),
+                                        decided: 0,
+                                        kept: 0,
                                     });
                                 }
                                 TriggeredEffect::MaySearchBasicLand => {
                                     next.pending_choices.push(PendingChoice {
                                         player: trigger.controller,
                                         kind: ChoiceKind::SearchBasicLand,
+                                        cards: Vec::new(),
+                                        decided: 0,
+                                        kept: 0,
                                     });
                                 }
                                 TriggeredEffect::MayTapTarget => {
@@ -5453,6 +5576,9 @@ impl Game {
                                     next.pending_choices.push(PendingChoice {
                                         player: trigger.controller,
                                         kind: ChoiceKind::Tap { object },
+                                        cards: Vec::new(),
+                                        decided: 0,
+                                        kept: 0,
                                     });
                                 }
                                 TriggeredEffect::MaySpell(spell) => {
@@ -5462,12 +5588,18 @@ impl Game {
                                             effect: spell,
                                             target: trigger.target,
                                         },
+                                        cards: Vec::new(),
+                                        decided: 0,
+                                        kept: 0,
                                     });
                                 }
                                 TriggeredEffect::MayGainLife { amount } => {
                                     next.pending_choices.push(PendingChoice {
                                         player: trigger.controller,
                                         kind: ChoiceKind::GainLife { amount },
+                                        cards: Vec::new(),
+                                        decided: 0,
+                                        kept: 0,
                                     });
                                 }
                                 TriggeredEffect::DrawThenDiscard { draw, discard } => {
