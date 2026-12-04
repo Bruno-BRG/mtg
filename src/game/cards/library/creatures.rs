@@ -1,8 +1,8 @@
 //! Creature cards, including vanilla, triggered, activated, static and mixed-ability creatures.
 
 use super::super::{
-    Ability, CardDef, DiscardScope, Effect, Keyword, LandDestination, LandFilter, ManaColor, MillScope, SpellEffect,
-    TargetKind, Trigger,
+    Ability, CardDef, DiscardScope, Effect, Keyword, LandDestination, LandFilter, ManaColor, MillScope, ProtectionFrom,
+    SpellEffect, TargetKind, Trigger,
 };
 
 pub static CARDS: &[CardDef] = &[
@@ -295,6 +295,23 @@ pub static CARDS: &[CardDef] = &[
                 target: TargetKind::Creature,
             }],
         }],
+    ),
+    CardDef::creature(
+        "bf1ef8ec-d915-41f2-b087-3d6d82e3db85",
+        "Akroma, Angel of Wrath",
+        "{5}{W}{W}{W}",
+        6,
+        6,
+        &[
+            Keyword::Flying,
+            Keyword::FirstStrike,
+            Keyword::Vigilance,
+            Keyword::Trample,
+            Keyword::Haste,
+            Keyword::Protection(ProtectionFrom::Color(ManaColor::Black)),
+            Keyword::Protection(ProtectionFrom::Color(ManaColor::Red)),
+        ],
+        &[],
     ),
     CardDef::creature(
         "efbd934a-39c4-4ce7-af2a-34ca226d7f23",
@@ -1774,6 +1791,15 @@ pub static CARDS: &[CardDef] = &[
         }],
     ),
     CardDef::creature(
+        "decec62b-7ac4-4097-9215-5db18db2dec6",
+        "Beloved Chaplain",
+        "{1}{W}",
+        1,
+        1,
+        &[Keyword::Protection(ProtectionFrom::Creatures)],
+        &[],
+    ),
+    CardDef::creature(
         "13c6e51d-54eb-4e5b-9ec9-54521b16b8d1",
         "Benalish Heralds",
         "{3}{W}",
@@ -2061,6 +2087,18 @@ pub static CARDS: &[CardDef] = &[
         4,
         3,
         &[Keyword::Lifelink],
+        &[],
+    ),
+    CardDef::creature(
+        "0f2133c0-8561-4264-8802-1b2933abf186",
+        "Blood Knight",
+        "{R}{R}",
+        2,
+        2,
+        &[
+            Keyword::FirstStrike,
+            Keyword::Protection(ProtectionFrom::Color(ManaColor::White)),
+        ],
         &[],
     ),
     CardDef::creature(
@@ -3500,6 +3538,18 @@ pub static CARDS: &[CardDef] = &[
         }],
     ),
     CardDef::creature(
+        "6bbbc67d-99d0-4277-a8f2-64509e59ec00",
+        "Coast Watcher",
+        "{1}{U}",
+        1,
+        1,
+        &[
+            Keyword::Flying,
+            Keyword::Protection(ProtectionFrom::Color(ManaColor::Green)),
+        ],
+        &[],
+    ),
+    CardDef::creature(
         "ec5e72f6-f573-4e37-9daa-abe6561ab086",
         "Cobalt Golem",
         "{4}",
@@ -3576,6 +3626,15 @@ pub static CARDS: &[CardDef] = &[
         2,
         4,
         &[],
+        &[],
+    ),
+    CardDef::creature(
+        "3607f6a9-b8d2-4119-9f70-95dcedc0662d",
+        "Commander Eesha",
+        "{2}{W}{W}",
+        2,
+        4,
+        &[Keyword::Flying, Keyword::Protection(ProtectionFrom::Creatures)],
         &[],
     ),
     CardDef::creature(
@@ -12086,6 +12145,19 @@ pub static CARDS: &[CardDef] = &[
         }],
     ),
     CardDef::creature(
+        "f7c34f5d-0430-4036-a633-1a68a0d2fc65",
+        "Mirran Crusader",
+        "{1}{W}{W}",
+        2,
+        2,
+        &[
+            Keyword::DoubleStrike,
+            Keyword::Protection(ProtectionFrom::Color(ManaColor::Black)),
+            Keyword::Protection(ProtectionFrom::Color(ManaColor::Green)),
+        ],
+        &[],
+    ),
+    CardDef::creature(
         "a43cf59e-7583-4651-968a-2a7201c69b6b",
         "Misshapen Fiend",
         "{1}{B}",
@@ -18290,6 +18362,26 @@ pub static CARDS: &[CardDef] = &[
         }],
     ),
     CardDef::creature(
+        "a5baeff5-40e9-47b6-85a8-3a6548565b5f",
+        "Stromgald Crusader",
+        "{B}{B}",
+        2,
+        1,
+        &[Keyword::Protection(ProtectionFrom::Color(ManaColor::White))],
+        &[
+            Ability::Activated {
+                tap: false,
+                mana: "{B}",
+                effect: &[Effect::GrantKeywordSelf(Keyword::Flying)],
+            },
+            Ability::Activated {
+                tap: false,
+                mana: "{B}{B}",
+                effect: &[Effect::PumpSelf { power: 1, toughness: 0 }],
+            },
+        ],
+    ),
+    CardDef::creature(
         "c53a55ec-0ada-4fc1-9de4-d4daa1ae4546",
         "Stromkirk Patrol",
         "{4}{B}",
@@ -18807,6 +18899,15 @@ pub static CARDS: &[CardDef] = &[
             mana: "{1}{U}",
             effect: &[Effect::DrawThenDiscard { draw: 1, discard: 1 }],
         }],
+    ),
+    CardDef::creature(
+        "1d811d8f-437b-4c9f-8ea2-c85590a07935",
+        "Tel-Jilad Outrider",
+        "{3}{G}",
+        3,
+        1,
+        &[Keyword::Protection(ProtectionFrom::Artifacts)],
+        &[],
     ),
     CardDef::creature(
         "0ff2dfe6-dbc0-46c3-9d5c-9f0ba6f511ec",
@@ -20063,6 +20164,15 @@ pub static CARDS: &[CardDef] = &[
             when: Trigger::Landfall,
             effect: &[Effect::PumpSelf { power: 2, toughness: 2 }],
         }],
+    ),
+    CardDef::creature(
+        "7e73cd46-0dec-441b-bb91-ec6defb3355e",
+        "Valeron Outlander",
+        "{G}{W}",
+        2,
+        2,
+        &[Keyword::Protection(ProtectionFrom::Color(ManaColor::Black))],
+        &[],
     ),
     CardDef::creature(
         "83ec1486-900b-4763-9b5b-390cb00aff02",
@@ -21751,6 +21861,15 @@ pub static CARDS: &[CardDef] = &[
         3,
         9,
         &[],
+        &[],
+    ),
+    CardDef::creature(
+        "8e17377d-4dad-4144-b0ce-c849636096a2",
+        "Yavimaya Barbarian",
+        "{R}{G}",
+        2,
+        2,
+        &[Keyword::Protection(ProtectionFrom::Color(ManaColor::Blue))],
         &[],
     ),
     CardDef::creature(
