@@ -1,5 +1,7 @@
 pub mod auth;
+pub mod authoritative_game_starts;
 pub mod authoritative_games;
+pub mod authoritative_seats;
 pub mod card_images;
 pub mod cards;
 pub mod deck_cards;

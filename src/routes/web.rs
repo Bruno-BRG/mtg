@@ -1,7 +1,8 @@
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    auth, authoritative_games, card_images, cards, deck_cards, deck_imports, decks, profile, tables,
+    auth, authoritative_game_starts, authoritative_games, authoritative_seats, card_images, cards, deck_cards,
+    deck_imports, decks, profile, tables,
 };
 
 pub fn routes(route: &mut Router) {
@@ -44,6 +45,8 @@ pub fn routes(route: &mut Router) {
     // Experimental authoritative mode (server-owned rules for a table)
     route.post("/tables/{code}/authoritative", authoritative_games::store);
     route.get("/tables/{code}/authoritative", authoritative_games::show);
+    route.post("/tables/{code}/authoritative/start", authoritative_game_starts::store);
+    route.post("/tables/{code}/authoritative/seats", authoritative_seats::store);
     route.post("/tables/{code}/authoritative/commands", authoritative_games::command);
     route.post("/tables/{code}/authoritative/bot", authoritative_games::bot);
 

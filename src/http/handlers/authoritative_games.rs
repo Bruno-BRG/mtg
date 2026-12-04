@@ -30,11 +30,11 @@ pub struct SubmitCommandInput {
     pub command: Command,
 }
 
-fn parse_state(row: &AuthoritativeGame) -> laravel::Result<Game> {
+pub(crate) fn parse_state(row: &AuthoritativeGame) -> laravel::Result<Game> {
     serde_json::from_str(&row.state_json).map_err(|_| laravel::abort(500))
 }
 
-fn seats(row: &AuthoritativeGame) -> Option<BTreeMap<String, i64>> {
+pub(crate) fn seats(row: &AuthoritativeGame) -> Option<BTreeMap<String, i64>> {
     serde_json::from_str(&row.seats_json).ok()
 }
 
@@ -56,7 +56,7 @@ fn reject(error: GameError) -> laravel::Error {
     }
 }
 
-fn respond(
+pub(crate) fn respond(
     row: &AuthoritativeGame,
     game: &Game,
     seat: PlayerId,
