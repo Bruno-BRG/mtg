@@ -37,6 +37,12 @@ sorceries use it. The engine already has the decision flow for this: `PendingCho
 frozen top-first `cards`, and each card is decided with a `keep` flag (scry and surveil use it).
 A dig effect would add a `ChoiceKind` whose decision puts the chosen card into hand, and sends
 the rest to the bottom, in the same way. Read `apply_choice` near `PendingChoice` first.
+Design for the dig: `begin_scry_or_surveil` (the frozen top-first `cards`) and
+`resolve_topdeck_choice` (accept/decline) are the model. For a dig, accept moves the card into
+the caster's hand, and decline moves it to the bottom (`library.insert(0, ..)`). A filtered dig
+("put a creature card into your hand") should offer accept only for cards that pass the filter,
+gated in the legal-action list for pending choices. Keep the first version to "any card" plus
+one filter kind (creature or land), and add more only when a worker needs them.
 
 Built in wave 29: `Effect::PutOnLibraryTop` (permanents only). Still open for it: graveyard cards
 as targets (for example False Mourning), and "top or bottom" choices. Wave 29 added 12 cards.
