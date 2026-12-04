@@ -3,7 +3,7 @@
 
 use app::game::{
     CardDefinition, CardObject, Combat, Command, Cost, CyclingKind, Event, Game, GameError, Keywords, ManaColor, Phase,
-    Player, StackEntry, TriggerEvent, TriggeredAbility, TriggeredEffect, choose_bot_action,
+    Player, SpellEffect, StackEntry, TargetKind, TriggerEvent, TriggeredAbility, TriggeredEffect, choose_bot_action,
 };
 
 fn card(id: u64, definition: CardDefinition) -> CardObject {
@@ -351,4 +351,49 @@ fn the_bot_cycles_an_excess_land_deterministically() {
     let actions = state.legal_actions(1).unwrap();
     let choice = choose_bot_action(&view, &actions).unwrap();
     assert_eq!(choice, Command::Cycle { card: 20 });
+}
+
+fn cycling_spell(inner_cost: Cost) -> CardDefinition {
+    CardDefinition::Cycling {
+        inner: Box::new(CardDefinition::Spell {
+            oracle_id: "cycling-spell".to_owned(),
+            cost: inner_cost,
+            effect: SpellEffect::Destroy {
+                target: TargetKind::Land,
+            },
+        }),
+        cost: Cost::parse("{2}").unwrap(),
+        kind: CyclingKind::Draw,
+    }
+}
+
+#[test]
+fn a_cycling_spell_can_be_cast_at_the_target_of_its_base_definition() {
+    let mut state = game();
+    state.players[0].mana = vec![
+        ManaColor::Colorless,
+        ManaColor::Colorless,
+        ManaColor::Colorless,
+        ManaColor::Red,
+    ];
+    state.players[0]
+        .hand
+        .push(card(1, cycling_spell(Cost::parse("{3}{R}").unwrap())));
+    state.players[1].battlefield.push(basic_forest(40));
+
+    let cast = state
+        .legal_actions(1)
+        .unwrap()
+        .into_iter()
+        .find(|command| matches!(command, Command::CastSpell { card: 1, .. }))
+        .expect("the cycling spell must offer a target from its base definition");
+
+    let (state, _) = state.apply(1, cast).unwrap();
+    match state.stack.first() {
+        Some(StackEntry::Spell(spell)) => assert!(
+            matches!(spell.card.definition, CardDefinition::Spell { .. }),
+            "the stack must hold the base spell, not the cycling wrapper"
+        ),
+        _ => panic!("the spell should be on the stack"),
+    }
 }

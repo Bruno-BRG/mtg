@@ -6179,6 +6179,20 @@ pub static CARDS: &[CardDef] = &[
         }],
     ),
     CardDef::spell(
+        "77a43413-3ab0-4ef6-83de-192a11d48f00",
+        "Blur",
+        "{2}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Flicker {
+                    target: TargetKind::CreatureYouControl,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
         "0863a19d-4511-4a78-98dd-d194afd1c39b",
         "Oracle's Restoration",
         "{G}",
@@ -6193,6 +6207,15 @@ pub static CARDS: &[CardDef] = &[
                 Effect::Draw(1),
                 Effect::GainLife(1),
             ],
+        }],
+    ),
+    CardDef::spell(
+        "eb58d7ba-ba86-433e-8f1e-3f492c380796",
+        "Prying Eyes",
+        "{4}{U}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::DrawThenDiscard { draw: 4, discard: 2 }],
         }],
     ),
 ];

@@ -5638,8 +5638,8 @@ impl Game {
                     | CardDefinition::Aura { cost, .. } => *cost,
                     _ => return Err(GameError::IllegalAction),
                 };
-                let cast_source = SourceInfo::from_definition(&object.definition);
-                match &object.definition {
+                let cast_source = SourceInfo::from_definition(object.definition.base());
+                match object.definition.base() {
                     CardDefinition::Aura {
                         target: aura_target, ..
                     } => {

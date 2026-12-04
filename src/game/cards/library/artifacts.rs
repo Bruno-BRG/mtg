@@ -929,4 +929,45 @@ pub static CARDS: &[CardDef] = &[
             },
         ],
     ),
+    CardDef::artifact(
+        "2f375674-7ae2-4430-b1f3-c26fa5b201d1",
+        "Courier's Briefcase",
+        "{1}{G}",
+        &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::CreateToken {
+                    power: 1,
+                    toughness: 1,
+                    count: 1,
+                    keywords: &[],
+                }],
+            },
+            Ability::SacrificeActivated {
+                tap: true,
+                mana: "",
+                effect: &[Effect::AddMana { amount: 1, color: None }],
+            },
+            Ability::SacrificeActivated {
+                tap: true,
+                mana: "{W}{U}{B}{R}{G}",
+                effect: &[Effect::Draw(3)],
+            },
+        ],
+    ),
+    CardDef::artifact(
+        "adcae196-dbcc-44d5-b700-c57b0b646483",
+        "Mephitic Draught",
+        "{1}{B}",
+        &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::DrawAndLoseLife { draw: 1, life: 1 }],
+            },
+            Ability::Triggered {
+                when: Trigger::Dies,
+                effect: &[Effect::DrawAndLoseLife { draw: 1, life: 1 }],
+            },
+        ],
+    ),
 ];

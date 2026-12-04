@@ -496,6 +496,7 @@ fn effect_target_kind(effect: &SpellEffect) -> Option<TargetKind> {
         | SpellEffect::GrantKeyword { target, .. }
         | SpellEffect::ReturnGraveyardToHand { target }
         | SpellEffect::ReturnGraveyardToBattlefield { target }
+        | SpellEffect::ExileThenReturn { target }
         | SpellEffect::AddCounter { target, .. }
         | SpellEffect::CantBlock { target }
         | SpellEffect::CantBeBlocked { target } => Some(*target),
@@ -704,7 +705,9 @@ fn cast_spell_one(rules_id: &str, cost: Cost, effect: SpellEffect) {
         .into_iter()
         .find(|command| matches!(command, Command::CastSpell { card: 1, .. }))
         .expect("the spell must be castable");
-    let (state, _) = state.apply(1, action).unwrap();
+    let (state, _) = state
+        .apply(1, action)
+        .unwrap_or_else(|error| panic!("{rules_id} could not be cast: {error:?}"));
     let state = resolve_stack(state);
     assert!(
         state.players[0].graveyard.iter().any(|object| {
