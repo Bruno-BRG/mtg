@@ -76,6 +76,8 @@ fn creature(power: i32, toughness: i32, triggers: Vec<TriggeredAbility>) -> Card
         static_keywords: Keywords::default(),
         static_include_self: false,
         enters_with_counters: 0,
+        dynamic_power: None,
+        dynamic_toughness: None,
     }
 }
 
@@ -480,6 +482,8 @@ fn old_definitions_round_trip_through_serde_unchanged() {
             static_keywords: Keywords::default(),
             static_include_self: true,
             enters_with_counters: 0,
+            dynamic_power: None,
+            dynamic_toughness: None,
         },
     );
     let json = serde_json::to_string(&definition).expect("old definition serializes");

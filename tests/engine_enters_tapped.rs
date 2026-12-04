@@ -20,6 +20,8 @@ fn creature(enters_tapped: bool) -> CardDefinition {
         static_keywords: Keywords::default(),
         static_include_self: false,
         enters_with_counters: 0,
+        dynamic_power: None,
+        dynamic_toughness: None,
     }
 }
 

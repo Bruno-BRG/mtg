@@ -36,6 +36,8 @@ fn creature(id: u64, cost: Cost, entered_turn: u32) -> CardObject {
             static_keywords: Keywords::default(),
             static_include_self: false,
             enters_with_counters: 0,
+            dynamic_power: None,
+            dynamic_toughness: None,
         },
     );
     object.entered_turn = entered_turn;

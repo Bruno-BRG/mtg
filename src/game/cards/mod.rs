@@ -570,6 +570,11 @@ pub enum Ability {
         cost: i8,
         effect: &'static [Effect],
     },
+    /// This creature's power is a dynamic amount resolved against the current state, e.g.
+    /// "equal to the number of creatures you control". The printed power is ignored.
+    CharacteristicPower(Amount),
+    /// This creature's toughness is a dynamic amount resolved against the current state.
+    CharacteristicToughness(Amount),
 }
 
 impl CardDef {
@@ -644,6 +649,8 @@ impl CardDef {
                             | Ability::StaticBonus { .. }
                             | Ability::EntersWithCounters(_)
                             | Ability::EntersWithXCounters
+                            | Ability::CharacteristicPower(_)
+                            | Ability::CharacteristicToughness(_)
                     )
                 });
                 if !allowed {
@@ -663,6 +670,25 @@ impl CardDef {
                         enters_with_counters = *count;
                     }
                 }
+                let mut dynamic_power = None;
+                let mut dynamic_toughness = None;
+                for ability in abilities {
+                    match ability {
+                        Ability::CharacteristicPower(amount) => {
+                            if dynamic_power.is_some() {
+                                return None;
+                            }
+                            dynamic_power = Some(*amount);
+                        }
+                        Ability::CharacteristicToughness(amount) => {
+                            if dynamic_toughness.is_some() {
+                                return None;
+                            }
+                            dynamic_toughness = Some(*amount);
+                        }
+                        _ => {}
+                    }
+                }
                 Some(CardDefinition::Creature {
                     oracle_id: self.rules_id.to_owned(),
                     cost,
@@ -675,6 +701,8 @@ impl CardDef {
                     static_keywords,
                     static_include_self,
                     enters_with_counters,
+                    dynamic_power,
+                    dynamic_toughness,
                 })
             }
             Kind::Artifact if only_cast_keywords(self.keywords) => {
@@ -1571,6 +1599,8 @@ fn spell_effects(abilities: &[Ability]) -> Option<Vec<SpellEffect>> {
             | Ability::LandCycling { .. }
             | Ability::SpellWithCosts { .. }
             | Ability::Loyalty { .. }
+            | Ability::CharacteristicPower(_)
+            | Ability::CharacteristicToughness(_)
             | Ability::Modal { .. } => return None,
         }
     }

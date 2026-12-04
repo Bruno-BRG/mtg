@@ -89,6 +89,8 @@ fn combatant(id: u64, power: i32, toughness: i32, keywords: Keywords) -> CardObj
             static_keywords: Keywords::default(),
             static_include_self: false,
             enters_with_counters: 0,
+            dynamic_power: None,
+            dynamic_toughness: None,
         },
     )
 }
@@ -111,6 +113,8 @@ fn entering_creature(id: u64, life: u16) -> CardObject {
             static_keywords: Keywords::default(),
             static_include_self: false,
             enters_with_counters: 0,
+            dynamic_power: None,
+            dynamic_toughness: None,
         },
     )
 }

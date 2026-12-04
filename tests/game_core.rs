@@ -69,6 +69,8 @@ fn game() -> Game {
                             static_keywords: Keywords::default(),
                             static_include_self: false,
                             enters_with_counters: 0,
+                            dynamic_power: None,
+                            dynamic_toughness: None,
                         },
                     ),
                     card(
@@ -154,6 +156,8 @@ fn enters_trigger_uses_the_stack_and_resolves_after_all_players_pass() {
             static_keywords: Keywords::default(),
             static_include_self: false,
             enters_with_counters: 0,
+            dynamic_power: None,
+            dynamic_toughness: None,
         },
     );
 
@@ -440,6 +444,8 @@ fn combatant(id: u64, power: i32, toughness: i32, keywords: Keywords) -> CardObj
             static_keywords: Keywords::default(),
             static_include_self: false,
             enters_with_counters: 0,
+            dynamic_power: None,
+            dynamic_toughness: None,
         },
     )
 }
@@ -681,6 +687,8 @@ fn enters_with_counter_trigger_increases_the_body() {
             static_keywords: Keywords::default(),
             static_include_self: false,
             enters_with_counters: 0,
+            dynamic_power: None,
+            dynamic_toughness: None,
         },
     );
 
@@ -746,6 +754,8 @@ fn activated_pump_and_keyword_grants_work() {
             static_keywords: Keywords::default(),
             static_include_self: false,
             enters_with_counters: 0,
+            dynamic_power: None,
+            dynamic_toughness: None,
         },
     ));
     state.next_object_id = 100;
@@ -881,6 +891,8 @@ fn static_anthem_and_keyword_grants_apply() {
             static_keywords: Keywords::FLYING,
             static_include_self: false,
             enters_with_counters: 0,
+            dynamic_power: None,
+            dynamic_toughness: None,
         },
     ));
     state.players[0]
@@ -1233,6 +1245,8 @@ fn sacrifice_activation_moves_the_permanent_and_searches() {
             static_keywords: Keywords::default(),
             static_include_self: false,
             enters_with_counters: 0,
+            dynamic_power: None,
+            dynamic_toughness: None,
         },
     ));
     state.players[0].library.push(card(
@@ -1293,6 +1307,8 @@ fn etb_land_search_trigger_resolves() {
             static_keywords: Keywords::default(),
             static_include_self: false,
             enters_with_counters: 0,
+            dynamic_power: None,
+            dynamic_toughness: None,
         },
     );
     start.players[0].library.push(card(
@@ -1438,6 +1454,8 @@ fn creature_enters_with_its_counters() {
             static_keywords: Keywords::default(),
             static_include_self: false,
             enters_with_counters: 3,
+            dynamic_power: None,
+            dynamic_toughness: None,
         },
     ));
 
@@ -1757,6 +1775,8 @@ fn etb_trigger_chooses_its_target_and_resolves() {
             static_keywords: Keywords::default(),
             static_include_self: false,
             enters_with_counters: 0,
+            dynamic_power: None,
+            dynamic_toughness: None,
         },
     ));
     start.players[1]
@@ -1818,6 +1838,8 @@ fn counterspell_removes_the_target_spell_from_the_stack() {
             static_keywords: Keywords::default(),
             static_include_self: false,
             enters_with_counters: 0,
+            dynamic_power: None,
+            dynamic_toughness: None,
         },
     ));
     start.players[1].hand.clear();
@@ -1902,6 +1924,8 @@ fn etb_mass_life_loss_hits_every_opponent() {
             static_keywords: Keywords::default(),
             static_include_self: false,
             enters_with_counters: 0,
+            dynamic_power: None,
+            dynamic_toughness: None,
         },
     ));
     let (state, _) = start
@@ -1978,6 +2002,8 @@ fn another_creature_enter_watcher_triggers() {
             static_keywords: Keywords::default(),
             static_include_self: false,
             enters_with_counters: 0,
+            dynamic_power: None,
+            dynamic_toughness: None,
         },
     ));
     start.players[0].hand.clear();
@@ -1995,6 +2021,8 @@ fn another_creature_enter_watcher_triggers() {
             static_keywords: Keywords::default(),
             static_include_self: false,
             enters_with_counters: 0,
+            dynamic_power: None,
+            dynamic_toughness: None,
         },
     ));
     start.next_object_id = 30;
@@ -2033,6 +2061,8 @@ fn lifegain_watcher_triggers_when_you_gain_life() {
             static_keywords: Keywords::default(),
             static_include_self: false,
             enters_with_counters: 0,
+            dynamic_power: None,
+            dynamic_toughness: None,
         },
     ));
     start.players[0].hand.clear();
@@ -2095,6 +2125,8 @@ fn pump_and_grant_trigger_applies_both_to_the_target() {
             static_keywords: Keywords::default(),
             static_include_self: false,
             enters_with_counters: 0,
+            dynamic_power: None,
+            dynamic_toughness: None,
         },
     ));
     start.players[1]
@@ -2272,6 +2304,8 @@ fn optional_draw_waits_for_the_players_answer() {
             static_keywords: Keywords::default(),
             static_include_self: false,
             enters_with_counters: 0,
+            dynamic_power: None,
+            dynamic_toughness: None,
         },
     ));
     start.players[0].library.push(basic_land_card(30, "Forest"));
@@ -2793,6 +2827,8 @@ fn optional_trigger_waits_for_the_choice_and_can_be_declined() {
             static_keywords: Keywords::default(),
             static_include_self: false,
             enters_with_counters: 0,
+            dynamic_power: None,
+            dynamic_toughness: None,
         },
     ));
     let (state, _) = state
@@ -2850,6 +2886,8 @@ fn optional_targeted_trigger_chooses_a_target_then_applies_on_accept() {
             static_keywords: Keywords::default(),
             static_include_self: false,
             enters_with_counters: 0,
+            dynamic_power: None,
+            dynamic_toughness: None,
         },
     ));
     let action = state
@@ -2891,6 +2929,8 @@ fn destroying_a_creature_runs_its_dies_triggers() {
             static_keywords: Keywords::default(),
             static_include_self: false,
             enters_with_counters: 0,
+            dynamic_power: None,
+            dynamic_toughness: None,
         },
     ));
     state.players[0].library.push(card(
@@ -3037,6 +3077,8 @@ fn sacrifice_another_creature_is_an_activation_cost() {
             static_keywords: Keywords::default(),
             static_include_self: false,
             enters_with_counters: 0,
+            dynamic_power: None,
+            dynamic_toughness: None,
         },
     ));
     state.players[0]
@@ -3236,6 +3278,8 @@ fn reanimation_returns_a_creature_card_with_a_new_identity() {
             static_keywords: Keywords::default(),
             static_include_self: false,
             enters_with_counters: 0,
+            dynamic_power: None,
+            dynamic_toughness: None,
         },
     ));
     state.players[0].library.push(card(
@@ -3519,6 +3563,8 @@ fn draw_and_artifact_entry_watchers_fire() {
             static_keywords: Keywords::default(),
             static_include_self: false,
             enters_with_counters: 0,
+            dynamic_power: None,
+            dynamic_toughness: None,
         },
     ));
     state.players[0].hand.push(card(
@@ -3600,6 +3646,8 @@ fn typed_spell_cast_and_attack_watchers_fire() {
             static_keywords: Keywords::default(),
             static_include_self: false,
             enters_with_counters: 0,
+            dynamic_power: None,
+            dynamic_toughness: None,
         },
     ));
     state.players[0].hand.push(card(
@@ -3616,6 +3664,8 @@ fn typed_spell_cast_and_attack_watchers_fire() {
             static_keywords: Keywords::default(),
             static_include_self: false,
             enters_with_counters: 0,
+            dynamic_power: None,
+            dynamic_toughness: None,
         },
     ));
     let (state, _) = state
@@ -3673,6 +3723,8 @@ fn any_other_creature_enters_watcher_gains_life() {
             static_keywords: Keywords::default(),
             static_include_self: false,
             enters_with_counters: 0,
+            dynamic_power: None,
+            dynamic_toughness: None,
         },
     ));
     state.players[0].hand.push(card(
@@ -3689,6 +3741,8 @@ fn any_other_creature_enters_watcher_gains_life() {
             static_keywords: Keywords::default(),
             static_include_self: false,
             enters_with_counters: 0,
+            dynamic_power: None,
+            dynamic_toughness: None,
         },
     ));
     let (state, _) = state

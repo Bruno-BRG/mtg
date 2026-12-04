@@ -48,6 +48,12 @@ pub enum CardDefinition {
         static_include_self: bool,
         #[serde(default)]
         enters_with_counters: u8,
+        /// When set, the creature's power is this dynamic amount instead of `power`.
+        #[serde(default)]
+        dynamic_power: Option<Amount>,
+        /// When set, the creature's toughness is this dynamic amount instead of `toughness`.
+        #[serde(default)]
+        dynamic_toughness: Option<Amount>,
     },
     Artifact {
         oracle_id: String,
@@ -3363,6 +3369,8 @@ impl Game {
                 static_keywords: Keywords::default(),
                 static_include_self: false,
                 enters_with_counters: 0,
+                dynamic_power: None,
+                dynamic_toughness: None,
             };
             let hand = vec![
                 make(next, forest()),
@@ -5670,16 +5678,25 @@ impl Game {
 
     /// A creature's printed power plus marked pumping and counters. Static anthems are not
     /// included, so an amount that scales with power cannot recurse through `creature_stats`.
+    /// A dynamic characteristic is resolved with no source, so it never recurses through
+    /// [`Amount::SourcePower`].
     fn raw_power(&self, id: ObjectId) -> Option<i32> {
         for player in &self.players {
             for object in &player.battlefield {
                 if object.id != id {
                     continue;
                 }
-                let CardDefinition::Creature { power, .. } = &object.definition else {
+                let CardDefinition::Creature {
+                    power, dynamic_power, ..
+                } = &object.definition
+                else {
                     return None;
                 };
-                return Some(*power + i32::from(object.pump_power) + i32::from(object.plus_one));
+                let base = match dynamic_power {
+                    Some(amount) => i32::from(amount.resolve(self, player.id, None, None)),
+                    None => *power,
+                };
+                return Some(base + i32::from(object.pump_power) + i32::from(object.plus_one));
             }
         }
         None
@@ -5760,20 +5777,31 @@ impl Game {
             let Some(object) = player.battlefield.iter().find(|card| card.id == id) else {
                 continue;
             };
-            let (base_power, base_toughness, base_keywords) = match &object.definition {
+            let (base_power, base_toughness, base_keywords, dynamic_power, dynamic_toughness) = match &object.definition
+            {
                 CardDefinition::Creature {
                     power,
                     toughness,
                     keywords,
+                    dynamic_power,
+                    dynamic_toughness,
                     ..
-                } => (*power, *toughness, *keywords),
+                } => (*power, *toughness, *keywords, *dynamic_power, *dynamic_toughness),
                 CardDefinition::Vehicle {
                     power,
                     toughness,
                     keywords,
                     ..
-                } if object.crewed_until_eot() => (*power, *toughness, *keywords),
+                } if object.crewed_until_eot() => (*power, *toughness, *keywords, None, None),
                 _ => continue,
+            };
+            let base_power = match dynamic_power {
+                Some(amount) => i32::from(amount.resolve(self, player.id, Some(id), None)),
+                None => base_power,
+            };
+            let base_toughness = match dynamic_toughness {
+                Some(amount) => i32::from(amount.resolve(self, player.id, Some(id), None)),
+                None => base_toughness,
             };
             {
                 let mut bonus_power = 0;
@@ -6480,6 +6508,8 @@ impl Game {
                     static_keywords: Keywords::default(),
                     static_include_self: false,
                     enters_with_counters: 0,
+                    dynamic_power: None,
+                    dynamic_toughness: None,
                 },
                 tapped: false,
                 entered_turn: self.turn,

@@ -40,6 +40,8 @@ fn creature() -> CardDefinition {
         static_keywords: Keywords::default(),
         static_include_self: false,
         enters_with_counters: 0,
+        dynamic_power: None,
+        dynamic_toughness: None,
     }
 }
 
@@ -206,6 +208,8 @@ fn nonblack_creatures_are_offered_and_black_ones_are_not() {
         static_keywords: Keywords::default(),
         static_include_self: false,
         enters_with_counters: 0,
+        dynamic_power: None,
+        dynamic_toughness: None,
     };
     let state = game(
         TargetKind::NonblackCreature,

@@ -39,6 +39,8 @@ fn creature(cost: Cost, power: i32, toughness: i32, keywords: Keywords, oracle_i
         static_keywords: Keywords::default(),
         static_include_self: false,
         enters_with_counters: 0,
+        dynamic_power: None,
+        dynamic_toughness: None,
     }
 }
 

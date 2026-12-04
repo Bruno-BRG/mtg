@@ -40,6 +40,8 @@ fn creature(id: u64, oracle_id: &str, triggers: Vec<TriggeredAbility>, activated
             static_keywords: Keywords::default(),
             static_include_self: false,
             enters_with_counters: 0,
+            dynamic_power: None,
+            dynamic_toughness: None,
         },
     )
 }
