@@ -27641,4 +27641,286 @@ pub static CARDS: &[CardDef] = &[
             counters: 3,
         }],
     ),
+    CardDef::creature(
+        "b2c7613c-38fc-49c3-93ee-1df93136455a",
+        "Nullpriest of Oblivion",
+        "{1}{B}",
+        2,
+        1,
+        &[Keyword::Lifelink, Keyword::Menace],
+        &[
+            Ability::Kicker {
+                cost: "{3}{B}",
+                counters: 0,
+            },
+            Ability::KickedTriggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::ReturnFromGraveyardToBattlefield {
+                    target: TargetKind::GraveyardCreatureCard,
+                }],
+            },
+        ],
+    ),
+    CardDef::creature(
+        "50032356-0eb1-4044-9843-d9b5d664b20e",
+        "Oran-Rief Recluse",
+        "{2}{G}",
+        1,
+        3,
+        &[Keyword::Reach],
+        &[
+            Ability::Kicker {
+                cost: "{2}{G}",
+                counters: 0,
+            },
+            Ability::KickedTriggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Destroy {
+                    target: TargetKind::FlyingCreature,
+                }],
+            },
+        ],
+    ),
+    CardDef::creature(
+        "7f22fcfa-a5f0-4fae-b578-cdfd7d46a4c8",
+        "Phyrexian Missionary",
+        "{1}{W}",
+        2,
+        3,
+        &[Keyword::Lifelink],
+        &[
+            Ability::Kicker {
+                cost: "{1}{B}",
+                counters: 0,
+            },
+            Ability::KickedTriggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::ReturnFromGraveyard {
+                    target: TargetKind::GraveyardCreatureCard,
+                }],
+            },
+        ],
+    ),
+    CardDef::creature(
+        "ecff5865-322f-449e-bbe6-09c9f7ef5a54",
+        "Heartstabber Mosquito",
+        "{3}{B}",
+        2,
+        2,
+        &[Keyword::Flying],
+        &[
+            Ability::Kicker {
+                cost: "{2}{B}",
+                counters: 0,
+            },
+            Ability::KickedTriggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Destroy {
+                    target: TargetKind::Creature,
+                }],
+            },
+        ],
+    ),
+    CardDef::creature(
+        "c332dc82-7664-44d0-b92a-a3d867399884",
+        "Krosan Druid",
+        "{2}{G}",
+        2,
+        3,
+        &[],
+        &[
+            Ability::Kicker {
+                cost: "{4}{G}",
+                counters: 0,
+            },
+            Ability::KickedTriggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::GainLife(10)],
+            },
+        ],
+    ),
+    CardDef::creature(
+        "6f222fb7-375d-4ee2-9ff6-bd71f63ab31a",
+        "Tazeem Roilmage",
+        "{1}{U}",
+        2,
+        1,
+        &[],
+        &[
+            Ability::Kicker {
+                cost: "{4}",
+                counters: 0,
+            },
+            Ability::KickedTriggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::ReturnFromGraveyard {
+                    target: TargetKind::GraveyardInstantOrSorceryCard,
+                }],
+            },
+        ],
+    ),
+    CardDef::creature(
+        "6b82d56e-80d7-4be9-ac22-de3257efc458",
+        "Benalish Emissary",
+        "{2}{W}",
+        1,
+        4,
+        &[],
+        &[
+            Ability::Kicker {
+                cost: "{1}{G}",
+                counters: 0,
+            },
+            Ability::KickedTriggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Destroy {
+                    target: TargetKind::Land,
+                }],
+            },
+        ],
+    ),
+    CardDef::creature(
+        "b0cd9af6-3729-4c9c-9669-a2800a693b39",
+        "Citanul Woodreaders",
+        "{2}{G}",
+        1,
+        4,
+        &[],
+        &[
+            Ability::Kicker {
+                cost: "{2}{G}",
+                counters: 0,
+            },
+            Ability::KickedTriggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Draw(2)],
+            },
+        ],
+    ),
+    CardDef::creature(
+        "2e23ee25-2005-4e81-a807-f52c0dbfb192",
+        "Caligo Skin-Witch",
+        "{1}{B}",
+        1,
+        3,
+        &[],
+        &[
+            Ability::Kicker {
+                cost: "{3}{B}",
+                counters: 0,
+            },
+            Ability::KickedTriggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Discard {
+                    count: 2,
+                    scope: DiscardScope::EachOpponent,
+                }],
+            },
+        ],
+    ),
+    CardDef::creature(
+        "dd9dc5af-0fc9-4e2a-9980-180459eeba07",
+        "Kor Aeronaut",
+        "{W}{W}",
+        2,
+        2,
+        &[Keyword::Flying],
+        &[
+            Ability::Kicker {
+                cost: "{1}{W}",
+                counters: 0,
+            },
+            Ability::KickedTriggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::GrantKeyword {
+                    keyword: Keyword::Flying,
+                    target: TargetKind::Creature,
+                }],
+            },
+        ],
+    ),
+    CardDef::creature(
+        "1cbc55e5-b84c-4449-a288-ec26cdd3997c",
+        "Tolarian Emissary",
+        "{2}{U}",
+        1,
+        2,
+        &[Keyword::Flying],
+        &[
+            Ability::Kicker {
+                cost: "{1}{W}",
+                counters: 0,
+            },
+            Ability::KickedTriggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Destroy {
+                    target: TargetKind::Enchantment,
+                }],
+            },
+        ],
+    ),
+    CardDef::creature(
+        "b1845806-7585-40d5-9d3a-f13667e6a9d2",
+        "Ghitu Amplifier",
+        "{1}{R}",
+        1,
+        2,
+        &[],
+        &[
+            Ability::Kicker {
+                cost: "{2}{U}",
+                counters: 0,
+            },
+            Ability::KickedTriggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Bounce {
+                    target: TargetKind::CreatureOpponentControls,
+                }],
+            },
+            Ability::Triggered {
+                when: Trigger::InstantOrSorcerySpellCast,
+                effect: &[Effect::PumpSelf { power: 2, toughness: 0 }],
+            },
+        ],
+    ),
+    CardDef::creature(
+        "d3ca6dd9-040a-4122-9308-8dcd0d506ada",
+        "Ghitu Chronicler",
+        "{1}{R}",
+        1,
+        3,
+        &[],
+        &[
+            Ability::Kicker {
+                cost: "{3}{R}",
+                counters: 0,
+            },
+            Ability::KickedTriggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::ReturnFromGraveyard {
+                    target: TargetKind::GraveyardInstantOrSorceryCard,
+                }],
+            },
+        ],
+    ),
+    CardDef::creature(
+        "e6912c71-1836-4e87-9a65-d577d903d03c",
+        "Urborg Emissary",
+        "{2}{B}",
+        3,
+        1,
+        &[],
+        &[
+            Ability::Kicker {
+                cost: "{1}{U}",
+                counters: 0,
+            },
+            Ability::KickedTriggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Bounce {
+                    target: TargetKind::Permanent,
+                }],
+            },
+        ],
+    ),
 ];
