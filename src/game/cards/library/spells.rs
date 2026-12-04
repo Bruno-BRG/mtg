@@ -11191,4 +11191,21 @@ pub static CARDS: &[CardDef] = &[
             ],
         }],
     ),
+    CardDef::spell(
+        "c6569487-53c5-4b91-877d-e4e31bfa90c0",
+        "Coordinated Maneuver",
+        "{1}{W}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::DamageAmount {
+                    amount: Amount::CountControlled(Filter::Creature),
+                    target: TargetKind::CreatureOrPlaneswalker,
+                }],
+                &[Effect::Destroy {
+                    target: TargetKind::Enchantment,
+                }],
+            ],
+        }],
+    ),
 ];
