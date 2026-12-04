@@ -9373,4 +9373,159 @@ pub static CARDS: &[CardDef] = &[
             Ability::Flashback { cost: "{W}" },
         ],
     ),
+    CardDef::spell(
+        "c31e6c69-e5c4-47b0-b226-4e1d84fabfa7",
+        "Defy Gravity",
+        "{U}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[Effect::GrantKeyword {
+                    keyword: Keyword::Flying,
+                    target: TargetKind::Creature,
+                }],
+            },
+            Ability::Flashback { cost: "{U}" },
+        ],
+    ),
+    CardDef::spell(
+        "47ff534c-a8eb-4303-95bb-00b3df0c5da6",
+        "Flame Javelin",
+        "{2/R}{2/R}{2/R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 4,
+                target: TargetKind::Any,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "63d05659-bfff-4b73-80f7-a9f31a7ef957",
+        "Furious Bellow",
+        "{1}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 3,
+                    toughness: 0,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::FirstStrike,
+                    target: TargetKind::Creature,
+                },
+                Effect::Scry(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "53cdf2ab-3acd-49bd-8273-84c1cfc92883",
+        "Grisly Ritual",
+        "{5}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::CreatureOrPlaneswalker,
+                },
+                Effect::CreateBlood(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "d0f62bdc-50a0-41a0-ac37-9b0eeb21b6aa",
+        "Inordinate Rage",
+        "{1}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 3,
+                    toughness: 2,
+                    target: TargetKind::Creature,
+                },
+                Effect::Scry(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "438d7bf6-00f4-4c7e-b1a4-f7fd690d4788",
+        "Lose Hope",
+        "{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: -1,
+                    toughness: -1,
+                    target: TargetKind::Creature,
+                },
+                Effect::Scry(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "20770a2a-0138-430b-a45d-96bd2e3e5b6b",
+        "Mephitic Vapors",
+        "{2}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::PumpAll {
+                    power: -1,
+                    toughness: -1,
+                    controller_only: false,
+                },
+                Effect::Surveil(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "5b75eb6b-d76c-4b92-b042-13493f9ef164",
+        "Serum Visions",
+        "{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Draw(1), Effect::Scry(2)],
+        }],
+    ),
+    CardDef::spell(
+        "b0c945c7-6c31-4c4f-9203-3dc2aef50820",
+        "Sheltering Light",
+        "{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::GrantKeyword {
+                    keyword: Keyword::Indestructible,
+                    target: TargetKind::Creature,
+                },
+                Effect::Scry(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "02109319-105b-4c00-abf9-1f012ae98e33",
+        "Vines of the Recluse",
+        "{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 1,
+                    toughness: 2,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Reach,
+                    target: TargetKind::Creature,
+                },
+                Effect::Untap {
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
 ];
