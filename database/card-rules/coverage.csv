@@ -1908,7 +1908,7 @@ batch,scryfall_id,name,status
 20,b4d163dd-67dc-4aab-afb9-d043352d109c,"Wrangler of the Damned",pending
 20,5d77f50f-f63d-47bd-8bf9-01febee315fd,"Custodi Lich",pending
 20,70291c7b-a86f-4466-8502-c28765a89b2a,"Green Sun's Zenith",pending
-20,86f4b833-0352-4dba-a3e7-6570cbeaad4f,"Grasp of Phantoms",pending
+20,86f4b833-0352-4dba-a3e7-6570cbeaad4f,"Grasp of Phantoms",implemented
 20,7ea6cde3-a4e6-4052-aca3-4d209be15db3,"Hemlock Vial",pending
 20,ce2ceeb0-03b6-48bc-a084-069176ebccb2,"Krenko's Enforcer",pending
 20,9d3152bc-5c59-4e98-95de-a51de05a3c98,"Vulshok Heartstoker",implemented
@@ -8255,7 +8255,7 @@ batch,scryfall_id,name,status
 83,d45b0ed8-8692-4fa7-b32c-30d29028da3d,"Sejiri Steppe",pending
 83,f2c6408b-9e24-4bf5-b0d0-a4cda3069b1c,"Fairgrounds Trumpeter",pending
 83,0a5a930d-ae59-47e2-9b98-f703e308b5c0,"Yamabushi's Storm",pending
-83,15058f91-d266-4804-96af-fc050b6c8436,"Anchor to the Aether",pending
+83,15058f91-d266-4804-96af-fc050b6c8436,"Anchor to the Aether",implemented
 83,d31459c2-9656-4e9a-bb72-71a910e8570b,"Flash",pending
 83,3686eb57-e9c8-480f-8ab4-2894e1b5fe20,"Onyx Goblet",implemented
 83,ad287357-9602-4090-8feb-6f658f2a47b0,"Doc Ock, Evil Inventor",pending
@@ -13755,7 +13755,7 @@ batch,scryfall_id,name,status
 138,bd8b17df-615c-4cc1-af1a-2fc35a985af9,"Ascending Aven",pending
 138,b0e0cecb-4f14-438e-a9d0-c6b19a4126c5,"Stromkirk Condemned",pending
 138,00c57090-c1fe-4100-a03c-95607074280e,"Fleshformer",pending
-138,9edb76bd-db4b-4279-8eaa-dfdf5952eafc,"Contingency Plan",pending
+138,9edb76bd-db4b-4279-8eaa-dfdf5952eafc,"Contingency Plan",implemented
 138,6c8ce5d3-0184-4cfb-a41d-3d58229b2a5f,"Runaway Carriage",pending
 138,81e00341-030f-433e-b22b-aca42e0a88d2,"Slaughter Pact",pending
 138,1927081a-4eea-48dd-a81a-2e751552751d,"Worldheart Phoenix",pending
@@ -17497,7 +17497,7 @@ batch,scryfall_id,name,status
 175,73fa1912-cced-491a-867d-7f21acaf1e3b,"Shoe Tree",pending
 175,b9b8128f-52b7-4287-be0e-21fa0f9cc607,"Geyser Glider",implemented
 175,1805532f-6d99-47d0-9529-5f5831a7fdc8,"Kíli the Resourceful",pending
-175,55d16883-5e98-4dd2-92dd-0ba92f1099cb,"Aura Extraction",pending
+175,55d16883-5e98-4dd2-92dd-0ba92f1099cb,"Aura Extraction",implemented
 175,1fef6e95-e7f1-4646-be5e-130c8b5a3ca6,"Ancient Carp",implemented
 176,7054a0d7-396f-40b4-ab24-db591c3b08f0,"Mossborn Hydra",pending
 176,0cd26961-ed53-417c-8a1e-2641d5f05640,"Witch-king, Sky Scourge",pending
@@ -21642,7 +21642,7 @@ batch,scryfall_id,name,status
 217,5bf016ec-2654-4c3e-8e2e-6c70c4604d28,"Flowstone Thopter",pending
 217,9cfe4fbe-277f-410c-9eee-f7617f4cb850,"Zareth San, the Trickster",pending
 217,6f210b47-e265-43ed-a336-538170c722af,"Wiccan, Young Avenger",pending
-217,e88ae6bf-9c58-4543-ba66-19ea41d01e9b,"Gone Missing",pending
+217,e88ae6bf-9c58-4543-ba66-19ea41d01e9b,"Gone Missing",implemented
 217,f2c60e63-0b86-4100-a932-bb9e9b197610,"Colossodon Yearling",implemented
 217,8a9c29bf-a177-40d5-9ade-129221222900,"Nezumi Cutthroat",pending
 217,d436ba80-386f-40ad-b0ca-a98cc50de964,"Dragon Turtle",pending

@@ -10274,4 +10274,69 @@ pub static CARDS: &[CardDef] = &[
             }],
         }],
     ),
+    CardDef::spell(
+        "9edb76bd-db4b-4279-8eaa-dfdf5952eafc",
+        "Contingency Plan",
+        "{1}{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Surveil(5)],
+        }],
+    ),
+    CardDef::spell(
+        "86f4b833-0352-4dba-a3e7-6570cbeaad4f",
+        "Grasp of Phantoms",
+        "{3}{U}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::PutOnLibraryTop {
+                    target: TargetKind::Creature,
+                }],
+            },
+            Ability::Flashback { cost: "{7}{U}" },
+        ],
+    ),
+    CardDef::spell(
+        "15058f91-d266-4804-96af-fc050b6c8436",
+        "Anchor to the Aether",
+        "{2}{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::PutOnLibraryTop {
+                    target: TargetKind::Creature,
+                },
+                Effect::Scry(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "e88ae6bf-9c58-4543-ba66-19ea41d01e9b",
+        "Gone Missing",
+        "{4}{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::PutOnLibraryTop {
+                    target: TargetKind::Permanent,
+                },
+                Effect::CreateClue(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "55d16883-5e98-4dd2-92dd-0ba92f1099cb",
+        "Aura Extraction",
+        "{1}{W}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[Effect::PutOnLibraryTop {
+                    target: TargetKind::Enchantment,
+                }],
+            },
+            Ability::Cycling { cost: "{2}" },
+        ],
+    ),
 ];
