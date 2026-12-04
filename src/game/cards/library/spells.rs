@@ -8721,4 +8721,15 @@ pub static CARDS: &[CardDef] = &[
             }],
         }],
     ),
+    CardDef::spell(
+        "5dcd0c4e-4047-47a2-8969-c62616d457c2",
+        "Doom Blade",
+        "{1}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::NonblackCreature,
+            }],
+        }],
+    ),
 ];
