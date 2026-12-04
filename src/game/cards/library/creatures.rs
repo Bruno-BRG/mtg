@@ -23599,4 +23599,197 @@ pub static CARDS: &[CardDef] = &[
             ],
         }],
     ),
+    CardDef::creature(
+        "a7f6a79c-aa2f-47d2-a929-1606a61f9341",
+        "Merfolk Coralsmith",
+        "{2}{U}",
+        2,
+        3,
+        &[],
+        &[
+            Ability::Activated {
+                tap: false,
+                mana: "{1}",
+                effect: &[Effect::PumpSelf {
+                    power: 1,
+                    toughness: -1,
+                }],
+            },
+            Ability::Triggered {
+                when: Trigger::Dies,
+                effect: &[Effect::Scry(2)],
+            },
+        ],
+    ),
+    CardDef::creature(
+        "2edcde06-b326-476e-884d-770187c785fe",
+        "Stitcher's Supplier",
+        "{B}",
+        1,
+        1,
+        &[],
+        &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Mill {
+                    count: 3,
+                    scope: MillScope::Controller,
+                }],
+            },
+            Ability::Triggered {
+                when: Trigger::Dies,
+                effect: &[Effect::Mill {
+                    count: 3,
+                    scope: MillScope::Controller,
+                }],
+            },
+        ],
+    ),
+    CardDef::creature(
+        "2cd74e93-064a-42d7-8e6e-c413912a08cd",
+        "Crow of Dark Tidings",
+        "{2}{B}",
+        2,
+        1,
+        &[Keyword::Flying],
+        &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Mill {
+                    count: 2,
+                    scope: MillScope::Controller,
+                }],
+            },
+            Ability::Triggered {
+                when: Trigger::Dies,
+                effect: &[Effect::Mill {
+                    count: 2,
+                    scope: MillScope::Controller,
+                }],
+            },
+        ],
+    ),
+    CardDef::creature(
+        "0b7f934f-8eb4-408b-a55f-245ec5cc4a8a",
+        "Thawbringer",
+        "{2}{G}",
+        4,
+        2,
+        &[],
+        &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Surveil(1)],
+            },
+            Ability::Triggered {
+                when: Trigger::Dies,
+                effect: &[Effect::Surveil(1)],
+            },
+        ],
+    ),
+    CardDef::creature(
+        "a3d62d04-0974-4cb5-9a35-5e996c6456e2",
+        "Wary Thespian",
+        "{1}{G}",
+        3,
+        1,
+        &[],
+        &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Surveil(1)],
+            },
+            Ability::Triggered {
+                when: Trigger::Dies,
+                effect: &[Effect::Surveil(1)],
+            },
+        ],
+    ),
+    CardDef::creature(
+        "9b809f89-13c7-4236-86a5-60745defb271",
+        "Citywatch Sphinx",
+        "{5}{U}",
+        5,
+        4,
+        &[Keyword::Flying],
+        &[Ability::Triggered {
+            when: Trigger::Dies,
+            effect: &[Effect::Surveil(2)],
+        }],
+    ),
+    CardDef::creature(
+        "10b2b8ca-7433-4bfe-abab-e19128e46a1d",
+        "Patron of the Arts",
+        "{2}{R}",
+        3,
+        1,
+        &[],
+        &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::CreateTreasure {
+                    count: 1,
+                    tapped: false,
+                }],
+            },
+            Ability::Triggered {
+                when: Trigger::Dies,
+                effect: &[Effect::CreateTreasure {
+                    count: 1,
+                    tapped: false,
+                }],
+            },
+        ],
+    ),
+    CardDef::creature(
+        "29b615ba-45c4-42a1-8525-1535f0b55300",
+        "Vinereap Mentor",
+        "{B}{G}",
+        3,
+        2,
+        &[],
+        &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::CreateFood(1)],
+            },
+            Ability::Triggered {
+                when: Trigger::Dies,
+                effect: &[Effect::CreateFood(1)],
+            },
+        ],
+    ),
+    CardDef::creature(
+        "fbd215e0-0de9-4382-9d8f-9b8d1ec5449d",
+        "Undercellar Myconid",
+        "{2}{G}",
+        1,
+        2,
+        &[],
+        &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::CreateToken {
+                    power: 1,
+                    toughness: 1,
+                    count: 1,
+                    keywords: &[],
+                }],
+            },
+            Ability::Triggered {
+                when: Trigger::Dies,
+                effect: &[Effect::CreateToken {
+                    power: 1,
+                    toughness: 1,
+                    count: 1,
+                    keywords: &[],
+                }],
+            },
+            Ability::Activated {
+                tap: true,
+                mana: "",
+                effect: &[Effect::AddMana { amount: 1, color: None }],
+            },
+        ],
+    ),
 ];

@@ -387,4 +387,15 @@ pub static CARDS: &[CardDef] = &[
             effect: &[Effect::EachOpponentLoses(1), Effect::GainLife(1)],
         }],
     },
+    CardDef {
+        rules_id: "f3e93085-ffcb-4f48-8649-3fcbc5e97699",
+        name: "Moldervine Reclamation",
+        cost: "{3}{B}{G}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Triggered {
+            when: Trigger::AnotherCreatureDies,
+            effect: &[Effect::GainLifeAndDraw { life: 1, cards: 1 }],
+        }],
+    },
 ];
