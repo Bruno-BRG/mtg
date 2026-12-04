@@ -9,6 +9,7 @@ import forge.ai.PlayerControllerAi;
 import forge.game.Game;
 import forge.game.GameEntity;
 import forge.game.GameObject;
+import forge.game.ability.AbilityUtils;
 import forge.game.card.Card;
 import forge.game.card.CardCollection;
 import forge.game.card.CardCollectionView;
@@ -154,6 +155,7 @@ final class HumanController extends PlayerControllerAi {
         targeted.resetTargets();
         targeted.getTargets().add(target);
         if (targeted.isTargetNumberValid()) {
+            divideIfChosen(targeted, true);
             Card host = targeted.getHostCard();
             String label = "Cast " + host.getName() + " → " + publicLabel(target);
             offers.add(new Offer("cast", label, cardId(host), targeted));
@@ -193,7 +195,7 @@ final class HumanController extends PlayerControllerAi {
 
     private boolean chooseBrowserTargets(SpellAbility spell) {
         if (spell.getTargetRestrictions().isRandomTarget()) {
-            return super.chooseTargetsFor(spell);
+            return divideIfChosen(spell, super.chooseTargetsFor(spell));
         }
         spell.resetTargets();
         while (spell.getTargets().size() < spell.getMaxTargets()) {
@@ -215,7 +217,27 @@ final class HumanController extends PlayerControllerAi {
             }
             spell.getTargets().add((GameObject) offers.get(choice).payload());
         }
-        return spell.getTargets().size() >= spell.getMinTargets();
+        return divideIfChosen(spell, spell.getTargets().size() >= spell.getMinTargets());
+    }
+
+    /**
+     * Forge resolves divided damage (Fire, Shatterskull Smashing) from a share recorded for each target. The browser has
+     * no split prompt yet, so the amount is shared out evenly and the remainder goes to the first target. Without these
+     * shares, damage resolution unboxes a null and stops the match.
+     */
+    private static boolean divideIfChosen(SpellAbility spell, boolean chosen) {
+        if (!chosen || !spell.isDividedAsYouChoose() || spell.getTargets().isEmpty()) {
+            return chosen;
+        }
+        int total = spell.getDividedValue() != null
+                ? spell.getDividedValue()
+                : AbilityUtils.calculateAmount(spell.getHostCard(), spell.getParam("DividedAsYouChoose"), spell);
+        int targets = spell.getTargets().size();
+        for (int i = 0; i < targets; i++) {
+            int share = total / targets + (i == 0 ? total % targets : 0);
+            spell.addDividedAllocation(spell.getTargets().get(i), share);
+        }
+        return true;
     }
 
     private String targetLabel(GameObject target) {

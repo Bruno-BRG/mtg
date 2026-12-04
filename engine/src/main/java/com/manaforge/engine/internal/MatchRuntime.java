@@ -259,7 +259,7 @@ final class MatchRuntime {
         if (waiting != null) {
             waiting.completeExceptionally(new MatchAborted());
         }
-        LOG.log(System.Logger.Level.ERROR, "Match {0} stopped: {1}", matchId, failure);
+        LOG.log(System.Logger.Level.ERROR, "Match " + matchId + " stopped", failure);
     }
 
     /** Recorded under the monitor, before the stop is visible, so a reader that sees the stop finds it in the journal. */

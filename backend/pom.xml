@@ -19,6 +19,9 @@
 
     <properties>
         <java.version>21</java.version>
+        <!-- Forge needs commons-lang3 3.18 (org.apache.commons.lang3.Strings). The Spring Boot BOM pins 3.17, and that
+             version wins here, so the property has to be set in this module too. -->
+        <commons-lang3.version>3.18.0</commons-lang3.version>
     </properties>
 
     <dependencies>

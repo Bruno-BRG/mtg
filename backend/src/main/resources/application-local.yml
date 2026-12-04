@@ -1,6 +1,8 @@
 # Local development: a file-backed H2 database that speaks the PostgreSQL dialect.
 spring:
     datasource:
-        url: jdbc:h2:file:./data/manaforge;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE
+        # WRITE_DELAY=0 flushes each commit at once. The default lets a hard kill lose the last commits, which would
+        # roll a match back past choices the browser has already seen.
+        url: jdbc:h2:file:./data/manaforge;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;WRITE_DELAY=0
         username: sa
         password: ''
