@@ -10891,4 +10891,146 @@ pub static CARDS: &[CardDef] = &[
             ],
         }],
     ),
+    CardDef::spell(
+        "f4a31d4a-34bc-46b4-b20f-a5460191b35d",
+        "They Went This Way",
+        "{2}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::SearchLand {
+                    count: 1,
+                    tapped: true,
+                    filter: LandFilter::Basic,
+                    destination: LandDestination::Battlefield,
+                },
+                Effect::CreateClue(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "17979f0e-bd39-449f-b4ed-9156c229223b",
+        "Untamed Might",
+        "{X}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::PumpAmount {
+                power: Amount::X,
+                toughness: Amount::X,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "1ec1a02f-128c-44aa-b708-6fcda34b40c0",
+        "Deadly Derision",
+        "{2}{B}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::CreatureOrPlaneswalker,
+                },
+                Effect::CreateTreasure {
+                    count: 1,
+                    tapped: false,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "bb1beef2-788b-469b-883b-cf1cca04eeff",
+        "Molten Blast",
+        "{2}{R}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::Damage {
+                    amount: 2,
+                    target: TargetKind::CreatureOrPlaneswalker,
+                }],
+                &[Effect::Destroy {
+                    target: TargetKind::Artifact,
+                }],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "4512357b-0d08-4996-9301-5853eae1ea64",
+        "Drown in Sorrow",
+        "{1}{B}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::PumpAll {
+                    power: -2,
+                    toughness: -2,
+                    controller_only: false,
+                },
+                Effect::Scry(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "16c69bbf-7cae-481f-9984-8c8cac68c3e3",
+        "Marvelous Melee",
+        "{4}{R}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Damage {
+                    amount: 6,
+                    target: TargetKind::Creature,
+                }],
+            },
+            Ability::LandCycling { cost: "{2}" },
+        ],
+    ),
+    CardDef::spell(
+        "0bd05638-d621-4967-b7e3-63121c88f18b",
+        "Hieroglyphic Illumination",
+        "{3}{U}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Draw(2)],
+            },
+            Ability::Cycling { cost: "{U}" },
+        ],
+    ),
+    CardDef::spell(
+        "129c404b-2c1e-4f0b-bb4e-7e8e627a69a8",
+        "Coordinated Charge",
+        "{4}{W}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[Effect::PumpAll {
+                    power: 2,
+                    toughness: 1,
+                    controller_only: true,
+                }],
+            },
+            Ability::Cycling { cost: "{2}" },
+        ],
+    ),
+    CardDef::spell(
+        "02392840-f0c4-462e-84ce-9a7cdd9f5efb",
+        "Ranger's Guile",
+        "{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 1,
+                    toughness: 1,
+                    target: TargetKind::CreatureYouControl,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Hexproof,
+                    target: TargetKind::CreatureYouControl,
+                },
+            ],
+        }],
+    ),
 ];
