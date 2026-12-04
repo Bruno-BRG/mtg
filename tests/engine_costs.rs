@@ -98,6 +98,7 @@ fn costly_spell(
         kicker,
         bonus,
         additional,
+        instead: false,
     }
 }
 

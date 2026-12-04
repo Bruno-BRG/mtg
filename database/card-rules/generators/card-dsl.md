@@ -557,6 +557,10 @@ must convert to a spell effect (`SpellEffect`).
   moves that card from the caster's graveyard to the top of the caster's library. Cards that
   target any player's graveyard stay unsupported, because only the caster's own graveyard is
   enumerated.
+- A kicker spell whose kicked text replaces its normal effect ("If this spell was kicked, it deals
+  4 damage instead") keeps its normal `Ability::SpellWithCosts { effect, kicker, bonus, .. }` and
+  also lists `Ability::KickedInstead`. A kicked cast then resolves only the bonus. Without the
+  marker, the bonus is added after the normal effect.
 - "Target attacking creature" maps to `TargetKind::AttackingCreature` (a creature in combat's
   attackers). "Target creature or planeswalker" maps to `TargetKind::CreatureOrPlaneswalker`.
 - "Target creature with mana value N or less" maps to `TargetKind::CreatureManaValueAtMost(N)`

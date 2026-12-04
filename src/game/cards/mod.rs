@@ -515,6 +515,9 @@ pub enum Ability {
     /// A spell with "up to one target": it may be cast without its target, and then does
     /// nothing. Only single-effect spells are supported.
     UpToOneTarget,
+    /// Marks a kicker spell whose kicked text replaces its normal effect ("it deals 4 damage
+    /// instead") rather than adding to it.
+    KickedInstead,
     /// A triggered ability with an intervening-if condition, checked when it would be put
     /// on the stack and again when it resolves.
     TriggeredIf {
@@ -969,6 +972,10 @@ impl CardDef {
                     .any(|ability| matches!(ability, Ability::SpellWithCosts { .. }))
                 {
                     let (effect, kicker, bonus, additional) = spell_with_costs(self.abilities)?;
+                    let instead = self
+                        .abilities
+                        .iter()
+                        .any(|ability| matches!(ability, Ability::KickedInstead));
                     return Some(CardDefinition::SpellWithCosts {
                         oracle_id: self.rules_id.to_owned(),
                         cost,
@@ -976,6 +983,7 @@ impl CardDef {
                         kicker,
                         bonus,
                         additional,
+                        instead,
                     });
                 }
                 if let Some(modes) = modal_effects(self.abilities) {
@@ -1419,6 +1427,9 @@ type SpellWithCostsParts = (SpellEffect, Option<Cost>, Option<SpellEffect>, Opti
 fn spell_with_costs(abilities: &[Ability]) -> Option<SpellWithCostsParts> {
     let mut found = None;
     for ability in abilities {
+        if matches!(ability, Ability::KickedInstead) {
+            continue;
+        }
         let Ability::SpellWithCosts {
             effect,
             kicker,
@@ -1509,6 +1520,7 @@ fn spell_effects(abilities: &[Ability]) -> Option<Vec<SpellEffect>> {
             | Ability::KickedTriggered { .. }
             | Ability::KickedKeywords(_)
             | Ability::UpToOneTarget
+            | Ability::KickedInstead
             | Ability::Chapter { .. }
             | Ability::Crew { .. }
             | Ability::Equipment { .. }

@@ -105,6 +105,10 @@ pub enum CardDefinition {
         /// Paid as part of casting, before the spell resolves.
         #[serde(default)]
         additional: Option<AdditionalCost>,
+        /// When kicked, `bonus` replaces `effect` ("it deals 4 damage instead") rather than
+        /// following it.
+        #[serde(default)]
+        instead: bool,
     },
     /// A spell that resolves several effects in order. At most one of them may target,
     /// because the engine selects a single target for the whole spell.
@@ -7868,14 +7872,15 @@ impl Game {
                                     let untargeted = spell.target.is_none() && spell_target_kind(effect).is_some();
                                     Some(if untargeted { Vec::new() } else { vec![effect.clone()] })
                                 }
-                                CardDefinition::SpellWithCosts { effect, bonus, .. } => {
-                                    let mut effects = vec![effect.clone()];
-                                    if spell.mode.is_some()
-                                        && let Some(bonus) = bonus
-                                    {
-                                        effects.push(bonus.clone());
-                                    }
-                                    Some(effects)
+                                CardDefinition::SpellWithCosts {
+                                    effect, bonus, instead, ..
+                                } => {
+                                    let kicked_bonus = if spell.mode.is_some() { bonus.as_ref() } else { None };
+                                    Some(match kicked_bonus {
+                                        Some(bonus) if *instead => vec![bonus.clone()],
+                                        Some(bonus) => vec![effect.clone(), bonus.clone()],
+                                        None => vec![effect.clone()],
+                                    })
                                 }
                                 CardDefinition::CompoundSpell { effects, .. } => Some(effects.clone()),
                                 CardDefinition::ModalSpell { modes, .. } => spell
