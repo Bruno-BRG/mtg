@@ -10230,4 +10230,15 @@ pub static CARDS: &[CardDef] = &[
             ],
         }],
     ),
+    CardDef::spell(
+        "3a86a2ae-aaf3-4d4d-ae06-ec3d4a539550",
+        "Disempower",
+        "{1}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::PutOnLibraryTop {
+                target: TargetKind::ArtifactOrEnchantment,
+            }],
+        }],
+    ),
 ];
