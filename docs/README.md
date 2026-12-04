@@ -25,7 +25,7 @@ Rust server (src/main.rs → src/app.rs)
                                   ↓
                               game/mod.rs (deterministic rules core)
                                   ↕
-                              game/cards/library/ (CardDefs by mechanic group)
+                              game/cards/library/ (CardDefs by card type)
                                   ↓
                               authoritative_games.state_json
 
@@ -49,7 +49,7 @@ SQLite: storage/app/database.sqlite
 | Path | Owner of state | Where the rules live | Status |
 | --- | --- | --- | --- |
 | Legacy tabletop | Browser (`game_tables.state_json`) | TypeScript: `resources/js/lib/mtgRules.ts`, `resources/js/lib/cardRules/`, `resources/js/lib/botEngine.ts` | Working but heuristic; do not add new rules here |
-| Authoritative mode | Server (`authoritative_games.state_json`) | Rust: `src/game/mod.rs` + `src/game/cards/` | Experimental; mechanic-group library, 35 cards implemented |
+| Authoritative mode | Server (`authoritative_games.state_json`) | Rust: `src/game/mod.rs` + `src/game/cards/` | Experimental; card-type library, 2,487 cards implemented |
 
 New rules work belongs in the authoritative path. The legacy tabletop remains useful as
 the play UI and as a source of mechanics prototypes, but its rules are not trusted state.
@@ -57,7 +57,7 @@ the play UI and as a source of mechanics prototypes, but its rules are not trust
 ## Current status (2026-12-03 snapshot)
 
 See [HANDOFF.md](HANDOFF.md) for the live state and the continuation plan. At the time of
-writing: 2,451 `implemented`, 1,003 `audited`, 30,616 `pending`, 0 `verified`, 0 complete
+writing: 2,487 `implemented`, 1,003 `audited`, 30,580 `pending`, 0 `verified`, 0 complete
 batches; the generic harness and all engine tests pass.
 
 - Catalog: 34,070 printings in the local `cards` table / `database/card-rules/coverage.csv`.
@@ -96,8 +96,9 @@ node database/card-rules/check-coverage.mjs
   authoritative games.
 - `src/models/` — `Card`, `Deck`, `DeckCard`, `GameTable`, `AuthoritativeGame`, `User`.
 - `src/services/` — Scryfall integration and the authoritative compare-and-update store.
-- `src/game/` — the authoritative rules core (`mod.rs`) and the mechanic-group card library
-  (`cards/library/`).
+- `src/game/` — the authoritative rules core (`mod.rs`) and the card-type card library
+  (`cards/library/creatures.rs`, `spells.rs`, `artifacts.rs`, `equipment.rs`, `auras.rs`,
+  `enchantments.rs`, `lands.rs`)
 - `database/migrations/` — forward-only schema migrations.
 - `resources/js/` — Inertia pages, components and client rule modules.
 - `tests/` — Rust integration tests, including the generic card harness

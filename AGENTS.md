@@ -12,13 +12,14 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 - `src/config/` — Application configuration structs.
 - `src/console/` — Console commands.
 - `src/events/` & `src/listeners/` — Application events and listeners.
+- `src/game/cards/library/` — Card data split by card type (`creatures.rs`, `spells.rs`, `artifacts.rs`, `equipment.rs`, `auras.rs`, `enchantments.rs`, `lands.rs`), indexed by stable id in `mod.rs`.
 - `database/migrations/` — SQL migrations.
 - `resources/js/pages/` — Inertia React page components.
 - `tests/` — Feature and direct component tests (`#[laravel::test]`).
 
 ## Documentation
 
-The full system documentation lives in `docs/` — start with [`docs/README.md`](docs/README.md). It covers the architecture map, local setup, the card pipeline, the Rust rules engine, the frontend and legacy tabletop, and testing. For continuing the card-implementation loop, read [`docs/HANDOFF.md`](docs/HANDOFF.md) first: it records the current ledger, engine mechanics, wave/generator workflow and the next blocks.
+The full system documentation lives in `docs/` — start with [`docs/README.md`](docs/README.md). It covers the architecture map, local setup, the card pipeline, the Rust rules engine, the frontend and legacy tabletop, and testing. For continuing the card-implementation loop, read [`docs/HANDOFF.md`](docs/HANDOFF.md) first: it records the current ledger, engine mechanics, type-file/generator workflow and the next blocks.
 
 ## Commands
 

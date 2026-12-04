@@ -195,7 +195,10 @@ fn cast_one(card: &app::game::cards::CardDef, runtime: CardDefinition) {
                 ActivatedEffect::PumpTarget { .. } | ActivatedEffect::GrantTarget { .. } => {
                     ensure_dummy_creature(&mut state)
                 }
-                ActivatedEffect::Spell(spell) => seed_target(&mut state, spell),
+                ActivatedEffect::Spell(spell) => {
+                    seed_target(&mut state, spell);
+                    seed_counter_spell(&mut state, spell);
+                }
                 _ => {}
             }
         }
@@ -363,6 +366,7 @@ fn dummy_aura(id: u64, host: u64) -> CardObject {
             target: AuraTarget::Creature,
             triggers: vec![],
             grant: None,
+            activated: vec![],
         },
         tapped: false,
         entered_turn: 0,
@@ -676,6 +680,7 @@ fn cast_modal(rules_id: &str, cost: Cost, modes: &[SpellEffect]) {
         let mut state = game_with(rules_id);
         state.players[0].mana = mana_for(cost);
         seed_target(&mut state, mode);
+        seed_counter_spell(&mut state, mode);
         let action = state
             .legal_actions(1)
             .unwrap()
@@ -711,6 +716,7 @@ fn cast_aura(rules_id: &str, runtime: &CardDefinition) {
         cost,
         target: aura_target,
         grant,
+        activated,
         ..
     } = runtime
     else {
@@ -718,15 +724,11 @@ fn cast_aura(rules_id: &str, runtime: &CardDefinition) {
     };
     let mut state = game_with(rules_id);
     state.players[0].mana = mana_for(*cost);
-    let host_owner = match aura_target {
-        AuraTarget::Creature => 1,
-        AuraTarget::Land => 0,
-    };
     let host = match aura_target {
         AuraTarget::Creature => dummy_creature(40),
         AuraTarget::Land => basic_land(40, "Forest"),
     };
-    state.players[host_owner].battlefield.push(host);
+    state.players[0].battlefield.push(host);
     state.next_object_id = 100;
     let action = state
         .legal_actions(1)
@@ -742,44 +744,55 @@ fn cast_aura(rules_id: &str, runtime: &CardDefinition) {
         .find(|object| matches!(object.definition, CardDefinition::Aura { .. }))
         .expect("the aura must have entered attached");
     assert_eq!(aura.attached_to, Some(40));
-    let Some(grant) = grant else {
-        return;
-    };
-    if host_owner != 0 {
-        return;
-    }
-    state.players[0].mana = grant.mana.map(mana_for).unwrap_or_default();
-    let needs_creature = grant.effects.iter().any(|effect| {
-        matches!(
-            effect,
-            ActivatedEffect::PumpTarget { .. } | ActivatedEffect::GrantTarget { .. }
-        )
-    });
-    if needs_creature {
-        let id = free_id(&state, 60);
-        state.players[1].battlefield.push(dummy_creature(id));
-        state.next_object_id = state.next_object_id.max(id + 1).max(100);
-    }
-    for effect in &grant.effects {
-        if let ActivatedEffect::Spell(spell) = effect {
-            seed_target(&mut state, spell);
+    let aura_id = aura.id;
+    let exercise = |state: &mut Game, ability: &app::game::ActivatedAbility, permanent: u64, label: &str| {
+        state.players[0].mana = ability.mana.map(mana_for).unwrap_or_default();
+        let needs_creature = ability.effects.iter().any(|effect| {
+            matches!(
+                effect,
+                ActivatedEffect::PumpTarget { .. } | ActivatedEffect::GrantTarget { .. }
+            )
+        });
+        if needs_creature {
+            let id = free_id(state, 60);
+            state.players[1].battlefield.push(dummy_creature(id));
+            state.next_object_id = state.next_object_id.max(id + 1).max(100);
         }
+        for effect in &ability.effects {
+            if let ActivatedEffect::Spell(spell) = effect {
+                seed_target(state, spell);
+            }
+        }
+        if let Some(object) = state.players[0]
+            .battlefield
+            .iter_mut()
+            .find(|object| object.id == permanent)
+        {
+            object.tapped = false;
+        }
+        let action = state
+            .legal_actions(1)
+            .unwrap()
+            .into_iter()
+            .find(|command| matches!(command, Command::Activate { permanent: id, .. } if *id == permanent))
+            .unwrap_or_else(|| panic!("{label} ability must be activatable"));
+        let (next, events) = state.apply(1, action).unwrap();
+        assert!(!events.is_empty(), "{label} ability produced no event");
+        *state = next;
+    };
+    if let Some(grant) = grant {
+        exercise(&mut state, grant, 40, "granted");
+        assert!(
+            state.players[0].battlefield.iter().any(|object| object.id == 40),
+            "{rules_id} lost its host"
+        );
     }
-    if let Some(host_object) = state.players[0].battlefield.iter_mut().find(|object| object.id == 40) {
-        host_object.tapped = false;
+    for ability in activated {
+        if !state.players[0].battlefield.iter().any(|object| object.id == aura_id) {
+            break;
+        }
+        exercise(&mut state, ability, aura_id, "aura");
     }
-    let action = state
-        .legal_actions(1)
-        .unwrap()
-        .into_iter()
-        .find(|command| matches!(command, Command::Activate { permanent: 40, .. }))
-        .expect("the granted ability must be activatable");
-    let (state, events) = state.apply(1, action).unwrap();
-    assert!(!events.is_empty(), "{rules_id} granted ability produced no event");
-    assert!(
-        state.players[0].battlefield.iter().any(|object| object.id == 40),
-        "{rules_id} lost its host"
-    );
 }
 
 #[test]

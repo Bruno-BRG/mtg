@@ -59,9 +59,9 @@ Current totals (2026-12-03):
 
 ```json
 {
-  "pending": 32970,
-  "audited": 1065,
-  "implemented": 35,
+  "pending": 30580,
+  "audited": 1003,
+  "implemented": 2487,
   "verified": 0,
   "batches": 341,
   "completeBatches": 0
@@ -131,8 +131,10 @@ ledger is the only record available here for them.
 1. **Identify the rules identity.** Use one definition per rules object. Two printings may
    share an implementation only after their rules and faces are confirmed equivalent.
 2. **Audit.** Read the Oracle text, write the slice note, set the row to `audited`.
-3. **Define.** Add a `CardDef` entry in a group file under `src/game/cards/library/`
-   (`vanilla.rs`, `etb.rs`, `mana.rs`, `wave_NN.rs`, ...). Extend the data vocabulary in
+3. **Define.** Add a `CardDef` entry in the matching card-type file under
+   `src/game/cards/library/` (`creatures.rs`, `spells.rs`, `artifacts.rs`,
+   `equipment.rs`, `auras.rs`, `enchantments.rs`, or `lands.rs`). Extend the data
+   vocabulary in
    `src/game/cards/mod.rs` only when a new primitive becomes executable. Anything the engine
    cannot execute must stay out of the library or return `None` from `CardDef::runtime()`, so
    it remains `Unsupported`.
@@ -154,14 +156,15 @@ The Rust engine is exported from `src/game/mod.rs` through `src/lib.rs`, with ca
 
 ### First implemented card: Hill Giant Herdgorger
 
-The library now holds 35 executable cards. Hill Giant Herdgorger
+The library now holds 2,487 executable cards, split by card type under
+`src/game/cards/library/`. Hill Giant Herdgorger
 (`b69315cc-c230-4704-9d66-411f624f3e49`) was the first card implemented end to end. Its audit
 is in `database/card-rules/audits/batch-010-slice-01.md`; the ledger row is `implemented`, not
 `verified`.
 
 Evidence used for promotion:
 
-- a `CardDef` entry in `src/game/cards/library/etb.rs`: `{4}{G}{G}`, 7/6, no keywords, ETB
+- a `CardDef` entry in `src/game/cards/library/creatures.rs`: `{4}{G}{G}`, 7/6, no keywords, ETB
   gain 3 life;
 - `CardDef::runtime()` converts it to an executable `Creature` with `Cost` and
   `Some(TriggeredEffect::GainLife { amount: 3 })`;
@@ -195,8 +198,8 @@ which engine block the card needs. The file is a snapshot of the audited set, so
    search one basic land, put it onto the battlefield tapped. That is exactly
    `Effect::SearchLand { count: 1, tapped: true, filter: LandFilter::Basic, destination:
    LandDestination::Battlefield }` inside `Ability::Spell`.
-4. **Add one data entry** to a library group file. For this wave it lives in
-   `src/game/cards/library/wave_03.rs`:
+4. **Add one data entry** to the matching card-type file. Rampant Growth is a sorcery, so
+   it lives in `src/game/cards/library/spells.rs`:
 
    ```rust
    CardDef::spell(
@@ -215,9 +218,8 @@ which engine block the card needs. The file is a snapshot of the audited set, so
    ),
    ```
 
-   Adding to an existing group needs no registration. A new group file must be declared in
-   `src/game/cards/library/mod.rs` and added to `all()`, which is what builds the lookup
-   index.
+   Adding a card to a type file needs no registration: `library/mod.rs` already includes
+   all seven files in `all()`, which is what builds the lookup index.
 5. **Use the generic harness.** `tests/cards_library.rs` resolves every library spell,
    including this one: it supplies a library land, casts the spell, resolves the stack and
    checks that the searched land reached the battlefield/hand and the spell reached the

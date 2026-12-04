@@ -279,6 +279,24 @@ pub enum Ability {
         effect: &'static [Effect],
         enters: &'static [Effect],
     },
+    /// A creature aura with a static bonus and its own "Sacrifice this Aura" ability.
+    AuraSacrifice {
+        pump_power: i16,
+        pump_toughness: i16,
+        keywords: &'static [Keyword],
+        tap: bool,
+        mana: &'static str,
+        effect: &'static [Effect],
+        enters: &'static [Effect],
+    },
+    /// A land aura that grants a `{T}` ability and has its own sacrifice ability.
+    LandAuraSacrifice {
+        effect: &'static [Effect],
+        enters: &'static [Effect],
+        tap: bool,
+        mana: &'static str,
+        sacrifice_effect: &'static [Effect],
+    },
     /// The permanent enters the battlefield with this many +1/+1 counters.
     EntersWithCounters(u8),
     /// An equipment's static bonus for the equipped creature plus its equip cost.
@@ -419,6 +437,7 @@ impl CardDef {
                         target: AuraTarget::Creature,
                         triggers: Vec::new(),
                         grant: None,
+                        activated: Vec::new(),
                     });
                 }
                 if let [
@@ -463,6 +482,103 @@ impl CardDef {
                         target: AuraTarget::Creature,
                         triggers,
                         grant,
+                        activated: Vec::new(),
+                    });
+                }
+                if let [
+                    Ability::AuraSacrifice {
+                        pump_power,
+                        pump_toughness,
+                        keywords,
+                        tap,
+                        mana,
+                        effect,
+                        enters,
+                    },
+                ] = self.abilities
+                {
+                    let mana = if mana.is_empty() {
+                        None
+                    } else {
+                        Some(Cost::parse(mana)?)
+                    };
+                    let activated = vec![ActivatedAbility {
+                        tap: *tap,
+                        sacrifice: true,
+                        discard: false,
+                        sacrifice_other: false,
+                        mana,
+                        effects: activated_effects(effect)?,
+                    }];
+                    let triggers = if enters.is_empty() {
+                        Vec::new()
+                    } else {
+                        vec![TriggeredAbility {
+                            when: TriggerEvent::EntersBattlefield,
+                            effect: runtime_effect(enters)?,
+                        }]
+                    };
+                    return Some(CardDefinition::Aura {
+                        oracle_id: self.rules_id.to_owned(),
+                        cost,
+                        pump_power: *pump_power,
+                        pump_toughness: *pump_toughness,
+                        keywords: runtime_keywords(keywords)?,
+                        target: AuraTarget::Creature,
+                        triggers,
+                        grant: None,
+                        activated,
+                    });
+                }
+                if let [
+                    Ability::LandAuraSacrifice {
+                        effect,
+                        enters,
+                        tap,
+                        mana,
+                        sacrifice_effect,
+                    },
+                ] = self.abilities
+                {
+                    let grant = Some(ActivatedAbility {
+                        tap: true,
+                        sacrifice: false,
+                        discard: false,
+                        sacrifice_other: false,
+                        mana: None,
+                        effects: activated_effects(effect)?,
+                    });
+                    let sacrifice_mana = if mana.is_empty() {
+                        None
+                    } else {
+                        Some(Cost::parse(mana)?)
+                    };
+                    let activated = vec![ActivatedAbility {
+                        tap: *tap,
+                        sacrifice: true,
+                        discard: false,
+                        sacrifice_other: false,
+                        mana: sacrifice_mana,
+                        effects: activated_effects(sacrifice_effect)?,
+                    }];
+                    let triggers = if enters.is_empty() {
+                        Vec::new()
+                    } else {
+                        vec![TriggeredAbility {
+                            when: TriggerEvent::EntersBattlefield,
+                            effect: runtime_effect(enters)?,
+                        }]
+                    };
+                    return Some(CardDefinition::Aura {
+                        oracle_id: self.rules_id.to_owned(),
+                        cost,
+                        pump_power: 0,
+                        pump_toughness: 0,
+                        keywords: Keywords::default(),
+                        target: AuraTarget::Land,
+                        triggers,
+                        grant,
+                        activated,
                     });
                 }
                 if let [Ability::LandAura { effect, enters }] = self.abilities {
@@ -491,6 +607,7 @@ impl CardDef {
                         target: AuraTarget::Land,
                         triggers,
                         grant,
+                        activated: Vec::new(),
                     });
                 }
                 let allowed = self
@@ -740,6 +857,8 @@ fn spell_effects(abilities: &[Ability]) -> Option<Vec<SpellEffect>> {
             | Ability::Aura { .. }
             | Ability::LandAura { .. }
             | Ability::AuraGrant { .. }
+            | Ability::AuraSacrifice { .. }
+            | Ability::LandAuraSacrifice { .. }
             | Ability::SacrificeActivated { .. }
             | Ability::DiscardActivated { .. }
             | Ability::DiscardSacrificeActivated { .. }

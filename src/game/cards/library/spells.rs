@@ -1,0 +1,5960 @@
+//! Instant and sorcery cards.
+
+use super::super::{
+    Ability, CardDef, DiscardScope, Effect, Keyword, Kind, LandDestination, LandFilter, LibraryFilter, MillScope,
+    TargetKind,
+};
+
+pub static CARDS: &[CardDef] = &[
+    CardDef::spell(
+        "847b4081-25c9-4a9a-a2f3-d5fdadbfe81b",
+        "Abrade",
+        "{1}{R}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::Damage {
+                    amount: 3,
+                    target: TargetKind::Creature,
+                }],
+                &[Effect::Destroy {
+                    target: TargetKind::Artifact,
+                }],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "21892cbc-1af2-4ea1-8907-cec514b53004",
+        "Absorb",
+        "{W}{U}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Counter {
+                    target: TargetKind::Spell,
+                },
+                Effect::GainLife(3),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "6a28dd88-db90-4f02-8aa9-39051d2c4763",
+        "Accelerate",
+        "{1}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::GrantKeyword {
+                    keyword: Keyword::Haste,
+                    target: TargetKind::Creature,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "1fd2c9ab-b3dd-4f68-b91f-0f075a045757",
+        "Adamant Will",
+        "{1}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 2,
+                    toughness: 2,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Indestructible,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "ba3b5e35-5448-4115-a9c5-6ac14013c904",
+        "Advent of the Wurm",
+        "{1}{G}{G}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 5,
+                toughness: 5,
+                count: 1,
+                keywords: &[Keyword::Trample],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "a94f356d-4714-4500-8fb0-1ac68ec5c1cf",
+        "Aegis of the Heavens",
+        "{1}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: 1,
+                toughness: 7,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "c63e9c49-3fa4-41ad-9eed-19801df103c6",
+        "Aerial Maneuver",
+        "{1}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 1,
+                    toughness: 1,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Flying,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::FirstStrike,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "3b405858-83eb-4939-b86d-4ba190fca048",
+        "Aerial Predation",
+        "{2}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::FlyingCreature,
+                },
+                Effect::GainLife(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "20f18447-2853-469b-b3b3-20d6bcafa6e7",
+        "Afflict",
+        "{2}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: -1,
+                    toughness: -1,
+                    target: TargetKind::Creature,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "ff69e6a8-f34f-4aea-9a54-c4b64ed3116c",
+        "Aggressive Urge",
+        "{1}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 1,
+                    toughness: 1,
+                    target: TargetKind::Creature,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "83053171-6ee4-43ca-98a7-0421398a980e",
+        "Agonizing Syphon",
+        "{3}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Damage {
+                    amount: 3,
+                    target: TargetKind::Any,
+                },
+                Effect::GainLife(3),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "fd7d7c93-5622-45ca-9359-110685d9162c",
+        "Allied Reinforcements",
+        "{3}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 2,
+                toughness: 2,
+                count: 2,
+                keywords: &[],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "625690d3-7131-45de-adea-9c927241e661",
+        "Ancestral Reminiscence",
+        "{3}{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::DrawThenDiscard { draw: 3, discard: 1 }],
+        }],
+    ),
+    CardDef::spell(
+        "43e6d650-4e96-43a3-8b94-7f044d3b2f82",
+        "Angel's Mercy",
+        "{2}{W}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::GainLife(7)],
+        }],
+    ),
+    CardDef::spell(
+        "8bac1d2a-99dd-40b3-8823-ce9225efcdcf",
+        "Antagonize",
+        "{1}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: 4,
+                toughness: 3,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "b8aa8840-31f8-4263-b992-40584e31595a",
+        "Appetite for the Unnatural",
+        "{2}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::ArtifactOrEnchantment,
+                },
+                Effect::GainLife(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "3f14b3a6-5490-4a50-9449-542e23f1d6b1",
+        "Argivian Restoration",
+        "{2}{U}{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::ReturnFromGraveyardToBattlefield {
+                target: TargetKind::GraveyardArtifactCard,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "ac0a1dc6-215f-4738-8ae4-7b6aa1c7d80b",
+        "Assassinate",
+        "{2}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::TappedCreature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "9b505c78-5dbd-483d-92bb-5144060e962f",
+        "Assault Strobe",
+        "{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::GrantKeyword {
+                keyword: Keyword::DoubleStrike,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "f0d7413b-2ad3-4e8f-8728-5649f938d06e",
+        "Auger Spree",
+        "{1}{B}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: 4,
+                toughness: -4,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "090f5ad6-e10e-49b3-8643-51a4e792517c",
+        "Aura Blast",
+        "{1}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::Enchantment,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "672f94ad-65d6-4c7d-925d-165ef264626f",
+        "Auroral Procession",
+        "{G}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::ReturnFromGraveyard {
+                target: TargetKind::GraveyardCard,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "803a6ac7-9327-4c2f-b023-93f5f65f83b8",
+        "Awaken the Bear",
+        "{2}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 3,
+                    toughness: 3,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Trample,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "a7792df3-e2ab-4e60-abee-f24b72807107",
+        "Banners Raised",
+        "{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::PumpAll {
+                power: 1,
+                toughness: 0,
+                controller_only: true,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "b593f544-2d82-4237-b9a9-88503b5036cc",
+        "Bar the Door",
+        "{2}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::PumpAll {
+                power: 0,
+                toughness: 4,
+                controller_only: true,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "a02fbfbf-3113-498a-bd98-127f44750cc3",
+        "Bathe in Dragonfire",
+        "{2}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 4,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "2b34e76b-86b3-464e-93e7-c3f2074028fb",
+        "Battlegrowth",
+        "{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::AddCounter {
+                count: 1,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "94c1f80e-65b7-4534-bfd4-1ae88274945b",
+        "Befuddle",
+        "{2}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: -4,
+                    toughness: -0,
+                    target: TargetKind::Creature,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "14003109-ec2c-40ad-b005-67218ec75cbd",
+        "Bestial Menace",
+        "{3}{G}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 1,
+                toughness: 1,
+                count: 1,
+                keywords: &[],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "b6a5adee-3482-4c5b-9260-58efa8fec5ba",
+        "Bestow Greatness",
+        "{2}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 4,
+                    toughness: 4,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Trample,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "e9aa1ab5-0085-4043-8272-64e10f3dcf2a",
+        "Bewilder",
+        "{2}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: -3,
+                    toughness: -0,
+                    target: TargetKind::Creature,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "17892c93-b9b2-4720-933b-998ed0200492",
+        "Bilbo's Deadly Slice",
+        "{1}{B}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "ae6f6255-865a-45fa-811d-ce477df730f2",
+        "Bladebrand",
+        "{1}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::GrantKeyword {
+                    keyword: Keyword::Deathtouch,
+                    target: TargetKind::Creature,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "ec8ab637-3d7d-4712-9f83-8920f808f715",
+        "Blitzball Shot",
+        "{1}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 3,
+                    toughness: 3,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Trample,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "29492df8-3077-4ded-a6e2-51d3bd4669b4",
+        "Bombard",
+        "{2}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 4,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "41f2874a-2417-41cb-9cec-551eea78473c",
+        "Breath of Fire",
+        "{1}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 2,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "115a5d53-8638-44a9-a889-f2d73a02e672",
+        "Brilliant Plan",
+        "{4}{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Draw(3)],
+        }],
+    ),
+    CardDef::spell(
+        "89db7256-3bd0-4c1d-9c6f-de81f7d3c1a2",
+        "Brute Force",
+        "{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: 3,
+                toughness: 3,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "a02c466f-1a85-49a1-9151-aae2b58f699e",
+        "Brute Strength",
+        "{1}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 3,
+                    toughness: 1,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Trample,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "9ed55a4d-d99c-44ae-a5b9-fd9d1b8477f9",
+        "Bull Rush",
+        "{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: 2,
+                toughness: 0,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "d10a0f92-c42d-4257-8f64-89fe26687fba",
+        "Burn Bright",
+        "{2}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::PumpAll {
+                power: 2,
+                toughness: 0,
+                controller_only: true,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "43d590d2-cfa3-43d1-9e65-bc68b5a2a3ee",
+        "Burst of Energy",
+        "{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Untap {
+                target: TargetKind::Permanent,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "88cacc67-5b0e-4cd5-a552-f64934578930",
+        "Call of the Conclave",
+        "{G}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 3,
+                toughness: 3,
+                count: 1,
+                keywords: &[],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "5ffd9de5-c0b9-4d41-ab11-c77ce6f67c60",
+        "Call the Cavalry",
+        "{3}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 2,
+                toughness: 2,
+                count: 2,
+                keywords: &[Keyword::Vigilance],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "9218f8f4-89fd-46a1-928b-2e0e8e2b4458",
+        "Call to Mind",
+        "{2}{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::ReturnFromGraveyard {
+                target: TargetKind::GraveyardInstantOrSorceryCard,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "cf31f32f-bbca-4e70-93ca-f74c20202939",
+        "Call to the Feast",
+        "{2}{W}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 1,
+                toughness: 1,
+                count: 3,
+                keywords: &[Keyword::Lifelink],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "475bff39-220a-4490-9c2e-d311e306a6db",
+        "Cancel",
+        "{1}{U}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Counter {
+                target: TargetKind::Spell,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "0c7ed7e0-0e80-44d3-a7af-b4c321239df8",
+        "Captain's Call",
+        "{3}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 1,
+                toughness: 1,
+                count: 3,
+                keywords: &[],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "dea15b53-2940-40e7-8d48-8ec11341da83",
+        "Careful Study",
+        "{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::DrawThenDiscard { draw: 2, discard: 2 }],
+        }],
+    ),
+    CardDef::spell(
+        "1b069516-1465-4acf-b4b9-ca7f1238b4fe",
+        "Catalog",
+        "{2}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::DrawThenDiscard { draw: 2, discard: 1 }],
+        }],
+    ),
+    CardDef::spell(
+        "f70ea481-1751-4097-af41-2d13fe79e788",
+        "Chaplain's Blessing",
+        "{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::GainLife(5)],
+        }],
+    ),
+    CardDef::spell(
+        "000eded9-854c-408a-aadf-c26209e27432",
+        "Charge",
+        "{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::PumpAll {
+                power: 1,
+                toughness: 1,
+                controller_only: true,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "ed16926f-feb0-481a-8c5e-88ea119752cd",
+        "Charge Through",
+        "{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::GrantKeyword {
+                    keyword: Keyword::Trample,
+                    target: TargetKind::Creature,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "ee70f692-35c4-4ea8-baad-c950725cfc30",
+        "Chorus of Woe",
+        "{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::PumpAll {
+                power: 1,
+                toughness: 0,
+                controller_only: true,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "650a5856-b8a4-445a-93d2-f3869a03031f",
+        "Cinder Storm",
+        "{6}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 7,
+                target: TargetKind::Any,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "79928b26-fcac-4c3f-9edd-292769c2e56e",
+        "Cleansing Screech",
+        "{4}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 4,
+                target: TargetKind::Any,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "9746790c-a426-4135-8c9d-afb82a0c26b8",
+        "Cloak of Feathers",
+        "{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::GrantKeyword {
+                    keyword: Keyword::Flying,
+                    target: TargetKind::Creature,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "6a1ea0b4-d8a5-4420-8534-9a626cf0a171",
+        "Coat with Venom",
+        "{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 1,
+                    toughness: 2,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Deathtouch,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "6f5d699f-5c15-4a38-8e83-c84f762d9fe9",
+        "Colossal Might",
+        "{R}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 4,
+                    toughness: 2,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Trample,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "9f1f789b-5c08-4a4d-b3a3-4d51ad9f1a4d",
+        "Command Decision",
+        "{1}{W}",
+        Kind::Sorcery,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::Destroy {
+                    target: TargetKind::CreaturePowerAtLeast(4),
+                }],
+                &[Effect::Draw(1)],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "c4144e98-957e-43ac-b107-8ccf450748df",
+        "Command the Storm",
+        "{4}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 5,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "c2ce12b6-2a6e-4179-9056-3eae7e5e7aab",
+        "Concentrate",
+        "{2}{U}{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Draw(3)],
+        }],
+    ),
+    CardDef::spell(
+        "d1bacc47-6e3f-4985-8711-72ed0a1ba7cf",
+        "Concentrated Fire",
+        "{3}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 5,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "98945e26-61e5-457d-ba8c-def924a7b1d1",
+        "Confidence from Strength",
+        "{2}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 4,
+                    toughness: 4,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Trample,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "9de48690-e5ae-495a-addf-305f1db7ec21",
+        "Confusticate and Bebother",
+        "{2}{U}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::CounterUnlessPays {
+                    amount: 4,
+                    target: TargetKind::Spell,
+                }],
+                &[Effect::DrawThenDiscard { draw: 2, discard: 1 }],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "6f51484b-3bad-4332-87f8-61924e153799",
+        "Consult the Necrosages",
+        "{1}{U}{B}",
+        Kind::Sorcery,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::DrawToTarget(2)],
+                &[Effect::Discard {
+                    count: 2,
+                    scope: DiscardScope::TargetPlayer,
+                }],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "a0b3d4ff-09d1-4d9f-8c83-cdfbd7bb1079",
+        "Contradict",
+        "{3}{U}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Counter {
+                    target: TargetKind::Spell,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "3fd8e607-8179-4ae8-ba7f-f5f22649dc18",
+        "Convolute",
+        "{2}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::CounterUnlessPays {
+                amount: 4,
+                target: TargetKind::Spell,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "1224718a-e1a7-473d-ac9d-497e624376cd",
+        "Counsel of the Soratami",
+        "{2}{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Draw(2)],
+        }],
+    ),
+    CardDef::spell(
+        "4f616706-ec97-4923-bb1e-11a69fbaa1f8",
+        "Counterspell",
+        "{U}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Counter {
+                target: TargetKind::Spell,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "8493131c-0a7b-4be6-a8a2-0b425f4f67fb",
+        "Counterspell",
+        "{U}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Counter {
+                target: TargetKind::Spell,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "20b52d17-7efb-4c6e-9e6a-4763d1ef1daa",
+        "Crash the Ramparts",
+        "{2}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 3,
+                    toughness: 3,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Trample,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "e5459409-5103-4a97-a6fb-3e3ab896eb66",
+        "Craterize",
+        "{3}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::Land,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "eae67d98-5167-442b-8586-0b2bcb0c56eb",
+        "Crushing Canopy",
+        "{2}{G}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::Destroy {
+                    target: TargetKind::FlyingCreature,
+                }],
+                &[Effect::Destroy {
+                    target: TargetKind::Enchantment,
+                }],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "b7adf3cb-2834-49fc-bdd0-9b939a20915c",
+        "Crushing Vines",
+        "{2}{G}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::Destroy {
+                    target: TargetKind::FlyingCreature,
+                }],
+                &[Effect::Destroy {
+                    target: TargetKind::Artifact,
+                }],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "a78f5d3f-74d6-4ec1-89c4-e24639d3f4ba",
+        "Cultivate",
+        "{2}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::SearchLand {
+                count: 2,
+                tapped: true,
+                filter: LandFilter::Basic,
+                destination: LandDestination::Split,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "0ff7c993-ba29-43b0-9639-7c4bc0292fa2",
+        "Cunning Maneuver",
+        "{1}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 3,
+                    toughness: 1,
+                    target: TargetKind::Creature,
+                },
+                Effect::CreateClue(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "c71a0883-316c-4870-a029-25f16952fbc0",
+        "Cursebreak",
+        "{1}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::Enchantment,
+                },
+                Effect::GainLife(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "928af23d-1558-4d20-8841-554a327db861",
+        "Darigaaz's Charm",
+        "{B}{R}{G}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::ReturnFromGraveyard {
+                    target: TargetKind::GraveyardCreatureCard,
+                }],
+                &[Effect::Damage {
+                    amount: 3,
+                    target: TargetKind::Any,
+                }],
+                &[Effect::Pump {
+                    power: 3,
+                    toughness: 3,
+                    target: TargetKind::Creature,
+                }],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "37ec6c4b-2de0-4759-a25d-007706cb18cc",
+        "Daring Leap",
+        "{1}{W}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 1,
+                    toughness: 1,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Flying,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::FirstStrike,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "49e36cac-3999-40b3-91b3-85af4fded679",
+        "Dark Deed",
+        "{1}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: -4,
+                toughness: -4,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "053c4cf0-992b-4f76-b8d1-cd67f894172c",
+        "Dark Nourishment",
+        "{4}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Damage {
+                    amount: 3,
+                    target: TargetKind::Any,
+                },
+                Effect::GainLife(3),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "5c926d38-a741-47a9-8961-f5bcf2909939",
+        "Dark Remedy",
+        "{1}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: 1,
+                toughness: 3,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "26a0ae4f-a48c-4333-a53f-70702b5b4c9e",
+        "Deathsprout",
+        "{1}{B}{B}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::Creature,
+                },
+                Effect::SearchLand {
+                    count: 1,
+                    tapped: true,
+                    filter: LandFilter::Basic,
+                    destination: LandDestination::Battlefield,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "bdb63768-2d8a-4a74-a312-b981dd462cdc",
+        "Deception",
+        "{2}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Discard {
+                count: 2,
+                scope: DiscardScope::TargetOpponent,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "57ca4e90-80e3-40df-80db-9b9c469ecb7a",
+        "Defend the Campus",
+        "{3}{W}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::PumpAll {
+                    power: 1,
+                    toughness: 1,
+                    controller_only: true,
+                }],
+                &[Effect::Destroy {
+                    target: TargetKind::CreaturePowerAtLeast(4),
+                }],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "9473c9bc-458e-4879-8abb-9b43be85e4be",
+        "Defiant Strike",
+        "{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 1,
+                    toughness: 0,
+                    target: TargetKind::Creature,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "64b0d9e7-4a0f-4f07-99ae-31c3c9f0037a",
+        "Delirium Skeins",
+        "{2}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Discard {
+                count: 3,
+                scope: DiscardScope::EachPlayer,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "8ee78a0d-8a76-4d21-b65c-03f27f1a96c5",
+        "Demon's Grasp",
+        "{4}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: -5,
+                toughness: -5,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "e3979b88-ac58-420a-8c03-37ea5d93d0f1",
+        "Demystify",
+        "{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::Enchantment,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "38b6ac26-651f-4557-a993-7a65c5ddf35f",
+        "Desert Twister",
+        "{4}{G}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::Permanent,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "97388288-9254-4fa8-bcae-c2e2a55ef92b",
+        "Direct Hit",
+        "{2}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 5,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "7ac43e16-8b14-46f2-877a-600ea918766b",
+        "Disenchant",
+        "{1}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::ArtifactOrEnchantment,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "7debd8f7-2f34-4fdd-8eb6-fa8f9d2a60e8",
+        "Disentomb",
+        "{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::ReturnFromGraveyard {
+                target: TargetKind::GraveyardCreatureCard,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "fea6aa2b-d466-4844-b174-796adab9cce3",
+        "Disfigure",
+        "{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: -2,
+                toughness: -2,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "95b57eec-ecb3-408c-b938-7d3a34602cc5",
+        "Dismiss",
+        "{2}{U}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Counter {
+                    target: TargetKind::Spell,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "17965a3c-92b4-4f01-b076-e40c567eed33",
+        "Disorient",
+        "{3}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: -7,
+                toughness: 0,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "c000a02f-6b7e-4925-a938-59e645e980d7",
+        "Disrupt",
+        "{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::CounterUnlessPays {
+                    amount: 1,
+                    target: TargetKind::InstantOrSorcerySpell,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "cb3b35b8-f321-46d8-a441-6b9a6efa9021",
+        "Divination",
+        "{2}{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Draw(2)],
+        }],
+    ),
+    CardDef::spell(
+        "b525f824-fcce-48cc-887d-98d4058b1d31",
+        "Dosan's Oldest Chant",
+        "{4}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::GainLife(6), Effect::Draw(1)],
+        }],
+    ),
+    CardDef::spell(
+        "e34fa15b-4559-4a8f-aa29-5c43eb4eeef9",
+        "Douse in Gloom",
+        "{2}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Damage {
+                    amount: 2,
+                    target: TargetKind::Creature,
+                },
+                Effect::GainLife(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "6533b4c3-4489-4bf5-8aaa-d032312d311d",
+        "Drag Under",
+        "{2}{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Bounce {
+                    target: TargetKind::Creature,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "f9abe517-f601-4784-8d62-2350bd755146",
+        "Dragon Fodder",
+        "{1}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 1,
+                toughness: 1,
+                count: 2,
+                keywords: &[],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "041afd23-1ecc-4cca-9244-fe42203ad689",
+        "Dramatic Rescue",
+        "{W}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Bounce {
+                    target: TargetKind::Creature,
+                },
+                Effect::GainLife(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "69f752d3-3f42-4275-be09-d257c89da70d",
+        "Dromar's Charm",
+        "{W}{U}{B}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::GainLife(5)],
+                &[Effect::Counter {
+                    target: TargetKind::Spell,
+                }],
+                &[Effect::Pump {
+                    power: -2,
+                    toughness: -2,
+                    target: TargetKind::Creature,
+                }],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "31420a65-5f13-4ae9-8d45-2531ee2771e8",
+        "Drown in Shapelessness",
+        "{1}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Bounce {
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "60bee89d-d916-4095-830f-6270f8c4f0d8",
+        "Electrify",
+        "{3}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 4,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "10d3d239-1e16-4a23-9098-ee67d32e0208",
+        "Elven Cache",
+        "{2}{G}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::ReturnFromGraveyard {
+                target: TargetKind::GraveyardCard,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "6a9eb72b-9ae2-4b64-bbb9-187446b5fd2f",
+        "Ember Shot",
+        "{6}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Damage {
+                    amount: 3,
+                    target: TargetKind::Any,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "3ba16fbf-2d44-4337-87cb-6ff6b84a258a",
+        "Emerge from the Cocoon",
+        "{4}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::ReturnFromGraveyardToBattlefield {
+                    target: TargetKind::GraveyardCreatureCard,
+                },
+                Effect::GainLife(3),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "f198c7e3-8a85-48f3-a7c2-93320fd4fb81",
+        "Engulfing Eruption",
+        "{2}{R}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 5,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "21df7db7-c23b-4dca-b9c8-c785d7007285",
+        "Enhanced Awareness",
+        "{4}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::DrawThenDiscard { draw: 3, discard: 1 }],
+        }],
+    ),
+    CardDef::spell(
+        "cf5479c7-9e46-4a57-abe7-8cc670de89e4",
+        "Enter the Enigma",
+        "{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::CantBeBlocked {
+                    target: TargetKind::Creature,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "46b394fc-a99c-44e7-9226-da0699167541",
+        "Environmental Sciences",
+        "{2}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::SearchLand {
+                    count: 1,
+                    tapped: false,
+                    filter: LandFilter::Basic,
+                    destination: LandDestination::Hand,
+                },
+                Effect::GainLife(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "184c18b6-40e2-4f7f-a3bb-49bc695b68ec",
+        "Eriette's Lullaby",
+        "{1}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::TappedCreature,
+                },
+                Effect::GainLife(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "62add4fe-c19e-40bd-82f6-cb1307a331b1",
+        "Esper Charm",
+        "{W}{U}{B}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::Destroy {
+                    target: TargetKind::Enchantment,
+                }],
+                &[Effect::Draw(2)],
+                &[Effect::Discard {
+                    count: 2,
+                    scope: DiscardScope::TargetPlayer,
+                }],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "58df0c6d-3fd2-4d87-81e2-6640e6e75985",
+        "Essence Drain",
+        "{4}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Damage {
+                    amount: 3,
+                    target: TargetKind::Any,
+                },
+                Effect::GainLife(3),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "d7693c10-5ebb-4896-bb60-63d03577dd60",
+        "Essence Extraction",
+        "{1}{B}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Damage {
+                    amount: 3,
+                    target: TargetKind::Creature,
+                },
+                Effect::GainLife(3),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "f47dd220-6193-4e31-a1df-591b6424ad27",
+        "Ethereal Guidance",
+        "{2}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::PumpAll {
+                power: 2,
+                toughness: 1,
+                controller_only: true,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "62ba90b8-3a30-4058-b8d3-72900b1f4fe0",
+        "Eviscerate",
+        "{3}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "723d21cb-f506-4ad4-89d8-ecfdaed5952f",
+        "Evolution Charm",
+        "{1}{G}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::SearchLand {
+                    count: 1,
+                    tapped: false,
+                    filter: LandFilter::Basic,
+                    destination: LandDestination::Hand,
+                }],
+                &[Effect::ReturnFromGraveyard {
+                    target: TargetKind::GraveyardCreatureCard,
+                }],
+                &[Effect::GrantKeyword {
+                    keyword: Keyword::Flying,
+                    target: TargetKind::Creature,
+                }],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "b86c0628-0b61-44f2-91cc-1c3c309631ce",
+        "Expedite",
+        "{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::GrantKeyword {
+                    keyword: Keyword::Haste,
+                    target: TargetKind::Creature,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "3a3e2b45-b086-4ffd-aa1a-1d03046e0d61",
+        "Explosive Impact",
+        "{5}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 5,
+                target: TargetKind::Any,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "4ba682a6-1045-4ed6-ae95-bd5af8bd7224",
+        "Explosive Shot",
+        "{1}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 4,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "b307af89-1890-4fac-a12e-f8a678f1101f",
+        "Eye of Nowhere",
+        "{U}{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Bounce {
+                target: TargetKind::Permanent,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "3f9e5402-690f-497d-ada3-aa41fa900fdd",
+        "Eyes of the Beholder",
+        "{4}{B}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: -11,
+                toughness: -11,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "44e49332-b1e1-4b88-b508-516b55c67a1d",
+        "Fabricate",
+        "{2}{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::SearchLibrary {
+                count: 1,
+                filter: LibraryFilter::Artifact,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "f8900f91-cb17-4f99-a5ce-15819369beb8",
+        "Failed Inspection",
+        "{2}{U}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Counter {
+                    target: TargetKind::Spell,
+                },
+                Effect::DrawThenDiscard { draw: 1, discard: 1 },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "64f42848-963b-4b16-aeec-66d0f349758b",
+        "Fall of the Gavel",
+        "{3}{W}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Counter {
+                    target: TargetKind::Spell,
+                },
+                Effect::GainLife(5),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "2abba7f1-5d07-4137-88a2-5967396a3e42",
+        "Fanatical Fever",
+        "{2}{G}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 3,
+                    toughness: 0,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Trample,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "4941fa74-c7b9-4468-8080-de8057d3d27b",
+        "Fanatical Strength",
+        "{1}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 3,
+                    toughness: 3,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Trample,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "dde15e36-ad2d-4438-9b51-78a04bc80779",
+        "Farseek",
+        "{1}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::SearchLand {
+                count: 1,
+                tapped: true,
+                filter: LandFilter::PlainsIslandSwampMountain,
+                destination: LandDestination::Battlefield,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "967aa636-a11d-4c5c-ba85-648734b295c2",
+        "Fatal Fumes",
+        "{3}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: -4,
+                toughness: -2,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "c96ac326-de44-470b-a592-a4c2a052c091",
+        "Fell",
+        "{1}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "c957bbb7-0322-46d1-89e1-1a59515b3b1b",
+        "Feral Ferocity",
+        "{1}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: 4,
+                toughness: 4,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "e4f76e51-a726-4a5f-ae2b-2e826e89f5f7",
+        "Fervent Strike",
+        "{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 1,
+                    toughness: 0,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::FirstStrike,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Haste,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "3e38127d-63af-4d26-9ff5-358c8a61f39c",
+        "Fiery Finish",
+        "{4}{R}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 7,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "67f36a25-3692-4f2e-a25e-84b90656e6a4",
+        "Fiery Intervention",
+        "{4}{R}",
+        Kind::Sorcery,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::Damage {
+                    amount: 5,
+                    target: TargetKind::Creature,
+                }],
+                &[Effect::Destroy {
+                    target: TargetKind::Artifact,
+                }],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "99f3744a-71c4-4a54-9e1c-92420526b792",
+        "Final Revels",
+        "{4}{B}",
+        Kind::Sorcery,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::PumpAll {
+                    power: 2,
+                    toughness: 0,
+                    controller_only: false,
+                }],
+                &[Effect::PumpAll {
+                    power: 0,
+                    toughness: -2,
+                    controller_only: false,
+                }],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "5fab4a7e-ef8a-4f38-b659-5598a2ead833",
+        "Fists of the Anvil",
+        "{1}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: 4,
+                toughness: 0,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "b79c17d2-dcf1-4464-ae58-5ea5117ae531",
+        "Fit of Rage",
+        "{1}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 3,
+                    toughness: 3,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::FirstStrike,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "c6440439-7178-4a97-9e18-7fdef4b02678",
+        "Flame Lash",
+        "{3}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 4,
+                target: TargetKind::Any,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "15affc1b-2ebb-4934-87a2-10e89eafe894",
+        "Flame Slash",
+        "{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 4,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "a2acae67-5238-40bb-a173-6fc858264a6c",
+        "Flatten",
+        "{3}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: -4,
+                toughness: -4,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "c0b86a7b-4912-43a7-ab89-c3432385baa1",
+        "Fleeting Distraction",
+        "{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: -1,
+                    toughness: -0,
+                    target: TargetKind::Creature,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "b57c3674-9a31-4418-b306-e6b0a2514d8f",
+        "Flowstone Infusion",
+        "{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: 2,
+                toughness: -2,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "a1203053-0829-4f46-a361-62cb9cd17280",
+        "Flowstone Strike",
+        "{1}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 1,
+                    toughness: -1,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Haste,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "be522ae8-9cf4-4c63-9a1c-0010d482c00a",
+        "Flurry of Horns",
+        "{4}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 2,
+                toughness: 3,
+                count: 2,
+                keywords: &[Keyword::Haste],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "e634baa3-2cdd-412a-9407-c347fe46f9b8",
+        "Forbidden Friendship",
+        "{1}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 1,
+                toughness: 1,
+                count: 1,
+                keywords: &[],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "97a6c6c9-dd26-4ce7-850f-0b3fc49245bd",
+        "Force Spike",
+        "{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::CounterUnlessPays {
+                amount: 1,
+                target: TargetKind::Spell,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "b47af529-6ba1-4900-a6f6-7647c9632e11",
+        "Fortify",
+        "{2}{W}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::PumpAll {
+                    power: 2,
+                    toughness: 0,
+                    controller_only: true,
+                }],
+                &[Effect::PumpAll {
+                    power: 0,
+                    toughness: 2,
+                    controller_only: true,
+                }],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "03bce9a7-6215-43ff-b4d0-55f96f683aba",
+        "Frenzied Tilling",
+        "{3}{R}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::Land,
+                },
+                Effect::SearchLand {
+                    count: 1,
+                    tapped: true,
+                    filter: LandFilter::Basic,
+                    destination: LandDestination::Battlefield,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "a3f6baa5-666d-40b0-82e8-b0df10ff3cdd",
+        "Fungal Infection",
+        "{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: -1,
+                    toughness: -1,
+                    target: TargetKind::Creature,
+                },
+                Effect::CreateToken {
+                    power: 1,
+                    toughness: 1,
+                    count: 1,
+                    keywords: &[],
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "c23cdb0e-2684-4ad1-b7dd-e355e3e9a221",
+        "Galestrike",
+        "{2}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Bounce {
+                    target: TargetKind::TappedCreature,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "fd1f95bf-48ea-455a-8a6c-0249b11c8900",
+        "Giant Growth",
+        "{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: 3,
+                toughness: 3,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "bc69887e-0b7b-4ffe-8f56-0b8486f23f99",
+        "Gift of Strength",
+        "{1}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 3,
+                    toughness: 3,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Reach,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "a5d7bb33-fdf7-479a-93df-b2d0acddf033",
+        "Gin'tak Charge",
+        "{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 2,
+                target: TargetKind::Any,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "00ac1759-d4cc-41d5-a9b7-a89b80d2190c",
+        "Give In to Violence",
+        "{1}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 2,
+                    toughness: 2,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Lifelink,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "fe1ab8db-3994-4b6d-9eaf-75243a78b715",
+        "Glimmerburst",
+        "{3}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Draw(2),
+                Effect::CreateToken {
+                    power: 1,
+                    toughness: 1,
+                    count: 1,
+                    keywords: &[],
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "f8672cfd-e34b-4587-9e24-015e03c7574d",
+        "Glorious Charge",
+        "{1}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::PumpAll {
+                power: 1,
+                toughness: 1,
+                controller_only: true,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "e4ed67f0-85cc-4b1d-b745-e13e5bea3397",
+        "Go Forth",
+        "{G}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::SearchLand {
+                    count: 1,
+                    tapped: false,
+                    filter: LandFilter::Basic,
+                    destination: LandDestination::Hand,
+                }],
+                &[Effect::Pump {
+                    power: 2,
+                    toughness: 2,
+                    target: TargetKind::Creature,
+                }],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "34d6a2d0-d855-4b87-9f4c-58dda0b81c82",
+        "Goblin Rally",
+        "{3}{R}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 1,
+                toughness: 1,
+                count: 4,
+                keywords: &[],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "7737b578-8ae3-4846-b508-93ef40f25244",
+        "Grasp of Darkness",
+        "{B}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: -4,
+                toughness: -4,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "20332354-a294-4448-a66f-533e6b546df6",
+        "Grixis Charm",
+        "{U}{B}{R}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::Bounce {
+                    target: TargetKind::Permanent,
+                }],
+                &[Effect::Pump {
+                    power: -4,
+                    toughness: -4,
+                    target: TargetKind::Creature,
+                }],
+                &[Effect::PumpAll {
+                    power: 2,
+                    toughness: 0,
+                    controller_only: true,
+                }],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "83684009-f91d-4503-bdbb-181c53f394de",
+        "Grotesque Mutation",
+        "{1}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 3,
+                    toughness: 1,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Lifelink,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "4e9c9e24-7f41-402c-b346-e553cee90c58",
+        "Harmonize",
+        "{2}{G}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Draw(3)],
+        }],
+    ),
+    CardDef::spell(
+        "9a26559c-0ac5-42a7-b6ac-b39938c31026",
+        "Healing Hands",
+        "{2}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::LifeToTarget { amount: 4, gain: true }, Effect::Draw(1)],
+        }],
+    ),
+    CardDef::spell(
+        "64164d1b-75f4-456e-a717-90ce554dc16c",
+        "Hell Swarm",
+        "{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::PumpAll {
+                power: -1,
+                toughness: 0,
+                controller_only: false,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "99b56515-f688-495c-b721-2b9abc6628c2",
+        "Heroes' Reunion",
+        "{G}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::LifeToTarget { amount: 7, gain: true }],
+        }],
+    ),
+    CardDef::spell(
+        "e4399e19-d05d-4bb3-9aff-c4133ddd2850",
+        "Hive Stirrings",
+        "{2}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 1,
+                toughness: 1,
+                count: 2,
+                keywords: &[],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "d0b4e925-1d59-41a1-bc06-9982695d778f",
+        "Honor",
+        "{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::AddCounter {
+                    count: 1,
+                    target: TargetKind::Creature,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "ee7207f8-5daa-42af-aeea-7a489047110b",
+        "Hop to It",
+        "{2}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 1,
+                toughness: 1,
+                count: 3,
+                keywords: &[],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "e4138531-ef42-4c56-864e-d3525a4f2082",
+        "Hordeling Outburst",
+        "{1}{R}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 1,
+                toughness: 1,
+                count: 3,
+                keywords: &[],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "af6b3bf7-bd09-4f0d-a670-2efc1c6d416f",
+        "Hornet Sting",
+        "{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 1,
+                target: TargetKind::Any,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "b7107b11-308e-4eb1-b16f-1fe92ecfe903",
+        "Howling Fury",
+        "{2}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: 4,
+                toughness: 0,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "1fd4dacb-912e-4e54-ab60-16a5262d0fbb",
+        "Hydrosurge",
+        "{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: -5,
+                toughness: 0,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "f06edd53-f3ac-44b0-a087-5670ba8f0fa5",
+        "Idyllic Tutor",
+        "{2}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::SearchLibrary {
+                count: 1,
+                filter: LibraryFilter::Enchantment,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "d7f925e4-1306-41f6-8717-ecc1cccbdaa3",
+        "Imaginary Friends",
+        "{1}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 0,
+                toughness: 0,
+                count: 3,
+                keywords: &[Keyword::Flying],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "dfa0c4f7-3497-467d-9453-104fb4b5a0f3",
+        "Impale",
+        "{2}{B}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "a76ee318-8126-4ebf-884d-8369ae8726ac",
+        "Implode",
+        "{4}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::Land,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "332cd61d-b9b9-4214-bb2d-3073e12911fc",
+        "Infest",
+        "{1}{B}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::PumpAll {
+                power: -2,
+                toughness: -2,
+                controller_only: false,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "c549b817-8ad6-44d0-9761-5e4ff9e62c71",
+        "Infiltrate",
+        "{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::CantBeBlocked {
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "fcf1c8b3-5504-477a-8cf0-5a30dbf54075",
+        "Infuriate",
+        "{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: 3,
+                toughness: 2,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "95233b5e-9401-4d6d-8ec4-959ca22270ff",
+        "Inspiration",
+        "{3}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::DrawToTarget(2)],
+        }],
+    ),
+    CardDef::spell(
+        "9f17e624-219a-4e76-bfe0-f49c9ddd4a6d",
+        "Inspired Charge",
+        "{2}{W}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::PumpAll {
+                power: 2,
+                toughness: 1,
+                controller_only: true,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "0534cff6-299c-4155-b318-eb7581989e8a",
+        "Interjection",
+        "{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 2,
+                    toughness: 2,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::FirstStrike,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "7213d9e1-e9c6-45d8-bb7f-336c41e7b6f7",
+        "Invoke the Divine",
+        "{2}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::ArtifactOrEnchantment,
+                },
+                Effect::GainLife(4),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "47c25e41-f43c-4447-81b5-b9631448bd29",
+        "It'll Quench Ya!",
+        "{1}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::CounterUnlessPays {
+                amount: 2,
+                target: TargetKind::Spell,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "15af0592-a1cb-4b1e-b051-dde978939706",
+        "Izzet Charm",
+        "{U}{R}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::CounterUnlessPays {
+                    amount: 2,
+                    target: TargetKind::NoncreatureSpell,
+                }],
+                &[Effect::Damage {
+                    amount: 2,
+                    target: TargetKind::Creature,
+                }],
+                &[Effect::DrawThenDiscard { draw: 2, discard: 2 }],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "ad4932ba-e272-4f22-89f5-a6153ca570b5",
+        "Jace's Ingenuity",
+        "{3}{U}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Draw(3)],
+        }],
+    ),
+    CardDef::spell(
+        "e27e2eb4-d48b-43c3-bd19-e1748f310c54",
+        "Join the Ranks",
+        "{3}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 1,
+                toughness: 1,
+                count: 2,
+                keywords: &[],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "2edd7be9-9334-4684-b642-1aaf2000e054",
+        "Jump",
+        "{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::GrantKeyword {
+                keyword: Keyword::Flying,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "af158462-91e3-4ad7-b435-95d4eb32fe0a",
+        "Kindled Fury",
+        "{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 1,
+                    toughness: 0,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::FirstStrike,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "cd492072-9a8c-4d55-ac71-3c8efaa3fc87",
+        "Knight Watch",
+        "{4}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 2,
+                toughness: 2,
+                count: 2,
+                keywords: &[Keyword::Vigilance],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "90c423cc-1264-4067-9c50-e7c88c68ef2d",
+        "Kodama's Reach",
+        "{2}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::SearchLand {
+                count: 2,
+                tapped: true,
+                filter: LandFilter::Basic,
+                destination: LandDestination::Split,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "699295ea-edf4-46f4-972e-82359c80bb2e",
+        "Krenko's Command",
+        "{1}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 1,
+                toughness: 1,
+                count: 2,
+                keywords: &[],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "753434b3-8a58-4b4b-94f8-1b33c0ce92bf",
+        "Lace with Moonglove",
+        "{2}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::GrantKeyword {
+                    keyword: Keyword::Deathtouch,
+                    target: TargetKind::Creature,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "e8701682-5b74-4855-adcf-7a1cf0c8cb41",
+        "Languish",
+        "{2}{B}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::PumpAll {
+                power: -4,
+                toughness: -4,
+                controller_only: false,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "3d0da994-d3e7-41b9-ae8f-6f1a3b779f23",
+        "Larger Than Life",
+        "{1}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 4,
+                    toughness: 4,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Trample,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "af3da2c6-29ed-4563-8bae-d1cc05df8897",
+        "Lash of Malice",
+        "{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: 2,
+                toughness: -2,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "ba32cf1f-375c-4cc5-9963-c4f9510e3b39",
+        "Lash of the Whip",
+        "{4}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: -4,
+                toughness: -4,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "ea45e972-6e4a-4854-9be3-6ffb24e7d7a5",
+        "Lash of Thorns",
+        "{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 2,
+                    toughness: 1,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Deathtouch,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "6d9c8d6b-b49f-4777-baa3-6381a624e3c6",
+        "Last Gasp",
+        "{1}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: -3,
+                toughness: -3,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "5ac5e741-3eee-4580-a931-7cad50c77934",
+        "Last Kiss",
+        "{2}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Damage {
+                    amount: 2,
+                    target: TargetKind::Creature,
+                },
+                Effect::GainLife(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "42018b2d-b8db-4d37-b42f-15ee0d1a22ee",
+        "Lay of the Land",
+        "{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::SearchLand {
+                count: 1,
+                tapped: false,
+                filter: LandFilter::Basic,
+                destination: LandDestination::Hand,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "0841423d-7a27-4bc5-9ac2-0ba47648c6f1",
+        "Leap",
+        "{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::GrantKeyword {
+                    keyword: Keyword::Flying,
+                    target: TargetKind::Creature,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "032f6c5a-8d88-4a55-a54b-28df42d801e1",
+        "Legion's Judgment",
+        "{2}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::CreaturePowerAtLeast(4),
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "32bd3acd-aa62-4708-9336-e3430fd0e541",
+        "Lich's Caress",
+        "{3}{B}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::Creature,
+                },
+                Effect::GainLife(3),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "5607e6b2-ae16-4783-9054-71adcde71e2e",
+        "Light of Hope",
+        "{W}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::GainLife(4)],
+                &[Effect::Destroy {
+                    target: TargetKind::Enchantment,
+                }],
+                &[Effect::AddCounter {
+                    count: 1,
+                    target: TargetKind::Creature,
+                }],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "7673784e-db4b-43a1-8d55-1bb9fc1e284f",
+        "Lightning Bolt",
+        "{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 3,
+                target: TargetKind::Any,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "4101e3fe-b0e7-4f0f-b9ac-9b61a4d628b3",
+        "Lightning Helix",
+        "{R}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Damage {
+                    amount: 3,
+                    target: TargetKind::Any,
+                },
+                Effect::GainLife(3),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "88b13bc0-da54-4c3b-917c-7c8345a329f5",
+        "Lightning Strike",
+        "{1}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 3,
+                target: TargetKind::Any,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "cd81e438-e38f-42a1-b677-202dbcb3837c",
+        "Live or Die",
+        "{3}{B}{B}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::ReturnFromGraveyardToBattlefield {
+                    target: TargetKind::GraveyardCreatureCard,
+                }],
+                &[Effect::Destroy {
+                    target: TargetKind::Creature,
+                }],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "7b9bb2c6-f1a6-42c3-a7cb-3a1a46854c9b",
+        "Magnify",
+        "{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::PumpAll {
+                power: 1,
+                toughness: 1,
+                controller_only: false,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "179236d9-6fe2-4db6-bdfb-f851e8d531a2",
+        "Mana Leak",
+        "{1}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::CounterUnlessPays {
+                amount: 3,
+                target: TargetKind::Spell,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "9ae707d5-d81d-4320-b947-6016dc188898",
+        "Mana Tithe",
+        "{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::CounterUnlessPays {
+                amount: 1,
+                target: TargetKind::Spell,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "c8c65bf9-cbab-45ee-9c6e-f8ee832dbe61",
+        "Marsh Gas",
+        "{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::PumpAll {
+                power: -2,
+                toughness: 0,
+                controller_only: false,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "2047592c-739c-41dd-b3e8-31ae1c7688ab",
+        "Mascot Exhibition",
+        "{7}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 2,
+                toughness: 1,
+                count: 1,
+                keywords: &[],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "640a08b7-dd30-446e-a8a7-2e084bbb9586",
+        "Mass Production",
+        "{5}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 1,
+                toughness: 1,
+                count: 4,
+                keywords: &[],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "3a5cd50b-4825-4d85-b0f9-e2a51d2a7df1",
+        "Massive Might",
+        "{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 2,
+                    toughness: 2,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Trample,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "04f54188-2cfc-4964-add7-b452f32d57ef",
+        "Master's Call",
+        "{2}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 1,
+                toughness: 1,
+                count: 2,
+                keywords: &[],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "90b34a03-3270-412c-90ca-03c1b3e61222",
+        "Maw of the Mire",
+        "{4}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::Land,
+                },
+                Effect::GainLife(4),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "1f343724-6ecd-494f-8bfc-93676af4e173",
+        "Mental Note",
+        "{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Mill {
+                    count: 2,
+                    scope: MillScope::Controller,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "4399dcc7-7684-4345-9f74-318c3ec9af82",
+        "Midnight Haunting",
+        "{2}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 1,
+                toughness: 1,
+                count: 2,
+                keywords: &[Keyword::Flying],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "438a324b-cf3e-4a0f-95c4-cd548586f7e5",
+        "Might of Oaks",
+        "{3}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: 7,
+                toughness: 7,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "b4c55b3a-0cca-4b4f-9915-61847b8f1455",
+        "Mighty Leap",
+        "{1}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 2,
+                    toughness: 2,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Flying,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "833a8604-92d5-443b-9bc0-bd91c973ef07",
+        "Mind Rot",
+        "{2}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Discard {
+                count: 2,
+                scope: DiscardScope::TargetPlayer,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "55d3fad5-a12a-4b41-9c7b-c1af5e0b5ca8",
+        "Mindstatic",
+        "{3}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::CounterUnlessPays {
+                amount: 6,
+                target: TargetKind::Spell,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "033afbd5-9937-4957-98ba-48e469a490bb",
+        "Miscast",
+        "{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::CounterUnlessPays {
+                amount: 3,
+                target: TargetKind::InstantOrSorcerySpell,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "5b68df55-c451-4d47-8502-762703308242",
+        "Moment of Craving",
+        "{1}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: -2,
+                    toughness: -2,
+                    target: TargetKind::Creature,
+                },
+                Effect::GainLife(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "0bc29ce4-1741-477b-8c25-040e30e5dd24",
+        "Moment of Heroism",
+        "{1}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 2,
+                    toughness: 2,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Lifelink,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "ac6094b6-d700-47e4-aed6-4d406018ec60",
+        "Moment of Triumph",
+        "{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 2,
+                    toughness: 2,
+                    target: TargetKind::Creature,
+                },
+                Effect::GainLife(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "7e5a2687-af7a-42ad-8938-f3534c7da222",
+        "Monstrous Growth",
+        "{1}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: 4,
+                toughness: 4,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "75743f66-fd2d-47e7-b56f-1c95311d09c2",
+        "Mortal's Ardor",
+        "{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 1,
+                    toughness: 1,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Lifelink,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "131a96b4-393d-4e8e-9b6a-f15f3804febb",
+        "Mortal's Resolve",
+        "{1}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 1,
+                    toughness: 1,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Indestructible,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "1f29d9e4-3100-43cb-9723-7d5c23f89b12",
+        "Murder",
+        "{1}{B}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "b8614b00-bf12-464e-8d13-61310e265ccb",
+        "Natural Connection",
+        "{2}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::SearchLand {
+                count: 1,
+                tapped: true,
+                filter: LandFilter::Basic,
+                destination: LandDestination::Battlefield,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "84dcd314-f4d2-461e-a66e-7b1d8f141879",
+        "Natural End",
+        "{2}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::ArtifactOrEnchantment,
+                },
+                Effect::GainLife(3),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "983874b1-3179-4ac6-a4f3-efa133331c6f",
+        "Natural Spring",
+        "{3}{G}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::LifeToTarget { amount: 8, gain: true }],
+        }],
+    ),
+    CardDef::spell(
+        "390c40ba-2464-44ae-8d67-93c72ab3c425",
+        "Naturalize",
+        "{1}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::ArtifactOrEnchantment,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "6a55cafa-cb5c-482c-b3c9-1b1f4f0c698d",
+        "Nature's Lore",
+        "{1}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::SearchLand {
+                count: 1,
+                tapped: false,
+                filter: LandFilter::Forest,
+                destination: LandDestination::Battlefield,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "6666b95e-80de-4bf7-bae6-8a7e991b38ad",
+        "Nature's Spiral",
+        "{1}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::ReturnFromGraveyard {
+                target: TargetKind::GraveyardPermanentCard,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "2569173f-df5e-4518-9fb3-f972210595df",
+        "Nausea",
+        "{1}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::PumpAll {
+                power: -1,
+                toughness: -1,
+                controller_only: false,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "0597dd97-fe6f-4e74-88e5-35528ada0140",
+        "Nourish",
+        "{G}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::GainLife(6)],
+        }],
+    ),
+    CardDef::spell(
+        "260fe443-ca03-42b1-bcee-86e5173c1aaf",
+        "Offering to Asha",
+        "{2}{W}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::CounterUnlessPays {
+                    amount: 4,
+                    target: TargetKind::Spell,
+                },
+                Effect::GainLife(4),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "92dc3c46-be1f-48c6-8f30-c0d7ac07ba20",
+        "Open Fire",
+        "{2}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 3,
+                target: TargetKind::Any,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "2237063a-2c2a-44fc-9103-c6e5db171ae5",
+        "Opportunity",
+        "{4}{U}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::DrawToTarget(4)],
+        }],
+    ),
+    CardDef::spell(
+        "ae075e71-d33d-4d6c-b4a5-0b47dd6fd196",
+        "Overkill",
+        "{2}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: 0,
+                toughness: -9999,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "046fd4b1-d3a4-4859-a0d4-0e8341e6c6c7",
+        "Path of Anger's Flame",
+        "{2}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::PumpAll {
+                power: 2,
+                toughness: 0,
+                controller_only: true,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "c0efc963-5848-44eb-a654-c08b5bd4501d",
+        "Pharika's Cure",
+        "{B}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Damage {
+                    amount: 2,
+                    target: TargetKind::Creature,
+                },
+                Effect::GainLife(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "7507afc4-f504-4eb2-a86d-f99bc2860838",
+        "Phytoburst",
+        "{1}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: 5,
+                toughness: 5,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "c4628454-65f0-4cf7-82b5-3c33e0b3a705",
+        "Pilfered Plans",
+        "{1}{U}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Mill {
+                    count: 2,
+                    scope: MillScope::TargetPlayer,
+                },
+                Effect::Draw(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "07956edf-34c1-4218-9784-ddbca13e380c",
+        "Playful Shove",
+        "{1}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Damage {
+                    amount: 1,
+                    target: TargetKind::Any,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "1d1d6d76-f399-475a-b5cd-544bd7c6d967",
+        "Plea for Guidance",
+        "{5}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::SearchLibrary {
+                count: 2,
+                filter: LibraryFilter::Enchantment,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "5469e696-bbf1-43e3-9c25-fe089b36caed",
+        "Plummet",
+        "{1}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::FlyingCreature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "3de4bf10-a502-4748-9118-5459684542a7",
+        "Poison the Blade",
+        "{1}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::GrantKeyword {
+                    keyword: Keyword::Deathtouch,
+                    target: TargetKind::Creature,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "3cd2e7ab-b63e-48e8-a32a-6ff8673241d9",
+        "Precise Strike",
+        "{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 1,
+                    toughness: 0,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::FirstStrike,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "a59b4e5b-e9e0-4507-b9e7-8fba7e3a54f9",
+        "Precision Bolt",
+        "{2}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 3,
+                target: TargetKind::Any,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "17bd629a-e69e-4739-99c7-7d8bfd797b24",
+        "Predator's Strike",
+        "{1}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 3,
+                    toughness: 3,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Trample,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "2fe82bbf-9b92-4684-a42d-fbc50c4c5903",
+        "Pressure Point",
+        "{1}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Tap {
+                    target: TargetKind::Creature,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "862fded6-e474-4b20-86d8-fd9af5f25b1a",
+        "Professor's Warning",
+        "{B}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::AddCounter {
+                    count: 1,
+                    target: TargetKind::Creature,
+                }],
+                &[Effect::GrantKeyword {
+                    keyword: Keyword::Indestructible,
+                    target: TargetKind::Creature,
+                }],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "016afdaa-29bf-4690-bdfe-9074087a191c",
+        "Pull Under",
+        "{5}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: -5,
+                toughness: -5,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "028ad74f-8366-4c14-b532-63fa892f5784",
+        "Qilin's Blessing",
+        "{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: 2,
+                toughness: 2,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "f06c0007-299e-4d71-99c3-f905d942759d",
+        "Queen's Commission",
+        "{2}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 1,
+                toughness: 1,
+                count: 2,
+                keywords: &[Keyword::Lifelink],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "1779a6c5-147d-4632-b1d9-95e89a64dc2c",
+        "Quench",
+        "{1}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::CounterUnlessPays {
+                amount: 2,
+                target: TargetKind::Spell,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "2d4f0bc7-da7c-4749-a24c-b01f3eb5860c",
+        "Quick Study",
+        "{2}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Draw(2)],
+        }],
+    ),
+    CardDef::spell(
+        "ecd4d7cd-12a9-49f2-912d-2a6024112d13",
+        "Quiet Purity",
+        "{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::Enchantment,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "cb13420d-d295-4000-9c38-fa5d10e06ece",
+        "Ragefire",
+        "{1}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 3,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "da367981-9d6f-419f-9f58-f969b6183336",
+        "Rain of Revelation",
+        "{3}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::DrawThenDiscard { draw: 3, discard: 1 }],
+        }],
+    ),
+    CardDef::spell(
+        "5811f4ee-f352-4b41-8f56-da0cb7f3f11b",
+        "Rain of Tears",
+        "{1}{B}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::Land,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "4950c3c2-80c1-4447-ac38-cf40f76b9545",
+        "Raise Dead",
+        "{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::ReturnFromGraveyard {
+                target: TargetKind::GraveyardCreatureCard,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "81d3e5c5-6531-48e7-9dd6-2db519dd61b1",
+        "Raise the Alarm",
+        "{1}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 1,
+                toughness: 1,
+                count: 2,
+                keywords: &[],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "74d0bb76-075c-49d7-9afb-e5bcf5b654f7",
+        "Ral's Reinforcements",
+        "{1}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 1,
+                toughness: 1,
+                count: 2,
+                keywords: &[],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "099c081d-06ae-4ca5-ab3b-f70d01509258",
+        "Rampant Growth",
+        "{1}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::SearchLand {
+                count: 1,
+                tapped: true,
+                filter: LandFilter::Basic,
+                destination: LandDestination::Battlefield,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "b55c31d1-6b05-4ea1-a444-51ad57ebcfa0",
+        "Ray of Dissolution",
+        "{2}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::Enchantment,
+                },
+                Effect::GainLife(3),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "0b6d5d29-4f38-4229-ac50-c4fa97fcc536",
+        "Reach Through Mists",
+        "{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Draw(1)],
+        }],
+    ),
+    CardDef::spell(
+        "c9bafe19-3bd6-4da0-b3e5-e0b89262504c",
+        "Rebellious Strike",
+        "{1}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 3,
+                    toughness: 0,
+                    target: TargetKind::Creature,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "f127214f-3e91-4988-b593-1568d0ae1718",
+        "Recollect",
+        "{2}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::ReturnFromGraveyard {
+                target: TargetKind::GraveyardCard,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "f2f4e0a8-7af7-4422-a964-c19503692ba6",
+        "Recover",
+        "{2}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::ReturnFromGraveyard {
+                    target: TargetKind::GraveyardCreatureCard,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "35c78973-f2ae-4c76-802f-793d1022fcbd",
+        "Refocus",
+        "{1}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Untap {
+                    target: TargetKind::Creature,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "f60e2ac4-f21f-4232-abc8-db078472408b",
+        "Refurbish",
+        "{3}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::ReturnFromGraveyardToBattlefield {
+                target: TargetKind::GraveyardArtifactCard,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "b3ef9271-f16e-4912-9e92-75c3777b4102",
+        "Refute",
+        "{1}{U}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Counter {
+                    target: TargetKind::Spell,
+                },
+                Effect::DrawThenDiscard { draw: 1, discard: 1 },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "b7aba8e0-34e7-43ec-bce5-b6b472daa841",
+        "Regress",
+        "{2}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Bounce {
+                target: TargetKind::Permanent,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "d771fc5d-b9a1-4637-8241-3f54616b64af",
+        "Regrowth",
+        "{1}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::ReturnFromGraveyard {
+                target: TargetKind::GraveyardCard,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "c5f0f0cb-5f77-4887-a5be-463d5e5c47c6",
+        "Relearn",
+        "{1}{U}{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::ReturnFromGraveyard {
+                target: TargetKind::GraveyardInstantOrSorceryCard,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "7e1df99a-c139-44c9-8881-077dbfd7332f",
+        "Release the Dogs",
+        "{3}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 1,
+                toughness: 1,
+                count: 4,
+                keywords: &[],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "6062f91d-7ef0-4417-b5af-f4ee2105e559",
+        "Renegade Tactics",
+        "{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::CantBlock {
+                    target: TargetKind::Creature,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "4dc7777b-6e9e-4889-91da-fb5283340fa1",
+        "Repulse",
+        "{2}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Bounce {
+                    target: TargetKind::Creature,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "a47c9cb7-1b7d-4e89-8d4a-79dc515ac858",
+        "Repulsor Rays",
+        "{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 3,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "3546b93b-a7d1-451d-a369-22cc8ddcd00d",
+        "Restore with Empathy",
+        "{2}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::ReturnFromGraveyard {
+                    target: TargetKind::GraveyardPermanentCard,
+                },
+                Effect::GainLife(4),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "ecf47c52-4065-4b81-acdc-878e74767bba",
+        "Resupply",
+        "{5}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::GainLife(6), Effect::Draw(1)],
+        }],
+    ),
+    CardDef::spell(
+        "a176b295-9406-4d6b-b15c-e81a72e66874",
+        "Resurrection",
+        "{2}{W}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::ReturnFromGraveyardToBattlefield {
+                target: TargetKind::GraveyardCreatureCard,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "1841e615-fdcd-4187-bd69-d07abde0e1ae",
+        "Return to Battle",
+        "{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::ReturnFromGraveyard {
+                target: TargetKind::GraveyardCreatureCard,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "e1d2c774-aab9-4747-af91-da792ed7cfe1",
+        "Revel of the Fallen God",
+        "{3}{R}{R}{G}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 2,
+                toughness: 2,
+                count: 4,
+                keywords: &[Keyword::Haste],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "a5ae9732-9332-4f53-8608-52ecea32c5d2",
+        "Revitalize",
+        "{1}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::GainLife(3), Effect::Draw(1)],
+        }],
+    ),
+    CardDef::spell(
+        "9a2b2de2-7427-42df-b6ad-b159a0f6a13a",
+        "Reviving Dose",
+        "{2}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::GainLife(3), Effect::Draw(1)],
+        }],
+    ),
+    CardDef::spell(
+        "6ea63dad-6afe-464e-ab19-fabd9709c6f9",
+        "Revolutionary Rebuff",
+        "{1}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::CounterUnlessPays {
+                amount: 2,
+                target: TargetKind::NonartifactSpell,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "3edd0515-dcc4-4cb5-8b54-9c00173d8a6d",
+        "Rig for War",
+        "{1}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 3,
+                    toughness: 0,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Reach,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::FirstStrike,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "f52cb325-4f16-4cf3-9999-feafe0fde8c2",
+        "Righteous Charge",
+        "{1}{W}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::PumpAll {
+                power: 2,
+                toughness: 2,
+                controller_only: true,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "660ec88f-2063-404a-853e-c985e21d17b0",
+        "Rise Again",
+        "{4}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::ReturnFromGraveyardToBattlefield {
+                target: TargetKind::GraveyardCreatureCard,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "c656ad1b-e85b-4b0c-b538-506afe4a9da5",
+        "Rise to the Challenge",
+        "{1}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 2,
+                    toughness: 0,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::FirstStrike,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "691c0acb-1882-482f-9513-e7d010cc1d15",
+        "Ritual of Rejuvenation",
+        "{2}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::GainLife(4), Effect::Draw(1)],
+        }],
+    ),
+    CardDef::spell(
+        "73142844-de7c-4427-8183-c2281bde6449",
+        "Ritual of Restoration",
+        "{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::ReturnFromGraveyard {
+                target: TargetKind::GraveyardArtifactCard,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "3f1a80c4-8119-437d-bf5b-549c5679c90a",
+        "Rollick of Abandon",
+        "{3}{R}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::PumpAll {
+                power: 2,
+                toughness: -2,
+                controller_only: false,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "37b2fb23-f8b5-4f83-9b29-b18507acaa1a",
+        "Runeboggle",
+        "{2}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::CounterUnlessPays {
+                    amount: 1,
+                    target: TargetKind::Spell,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "d0def54b-9f0a-4ab1-9df9-25506a06350c",
+        "Rush of Adrenaline",
+        "{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 2,
+                    toughness: 1,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Trample,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "1e53cd8b-18f8-4950-84d4-7aafa26c7ae4",
+        "Rush of Vitality",
+        "{1}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 1,
+                    toughness: 0,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Lifelink,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Indestructible,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "bcdd5e1c-47db-4960-860c-2af14b734b59",
+        "Sacred Nectar",
+        "{1}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::GainLife(4)],
+        }],
+    ),
+    CardDef::spell(
+        "880e071a-6d6c-41c4-b2eb-c9e6626d0c7f",
+        "Sanctify",
+        "{1}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::ArtifactOrEnchantment,
+                },
+                Effect::GainLife(3),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "16b4527e-e449-45d0-a551-634e2ceb21c4",
+        "Sangrite Surge",
+        "{4}{R}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 3,
+                    toughness: 3,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::DoubleStrike,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "cae56fef-b661-4bc5-b9a1-3871ae06e491",
+        "Sarkhan's Resolve",
+        "{1}{G}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::Pump {
+                    power: 3,
+                    toughness: 3,
+                    target: TargetKind::Creature,
+                }],
+                &[Effect::Destroy {
+                    target: TargetKind::FlyingCreature,
+                }],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "6a9d4e11-ce2e-445a-9536-756a6687d6d7",
+        "Scare Tactics",
+        "{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::PumpAll {
+                power: 1,
+                toughness: 0,
+                controller_only: true,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "1c2852c9-d566-4824-836a-2f4c7a5148a1",
+        "Scatter Ray",
+        "{1}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::CounterUnlessPays {
+                amount: 4,
+                target: TargetKind::ArtifactOrCreatureSpell,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "f93d8357-83bd-4157-a389-68e4aa4985c8",
+        "Scorching Shot",
+        "{R}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 5,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "3f8933af-afab-4c81-94a6-eee8da146231",
+        "Scorching Spear",
+        "{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 1,
+                target: TargetKind::Any,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "0fb03437-32cf-4c97-bf91-ea8b2ad3f964",
+        "Scorpion's Sting",
+        "{1}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: -3,
+                toughness: -3,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "7e8488b6-3785-4346-a81b-c28d355f9d25",
+        "Screaming Fury",
+        "{2}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 5,
+                    toughness: 0,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Haste,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "44c5f884-d071-40c2-bb2c-925dc2197ea3",
+        "Searing Spear",
+        "{1}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 3,
+                target: TargetKind::Any,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "61afd3c5-7103-4247-8bb9-747532ae4265",
+        "Searing Wind",
+        "{8}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 10,
+                target: TargetKind::Any,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "6d745f35-944a-4157-a351-baa06f67b725",
+        "Seize the Initiative",
+        "{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 1,
+                    toughness: 1,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::FirstStrike,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "cf7df82f-937a-443f-813f-2bcc6944c5c0",
+        "Sephiroth's Intervention",
+        "{3}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::Creature,
+                },
+                Effect::GainLife(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "0e27503e-059e-4c44-a817-678e67254111",
+        "Serpent's Gift",
+        "{2}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::GrantKeyword {
+                keyword: Keyword::Deathtouch,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "9aba0c60-78e2-4e1c-a6ad-6f1c001ad7ee",
+        "Servo Exhibition",
+        "{1}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 1,
+                toughness: 1,
+                count: 2,
+                keywords: &[],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "0243dde4-29c9-4e47-9129-8e01296851cc",
+        "Shape the Sands",
+        "{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 0,
+                    toughness: 5,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Reach,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "e7847ba5-e85e-417f-96c0-aef2e6f83994",
+        "Shared Roots",
+        "{1}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::SearchLand {
+                count: 1,
+                tapped: true,
+                filter: LandFilter::Basic,
+                destination: LandDestination::Battlefield,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "929a41f7-f52d-4190-a80c-5ceb3e368a31",
+        "Shatter",
+        "{1}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::Artifact,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "d4b70c30-dbc9-4d30-81d8-b0bde9b626df",
+        "Shield Wall",
+        "{1}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::PumpAll {
+                power: 0,
+                toughness: 2,
+                controller_only: true,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "b23900fb-efe9-43ab-9f67-4545dd01fb9c",
+        "Shock",
+        "{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 2,
+                target: TargetKind::Any,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "ab95fe13-c09b-4eed-aeae-fb1c5b6eb476",
+        "Shocking Grasp",
+        "{1}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: -2,
+                    toughness: -0,
+                    target: TargetKind::Creature,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "1ab07387-a9f2-4325-804e-6383408644fd",
+        "Show of Valor",
+        "{1}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: 2,
+                toughness: 4,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "db5460a0-1aae-45bf-a2aa-5b95fd29d06f",
+        "Shrivel",
+        "{1}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::PumpAll {
+                power: -1,
+                toughness: -1,
+                controller_only: false,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "4f9fb948-86fb-497b-98bf-1f69eac9901e",
+        "Sift",
+        "{3}{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::DrawThenDiscard { draw: 3, discard: 1 }],
+        }],
+    ),
+    CardDef::spell(
+        "9498a97a-0e32-4eb8-9cb4-0698ff3a7ded",
+        "Silk Net",
+        "{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 1,
+                    toughness: 1,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Reach,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "a084d0fb-8db2-4873-a2f9-e6e5fecdd38c",
+        "Sinkhole",
+        "{B}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::Land,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "2a28abc1-3e75-4db4-baa1-b47abdb7453b",
+        "Skillful Lunge",
+        "{1}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 2,
+                    toughness: 0,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::FirstStrike,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "860c0808-3ec1-4182-bf83-783720a02780",
+        "Skyshroud Claim",
+        "{3}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::SearchLand {
+                count: 2,
+                tapped: false,
+                filter: LandFilter::Forest,
+                destination: LandDestination::Battlefield,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "65ec8b61-e602-41f2-ac1a-64e150b2ce18",
+        "Slaughter Cry",
+        "{2}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 3,
+                    toughness: 0,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::FirstStrike,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "244831cc-6383-4daf-aeee-ea4893fdb4c2",
+        "Slice in Twain",
+        "{2}{G}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::ArtifactOrEnchantment,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "40c39852-efd3-4a25-b33b-3c13dad96e7d",
+        "Smash",
+        "{2}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::Artifact,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "a16f203a-785e-4c78-9410-fb9f8a0ffa01",
+        "Smaug's Fury",
+        "{1}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 3,
+                    toughness: 0,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Reach,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::FirstStrike,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "9a13293d-89a7-400c-8309-9f62eeb4769c",
+        "Smelt",
+        "{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::Artifact,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "9c103163-31b7-4d25-aa2c-02ca082ee1bf",
+        "Smite the Monstrous",
+        "{3}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::CreaturePowerAtLeast(4),
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "28f75827-a144-4fe2-a713-4439ae7567eb",
+        "Snare the Skies",
+        "{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 1,
+                    toughness: 1,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Reach,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "3489930a-208d-4bb2-b200-58a0dd4f6e81",
+        "Sokka's Sword Training",
+        "{1}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 2,
+                    toughness: 2,
+                    target: TargetKind::Creature,
+                },
+                Effect::CreateClue(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "e30d14b8-b431-4764-9b30-f511bd40fd08",
+        "Solemn Offering",
+        "{2}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::ArtifactOrEnchantment,
+                },
+                Effect::GainLife(4),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "7810eec1-9bb4-480f-9074-712ad9eb8fba",
+        "Solidarity",
+        "{3}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::PumpAll {
+                power: 0,
+                toughness: 5,
+                controller_only: true,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "66c04ee2-c1e0-45fb-aaf5-1b4459df80fc",
+        "Solve the Equation",
+        "{2}{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::SearchLibrary {
+                count: 1,
+                filter: LibraryFilter::InstantOrSorcery,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "96b8f4be-9f4d-4373-8141-a03518ecd38a",
+        "Soothing Balm",
+        "{1}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::LifeToTarget { amount: 5, gain: true }],
+        }],
+    ),
+    CardDef::spell(
+        "c0dacbb2-21e1-4220-bf43-75a0729cdc60",
+        "Sorin's Thirst",
+        "{B}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Damage {
+                    amount: 2,
+                    target: TargetKind::Creature,
+                },
+                Effect::GainLife(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "3372d31f-7b7b-48a7-9b6c-49ba17f3be07",
+        "Soul Read",
+        "{3}{U}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::CounterUnlessPays {
+                    amount: 4,
+                    target: TargetKind::Spell,
+                }],
+                &[Effect::Draw(2)],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "860cb8af-a5f6-47e7-a34b-7b9f11ddc8c6",
+        "Spectral Interference",
+        "{1}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::CounterUnlessPays {
+                amount: 4,
+                target: TargetKind::ArtifactOrCreatureSpell,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "8dd4374f-0301-4b2e-bc99-2cd19568cb3b",
+        "Spell Pierce",
+        "{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::CounterUnlessPays {
+                amount: 2,
+                target: TargetKind::NoncreatureSpell,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "f5a9ab6c-d4e6-461b-b760-037b7c2b7f42",
+        "Spore Swarm",
+        "{3}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 1,
+                toughness: 1,
+                count: 3,
+                keywords: &[],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "f6862d7a-04ee-48ac-a5b3-46a4e8694d5b",
+        "Spring of Eternal Peace",
+        "{3}{G}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::GainLife(8)],
+        }],
+    ),
+    CardDef::spell(
+        "2e0b23a4-5868-4dd8-ae68-846934e1bd52",
+        "Springsage Ritual",
+        "{3}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::ArtifactOrEnchantment,
+                },
+                Effect::GainLife(4),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "6967363f-1e05-4484-8790-47f7be68455c",
+        "Sprout",
+        "{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 1,
+                toughness: 1,
+                count: 1,
+                keywords: &[],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "6859a5ba-1c1c-4631-bba8-f9900b827178",
+        "Stab",
+        "{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: -2,
+                toughness: -2,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "e34c4946-6c21-4ae1-9595-35933d38da52",
+        "Staggering Size",
+        "{1}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 3,
+                    toughness: 3,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Trample,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "b756ca13-b904-4510-9bbb-5bc2864abfbd",
+        "Stand Up for Yourself",
+        "{2}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::CreaturePowerAtLeast(3),
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "55c99486-ae64-4293-81fb-a4b02e8fcae6",
+        "Start from Scratch",
+        "{2}{R}",
+        Kind::Sorcery,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::Damage {
+                    amount: 1,
+                    target: TargetKind::Any,
+                }],
+                &[Effect::Destroy {
+                    target: TargetKind::Artifact,
+                }],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "c1fafcb8-f1ee-4e76-bcfb-6aea4d49efc5",
+        "Steadfastness",
+        "{1}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::PumpAll {
+                power: 0,
+                toughness: 3,
+                controller_only: true,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "d2334c10-fa96-4f8e-8187-c7ecc00cbac8",
+        "Stone Rain",
+        "{2}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::Land,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "300468ab-fbae-42ae-97bc-b08f795efa5c",
+        "Strangling Spores",
+        "{3}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: -3,
+                toughness: -3,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "a638c9ba-45d6-4b50-a8ab-ef580a0a5d8e",
+        "Sugar Rush",
+        "{1}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 3,
+                    toughness: 0,
+                    target: TargetKind::Creature,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "5de6a1e4-5c66-43e6-9f2a-2635bdab03f6",
+        "Sure Strike",
+        "{1}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 3,
+                    toughness: 0,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::FirstStrike,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "a6e750f9-ad86-4d60-98a3-78d11cd52cd1",
+        "Survey the Wreckage",
+        "{4}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::Land,
+                },
+                Effect::CreateToken {
+                    power: 1,
+                    toughness: 1,
+                    count: 1,
+                    keywords: &[],
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "5f49f136-7873-4050-a6d5-31b8bb4a525b",
+        "Swift Response",
+        "{1}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::TappedCreature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "2ccfa5c1-69f9-4351-aba3-883fe92c9b98",
+        "Sworn Companions",
+        "{2}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 1,
+                toughness: 1,
+                count: 2,
+                keywords: &[Keyword::Lifelink],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "4af17ae0-1035-4cb2-8974-98b377bfaa48",
+        "Syphon Fuel",
+        "{4}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: -6,
+                    toughness: -6,
+                    target: TargetKind::Creature,
+                },
+                Effect::GainLife(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "e707c745-0bb1-4a85-83c1-be97131bf488",
+        "Take Up Arms",
+        "{4}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 1,
+                toughness: 1,
+                count: 3,
+                keywords: &[],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "b39ac13b-f3fb-48c6-bb45-066149db371f",
+        "Take Vengeance",
+        "{1}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::TappedCreature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "88f43c2c-fee4-4df2-b326-a1d9840f64b0",
+        "Talrand's Invocation",
+        "{2}{U}{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 2,
+                toughness: 2,
+                count: 2,
+                keywords: &[Keyword::Flying],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "06ee017c-25ae-4668-8cfe-ae3b55e851aa",
+        "Tar Snare",
+        "{2}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: -3,
+                toughness: -2,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "3ac987ac-3f81-4704-b42c-651f44670641",
+        "Thassa's Bounty",
+        "{5}{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Draw(3),
+                Effect::Mill {
+                    count: 3,
+                    scope: MillScope::TargetPlayer,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "4afee6b3-55a4-44e5-b08c-85e0c813cd09",
+        "Thought Scour",
+        "{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Mill {
+                    count: 2,
+                    scope: MillScope::TargetPlayer,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "42acaa44-15d5-4760-9aa8-b44eda9ed98a",
+        "Three Tragedies",
+        "{3}{B}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Discard {
+                count: 3,
+                scope: DiscardScope::TargetPlayer,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "99bf792f-963e-4509-8d3c-7db129c6a77f",
+        "Three Visits",
+        "{1}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::SearchLand {
+                count: 1,
+                tapped: false,
+                filter: LandFilter::Forest,
+                destination: LandDestination::Battlefield,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "953f9001-17b2-4087-8d87-5dbaa6c48b16",
+        "Throttle",
+        "{4}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: -4,
+                toughness: -4,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "abdc38f3-194a-4f43-8ada-9cfc17094d20",
+        "Thunder Strike",
+        "{1}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 2,
+                    toughness: 0,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::FirstStrike,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "909b765a-1a2b-403b-8842-657e0d482357",
+        "Ticked Off",
+        "{1}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::GrantKeyword {
+                keyword: Keyword::DoubleStrike,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "6a123f44-0a72-46d0-a73d-b4ab01b6c2df",
+        "Tidings",
+        "{3}{U}{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Draw(4)],
+        }],
+    ),
+    CardDef::spell(
+        "46917de3-5e98-4dd6-8950-fc10338515df",
+        "Titanic Growth",
+        "{1}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: 4,
+                toughness: 4,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "aed4cfec-5cea-4987-890e-825b2802e9f9",
+        "Tome Scour",
+        "{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Mill {
+                count: 5,
+                scope: MillScope::TargetPlayer,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "bddd159a-6a42-465c-afcc-69ad6695f35a",
+        "Touch of Brilliance",
+        "{3}{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Draw(2)],
+        }],
+    ),
+    CardDef::spell(
+        "a5a0c915-92a9-4eb0-a02a-c1571b00761b",
+        "Touch of Invisibility",
+        "{3}{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::CantBeBlocked {
+                    target: TargetKind::Creature,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "9194c69d-c849-4c4a-976c-d1382bd5cf32",
+        "Trailblazer",
+        "{2}{G}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::CantBeBlocked {
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "87f04d27-f38a-4be2-8eb6-7dd0d3a1ac6d",
+        "Tread Upon",
+        "{1}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 2,
+                    toughness: 2,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Trample,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "75d6eb18-a49d-4fa5-a333-78aafbc4abcb",
+        "Triumphant Surge",
+        "{3}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::CreaturePowerAtLeast(4),
+                },
+                Effect::GainLife(3),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "afbbb742-0317-4266-bcf5-cfea8d21f108",
+        "Umezawa's Charm",
+        "{1}{B}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::Pump {
+                    power: 2,
+                    toughness: 2,
+                    target: TargetKind::Creature,
+                }],
+                &[Effect::Pump {
+                    power: -1,
+                    toughness: -1,
+                    target: TargetKind::Creature,
+                }],
+                &[Effect::GainLife(2)],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "de8f4d5b-ea3c-4d01-b163-2fcfb1bcca8e",
+        "Uncaged Fury",
+        "{2}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 1,
+                    toughness: 1,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::DoubleStrike,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "1d7b747e-446a-4c25-9834-0be8476dc22d",
+        "Uncanny Speed",
+        "{1}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 3,
+                    toughness: 0,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Haste,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "7a61b274-0499-4cb6-a2e4-f5e18ad7fd2d",
+        "Unfriendly Fire",
+        "{4}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 4,
+                target: TargetKind::Any,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "b89deafd-cb7c-4da7-ab9b-8f795554a705",
+        "Unhinge",
+        "{2}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Discard {
+                    count: 1,
+                    scope: DiscardScope::TargetPlayer,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "bac3409e-7c24-43b0-9956-5f0cdeae6468",
+        "Unlikely Aid",
+        "{1}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 2,
+                    toughness: 0,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Indestructible,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "2798fdff-0b39-41b6-b0ec-c4f449ca3314",
+        "Unnatural Predation",
+        "{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 1,
+                    toughness: 1,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Trample,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "a542b1f4-82f8-471a-b0a6-7ead9167da27",
+        "Unnatural Speed",
+        "{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::GrantKeyword {
+                keyword: Keyword::Haste,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "915c3d41-8de6-4289-b1dd-b8fac248df08",
+        "Unnerve",
+        "{3}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Discard {
+                count: 2,
+                scope: DiscardScope::EachOpponent,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "ddad9f16-52d5-49de-82b0-b1a5294a9c44",
+        "Unsummon",
+        "{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Bounce {
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "71bdd944-e86c-4e5e-b75c-9bbf4fb27ccd",
+        "Unyaro Bee Sting",
+        "{3}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 2,
+                target: TargetKind::Any,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "974bf8cc-4259-48cc-8e7f-1580bb010d3f",
+        "Vampire's Kiss",
+        "{1}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::LifeToTarget { amount: 2, gain: false },
+                Effect::GainLife(2),
+                Effect::CreateBlood(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "19500ffb-bfad-46d6-8a6e-d134405959c0",
+        "Vampiric Feast",
+        "{5}{B}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Damage {
+                    amount: 4,
+                    target: TargetKind::Any,
+                },
+                Effect::GainLife(4),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "314e7a88-d721-490f-8b62-23ce58092be8",
+        "Vengeance",
+        "{3}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::TappedCreature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "a232093a-f136-428d-9a6d-c03b1a20126a",
+        "Vicious Hunger",
+        "{B}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Damage {
+                    amount: 2,
+                    target: TargetKind::Creature,
+                },
+                Effect::GainLife(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "ae2e7646-5a11-4aef-bd5c-6dc011c3d0b2",
+        "Vindicate",
+        "{1}{W}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::Permanent,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "72ad4c79-a85d-4fc6-95ab-5a6d6d667579",
+        "Virtuous Charge",
+        "{2}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::PumpAll {
+                power: 1,
+                toughness: 1,
+                controller_only: true,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "0fbd7c20-d527-4d97-9630-896d5e7bf1de",
+        "Vitalizing Wind",
+        "{8}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::PumpAll {
+                power: 7,
+                toughness: 7,
+                controller_only: true,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "ef7ac731-b31e-4404-a3d5-fb865822958a",
+        "Void Helix",
+        "{4}{B}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Damage {
+                    amount: 5,
+                    target: TargetKind::Any,
+                },
+                Effect::GainLife(5),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "9db3f454-4aeb-4e48-b961-bea760ea8ddf",
+        "Volcanic Hammer",
+        "{1}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 3,
+                target: TargetKind::Any,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "8d90bd68-0521-4db3-b590-a4e007da9f2e",
+        "Volcanic Upheaval",
+        "{3}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::Land,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "3cc87c53-0612-42a7-9c32-f7d1adf246af",
+        "Waking Nightmare",
+        "{2}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Discard {
+                count: 2,
+                scope: DiscardScope::TargetPlayer,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "989f8049-c4d2-4729-b35f-7bd7d8cbcb06",
+        "Warleader's Helix",
+        "{2}{R}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Damage {
+                    amount: 4,
+                    target: TargetKind::Any,
+                },
+                Effect::GainLife(4),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "8668e4af-ae89-4fab-8015-8dc643c6cd36",
+        "Warrior's Charge",
+        "{2}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::PumpAll {
+                power: 1,
+                toughness: 1,
+                controller_only: true,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "09117d06-79e6-4f86-ba92-d1f8fe165147",
+        "Warrior's Honor",
+        "{2}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::PumpAll {
+                power: 1,
+                toughness: 1,
+                controller_only: true,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "04e57fc1-1633-447f-ae32-ad7da25a4177",
+        "Weave Fate",
+        "{3}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Draw(2)],
+        }],
+    ),
+    CardDef::spell(
+        "2f2359aa-9230-4519-b12e-ec395a8dd2a0",
+        "Weight of Memory",
+        "{3}{U}{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Draw(3),
+                Effect::Mill {
+                    count: 3,
+                    scope: MillScope::TargetPlayer,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "b17950ae-43aa-4d03-a41e-726ca96eb1ba",
+        "Whirling Strike",
+        "{1}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 2,
+                    toughness: 0,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::FirstStrike,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Trample,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "a74d1bf3-4630-4be0-af5f-590789d27a0c",
+        "Whitesun's Passage",
+        "{1}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::GainLife(5)],
+        }],
+    ),
+    CardDef::spell(
+        "2b138167-8129-4109-a58b-af26c95577e4",
+        "Wielding the Green Dragon",
+        "{1}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: 4,
+                toughness: 4,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "713a93a1-4442-4d5b-ad7a-136b87b5f7ab",
+        "Wildwood Rebirth",
+        "{1}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::ReturnFromGraveyard {
+                target: TargetKind::GraveyardCreatureCard,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "a58e1c71-b0e1-4c03-97cc-330e3ef94e52",
+        "Wing Snare",
+        "{2}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::FlyingCreature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "7af28a5d-45dc-4e31-9009-5c0bd25a9032",
+        "Winter's Grasp",
+        "{1}{G}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::Land,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "b33d38fa-bbcf-4bcc-93a8-adbfd9c93faa",
+        "Winter's Intervention",
+        "{1}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Damage {
+                    amount: 2,
+                    target: TargetKind::Creature,
+                },
+                Effect::GainLife(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "b059cca0-2373-428b-a3a6-c8be5523c96f",
+        "Withstand Death",
+        "{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::GrantKeyword {
+                keyword: Keyword::Indestructible,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "d6b77692-08aa-40b6-b21b-c29a2dc87709",
+        "Wring Flesh",
+        "{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: -3,
+                toughness: -1,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "7502ce01-b762-40fe-a064-c7b20b08a722",
+        "Zap",
+        "{2}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Damage {
+                    amount: 1,
+                    target: TargetKind::Any,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "f0b97681-4483-462b-ae9e-47ccb7900f3c",
+        "Zealous Strike",
+        "{1}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 2,
+                    toughness: 2,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::FirstStrike,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "dc798e6f-13c4-457c-b052-b7b65bc83cfe",
+        "Zombify",
+        "{3}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::ReturnFromGraveyardToBattlefield {
+                target: TargetKind::GraveyardCreatureCard,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "efc6eea1-9872-47e5-a3bc-3c8c1b9705be",
+        "Zuko's Offense",
+        "{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 2,
+                target: TargetKind::Any,
+            }],
+        }],
+    ),
+];

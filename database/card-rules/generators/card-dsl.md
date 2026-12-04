@@ -208,6 +208,8 @@ Use this for a nonbasic land whose type line grants basic land types and whose o
 ## Rules
 - Exact ids/names/costs/P-T/colors from the catalog.
 - Do not approximate, do not encode partial cards.
-- Write only your assigned wave file.
+- Add entries to the matching card-type file under `src/game/cards/library/`:
+  `creatures.rs`, `spells.rs`, `artifacts.rs`, `equipment.rs`, `auras.rs`,
+  `enchantments.rs`, or `lands.rs`. Do not create new `wave_*.rs` files.
 - Do not run cargo.
 - Report count, ids/names added, and skipped reasons.

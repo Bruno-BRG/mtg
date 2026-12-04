@@ -47,7 +47,7 @@ Never promote a row because the card was audited, a parser matched, an AI wrote 
 
 2. **Audit first.** Read the Oracle text and record the exact mechanics, choices, timing, costs, and edge cases in the current batch's slice note. Set the printing's row to `audited`. Oracle text and AI output are proposals; deterministic validation rejects anything unknown.
 
-3. **Define it in the engine.** Extend `CardDefinition` in `src/game/mod.rs` (or a mechanic-grouped module under `src/game/` as the subset grows) with the smallest representation the rules need. A definition the engine cannot execute must stay `Unsupported { oracle_id }`; it fails closed with `GameError::UnsupportedCard` instead of falling back to heuristics or the TypeScript rules engine.
+3. **Define it in the engine.** Extend `CardDefinition` in `src/game/mod.rs` (or the card-type data files under `src/game/cards/library/` as the subset grows) with the smallest representation the rules need. A definition the engine cannot execute must stay `Unsupported { oracle_id }`; it fails closed with `GameError::UnsupportedCard` instead of falling back to heuristics or the TypeScript rules engine.
 
 4. **Implement commands and resolution.** Add the legal actions in `Game::legal_actions` and the transition in `Game::apply`. Keep every transition atomic: a rejected command must leave state unchanged. Zone changes create new object identities (`next_object_id`); hidden zones stay hidden. Persist a seed for random decisions so a game is replayable.
 

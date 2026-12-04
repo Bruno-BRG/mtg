@@ -336,22 +336,23 @@ all of it:
 
 Every other shape returns `None`, keeping the card out of the engine.
 
-### Mechanic-group library
+### Card-type library
 
-`src/game/cards/library/mod.rs` defines `all()`, which concatenates the group arrays, and
-`find(rules_id)`, which indexes them by stable `rules_id` (currently the Scryfall printing id).
-Group files:
+`src/game/cards/library/mod.rs` defines `all()`, which concatenates the seven card-type
+arrays, and `find(rules_id)`, which indexes them by stable `rules_id` (currently the
+Scryfall printing id). The library is split by card type, not by work batch:
 
-- `basics.rs` - basic lands.
-- `vanilla.rs` - creatures with no rules text.
-- `etb.rs` - ETB life/draw creatures.
-- `mana.rs` - artifacts and creatures with mana abilities.
-- `wave_01.rs` through `wave_10.rs` - the delegated authoring waves, including land-search
-  ramp spells such as Rampant Growth.
+- `creatures.rs` — vanilla, triggered, activated, static and mixed-ability creatures.
+- `spells.rs` — instants and sorceries.
+- `artifacts.rs` — artifacts other than equipment.
+- `equipment.rs` — equipment.
+- `auras.rs` — creature and land auras.
+- `enchantments.rs` — non-aura enchantments.
+- `lands.rs` — basic and nonbasic lands.
 
-Adding a card to an existing group needs no registration; a new group file must be added to
-`all()`. The unit test `every_library_card_is_executable` in `library/mod.rs` fails if any
-entry returns `None` from `runtime()`.
+Add new cards to the matching type file; no registration is needed. Do not create numbered
+`wave_*.rs` files. The unit test `every_library_card_is_executable` in `library/mod.rs`
+fails if any entry returns `None` from `runtime()`.
 
 `Game::from_library(seed, seats, hand_size)` builds a game from rules ids. The first
 `hand_size` cards of each seat start in hand, the rest in the library. If any id is unknown or
@@ -372,10 +373,10 @@ cannot be converted by `runtime()`, the whole game is rejected with `Unsupported
   graveyard);
 - a second test checks keyword data round-trips.
 
-The library now holds 35 executable cards. The first was Hill Giant Herdgorger
+The library now holds 2,487 executable cards. The first was Hill Giant Herdgorger
 (`b69315cc-c230-4704-9d66-411f624f3e49`), whose audit is
 `database/card-rules/audits/batch-010-slice-01.md`. Its ledger row is `implemented`, not
-`verified`; the wave additions are likewise `implemented` pending independent review.
+`verified`; the type-file additions are likewise `implemented` pending independent review.
 
 ## Bots
 

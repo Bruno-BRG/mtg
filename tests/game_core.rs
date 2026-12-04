@@ -921,6 +921,7 @@ fn aura_pumps_grants_and_falls_off_when_the_host_dies() {
             target: AuraTarget::Creature,
             triggers: vec![],
             grant: None,
+            activated: vec![],
         },
     ));
     state.players[0].hand.push(card(
@@ -2336,6 +2337,7 @@ fn land_aura_grants_mana_and_runs_its_enter_trigger() {
                 discard: false,
                 sacrifice_other: false,
             }),
+            activated: vec![],
         },
     ));
     let action = state

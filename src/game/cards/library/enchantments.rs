@@ -1,0 +1,243 @@
+//! Non-aura enchantment cards.
+
+use super::super::{Ability, CardDef, Effect, Keyword, Kind, SpellEffect, TargetKind, Trigger};
+
+pub static CARDS: &[CardDef] = &[
+    CardDef {
+        rules_id: "de4da30d-5c72-4323-b305-7277038b4a05",
+        name: "Ajani's Mantra",
+        cost: "{1}{W}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Triggered {
+            when: Trigger::Upkeep,
+            effect: &[Effect::MayGainLife(1)],
+        }],
+    },
+    CardDef {
+        rules_id: "c9045fcb-b633-4c35-8058-6234311551ae",
+        name: "Ajani's Welcome",
+        cost: "{W}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Triggered {
+            when: Trigger::AnotherCreatureEnters,
+            effect: &[Effect::GainLife(1)],
+        }],
+    },
+    CardDef {
+        rules_id: "42fe3a40-9cbe-4235-86f9-32576aaebba8",
+        name: "Anthem of Champions",
+        cost: "{G}{W}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Static {
+            anthem: Some((1, 1)),
+            keywords: &[],
+            include_self: true,
+        }],
+    },
+    CardDef {
+        rules_id: "a6222cc6-996e-4b73-af87-e837bf1eb921",
+        name: "Aura Shards",
+        cost: "{1}{G}{W}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Triggered {
+            when: Trigger::AnotherCreatureEnters,
+            effect: &[Effect::May(SpellEffect::Destroy {
+                target: TargetKind::ArtifactOrEnchantment,
+            })],
+        }],
+    },
+    CardDef {
+        rules_id: "5296e353-2efc-4d72-a877-7957eff630b9",
+        name: "Cathars' Crusade",
+        cost: "{3}{W}{W}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Triggered {
+            when: Trigger::AnotherCreatureEnters,
+            effect: &[Effect::AddCounterEachOther(1)],
+        }],
+    },
+    CardDef {
+        rules_id: "53c84c4d-e6d6-4eac-9d14-5b6cba914c3d",
+        name: "Collective Blessing",
+        cost: "{3}{G}{G}{W}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Static {
+            anthem: Some((3, 3)),
+            keywords: &[],
+            include_self: true,
+        }],
+    },
+    CardDef {
+        rules_id: "848672be-b1cd-40ef-a7ed-ce1620aebd2e",
+        name: "Contemplation",
+        cost: "{1}{W}{W}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Triggered {
+            when: Trigger::SpellCast,
+            effect: &[Effect::GainLife(1)],
+        }],
+    },
+    CardDef {
+        rules_id: "a88515c2-4b4f-4d16-9f50-149ef012e961",
+        name: "Fervor",
+        cost: "{2}{R}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Static {
+            anthem: None,
+            keywords: &[Keyword::Haste],
+            include_self: true,
+        }],
+    },
+    CardDef {
+        rules_id: "b6fcdc4c-547a-4df4-93c8-911fd400c837",
+        name: "Fire Nation's Conquest",
+        cost: "{2}{R}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Static {
+            anthem: Some((1, 0)),
+            keywords: &[],
+            include_self: true,
+        }],
+    },
+    CardDef {
+        rules_id: "bc450922-0bbf-46c4-9955-79f4d41ee488",
+        name: "Flowstone Surge",
+        cost: "{1}{R}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Static {
+            anthem: Some((1, -1)),
+            keywords: &[],
+            include_self: true,
+        }],
+    },
+    CardDef {
+        rules_id: "43febc63-597d-4392-b8ea-a00841148c45",
+        name: "Gaea's Anthem",
+        cost: "{1}{G}{G}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Static {
+            anthem: Some((1, 1)),
+            keywords: &[],
+            include_self: true,
+        }],
+    },
+    CardDef {
+        rules_id: "17d154d3-7ae5-43ff-9978-d974285e2c89",
+        name: "Glorious Anthem",
+        cost: "{1}{W}{W}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Static {
+            anthem: Some((1, 1)),
+            keywords: &[],
+            include_self: true,
+        }],
+    },
+    CardDef {
+        rules_id: "6d18b250-cbfb-4248-96c6-c1b36f8299b8",
+        name: "Goblin War Drums",
+        cost: "{2}{R}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Static {
+            anthem: None,
+            keywords: &[Keyword::Menace],
+            include_self: true,
+        }],
+    },
+    CardDef {
+        rules_id: "1da88c0a-255d-4484-b464-bd742d66e3fe",
+        name: "Knighthood",
+        cost: "{2}{W}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Static {
+            anthem: None,
+            keywords: &[Keyword::FirstStrike],
+            include_self: true,
+        }],
+    },
+    CardDef {
+        rules_id: "63e5124a-67c0-44ed-8085-28bf37816423",
+        name: "Levitation",
+        cost: "{2}{U}{U}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Static {
+            anthem: None,
+            keywords: &[Keyword::Flying],
+            include_self: true,
+        }],
+    },
+    CardDef {
+        rules_id: "b562c7d0-60f6-4db3-a427-f553aefdd86d",
+        name: "Power Boost",
+        cost: "{2}{R}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Static {
+            anthem: Some((1, 0)),
+            keywords: &[],
+            include_self: true,
+        }],
+    },
+    CardDef {
+        rules_id: "ebe3b738-703d-465c-bc76-2b66f1e0aff2",
+        name: "Primal Rage",
+        cost: "{1}{G}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Static {
+            anthem: None,
+            keywords: &[Keyword::Trample],
+            include_self: true,
+        }],
+    },
+    CardDef {
+        rules_id: "b767e176-1df5-4adc-bf6b-418d71b4dbbe",
+        name: "Rage Reflection",
+        cost: "{4}{R}{R}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Static {
+            anthem: None,
+            keywords: &[Keyword::DoubleStrike],
+            include_self: true,
+        }],
+    },
+    CardDef {
+        rules_id: "617547a7-087e-49b0-8c28-5aae457bec99",
+        name: "Serra's Blessing",
+        cost: "{1}{W}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Static {
+            anthem: None,
+            keywords: &[Keyword::Vigilance],
+            include_self: true,
+        }],
+    },
+    CardDef {
+        rules_id: "9e5dc58b-f486-4b9f-9138-33efa31a05e4",
+        name: "True Conviction",
+        cost: "{3}{W}{W}{W}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Static {
+            anthem: None,
+            keywords: &[Keyword::DoubleStrike, Keyword::Lifelink],
+            include_self: true,
+        }],
+    },
+];

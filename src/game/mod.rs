@@ -97,6 +97,9 @@ pub enum CardDefinition {
         /// An activated ability the aura grants to the permanent it enchants.
         #[serde(default)]
         grant: Option<ActivatedAbility>,
+        /// The aura's own activated abilities, such as "Sacrifice this Aura: ...".
+        #[serde(default)]
+        activated: Vec<ActivatedAbility>,
     },
     /// A non-aura enchantment permanent with a continuous effect and optional triggers.
     Enchantment {
@@ -1736,6 +1739,29 @@ impl Game {
         }
         if self.stack.iter().any(|entry| matches!(entry, StackEntry::Spell(_))) {
             for card in &p.hand {
+                if let CardDefinition::ModalSpell { cost, modes, .. } = &card.definition {
+                    if !cost.is_affordable(&p.mana) {
+                        continue;
+                    }
+                    for (index, mode) in modes.iter().enumerate() {
+                        let kind = match mode {
+                            SpellEffect::Counter { .. } => TargetKind::Spell,
+                            SpellEffect::CounterUnlessPays { target, .. } => *target,
+                            _ => continue,
+                        };
+                        let Ok(mode_index) = u8::try_from(index) else {
+                            continue;
+                        };
+                        for target in self.legal_targets_for(player, kind) {
+                            actions.push(Command::CastModal {
+                                card: card.id,
+                                mode: mode_index,
+                                target: Some(target),
+                            });
+                        }
+                    }
+                    continue;
+                }
                 let (cost, kind) = match &card.definition {
                     CardDefinition::Spell { cost, effect, .. } => {
                         let kind = match effect {
@@ -1882,7 +1908,8 @@ impl Game {
         let mut abilities = match &object.definition {
             CardDefinition::Creature { activated, .. }
             | CardDefinition::Artifact { activated, .. }
-            | CardDefinition::Equipment { activated, .. } => activated.clone(),
+            | CardDefinition::Equipment { activated, .. }
+            | CardDefinition::Aura { activated, .. } => activated.clone(),
             _ => Vec::new(),
         };
         for player in &self.players {

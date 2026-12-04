@@ -1,0 +1,858 @@
+//! Artifact cards other than equipment.
+
+use super::super::{
+    Ability, CardDef, Effect, Keyword, LandDestination, LandFilter, ManaColor, MillScope, TargetKind, Trigger,
+};
+
+pub static CARDS: &[CardDef] = &[
+    CardDef::artifact(
+        "a54e8ce9-edd7-4ae7-9521-6fb6727cf63b",
+        "Aether Spellbomb",
+        "{1}",
+        &[
+            Ability::SacrificeActivated {
+                tap: false,
+                mana: "{U}",
+                effect: &[Effect::Bounce {
+                    target: TargetKind::Creature,
+                }],
+            },
+            Ability::SacrificeActivated {
+                tap: false,
+                mana: "{1}",
+                effect: &[Effect::Draw(1)],
+            },
+        ],
+    ),
+    CardDef::artifact(
+        "40b7370d-8ab4-4506-b7dd-d02c1ba92032",
+        "Aladdin's Ring",
+        "{8}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{8}",
+            effect: &[Effect::Damage {
+                amount: 4,
+                target: TargetKind::Any,
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "00ff4cb8-a0e0-4527-a77d-03394065ffe0",
+        "Arcane Encyclopedia",
+        "{3}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{3}",
+            effect: &[Effect::Draw(1)],
+        }],
+    ),
+    CardDef::artifact(
+        "c2e783b7-9bd1-4f82-bf20-5d201413f5e8",
+        "Braidwood Cup",
+        "{3}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "",
+            effect: &[Effect::GainLife(1)],
+        }],
+    ),
+    CardDef::artifact(
+        "e7ca1534-0049-4672-9677-99f1ba00fb78",
+        "Celestial Prism",
+        "{3}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{2}",
+            effect: &[Effect::AddMana { amount: 1, color: None }],
+        }],
+    ),
+    CardDef::artifact(
+        "f279fcf1-e4f5-4873-9d73-8d62e0343b81",
+        "Darksteel Ingot",
+        "{3}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "",
+            effect: &[Effect::AddMana { amount: 1, color: None }],
+        }],
+    ),
+    CardDef::artifact(
+        "2b3ba275-0671-4328-a337-9de498ec2d99",
+        "Disruptor Pistol",
+        "{2}",
+        &[Ability::SacrificeActivated {
+            tap: true,
+            mana: "{4}",
+            effect: &[Effect::Damage {
+                amount: 5,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "4398ae9c-4177-4fee-95ba-e98b7f514f57",
+        "Dragon Blood",
+        "{3}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{3}",
+            effect: &[Effect::AddCounter {
+                count: 1,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "decb78dd-03d7-43a0-8ff5-1b97c6f515c9",
+        "Emmessi Tome",
+        "{4}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{5}",
+            effect: &[Effect::DrawThenDiscard { draw: 2, discard: 1 }],
+        }],
+    ),
+    CardDef::artifact(
+        "608f431b-a05c-4610-94f7-928d87b2c056",
+        "Explosive Apparatus",
+        "{1}",
+        &[Ability::SacrificeActivated {
+            tap: true,
+            mana: "{3}",
+            effect: &[Effect::Damage {
+                amount: 2,
+                target: TargetKind::Any,
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "5cfa31c9-5a11-4366-9063-056a659f3d0d",
+        "Flamecast Wheel",
+        "{1}",
+        &[Ability::SacrificeActivated {
+            tap: true,
+            mana: "{5}",
+            effect: &[Effect::Damage {
+                amount: 3,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "8515a993-0f9d-4ac8-8452-889f23d9d9a9",
+        "Fountain of Youth",
+        "{0}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{2}",
+            effect: &[Effect::GainLife(1)],
+        }],
+    ),
+    CardDef::artifact(
+        "65dd0a41-cc51-4728-b597-fdb2510accd8",
+        "Fyndhorn Bow",
+        "{2}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{3}",
+            effect: &[Effect::GrantKeyword {
+                keyword: Keyword::FirstStrike,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "863e7c2a-698c-4dce-a10b-ca58e4affa57",
+        "Ghoulcaller's Bell",
+        "{1}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "",
+            effect: &[Effect::Mill {
+                count: 1,
+                scope: MillScope::EachPlayer,
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "ed1adca8-9386-42b0-ac6b-699394ac7969",
+        "Gruul Signet",
+        "{2}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{1}",
+            effect: &[
+                Effect::AddMana {
+                    amount: 1,
+                    color: Some(ManaColor::Red),
+                },
+                Effect::AddMana {
+                    amount: 1,
+                    color: Some(ManaColor::Green),
+                },
+            ],
+        }],
+    ),
+    CardDef::artifact(
+        "41f7d212-faf2-4a6f-a338-d9e5014b56d5",
+        "Iron Lance",
+        "{2}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{3}",
+            effect: &[Effect::GrantKeyword {
+                keyword: Keyword::FirstStrike,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "3d2db45f-4cdb-4b7f-a270-44b2b1482f69",
+        "Jalum Tome",
+        "{3}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{2}",
+            effect: &[Effect::DrawThenDiscard { draw: 1, discard: 1 }],
+        }],
+    ),
+    CardDef::artifact(
+        "d4f8d1ec-a55c-409f-be42-ae1c0f8c66e1",
+        "Jandor's Saddlebags",
+        "{2}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{3}",
+            effect: &[Effect::Untap {
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "518af905-f518-4269-89b4-781085be8dd2",
+        "Jayemdae Tome",
+        "{4}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{4}",
+            effect: &[Effect::Draw(1)],
+        }],
+    ),
+    CardDef::artifact(
+        "5440121d-d3b5-4d26-a2d9-674af73d449a",
+        "Journeyer's Kite",
+        "{2}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{3}",
+            effect: &[Effect::SearchLand {
+                count: 1,
+                tapped: false,
+                filter: LandFilter::Basic,
+                destination: LandDestination::Hand,
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "ae094ace-1760-4bdd-a513-04616fb0deeb",
+        "Letter of Acceptance",
+        "{3}",
+        &[
+            Ability::Activated {
+                tap: true,
+                mana: "",
+                effect: &[Effect::AddMana { amount: 1, color: None }],
+            },
+            Ability::SacrificeActivated {
+                tap: true,
+                mana: "{2}",
+                effect: &[Effect::Draw(1)],
+            },
+        ],
+    ),
+    CardDef::artifact(
+        "f85ab5f9-508e-45de-8fa1-ce1f16552ffc",
+        "Lotus Petal",
+        "{0}",
+        &[Ability::SacrificeActivated {
+            tap: true,
+            mana: "",
+            effect: &[Effect::AddMana { amount: 1, color: None }],
+        }],
+    ),
+    CardDef::artifact(
+        "68e25c75-5e20-4990-9b7e-9d04c94fee9f",
+        "Mana Cylix",
+        "{1}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{1}",
+            effect: &[Effect::AddMana { amount: 1, color: None }],
+        }],
+    ),
+    CardDef::artifact(
+        "f0d7d904-f29b-4524-9223-27910d748bdb",
+        "Manalith",
+        "{3}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "",
+            effect: &[Effect::AddMana { amount: 1, color: None }],
+        }],
+    ),
+    CardDef::artifact(
+        "b76e9580-9154-476b-923f-b23bf55db026",
+        "Marble Chalice",
+        "{2}{W}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "",
+            effect: &[Effect::GainLife(1)],
+        }],
+    ),
+    CardDef::artifact(
+        "c2051fd0-99cf-4e11-a625-8294e6767e5b",
+        "Millstone",
+        "{2}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{2}",
+            effect: &[Effect::Mill {
+                count: 2,
+                scope: MillScope::TargetPlayer,
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "2d016c5f-265b-4426-8dd8-87872f075f33",
+        "Moonglove Extract",
+        "{3}",
+        &[Ability::SacrificeActivated {
+            tap: false,
+            mana: "",
+            effect: &[Effect::Damage {
+                amount: 2,
+                target: TargetKind::Any,
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "ba455e40-274a-4de7-bf9d-9b55b1896eda",
+        "Nuisance Engine",
+        "{3}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{2}",
+            effect: &[Effect::CreateToken {
+                power: 0,
+                toughness: 1,
+                count: 1,
+                keywords: &[],
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "3686eb57-e9c8-480f-8ab4-2894e1b5fe20",
+        "Onyx Goblet",
+        "{2}{B}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "",
+            effect: &[Effect::LifeToTarget { amount: 1, gain: false }],
+        }],
+    ),
+    CardDef::artifact(
+        "4910ee8b-ec00-4a5e-859e-b865b23117da",
+        "Predator, Flagship",
+        "{5}",
+        &[
+            Ability::Activated {
+                tap: false,
+                mana: "{2}",
+                effect: &[Effect::GrantKeyword {
+                    keyword: Keyword::Flying,
+                    target: TargetKind::Creature,
+                }],
+            },
+            Ability::Activated {
+                tap: true,
+                mana: "{5}",
+                effect: &[Effect::Destroy {
+                    target: TargetKind::FlyingCreature,
+                }],
+            },
+        ],
+    ),
+    CardDef::artifact(
+        "088c801d-381f-403b-aeb7-fbbfafee99bf",
+        "Pyrite Spellbomb",
+        "{1}",
+        &[
+            Ability::SacrificeActivated {
+                tap: false,
+                mana: "{R}",
+                effect: &[Effect::Damage {
+                    amount: 2,
+                    target: TargetKind::Any,
+                }],
+            },
+            Ability::SacrificeActivated {
+                tap: false,
+                mana: "{1}",
+                effect: &[Effect::Draw(1)],
+            },
+        ],
+    ),
+    CardDef::artifact(
+        "12d760d8-030e-47d0-a555-d88ee43d3d80",
+        "Relic Barrier",
+        "{2}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "",
+            effect: &[Effect::Tap {
+                target: TargetKind::Artifact,
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "9a0e90b8-bc38-4e1c-92ca-ac562cc57e31",
+        "Rod of Ruin",
+        "{4}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{3}",
+            effect: &[Effect::Damage {
+                amount: 1,
+                target: TargetKind::Any,
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "b05fde97-ab24-40c9-a1db-8844c3e62fc3",
+        "Sacred Armory",
+        "{2}",
+        &[Ability::Activated {
+            tap: false,
+            mana: "{2}",
+            effect: &[Effect::Pump {
+                power: 1,
+                toughness: 0,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "710d2782-2b23-441f-9890-6fa9c923b701",
+        "Scalding Cauldron",
+        "{1}",
+        &[Ability::SacrificeActivated {
+            tap: true,
+            mana: "{3}",
+            effect: &[Effect::Damage {
+                amount: 3,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "888bc7ca-f9fa-4da4-b466-b9dc273d5319",
+        "Scepter of Dominance",
+        "{1}{W}{W}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{W}",
+            effect: &[Effect::Tap {
+                target: TargetKind::Permanent,
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "8ac51021-e66c-4cd1-b54f-031b69d9699f",
+        "Scepter of Insight",
+        "{1}{U}{U}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{3}{U}",
+            effect: &[Effect::Draw(1)],
+        }],
+    ),
+    CardDef::artifact(
+        "f59521a1-07c4-47a6-8b2f-8a2d8338a58c",
+        "Silent Dart",
+        "{1}",
+        &[Ability::SacrificeActivated {
+            tap: true,
+            mana: "{4}",
+            effect: &[Effect::Damage {
+                amount: 3,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "ccc3a7b4-ff44-4909-ab8d-35ba5d187815",
+        "Skull of Orm",
+        "{3}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{5}",
+            effect: &[Effect::ReturnFromGraveyard {
+                target: TargetKind::GraveyardEnchantmentCard,
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "1d8567c5-d068-42bb-a593-3849e65e29c0",
+        "Skullmead Cauldron",
+        "{4}",
+        &[
+            Ability::Activated {
+                tap: true,
+                mana: "",
+                effect: &[Effect::GainLife(1)],
+            },
+            Ability::DiscardActivated {
+                tap: true,
+                mana: "",
+                effect: &[Effect::GainLife(3)],
+            },
+        ],
+    ),
+    CardDef::artifact(
+        "fc817e07-c1f3-469f-9cf7-0945dea7400f",
+        "Sol Ring",
+        "{1}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "",
+            effect: &[Effect::AddMana {
+                amount: 2,
+                color: Some(ManaColor::Colorless),
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "070ff479-9d87-4ab6-aaaa-e96b9df0bac4",
+        "Spinning Wheel",
+        "{3}",
+        &[
+            Ability::Activated {
+                tap: true,
+                mana: "",
+                effect: &[Effect::AddMana { amount: 1, color: None }],
+            },
+            Ability::Activated {
+                tap: true,
+                mana: "{5}",
+                effect: &[Effect::Tap {
+                    target: TargetKind::Creature,
+                }],
+            },
+        ],
+    ),
+    CardDef::artifact(
+        "4eca883f-4e6e-4ccc-ad69-a706e24ee151",
+        "Staff of Nin",
+        "{6}",
+        &[
+            Ability::Triggered {
+                when: Trigger::Upkeep,
+                effect: &[Effect::Draw(1)],
+            },
+            Ability::Activated {
+                tap: true,
+                mana: "",
+                effect: &[Effect::Damage {
+                    amount: 1,
+                    target: TargetKind::Any,
+                }],
+            },
+        ],
+    ),
+    CardDef::artifact(
+        "d23ffdb7-9f8e-4376-9431-cf1c1814f2c4",
+        "Sunbeam Spellbomb",
+        "{1}",
+        &[
+            Ability::SacrificeActivated {
+                tap: true,
+                mana: "",
+                effect: &[Effect::GainLife(5)],
+            },
+            Ability::SacrificeActivated {
+                tap: false,
+                mana: "{1}",
+                effect: &[Effect::Draw(1)],
+            },
+        ],
+    ),
+    CardDef::artifact(
+        "5135919f-7b10-4a2e-a98a-83ed1347ad36",
+        "Talisman of Impulse",
+        "{2}",
+        &[
+            Ability::Activated {
+                tap: true,
+                mana: "",
+                effect: &[Effect::AddMana {
+                    amount: 1,
+                    color: Some(ManaColor::Colorless),
+                }],
+            },
+            Ability::Activated {
+                tap: true,
+                mana: "",
+                effect: &[
+                    Effect::AddMana {
+                        amount: 1,
+                        color: Some(ManaColor::Red),
+                    },
+                    Effect::LoseLife(1),
+                ],
+            },
+            Ability::Activated {
+                tap: true,
+                mana: "",
+                effect: &[
+                    Effect::AddMana {
+                        amount: 1,
+                        color: Some(ManaColor::Green),
+                    },
+                    Effect::LoseLife(1),
+                ],
+            },
+        ],
+    ),
+    CardDef::artifact(
+        "5fd601c4-44a9-45d0-a2a4-03a2eca700c7",
+        "Talisman of Progress",
+        "{2}",
+        &[
+            Ability::Activated {
+                tap: true,
+                mana: "",
+                effect: &[Effect::AddMana {
+                    amount: 1,
+                    color: Some(ManaColor::Colorless),
+                }],
+            },
+            Ability::Activated {
+                tap: true,
+                mana: "",
+                effect: &[
+                    Effect::AddMana {
+                        amount: 1,
+                        color: Some(ManaColor::White),
+                    },
+                    Effect::LoseLife(1),
+                ],
+            },
+            Ability::Activated {
+                tap: true,
+                mana: "",
+                effect: &[
+                    Effect::AddMana {
+                        amount: 1,
+                        color: Some(ManaColor::Blue),
+                    },
+                    Effect::LoseLife(1),
+                ],
+            },
+        ],
+    ),
+    CardDef::artifact(
+        "eb8ff237-dac6-4c79-9d8c-b047d60083e8",
+        "Tanglebloom",
+        "{1}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{1}",
+            effect: &[Effect::GainLife(1)],
+        }],
+    ),
+    CardDef::artifact(
+        "ad0dba36-d056-4bc1-987a-391da26ad267",
+        "Thrór's Map",
+        "{2}",
+        &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::SearchLand {
+                    count: 1,
+                    tapped: false,
+                    filter: LandFilter::Basic,
+                    destination: LandDestination::Hand,
+                }],
+            },
+            Ability::Activated {
+                tap: true,
+                mana: "{2}",
+                effect: &[Effect::DrawThenDiscard { draw: 1, discard: 1 }],
+            },
+        ],
+    ),
+    CardDef::artifact(
+        "8a77391b-5727-4408-bb50-970f7a13a83c",
+        "Tower of Calamities",
+        "{4}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{8}",
+            effect: &[Effect::Damage {
+                amount: 12,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "f5280aef-dfd2-4d52-bc87-4a6d1f2bd173",
+        "Tower of Champions",
+        "{4}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{8}",
+            effect: &[Effect::Pump {
+                power: 6,
+                toughness: 6,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "0eb67150-53e4-4164-bea5-dd3659469b8e",
+        "Tower of Eons",
+        "{4}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{8}",
+            effect: &[Effect::GainLife(10)],
+        }],
+    ),
+    CardDef::artifact(
+        "7622d6fe-73f2-417c-806c-8ca13192d271",
+        "Tower of Fortunes",
+        "{4}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{8}",
+            effect: &[Effect::Draw(4)],
+        }],
+    ),
+    CardDef::artifact(
+        "ac039d9a-d248-497f-ac84-16ccc568f283",
+        "Trip Noose",
+        "{2}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{2}",
+            effect: &[Effect::Tap {
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "2c697b0b-edba-491a-b40e-f88572a6e955",
+        "Tyrant's Machine",
+        "{2}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{4}",
+            effect: &[Effect::Tap {
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "4ce92132-9eda-4600-b66c-80d4f74b510d",
+        "Universal Solvent",
+        "{1}",
+        &[Ability::SacrificeActivated {
+            tap: true,
+            mana: "{7}",
+            effect: &[Effect::Destroy {
+                target: TargetKind::Permanent,
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "c924502b-a49e-4bf6-9e1a-9aa83f279228",
+        "Vial of Dragonfire",
+        "{2}",
+        &[Ability::SacrificeActivated {
+            tap: true,
+            mana: "{2}",
+            effect: &[Effect::Damage {
+                amount: 2,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "7769159b-5a6a-45e5-b69b-8db2a6ef5418",
+        "Vial of Poison",
+        "{1}",
+        &[Ability::SacrificeActivated {
+            tap: false,
+            mana: "{1}",
+            effect: &[Effect::GrantKeyword {
+                keyword: Keyword::Deathtouch,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "6dd61957-f3a2-4976-8f15-88258f71406a",
+        "Voltaic Key",
+        "{1}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{1}",
+            effect: &[Effect::Untap {
+                target: TargetKind::Artifact,
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "d0ea0c6c-aa76-4b16-bc99-2ff46dc56d4e",
+        "War Chariot",
+        "{3}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{3}",
+            effect: &[Effect::GrantKeyword {
+                keyword: Keyword::Trample,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "627805a0-535f-4cba-8176-a4de290b9c15",
+        "Whetstone",
+        "{3}",
+        &[Ability::Activated {
+            tap: false,
+            mana: "{3}",
+            effect: &[Effect::Mill {
+                count: 2,
+                scope: MillScope::EachPlayer,
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "f4acd88d-fc44-4ff8-81d7-5a8350fd6731",
+        "Whirlermaker",
+        "{3}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{4}",
+            effect: &[Effect::CreateToken {
+                power: 1,
+                toughness: 1,
+                count: 1,
+                keywords: &[Keyword::Flying],
+            }],
+        }],
+    ),
+];
