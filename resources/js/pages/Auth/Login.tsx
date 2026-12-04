@@ -21,7 +21,7 @@ export default function Login() {
         void form.post<{ user: User }>('/api/auth/login', {
             onSuccess: (body) => {
                 setUser(body.user);
-                navigate('/');
+                void navigate('/');
             },
         });
     };

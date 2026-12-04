@@ -8,7 +8,7 @@ export const DROP_ZONE_ATTR = 'data-drop-zone';
 
 interface TableCardProps {
     card: Card;
-    finish?: CardFinish | string;
+    finish?: CardFinish;
     sleeveId?: string | null;
     /** Card width in pixels. */
     width: number;

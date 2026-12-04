@@ -97,7 +97,7 @@ export interface DeckCardWithCard {
     deck_id: number;
     card_id: number;
     quantity: number;
-    zone: 'commander' | 'mainboard' | 'sideboard' | 'maybeboard' | string;
+    zone: 'commander' | 'mainboard' | 'sideboard' | 'maybeboard';
     finish: CardFinish;
     custom_art_seed: string | null;
     card: Card;

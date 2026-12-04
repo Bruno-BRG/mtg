@@ -36,7 +36,7 @@ export default function Register() {
             onSuccess: (body) => {
                 setUser(body.user);
                 if (!avatarChosen) {
-                    navigate('/');
+                    void navigate('/');
                     return;
                 }
                 // The register endpoint takes no avatar, so the chosen avatar is saved as a profile update.

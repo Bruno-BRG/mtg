@@ -59,6 +59,10 @@ function renderOracleText(text: string): React.ReactNode {
     });
 }
 
+const DECK_ZONES: DeckCardWithCard['zone'][] = ['commander', 'mainboard', 'sideboard', 'maybeboard'];
+
+const isDeckZone = (value: string): value is DeckCardWithCard['zone'] => (DECK_ZONES as string[]).includes(value);
+
 function getListGroupName(item: DeckCardWithCard, zoneFilter: string): string {
     if (item.zone === 'commander') return 'Commander';
     if (zoneFilter === 'all') {
@@ -348,7 +352,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
         );
     };
 
-    const updateCardZone = (item: DeckCardWithCard, zone: string) => {
+    const updateCardZone = (item: DeckCardWithCard, zone: DeckCardWithCard['zone']) => {
         mutate(
             api.patch(`/api/decks/${deck.id}/cards/${item.id}`, {
                 quantity: item.quantity,
@@ -1350,7 +1354,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                         <select
                                             value={selectedItem.zone}
                                             disabled={!canEdit}
-                                            onChange={(e) => updateCardZone(selectedItem, e.target.value)}
+                                            onChange={(e) => isDeckZone(e.target.value) && updateCardZone(selectedItem, e.target.value)}
                                             aria-label="Card Zone"
                                             className="cursor-pointer bg-transparent font-medium text-ink focus:outline-none disabled:cursor-default disabled:opacity-70"
                                         >

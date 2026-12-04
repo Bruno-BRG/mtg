@@ -72,7 +72,7 @@ export default function LobbyIndex() {
             },
             onSuccess: ({ table }) => {
                 setShowHostModal(false);
-                navigate(`/tables/${table.code}`, { state: { playerDeckId } });
+                void navigate(`/tables/${table.code}`, { state: { playerDeckId } });
             },
         });
     };
