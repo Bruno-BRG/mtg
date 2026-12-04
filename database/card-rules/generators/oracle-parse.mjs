@@ -66,6 +66,17 @@ const TRIGGER = /^when (?:this (?:creature|land|vehicle|artifact)|CARDNAME) (ent
 const LAND_TAPPED = /^this land enters tapped$/i;
 const MANA_ADD = /^\{t\}: add (.+)$/i;
 const VEHICLE_MANA = /^\{t\}: add one mana of any color$/i;
+const ENTERS_TAPPED_LINE = /^this (?:creature|artifact|vehicle) enters tapped$/i;
+const ENCHANT_CREATURE = /^enchant creature$/i;
+const AURA_PUMP = /^enchanted creature gets ([+-]?\d+)\/([+-]?\d+)$/i;
+const AURA_HAS = /^enchanted creature has (.+)$/i;
+const AURA_PUMP_HAS = /^enchanted creature gets ([+-]?\d+)\/([+-]?\d+) and has (.+)$/i;
+const OTHER_TRIGGERS = [
+    [/^whenever (?:this (?:creature|vehicle)|CARDNAME) attacks, (.+)$/i, 'Attacks'],
+    [/^whenever (?:this creature|CARDNAME) deals combat damage to a player, (.+)$/i, 'CombatDamage'],
+    [/^at the beginning of your upkeep, (.+)$/i, 'AtUpkeep'],
+    [/^at the beginning of your end step, (.+)$/i, 'AtEndStep'],
+];
 const CANT_BLOCK = /^this creature can't block$/i;
 const CANT_BE_BLOCKED = /^this creature can't be blocked$/i;
 const PROWESS = /^prowess$/i;
@@ -151,6 +162,9 @@ export function effectsOf(sentence) {
     if ((m = sentence.match(/^creatures you control get ([+-]?\d+)\/([+-]?\d+) until end of turn$/i))) {
         return [`Effect::PumpAll { power: ${Number(m[1])}, toughness: ${Number(m[2])}, controller_only: true }`];
     }
+    if ((m = sentence.match(/^gain control of target creature$/i))) return [`Effect::GainControl { target: TargetKind::Creature }`];
+    if ((m = sentence.match(/^gain control of target creature until end of turn$/i))) return [`Effect::GainControlUntilEot { target: TargetKind::Creature }`];
+    if ((m = sentence.match(/^each opponent loses (\S+) life$/i)) && numberOf(m[1]) !== null) return [`Effect::EachOpponentLoses(${numberOf(m[1])})`];
     return null;
 }
 
@@ -172,8 +186,12 @@ function effectsOfText(text) {
 /** Trigger parsed from a "When this ... enters/dies, ..." line, or null. */
 function triggerOf(line) {
     const m = line.match(TRIGGER);
-    if (!m) return null;
-    return { when: m[1].toLowerCase() === 'enters' ? 'EntersBattlefield' : 'Dies', effects: effectsOfText(m[2]) };
+    if (m) return { when: m[1].toLowerCase() === 'enters' ? 'EntersBattlefield' : 'Dies', effects: effectsOfText(m[2]) };
+    for (const [pattern, when] of OTHER_TRIGGERS) {
+        const other = line.match(pattern);
+        if (other) return { when, effects: effectsOfText(other[1]) };
+    }
+    return null;
 }
 
 const triggerRust = (trigger) => `Ability::Triggered { when: Trigger::${trigger.when}, effect: &[${trigger.effects.join(', ')}] }`;
@@ -195,6 +213,7 @@ export function categoryOf(typeLine) {
     if (/\bVehicle\b/.test(typeLine)) return 'vehicle';
     if (/\bCreature\b/.test(typeLine)) return 'creature';
     if (typeLine === 'Artifact') return 'artifact';
+    if (/\bAura\b/.test(typeLine)) return 'aura';
     if (typeLine === 'Instant' || typeLine === 'Sorcery') return 'spell';
     if (/\bLand\b/.test(typeLine)) return 'land';
     return null;
@@ -205,6 +224,10 @@ function buildCreature(row, lines) {
     const keywords = [];
     const abilities = [];
     for (const line of lines) {
+        if (ENTERS_TAPPED_LINE.test(line)) {
+            keywords.push('Keyword::EntersTapped');
+            continue;
+        }
         if (CANT_BLOCK.test(line)) {
             keywords.push('Keyword::CantBlock');
             continue;
@@ -318,16 +341,55 @@ function artifactManaRust(text) {
     return `Effect::AddMana { amount: ${symbols.length}, color: Some(${COLOR[symbols[0]]}) }`;
 }
 
+function buildAura(row, lines) {
+    if (!lines.some((line) => ENCHANT_CREATURE.test(line))) fail('aura host');
+    let pump = null;
+    let grants = [];
+    let cycling = null;
+    for (const line of lines) {
+        if (ENCHANT_CREATURE.test(line)) continue;
+        let m;
+        if ((m = line.match(AURA_PUMP_HAS))) {
+            pump = [Number(m[1]), Number(m[2])];
+            grants = keywordsOf(m[3]);
+        } else if ((m = line.match(AURA_PUMP))) {
+            pump = [Number(m[1]), Number(m[2])];
+        } else if ((m = line.match(AURA_HAS))) {
+            grants = keywordsOf(m[1]);
+        } else if ((m = line.match(CYCLING))) {
+            cycling = m[1];
+            continue;
+        } else {
+            fail(shapeOf(line));
+        }
+        if (!grants) fail(shapeOf(line));
+    }
+    if (!pump && grants.length === 0) fail('aura effect');
+    const [power, toughness] = pump ?? [0, 0];
+    const abilities = [`Ability::Aura { pump_power: ${power}, pump_toughness: ${toughness}, keywords: &[${grants.join(', ')}] }`];
+    const keywords = [];
+    if (cycling) {
+        keywords.push('Keyword::Cycling');
+        abilities.push(`Ability::Cycling { cost: "${cycling}" }`);
+    }
+    return { file: 'auras.rs', entry: `CardDef { rules_id: "${row.scryfall_id}", name: "${row.name}", cost: "${row.mana_cost}", kind: Kind::Enchantment, keywords: &[${keywords.join(', ')}], abilities: &[${abilities.join(', ')}] },` };
+}
+
 function buildArtifact(row, lines) {
     const abilities = [];
+    const keywords = [];
     for (const line of lines) {
+        if (ENTERS_TAPPED_LINE.test(line)) {
+            keywords.push('Keyword::EntersTapped');
+            continue;
+        }
         const mana = line.match(MANA_ADD);
         const effect = mana && artifactManaRust(mana[1]);
         if (!effect) fail(shapeOf(line));
         abilities.push(`Ability::Activated { tap: true, mana: "", effect: &[${effect}] }`);
     }
     if (abilities.length === 0) fail('no ability');
-    return { file: 'artifacts.rs', entry: `CardDef { rules_id: "${row.scryfall_id}", name: "${row.name}", cost: "${row.mana_cost}", kind: Kind::Artifact, keywords: &[], abilities: &[${abilities.join(', ')}] },` };
+    return { file: 'artifacts.rs', entry: `CardDef { rules_id: "${row.scryfall_id}", name: "${row.name}", cost: "${row.mana_cost}", kind: Kind::Artifact, keywords: &[${keywords.join(', ')}], abilities: &[${abilities.join(', ')}] },` };
 }
 
 function buildVehicle(row, lines) {
@@ -391,6 +453,7 @@ export function parseCard(row) {
             land: () => buildLand(row, lines),
             vehicle: () => buildVehicle(row, lines),
             artifact: () => buildArtifact(row, lines),
+            aura: () => buildAura(row, lines),
         }[category]();
         return built;
     } catch (error) {
@@ -432,6 +495,13 @@ export function openRows() {
         '600e3bc1-9777-4057-a11e-4f61582636c6', // Dream Beavers
         '5d188d9b-7a12-4eaf-855b-af4f0204dc5a', // Into the Maw of Hell
         'e54b4fa6-65a0-48fe-97ac-2d9e6b5e206d', // Big Play
+        '87b40df5-5c0a-41f5-a09c-a04f17066a91', // Charge the Sanctum
+        '96fcae3a-d58c-4832-8280-3f65b5dfd853', // Moss Diamond
+        'f0475c79-bc7f-4de8-a020-226bc658d303', // Charcoal Diamond
+        'd47abfb2-9bcf-485c-9bd4-2c09b714eb32', // Sky Diamond
+        '0930f71c-c3c8-4bdd-8468-6a61349cc8ca', // Marble Diamond
+        '5a561484-438b-4ce9-911e-97078ac5b0fa', // Fire Diamond
+        'ace686ad-9e3f-41b3-b8eb-d1b6d45eb4e1', // Worn Powerstone
     ]);
     return rows.filter((row) => {
         if (RUNTIME_REJECTED.has(row.scryfall_id)) return false;

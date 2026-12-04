@@ -1904,4 +1904,21 @@ pub static CARDS: &[CardDef] = &[
             }],
         }],
     },
+    CardDef {
+        rules_id: "5a96d8ae-200a-40be-95a8-72b53638a090",
+        name: "Careening Mine Cart",
+        cost: "{3}",
+        kind: Kind::Vehicle { power: 3, toughness: 3 },
+        keywords: &[],
+        abilities: &[
+            Ability::Triggered {
+                when: Trigger::Attacks,
+                effect: &[Effect::CreateTreasure {
+                    count: 1,
+                    tapped: false,
+                }],
+            },
+            Ability::Crew { n: 1 },
+        ],
+    },
 ];
