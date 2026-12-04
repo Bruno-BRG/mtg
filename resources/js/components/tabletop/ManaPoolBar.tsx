@@ -29,17 +29,11 @@ const COLOR_LABELS: Record<ManaColor, string> = {
 
 const BASIC_LAND_MAP: Array<[string, ManaColor]> = [
     ['plains', 'W'],
-    ['planície', 'W'],
     ['island', 'U'],
-    ['ilha', 'U'],
     ['swamp', 'B'],
-    ['pântano', 'B'],
     ['mountain', 'R'],
-    ['montanha', 'R'],
     ['forest', 'G'],
-    ['floresta', 'G'],
     ['wastes', 'C'],
-    ['ermos', 'C'],
 ];
 
 function firstColorFromIdentity(identity?: string | null): ManaColor {

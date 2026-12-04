@@ -5,12 +5,12 @@ export const CARD_ART_MODES: { id: CardArtMode; name: string; description: strin
     {
         id: 'full',
         name: 'Full Art Original',
-        description: 'A imagem oficial da carta, inteira, como impressa.',
+        description: 'The official card image, whole, as printed.',
     },
     {
         id: 'framed',
-        name: 'Proxy sem bordas',
-        description: 'Arte de ponta a ponta com texto sobre um degradê escuro.',
+        name: 'Borderless proxy',
+        description: 'Edge-to-edge art with the text over a dark gradient.',
     },
 ];
 
