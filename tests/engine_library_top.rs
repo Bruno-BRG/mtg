@@ -109,6 +109,44 @@ fn game() -> Game {
 }
 
 #[test]
+fn graveyard_card_goes_to_the_top_of_the_casters_library() {
+    let mut state = game();
+    state.players[0].hand[0].definition = CardDefinition::Spell {
+        oracle_id: "put-graveyard-card-on-top".into(),
+        cost: Cost::parse("{U}").unwrap(),
+        effect: SpellEffect::PutOnLibraryTop {
+            target: TargetKind::GraveyardCard,
+        },
+    };
+    let mut card = creature();
+    card.id = 20;
+    card.owner = Some(1);
+    state.players[0].graveyard.push(card);
+    state.players[1].battlefield.clear();
+
+    let (mut state, _) = state
+        .apply(
+            1,
+            Command::CastSpell {
+                card: SPELL,
+                target: Some(Target::GraveyardCard(20)),
+                x: None,
+            },
+        )
+        .unwrap();
+    for _ in 0..4 {
+        if state.stack.is_empty() {
+            break;
+        }
+        let seat = state.priority;
+        state = state.apply(seat, Command::PassPriority).unwrap().0;
+    }
+
+    assert!(!state.players[0].graveyard.iter().any(|object| object.id == 20));
+    assert_eq!(state.players[0].library.last().map(|object| object.id), Some(20));
+}
+
+#[test]
 fn targeted_creature_goes_to_the_top_of_its_owners_library() {
     let state = game();
     let (mut state, _) = state

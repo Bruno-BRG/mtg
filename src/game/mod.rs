@@ -4850,6 +4850,27 @@ impl Game {
                     }
                 }
             }
+            SpellEffect::PutOnLibraryTop { .. } if matches!(target, Some(Target::GraveyardCard(_))) => {
+                let Some(Target::GraveyardCard(card)) = target else {
+                    return Err(GameError::InvalidState);
+                };
+                let index = self
+                    .players
+                    .iter()
+                    .position(|player| player.id == controller)
+                    .ok_or(GameError::InvalidState)?;
+                let position = self.players[index]
+                    .graveyard
+                    .iter()
+                    .position(|object| object.id == card)
+                    .ok_or(GameError::InvalidState)?;
+                let object = self.players[index].graveyard.remove(position);
+                self.players[index].library.push(object);
+                events.push(Event::PutOnLibrary {
+                    player: controller,
+                    object: card,
+                });
+            }
             SpellEffect::PutOnLibraryTop { .. } => {
                 let Some(Target::Permanent(permanent)) = target else {
                     return Err(GameError::InvalidState);
