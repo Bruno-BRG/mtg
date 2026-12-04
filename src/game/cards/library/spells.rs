@@ -11208,4 +11208,29 @@ pub static CARDS: &[CardDef] = &[
             ],
         }],
     ),
+    CardDef::spell(
+        "1af1844a-601a-48c1-bf96-921d2d2e2aa1",
+        "Conqueror's Pledge",
+        "{2}{W}{W}{W}",
+        Kind::Sorcery,
+        &[
+            Ability::SpellWithCosts {
+                effect: &[Effect::CreateToken {
+                    power: 1,
+                    toughness: 1,
+                    count: 6,
+                    keywords: &[],
+                }],
+                kicker: Some("{6}"),
+                bonus: &[Effect::CreateToken {
+                    power: 1,
+                    toughness: 1,
+                    count: 12,
+                    keywords: &[],
+                }],
+                additional: None,
+            },
+            Ability::KickedInstead,
+        ],
+    ),
 ];
