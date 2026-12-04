@@ -523,6 +523,17 @@ amounts use printed power plus counters and temporary pumps, not static anthems;
 must convert to a spell effect (`SpellEffect`).
 
 
+## Printed markers and keyword actions
+
+- `This creature enters the battlefield tapped.` / `... enters tapped.` (creature text only,
+  nothing else on that line) -> add `Keyword::EntersTapped` to the creature's keywords. Lands
+  use `enters_tapped` instead. Token copies of such a creature do not enter tapped yet, so a
+  card that copies creatures is still unsupported.
+- `Investigate.` -> `Effect::CreateClue(1)` (`Investigate twice.` -> `Effect::CreateClue(2)`).
+  The Clue is an ordinary artifact token and works in triggers and activated abilities.
+- `Treasure` / `Food` creation text already maps to `Effect::CreateTreasure` and
+  `Effect::CreateFood` (see the token entries above).
+
 ## Rules
 - Exact ids/names/costs/P-T/colors from the catalog.
 - Do not approximate, do not encode partial cards.

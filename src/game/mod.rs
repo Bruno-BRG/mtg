@@ -1052,6 +1052,9 @@ impl Keywords {
     /// Internal state flag: a Vehicle was crewed this turn and is a creature until end of
     /// turn. It deliberately shares the end-of-turn reset with granted keywords.
     pub const CREWED: Self = Self(1 << 17);
+    /// Printed "enters the battlefield tapped". It has no combat effect; the engine reads it
+    /// when a permanent comes into play.
+    pub const ENTERS_TAPPED: Self = Self(1 << 18);
     pub const NONE: Self = Self(0);
     pub const PROTECTION_WHITE: Self = Self(1 << 32);
     pub const PROTECTION_BLUE: Self = Self(1 << 33);
@@ -2365,6 +2368,16 @@ fn is_land_card(definition: &CardDefinition) -> bool {
 fn is_creature_object(object: &CardObject) -> bool {
     matches!(object.definition, CardDefinition::Creature { .. })
         || (matches!(object.definition, CardDefinition::Vehicle { .. }) && object.crewed_until_eot())
+}
+
+/// Whether a permanent comes into play tapped (printed "enters the battlefield tapped").
+fn enters_tapped(definition: &CardDefinition) -> bool {
+    match definition.base() {
+        CardDefinition::Creature { keywords, .. } | CardDefinition::Vehicle { keywords, .. } => {
+            keywords.contains(Keywords::ENTERS_TAPPED)
+        }
+        _ => false,
+    }
 }
 
 /// Whether a card definition is an artifact for targeting and cast triggers.
@@ -5903,7 +5916,7 @@ impl Game {
             .ok_or(GameError::InvalidState)?;
         object.id = self.next_object_id;
         self.next_object_id += 1;
-        object.tapped = false;
+        object.tapped = enters_tapped(&object.definition);
         object.entered_turn = self.turn;
         object.damage = 0;
         object.pump_power = 0;
@@ -7336,6 +7349,7 @@ impl Game {
                                 let is_aura = matches!(object.definition, CardDefinition::Aura { .. });
                                 let is_planeswalker = matches!(object.definition, CardDefinition::Planeswalker { .. });
                                 let is_artifact = is_artifact_definition(&object.definition);
+                                object.tapped = object.tapped || enters_tapped(&object.definition);
                                 next.players[controller].battlefield.push(object);
                                 if let Some(host) = aura_host {
                                     events.push(Event::AuraEntered {

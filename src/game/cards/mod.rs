@@ -75,6 +75,9 @@ pub enum Keyword {
     /// `Ability::Cycling` (which carries the cost); this marker only keeps the card's
     /// keyword line intact.
     Cycling,
+    /// "This creature enters the battlefield tapped." The permanent enters tapped whenever it
+    /// comes into play from any zone.
+    EntersTapped,
 }
 
 /// The qualities a protection ability names.
@@ -1985,6 +1988,7 @@ fn runtime_keywords(keywords: &[Keyword]) -> Option<Keywords> {
             Keyword::Ward(_) => Keywords::default(),
             // Cycling is not a combat keyword; its cost lives in `Ability::Cycling`.
             Keyword::Cycling => Keywords::default(),
+            Keyword::EntersTapped => Keywords::ENTERS_TAPPED,
         });
     }
     Some(set)
