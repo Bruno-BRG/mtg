@@ -13,7 +13,7 @@ agent needs to continue the card work is here or in the linked files.
 | verified | **0** |
 | complete batches | **0** (of 341) |
 
-- `cargo test` passes: 66 engine tests, 2 card-library harness tests, 5 lib tests, 3 HTTP
+- `cargo test` passes: 70 engine tests, 2 card-library harness tests, 5 lib tests, 3 HTTP
   tests and 4 other tests (profile) plus the welcome test.
 - `cargo clippy --all-targets -- -D warnings` and `cargo fmt --check` are clean.
 - If the dev server is running, a normal `cargo test` cannot replace the locked
