@@ -114,9 +114,45 @@ pub enum CardDefinition {
         #[serde(default)]
         triggers: Vec<TriggeredAbility>,
     },
+    /// A card whose normal definition is `inner` plus a cycling ability. The wrapper is
+    /// kept in hand, library and graveyard; casting or playing the card unwraps it because
+    /// cycling only functions while the card is in hand.
+    Cycling {
+        inner: Box<CardDefinition>,
+        cost: Cost,
+        kind: CyclingKind,
+    },
     Unsupported {
         oracle_id: String,
     },
+}
+
+/// What a cycling ability does when it resolves.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CyclingKind {
+    /// Ordinary cycling: draw a card.
+    Draw,
+    /// Basic landcycling: search the library for a basic land card and put it into hand.
+    SearchBasicLand,
+}
+
+impl CardDefinition {
+    /// The card's normal definition. Cycling is a hand-only ability, so callers that ask
+    /// what a card *is* (type, cost, triggers, static effects) must look through it.
+    pub fn base(&self) -> &CardDefinition {
+        match self {
+            CardDefinition::Cycling { inner, .. } => inner,
+            other => other,
+        }
+    }
+
+    /// The cycling cost and resolution when this card has cycling.
+    pub fn cycling(&self) -> Option<(Cost, CyclingKind)> {
+        match self {
+            CardDefinition::Cycling { cost, kind, .. } => Some((*cost, *kind)),
+            _ => None,
+        }
+    }
 }
 
 /// The permanent an aura can enchant.
@@ -556,6 +592,10 @@ pub enum TriggerEvent {
     OpponentLosesLife,
     /// An opponent gaining life; fires for every player other than the one who gained.
     OpponentGainsLife,
+    /// You discard a card, for any reason (a cost, a cycling activation, or an effect).
+    YouDiscard,
+    /// You activate a cycling ability from your hand.
+    YouCycle,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1245,6 +1285,11 @@ pub enum Command {
     Discard {
         card: ObjectId,
     },
+    /// Activates a card's cycling ability from hand: pay the cycling cost, discard it,
+    /// then draw a card (or search a basic land for landcycling) when the ability resolves.
+    Cycle {
+        card: ObjectId,
+    },
     /// Answers a pending "you may ..." choice.
     AnswerChoice {
         accept: bool,
@@ -1258,6 +1303,43 @@ pub enum Command {
     },
     EndTurn,
     PassPriority,
+}
+
+/// Bot policy for cycling: once it already controls five or more lands and has used its
+/// land play for the turn, it cycles a spare land instead of keeping it. Legal actions are
+/// enumerated in hand order, so the choice is deterministic.
+fn choose_cycle(view: &GameView, legal: &[Command]) -> Option<Command> {
+    let viewer = view.players.iter().find(|player| player.id == view.viewer)?;
+    if !viewer.land_played {
+        return None;
+    }
+    let lands = viewer
+        .battlefield
+        .iter()
+        .filter(|object| {
+            matches!(
+                object.definition.base(),
+                CardDefinition::BasicLand { .. } | CardDefinition::Land { .. }
+            )
+        })
+        .count();
+    if lands < 5 {
+        return None;
+    }
+    legal
+        .iter()
+        .find(|action| match action {
+            Command::Cycle { card } => view.hand.iter().any(|held| {
+                held.id == *card
+                    && held.definition.cycling().is_some()
+                    && matches!(
+                        held.definition.base(),
+                        CardDefinition::BasicLand { .. } | CardDefinition::Land { .. }
+                    )
+            }),
+            _ => false,
+        })
+        .cloned()
 }
 
 /// Selects from engine-provided actions without access to hidden game state.
@@ -1363,6 +1445,9 @@ pub fn choose_bot_action(view: &GameView, legal: &[Command]) -> Option<Command> 
             });
         }
     }
+    if let Some(cycle) = choose_cycle(view, legal) {
+        return Some(cycle);
+    }
     let available_lands = legal
         .iter()
         .filter(|action| matches!(action, Command::TapLand { .. }))
@@ -1375,7 +1460,7 @@ pub fn choose_bot_action(view: &GameView, legal: &[Command]) -> Option<Command> 
     let should_tap = view.active == view.viewer
         && view.stack.is_empty()
         && view.hand.iter().any(|card| {
-            matches!(card.definition, CardDefinition::Creature { cost, .. }
+            matches!(card.definition.base(), CardDefinition::Creature { cost, .. }
             if usize::from(cost.total()) > mana && usize::from(cost.total()) <= mana + available_lands)
         });
     legal
@@ -1527,6 +1612,10 @@ pub enum Event {
         player: PlayerId,
         object: ObjectId,
     },
+    Cycled {
+        player: PlayerId,
+        object: ObjectId,
+    },
     KeywordGranted {
         object: ObjectId,
         keyword: Keywords,
@@ -1565,7 +1654,7 @@ fn trigger_target_kind(effect: &TriggeredEffect) -> Option<TargetKind> {
 
 fn is_permanent_card(definition: &CardDefinition) -> bool {
     matches!(
-        definition,
+        definition.base(),
         CardDefinition::Creature { .. }
             | CardDefinition::Artifact { .. }
             | CardDefinition::Equipment { .. }
@@ -1599,7 +1688,7 @@ fn is_land_card(definition: &CardDefinition) -> bool {
 type StaticBonus = (Option<(i16, i16)>, Keywords, bool);
 
 fn static_bonus(definition: &CardDefinition) -> Option<StaticBonus> {
-    match definition {
+    match definition.base() {
         CardDefinition::Creature {
             static_anthem,
             static_keywords,
@@ -1618,7 +1707,7 @@ fn static_bonus(definition: &CardDefinition) -> Option<StaticBonus> {
 
 /// The triggers a permanent on the battlefield can contribute.
 fn definition_triggers(definition: &CardDefinition) -> &[TriggeredAbility] {
-    match definition {
+    match definition.base() {
         CardDefinition::Creature { triggers, .. }
         | CardDefinition::Artifact { triggers, .. }
         | CardDefinition::Equipment { triggers, .. }
@@ -1630,24 +1719,25 @@ fn definition_triggers(definition: &CardDefinition) -> &[TriggeredAbility] {
 }
 
 fn card_matches_target(object: &CardObject, kind: TargetKind) -> bool {
+    let definition = object.definition.base();
     match kind {
         TargetKind::GraveyardCard => true,
-        TargetKind::GraveyardPermanentCard => is_permanent_card(&object.definition),
-        TargetKind::GraveyardCreatureCard => matches!(object.definition, CardDefinition::Creature { .. }),
+        TargetKind::GraveyardPermanentCard => is_permanent_card(definition),
+        TargetKind::GraveyardCreatureCard => matches!(definition, CardDefinition::Creature { .. }),
         TargetKind::GraveyardArtifactCard => matches!(
-            object.definition,
+            definition,
             CardDefinition::Artifact { .. } | CardDefinition::Equipment { .. }
         ),
         TargetKind::GraveyardInstantOrSorceryCard => matches!(
-            object.definition,
+            definition,
             CardDefinition::Spell { .. } | CardDefinition::ModalSpell { .. } | CardDefinition::CompoundSpell { .. }
         ),
         TargetKind::GraveyardEnchantmentCard => matches!(
-            object.definition,
+            definition,
             CardDefinition::Aura { .. } | CardDefinition::Enchantment { .. }
         ),
         TargetKind::GraveyardCreatureOrEnchantmentCard => matches!(
-            object.definition,
+            definition,
             CardDefinition::Creature { .. } | CardDefinition::Aura { .. } | CardDefinition::Enchantment { .. }
         ),
         _ => false,
@@ -1714,6 +1804,7 @@ fn spell_target_kind(effect: &SpellEffect) -> Option<TargetKind> {
 
 /// Whether a card on the stack is a legal target for a spell-targeting restriction.
 fn spell_definition_matches(definition: &CardDefinition, kind: TargetKind) -> bool {
+    let definition = definition.base();
     let creature = matches!(definition, CardDefinition::Creature { .. });
     let artifact = matches!(
         definition,
@@ -1755,6 +1846,7 @@ fn activated_target_kind(ability: &ActivatedAbility) -> Option<TargetKind> {
 }
 
 fn library_matches(definition: &CardDefinition, filter: LibraryFilter) -> bool {
+    let definition = definition.base();
     match filter {
         LibraryFilter::Any => true,
         LibraryFilter::Creature => matches!(definition, CardDefinition::Creature { .. }),
@@ -2133,6 +2225,14 @@ impl Game {
             .find(|p| p.id == player)
             .ok_or(GameError::InvalidState)?;
         let mut actions = vec![Command::PassPriority];
+        // Cycling is an activated ability that works from hand at instant speed.
+        for card in &p.hand {
+            if let Some((cost, _)) = card.definition.cycling()
+                && cost.is_affordable(&p.mana)
+            {
+                actions.push(Command::Cycle { card: card.id });
+            }
+        }
         for object in &p.battlefield {
             match &object.definition {
                 CardDefinition::BasicLand { .. } if !object.tapped => {
@@ -2350,7 +2450,7 @@ impl Game {
                 });
             }
             for card in &p.hand {
-                match card.definition {
+                match card.definition.base() {
                     CardDefinition::BasicLand { .. } | CardDefinition::Land { .. } if !p.land_played => {
                         actions.push(Command::PlayLand { card: card.id })
                     }
@@ -2384,9 +2484,7 @@ impl Game {
                             });
                         }
                     }
-                    CardDefinition::ModalSpell { cost, ref modes, .. }
-                        if cost.x == 0 && cost.is_affordable(&p.mana) =>
-                    {
+                    CardDefinition::ModalSpell { cost, modes, .. } if cost.x == 0 && cost.is_affordable(&p.mana) => {
                         for (index, mode) in modes.iter().enumerate() {
                             let Ok(mode_index) = u8::try_from(index) else {
                                 continue;
@@ -2411,7 +2509,7 @@ impl Game {
                         }
                     }
                     CardDefinition::Spell { cost, effect, .. } => {
-                        let kind = spell_target_kind(&effect);
+                        let kind = spell_target_kind(effect);
                         if cost.x == 0 {
                             if !cost.is_affordable(&p.mana) {
                                 continue;
@@ -2468,7 +2566,7 @@ impl Game {
                             }
                         }
                     }
-                    CardDefinition::CompoundSpell { cost, ref effects, .. }
+                    CardDefinition::CompoundSpell { cost, effects, .. }
                         if cost.x == 0 && cost.is_affordable(&p.mana) =>
                     {
                         match spell_targets(effects) {
@@ -2500,7 +2598,7 @@ impl Game {
     /// The activated abilities a permanent can use: its own, followed by any granted by
     /// auras attached to it. Indexes in `Command::Activate` refer to this order.
     fn activated_abilities_for(&self, object: &CardObject) -> Vec<ActivatedAbility> {
-        let mut abilities = match &object.definition {
+        let mut abilities = match object.definition.base() {
             CardDefinition::Creature { activated, .. }
             | CardDefinition::Artifact { activated, .. }
             | CardDefinition::Equipment { activated, .. }
@@ -3549,7 +3647,7 @@ impl Game {
                     toughness,
                     keywords,
                     ..
-                } = &object.definition
+                } = object.definition.base()
             {
                 let mut bonus_power = 0;
                 let mut bonus_toughness = 0;
@@ -4380,6 +4478,7 @@ impl Game {
             return Ok(());
         };
         let mut object = self.players[index].graveyard.remove(position);
+        object.definition = object.definition.base().clone();
         object.id = self.next_object_id;
         self.next_object_id += 1;
         object.tapped = false;
@@ -4877,7 +4976,7 @@ impl Game {
                 object.id = next.next_object_id;
                 next.next_object_id += 1;
                 object.tapped = matches!(
-                    &object.definition,
+                    object.definition.base(),
                     CardDefinition::Land {
                         enters_tapped: true,
                         ..
@@ -4889,10 +4988,12 @@ impl Game {
                     player,
                     object: object.id,
                 });
-                let triggers = match &object.definition {
+                let triggers = match object.definition.base() {
                     CardDefinition::Land { triggers, .. } => triggers.clone(),
                     _ => vec![],
                 };
+                // Cycling only functions in hand; the battlefield holds the normal card.
+                object.definition = object.definition.base().clone();
                 next.players[index].battlefield.push(object);
                 for trigger in triggers {
                     next.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
@@ -4931,7 +5032,7 @@ impl Game {
                     .position(|c| c.id == card)
                     .ok_or(GameError::InvalidState)?;
                 let mut object = next.players[index].hand.remove(pos);
-                let cost = match &object.definition {
+                let cost = match object.definition.base() {
                     CardDefinition::Creature { cost, .. }
                     | CardDefinition::Artifact { cost, .. }
                     | CardDefinition::Spell { cost, .. }
@@ -4984,7 +5085,10 @@ impl Game {
                 if !cost.pay_with_x(&mut next.players[index].mana, x) {
                     return Err(GameError::IllegalAction);
                 }
-                let cast_definition = object.definition.clone();
+                let cast_definition = object.definition.base().clone();
+                // Cycling only functions in hand; the stack and battlefield hold the card's
+                // normal definition.
+                object.definition = cast_definition.clone();
                 object.id = next.next_object_id;
                 next.next_object_id += 1;
                 let spell_object = object.id;
@@ -5011,7 +5115,7 @@ impl Game {
                     .position(|c| c.id == card)
                     .ok_or(GameError::InvalidState)?;
                 let mut object = next.players[index].hand.remove(pos);
-                let (cost, effect) = match &object.definition {
+                let (cost, effect) = match object.definition.base() {
                     CardDefinition::ModalSpell { cost, modes, .. } => {
                         let effect = modes.get(usize::from(mode)).copied().ok_or(GameError::IllegalAction)?;
                         (*cost, effect)
@@ -5037,7 +5141,8 @@ impl Game {
                 if !cost.pay(&mut next.players[index].mana) {
                     return Err(GameError::IllegalAction);
                 }
-                let cast_definition = object.definition.clone();
+                let cast_definition = object.definition.base().clone();
+                object.definition = cast_definition.clone();
                 object.id = next.next_object_id;
                 next.next_object_id += 1;
                 let spell_object = object.id;
@@ -5092,6 +5197,7 @@ impl Game {
                 state.pending_discards -= 1;
                 state.graveyard.push(object);
                 events.push(Event::Discarded { player, object: card });
+                next.queue_watchers(player, card, TriggerEvent::YouDiscard);
                 if next.players.iter().all(|state| state.pending_discards == 0) {
                     next.priority = next.active;
                 }
@@ -5215,6 +5321,7 @@ impl Game {
                     let object = next.players[index].hand.remove(position);
                     next.players[index].graveyard.push(object);
                     events.push(Event::Discarded { player, object: card });
+                    next.queue_watchers(player, card, TriggerEvent::YouDiscard);
                 }
                 if ability.sacrifice {
                     let object = next.players[index].battlefield.remove(position);
@@ -5376,6 +5483,45 @@ impl Game {
                         }
                     }
                 }
+                next.consecutive_passes = 0;
+            }
+            Command::Cycle { card } => {
+                let pos = next.players[index]
+                    .hand
+                    .iter()
+                    .position(|c| c.id == card)
+                    .ok_or(GameError::IllegalAction)?;
+                let Some((cost, kind)) = next.players[index].hand[pos].definition.cycling() else {
+                    return Err(GameError::IllegalAction);
+                };
+                // Costs are paid up front: mana first, then the card is discarded.
+                if !cost.pay(&mut next.players[index].mana) {
+                    return Err(GameError::IllegalAction);
+                }
+                let object = next.players[index].hand.remove(pos);
+                next.players[index].graveyard.push(object);
+                events.push(Event::Discarded { player, object: card });
+                events.push(Event::Cycled { player, object: card });
+                // The cycling ability goes on the stack first; the watcher triggers it
+                // raises are put on top and resolve before the draw or land search.
+                let effect = match kind {
+                    CyclingKind::Draw => TriggeredEffect::Draw { cards: 1 },
+                    CyclingKind::SearchBasicLand => TriggeredEffect::Spell(SpellEffect::SearchLand {
+                        count: 1,
+                        tapped: false,
+                        filter: LandFilter::Basic,
+                        destination: LandDestination::Hand,
+                    }),
+                };
+                next.stack.push(StackEntry::Trigger(StackTrigger {
+                    controller: player,
+                    source: card,
+                    effect,
+                    target: None,
+                }));
+                next.queue_watchers(player, card, TriggerEvent::YouDiscard);
+                next.queue_watchers(player, card, TriggerEvent::YouCycle);
+                next.priority = player;
                 next.consecutive_passes = 0;
             }
             Command::DeclareAttackers { attackers, target } => {

@@ -8,9 +8,9 @@
 pub mod library;
 
 use super::{
-    ActivatedAbility, ActivatedEffect, ArtifactTokenKind, AuraTarget, CardDefinition, Cost, DiscardScope, Duration,
-    Keywords, LandDestination, LandFilter, LibraryFilter, ManaColor, ManaKind, MillScope, SpellEffect, TargetKind,
-    TriggerEvent, TriggeredAbility, TriggeredEffect,
+    ActivatedAbility, ActivatedEffect, ArtifactTokenKind, AuraTarget, CardDefinition, Cost, CyclingKind, DiscardScope,
+    Duration, Keywords, LandDestination, LandFilter, LibraryFilter, ManaColor, ManaKind, MillScope, SpellEffect,
+    TargetKind, TriggerEvent, TriggeredAbility, TriggeredEffect,
 };
 
 /// The data behind one card. `rules_id` starts as the printing's Scryfall id until a
@@ -60,6 +60,10 @@ pub enum Keyword {
     Protection(ProtectionFrom),
     /// Ward {N}: the first opponent to target it must pay N generic or lose the spell.
     Ward(u8),
+    /// The catalog lists Cycling among a card's keywords. The engine models it with
+    /// `Ability::Cycling` (which carries the cost); this marker only keeps the card's
+    /// keyword line intact.
+    Cycling,
 }
 
 /// The qualities a protection ability names.
@@ -110,6 +114,8 @@ pub enum Trigger {
     YouLoseLife,
     OpponentLosesLife,
     OpponentGainsLife,
+    YouDiscard,
+    YouCycle,
 }
 
 /// Effects the engine can resolve today. A card that needs anything else is exotic for
@@ -404,6 +410,16 @@ pub enum Ability {
         keywords: &'static [Keyword],
         equip: &'static str,
     },
+    /// Cycling: pay this mana cost, discard the card from hand, then draw a card. Usable
+    /// by any card kind while the card is in hand.
+    Cycling {
+        cost: &'static str,
+    },
+    /// Basic landcycling: pay this mana cost, discard the card from hand, then search the
+    /// library for a basic land card and put it into your hand.
+    LandCycling {
+        cost: &'static str,
+    },
 }
 
 impl CardDef {
@@ -411,9 +427,23 @@ impl CardDef {
     /// part of the card needs a primitive the engine does not have. Rejecting the whole
     /// card is deliberate: partial execution would be a rules bug.
     pub fn runtime(&self) -> Option<CardDefinition> {
+        let (abilities, cycling) = split_cycling(self.abilities)?;
+        let base = self.runtime_base(&abilities)?;
+        Some(match cycling {
+            Some((cost, kind)) => CardDefinition::Cycling {
+                inner: Box::new(base),
+                cost,
+                kind,
+            },
+            None => base,
+        })
+    }
+
+    /// Builds the card's normal definition from the abilities that are not cycling.
+    fn runtime_base(&self, abilities: &[Ability]) -> Option<CardDefinition> {
         match self.kind {
             Kind::Creature { power, toughness } => {
-                let allowed = self.abilities.iter().all(|ability| {
+                let allowed = abilities.iter().all(|ability| {
                     matches!(
                         ability,
                         Ability::Triggered { .. }
@@ -431,11 +461,11 @@ impl CardDef {
                 }
                 let cost = flash_cost(Cost::parse(self.cost)?, self.keywords);
                 let keywords = runtime_keywords(self.keywords)?;
-                let triggers = runtime_triggers(self.abilities)?;
-                let activated = activated_abilities(self.abilities)?;
-                let (static_anthem, static_keywords, static_include_self) = static_ability(self.abilities)?;
+                let triggers = runtime_triggers(abilities)?;
+                let activated = activated_abilities(abilities)?;
+                let (static_anthem, static_keywords, static_include_self) = static_ability(abilities)?;
                 let mut enters_with_counters = 0;
-                for ability in self.abilities {
+                for ability in abilities {
                     if let Ability::EntersWithCounters(count) = ability {
                         if enters_with_counters > 0 {
                             return None;
@@ -466,7 +496,7 @@ impl CardDef {
                         keywords,
                         equip,
                     },
-                ] = self.abilities
+                ] = abilities
                 {
                     let equip = if equip.is_empty() {
                         None
@@ -494,7 +524,7 @@ impl CardDef {
                         triggers: Vec::new(),
                     });
                 }
-                let allowed = self.abilities.iter().all(|ability| {
+                let allowed = abilities.iter().all(|ability| {
                     matches!(
                         ability,
                         Ability::Triggered { .. }
@@ -508,12 +538,12 @@ impl CardDef {
                 if !allowed {
                     return None;
                 }
-                let activated = activated_abilities(self.abilities)?;
+                let activated = activated_abilities(abilities)?;
                 Some(CardDefinition::Artifact {
                     oracle_id: self.rules_id.to_owned(),
                     cost,
                     activated,
-                    triggers: runtime_triggers(self.abilities)?,
+                    triggers: runtime_triggers(abilities)?,
                 })
             }
             Kind::Enchantment if only_cast_keywords(self.keywords) => {
@@ -524,7 +554,7 @@ impl CardDef {
                         pump_toughness,
                         keywords,
                     },
-                ] = self.abilities
+                ] = abilities
                 {
                     return Some(CardDefinition::Aura {
                         oracle_id: self.rules_id.to_owned(),
@@ -548,7 +578,7 @@ impl CardDef {
                         effect,
                         enters,
                     },
-                ] = self.abilities
+                ] = abilities
                 {
                     let mana = if mana.is_empty() {
                         None
@@ -593,7 +623,7 @@ impl CardDef {
                         effect,
                         enters,
                     },
-                ] = self.abilities
+                ] = abilities
                 {
                     let mana = if mana.is_empty() {
                         None
@@ -636,7 +666,7 @@ impl CardDef {
                         mana,
                         sacrifice_effect,
                     },
-                ] = self.abilities
+                ] = abilities
                 {
                     let grant = Some(ActivatedAbility {
                         tap: true,
@@ -679,7 +709,7 @@ impl CardDef {
                         activated,
                     });
                 }
-                if let [Ability::LandAura { effect, enters }] = self.abilities {
+                if let [Ability::LandAura { effect, enters }] = abilities {
                     let grant = Some(ActivatedAbility {
                         tap: true,
                         sacrifice: false,
@@ -715,8 +745,8 @@ impl CardDef {
                 if !allowed {
                     return None;
                 }
-                let (static_anthem, static_keywords, static_include_self) = static_ability(self.abilities)?;
-                let triggers = runtime_triggers(self.abilities)?;
+                let (static_anthem, static_keywords, static_include_self) = static_ability(abilities)?;
+                let triggers = runtime_triggers(abilities)?;
                 if static_anthem.is_none() && static_keywords.is_empty() && triggers.is_empty() {
                     return None;
                 }
@@ -731,14 +761,14 @@ impl CardDef {
             }
             Kind::Instant | Kind::Sorcery => {
                 let cost = Cost::parse(self.cost)?;
-                if let Some(modes) = modal_effects(self.abilities) {
+                if let Some(modes) = modal_effects(abilities) {
                     return Some(CardDefinition::ModalSpell {
                         oracle_id: self.rules_id.to_owned(),
                         cost,
                         modes,
                     });
                 }
-                let mut effects = spell_effects(self.abilities)?;
+                let mut effects = spell_effects(abilities)?;
                 if effects.len() == 1 {
                     let effect = effects.remove(0);
                     return Some(CardDefinition::Spell {
@@ -755,7 +785,7 @@ impl CardDef {
             }
             Kind::Land => {
                 if let Some(mana) = basic_land_mana(self.name) {
-                    return (self.keywords.is_empty() && self.abilities.is_empty()).then(|| {
+                    return (only_cast_keywords(self.keywords) && abilities.is_empty()).then(|| {
                         CardDefinition::BasicLand {
                             oracle_id: self.rules_id.to_owned(),
                             name: self.name.to_owned(),
@@ -763,11 +793,11 @@ impl CardDef {
                         }
                     });
                 }
-                if !self.keywords.is_empty() {
+                if !only_cast_keywords(self.keywords) {
                     return None;
                 }
                 let mut land = None;
-                for ability in self.abilities {
+                for ability in abilities {
                     match ability {
                         Ability::LandMana { colors, enters_tapped } => {
                             if land.is_some() || colors.is_empty() {
@@ -785,7 +815,7 @@ impl CardDef {
                     name: self.name.to_owned(),
                     enters_tapped,
                     colors: colors.to_vec(),
-                    triggers: runtime_triggers(self.abilities)?,
+                    triggers: runtime_triggers(abilities)?,
                 })
             }
             _ => None,
@@ -856,6 +886,40 @@ impl CardDef {
     }
 }
 
+type CyclingSplit = (Vec<Ability>, Option<(Cost, CyclingKind)>);
+
+/// Separates cycling abilities from the rest of a card's abilities. A card may have one
+/// cycling ability; a second one is ambiguous and makes the card unsupported.
+fn split_cycling(abilities: &[Ability]) -> Option<CyclingSplit> {
+    let mut rest = Vec::with_capacity(abilities.len());
+    let mut cycling = None;
+    for ability in abilities {
+        let found = match ability {
+            Ability::Cycling { cost } => Some((Cost::parse(cost)?, CyclingKind::Draw)),
+            Ability::LandCycling { cost } => Some((Cost::parse(cost)?, CyclingKind::SearchBasicLand)),
+            _ => None,
+        };
+        match found {
+            Some(found) => {
+                if cycling.is_some() {
+                    return None;
+                }
+                cycling = Some(found);
+            }
+            None => rest.push(*ability),
+        }
+    }
+    Some((rest, cycling))
+}
+
+/// Whether a card's keyword list carries only markers the engine tracks outside the
+/// printed keyword line (Flash for cast timing, Cycling for the hand ability).
+fn only_cast_keywords(keywords: &[Keyword]) -> bool {
+    keywords
+        .iter()
+        .all(|keyword| matches!(keyword, Keyword::Flash | Keyword::Cycling))
+}
+
 /// The ETB effect the engine can run, if any. `None` (the inner one) means the card has
 /// no entry trigger; the outer `None` means its abilities are not runnable.
 fn runtime_triggers(abilities: &[Ability]) -> Option<Vec<TriggeredAbility>> {
@@ -900,6 +964,8 @@ fn runtime_triggers(abilities: &[Ability]) -> Option<Vec<TriggeredAbility>> {
             Trigger::YouLoseLife => TriggerEvent::YouLoseLife,
             Trigger::OpponentLosesLife => TriggerEvent::OpponentLosesLife,
             Trigger::OpponentGainsLife => TriggerEvent::OpponentGainsLife,
+            Trigger::YouDiscard => TriggerEvent::YouDiscard,
+            Trigger::YouCycle => TriggerEvent::YouCycle,
         };
         triggers.push(TriggeredAbility {
             when,
@@ -985,6 +1051,8 @@ fn spell_effects(abilities: &[Ability]) -> Option<Vec<SpellEffect>> {
             | Ability::SacrificeOtherActivated { .. }
             | Ability::EntersWithCounters(_)
             | Ability::Equipment { .. }
+            | Ability::Cycling { .. }
+            | Ability::LandCycling { .. }
             | Ability::Modal { .. } => return None,
         }
     }
@@ -1560,15 +1628,11 @@ fn runtime_keywords(keywords: &[Keyword]) -> Option<Keywords> {
                 ProtectionFrom::Artifacts => Keywords::PROTECTION_ARTIFACTS,
             },
             Keyword::Ward(_) => Keywords::default(),
+            // Cycling is not a combat keyword; its cost lives in `Ability::Cycling`.
+            Keyword::Cycling => Keywords::default(),
         });
     }
     Some(set)
-}
-
-/// Only `Flash` may sit on the card-level keyword list of an artifact or enchantment;
-/// every other keyword changes combat rules the card does not otherwise model.
-fn only_cast_keywords(keywords: &[Keyword]) -> bool {
-    keywords.iter().all(|keyword| matches!(keyword, Keyword::Flash))
 }
 
 /// Records flash on the printed cost, where the engine reads cast timing.

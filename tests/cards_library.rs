@@ -876,6 +876,18 @@ fn every_library_card_is_playable() {
             CardDefinition::CompoundSpell { cost, effects, .. } => cast_compound(card.rules_id, *cost, effects),
             CardDefinition::ModalSpell { cost, modes, .. } => cast_modal(card.rules_id, *cost, modes),
             CardDefinition::Aura { .. } => cast_aura(card.rules_id, &runtime),
+            CardDefinition::Cycling { inner, .. } => match inner.as_ref() {
+                CardDefinition::BasicLand { .. } | CardDefinition::Land { .. } => land_one(card.rules_id),
+                CardDefinition::Creature { .. }
+                | CardDefinition::Artifact { .. }
+                | CardDefinition::Enchantment { .. } => cast_one(card, inner.as_ref().clone()),
+                CardDefinition::Equipment { .. } => cast_equipment(card, inner.as_ref().clone()),
+                CardDefinition::Spell { cost, effect, .. } => cast_spell_one(card.rules_id, *cost, *effect),
+                CardDefinition::CompoundSpell { cost, effects, .. } => cast_compound(card.rules_id, *cost, effects),
+                CardDefinition::ModalSpell { cost, modes, .. } => cast_modal(card.rules_id, *cost, modes),
+                CardDefinition::Aura { .. } => cast_aura(card.rules_id, inner),
+                _ => {}
+            },
             CardDefinition::Unsupported { .. } => panic!("{} is unsupported", card.name),
         }
         count += 1;

@@ -267,7 +267,7 @@ timing.
 `CreatureSpellCast`, `InstantOrSorcerySpellCast`, `ArtifactSpellCast`,
 `EnchantmentSpellCast`, `NoncreatureSpellCast`, `MulticoloredSpellCast`,
 `AtUpkeep`, `AtBeginCombat`, `AtEndStep`, `EachUpkeep`, `EachEndStep`.
-`YouLoseLife`, `OpponentLosesLife`, `OpponentGainsLife`.
+`YouLoseLife`, `OpponentLosesLife`, `OpponentGainsLife`, `YouDiscard`, `YouCycle`.
 
 ## Life-change watchers
 
@@ -345,6 +345,27 @@ creatures/artifacts uses the source's card type. Ward only supports a generic ma
 (`Ward {2}`); the opponent pays it or the targeting spell is countered. Ward is enforced
 for spells, not for triggered abilities or non-stack activated abilities, and an already
 attached aura/equipment is not removed when protection later appears.
+
+## Cycling (any card kind)
+
+Cycling is an activated ability usable only while the card is in hand. It can appear on a
+creature, artifact, enchantment, land or spell alongside that card's normal abilities:
+
+```rust
+CardDef::creature("scryfall-id", "Name", "{2}{G}", 3, 3, &[], &[
+    Ability::Cycling { cost: "{2}" },
+])
+```
+
+- `Ability::Cycling { cost }` — pay the mana cost, discard the card, then draw a card.
+- `Ability::LandCycling { cost }` — basic landcycling: pay the mana cost, discard the card,
+  then search the library for a basic land card and put it into your hand.
+- Cycling does not replace the card's normal use: the card is still cast or played normally,
+  but cycling is not available once it leaves the hand.
+- `Keyword::Cycling` may stay in the `keywords` argument (the catalog lists it there); the
+  cost comes from the ability.
+- A card with cycling may trigger `Trigger::YouCycle` and `Trigger::YouDiscard` watchers,
+  and any discard fires `Trigger::YouDiscard`.
 
 ## Rules
 - Exact ids/names/costs/P-T/colors from the catalog.
