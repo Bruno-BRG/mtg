@@ -8,9 +8,9 @@
 pub mod library;
 
 use super::{
-    ActivatedAbility, ActivatedEffect, Amount, ArtifactTokenKind, AuraTarget, CardDefinition, Condition, Cost,
-    CyclingKind, DiscardScope, Duration, Keywords, LandDestination, LandFilter, LibraryFilter, ManaColor, ManaKind,
-    MillScope, SpellEffect, TargetKind, TriggerEvent, TriggeredAbility, TriggeredEffect,
+    ActivatedAbility, ActivatedEffect, AdditionalCost, Amount, ArtifactTokenKind, AuraTarget, CardDefinition,
+    Condition, Cost, CyclingKind, DiscardScope, Duration, Keywords, LandDestination, LandFilter, LibraryFilter,
+    ManaColor, ManaKind, MillScope, SpellEffect, TargetKind, TriggerEvent, TriggeredAbility, TriggeredEffect,
 };
 
 /// The data behind one card. `rules_id` starts as the printing's Scryfall id until a
@@ -344,6 +344,14 @@ pub enum Effect {
     },
 }
 
+/// A mandatory additional cost written in the DSL.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Additional {
+    Discard,
+    SacrificeCreature,
+    PayLife(u8),
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ability {
     Triggered {
@@ -380,6 +388,15 @@ pub enum Ability {
     },
     Spell {
         effect: &'static [Effect],
+    },
+    /// An instant or sorcery with an optional kicker and/or a mandatory additional cost.
+    /// `kicker` is the extra mana cost paid for the kicked cast; `bonus` resolves after
+    /// `effect` when kicked.
+    SpellWithCosts {
+        effect: &'static [Effect],
+        kicker: Option<&'static str>,
+        bonus: &'static [Effect],
+        additional: Option<Additional>,
     },
     Modal {
         modes: &'static [&'static [Effect]],
@@ -862,7 +879,22 @@ impl CardDef {
             }
             Kind::Instant | Kind::Sorcery => {
                 let cost = Cost::parse(self.cost)?;
-                if let Some(modes) = modal_effects(abilities) {
+                if self
+                    .abilities
+                    .iter()
+                    .any(|ability| matches!(ability, Ability::SpellWithCosts { .. }))
+                {
+                    let (effect, kicker, bonus, additional) = spell_with_costs(self.abilities)?;
+                    return Some(CardDefinition::SpellWithCosts {
+                        oracle_id: self.rules_id.to_owned(),
+                        cost,
+                        effect,
+                        kicker,
+                        bonus,
+                        additional,
+                    });
+                }
+                if let Some(modes) = modal_effects(self.abilities) {
                     return Some(CardDefinition::ModalSpell {
                         oracle_id: self.rules_id.to_owned(),
                         cost,
@@ -1169,6 +1201,58 @@ fn modal_effects(abilities: &[Ability]) -> Option<Vec<SpellEffect>> {
     modes
 }
 
+type SpellWithCostsParts = (SpellEffect, Option<Cost>, Option<SpellEffect>, Option<AdditionalCost>);
+
+fn spell_with_costs(abilities: &[Ability]) -> Option<SpellWithCostsParts> {
+    let mut found = None;
+    for ability in abilities {
+        let Ability::SpellWithCosts {
+            effect,
+            kicker,
+            bonus,
+            additional,
+        } = ability
+        else {
+            return None;
+        };
+        if found.is_some() {
+            return None;
+        }
+        let base = runtime_spell_effect(effect)?;
+        let kicker = match kicker {
+            Some(text) => {
+                let parsed = Cost::parse(text)?;
+                if parsed.x != 0 {
+                    return None;
+                }
+                Some(parsed)
+            }
+            None => None,
+        };
+        let bonus = if bonus.is_empty() {
+            if kicker.is_some() {
+                return None;
+            }
+            None
+        } else {
+            Some(runtime_spell_effect(bonus)?)
+        };
+        if let Some(bonus_effect) = bonus.as_ref()
+            && super::spell_target_kind(bonus_effect) != super::spell_target_kind(&base)
+        {
+            return None;
+        }
+        let additional = match additional {
+            None => None,
+            Some(Additional::Discard) => Some(AdditionalCost::Discard),
+            Some(Additional::SacrificeCreature) => Some(AdditionalCost::SacrificeCreature),
+            Some(Additional::PayLife(amount)) => Some(AdditionalCost::PayLife(*amount)),
+        };
+        found = Some((base, kicker, bonus, additional));
+    }
+    found
+}
+
 fn spell_effects(abilities: &[Ability]) -> Option<Vec<SpellEffect>> {
     let mut found = None;
     for ability in abilities {
@@ -1210,6 +1294,7 @@ fn spell_effects(abilities: &[Ability]) -> Option<Vec<SpellEffect>> {
             | Ability::Equipment { .. }
             | Ability::Cycling { .. }
             | Ability::LandCycling { .. }
+            | Ability::SpellWithCosts { .. }
             | Ability::Modal { .. } => return None,
         }
     }

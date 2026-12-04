@@ -883,6 +883,14 @@ fn every_library_card_is_playable() {
             CardDefinition::Spell { cost, effect, .. } => cast_spell_one(card.rules_id, *cost, effect.clone()),
             CardDefinition::CompoundSpell { cost, effects, .. } => cast_compound(card.rules_id, *cost, effects),
             CardDefinition::ModalSpell { cost, modes, .. } => cast_modal(card.rules_id, *cost, modes),
+            // No library card uses kicker/additional costs yet; add a cast helper here when
+            // one does so the generic harness exercises it.
+            CardDefinition::SpellWithCosts { .. } => {
+                panic!(
+                    "{} uses a kicker/additional-cost spell not yet covered by the harness",
+                    card.name
+                )
+            }
             CardDefinition::Aura { .. } => cast_aura(card.rules_id, &runtime),
             CardDefinition::Cycling { inner, .. } => match inner.as_ref() {
                 CardDefinition::BasicLand { .. } | CardDefinition::Land { .. } => land_one(card.rules_id),

@@ -2,10 +2,8 @@
 
 Normalize Oracle text before matching:
 1. Remove parenthetical reminder text: `\([^)]*\)`.
-2. A line that only names an enforceable keyword (Flying, Trample, First strike, Double strike, Vigilance, Haste, Deathtouch, Lifelink, Reach, Menace, Defender, Indestructible) is represented by the `keywords` argument; ignore that line. Map `First strike`→`Keyword::FirstStrike`, `Double strike`→`Keyword::DoubleStrike`. `Flash` is also allowed on permanents (see “Flash” below). Any other keyword (Hexproof, Shroud, Ward, Landwalk, etc.) makes the card unsupported.
-3. The remaining text must be exactly ONE supported form. Anything with targets not listed, "may", conditions, kicker, or a second sentence is unsupported. A single `{X}` cost is supported for the X spell forms below.
-2. A line that only names an enforceable keyword (Flying, Trample, First strike, Double strike, Vigilance, Haste, Deathtouch, Lifelink, Reach, Menace, Defender, Indestructible, Hexproof, Shroud) is represented by the `keywords` argument; ignore that line. Map `First strike`→`Keyword::FirstStrike`, `Double strike`→`Keyword::DoubleStrike`. `Protection from <color>`→`Keyword::Protection(ProtectionFrom::Color(ManaColor::X))`, `Protection from creatures`→`Keyword::Protection(ProtectionFrom::Creatures)`, `Protection from artifacts`→`Keyword::Protection(ProtectionFrom::Artifacts)`, and `Ward {N}`→`Keyword::Ward(N)`. Any other keyword (Flash, Landwalk, etc.) makes the card unsupported.
-3. The remaining text must be exactly ONE supported form. Anything with targets not listed, "may", conditions, X, kicker, or a second sentence is unsupported.
+2. A line that only names an enforceable keyword (Flying, Trample, First strike, Double strike, Vigilance, Haste, Deathtouch, Lifelink, Reach, Menace, Defender, Indestructible, Hexproof, Shroud) is represented by the `keywords` argument; ignore that line. Map `First strike`→`Keyword::FirstStrike`, `Double strike`→`Keyword::DoubleStrike`. `Protection from <color>`→`Keyword::Protection(ProtectionFrom::Color(ManaColor::X))`, `Protection from creatures`→`Keyword::Protection(ProtectionFrom::Creatures)`, `Protection from artifacts`→`Keyword::Protection(ProtectionFrom::Artifacts)`, and `Ward {N}`→`Keyword::Ward(N)`. `Flash` is also allowed on permanents (see “Flash” below). Any other keyword (Landwalk, etc.) makes the card unsupported.
+3. The remaining text must be exactly ONE supported form. Anything with targets not listed, "may", conditions, or a second sentence is unsupported. A single `{X}` cost is supported for the X spell forms below, and spells may use the kicker/additional-cost form below.
 
 ## Creature entries
 
@@ -127,6 +125,38 @@ artifact creature until end of turn. A crewed Vehicle uses its own power/toughne
 attacks and blocks, can be targeted as a creature, and dies from lethal damage; an
 uncrewed one cannot attack or block. The `crewed_until_eot` state is cleared at end of
 turn like granted keywords. Only one `Ability::Crew` is allowed.
+
+## Hybrid, twobrid, colorless and Phyrexian costs
+
+Cost strings accepted by `CardDef::runtime()` (printed costs, activated mana costs, and
+equipment costs) may mix ordinary pips with:
+- `{W/U}`, `{U/B}`, ... — two-color hybrid, payable with either color.
+- `{2/W}`, `{2/U}`, ... — twobrid, payable with the color or two generic mana.
+- `{C}` — colorless, payable only with colorless mana.
+- `{W/P}`, `{U/P}`, ... — Phyrexian, payable with the color or 2 life.
+
+The engine matches fixed colored pips first, then flexible symbols, then generic mana.
+A Phyrexian symbol with no matching mana is paid with 2 life, and is rejected when the
+caster has 2 life or less. The same plan drives legal-action enumeration and payment.
+
+## Kicker and additional-cost spells
+
+```rust
+CardDef::spell("sf-id", "Name", "{1}{G}", Kind::Instant, &[
+    Ability::SpellWithCosts {
+        effect: &[Effect::Draw(1)],
+        kicker: Some("{2}"),
+        bonus: &[Effect::GainLife(3)],
+        additional: Some(Additional::PayLife(2)),
+    },
+])
+```
+`effect` is the base effect, `kicker` the extra mana paid for a kicked cast, and `bonus`
+the effect resolved after the base only when kicked. `kicker: None` and
+`additional: None` are allowed, but a kicker requires a non-empty bonus. Additional
+costs are `Additional::Discard`, `Additional::SacrificeCreature`, and
+`Additional::PayLife(N)`; the caster chooses the discarded card or sacrificed creature
+through the cast command. Base and bonus may target, but must want the same target kind.
 
 ## Modal spells ("Choose one —")
 

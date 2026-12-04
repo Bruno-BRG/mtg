@@ -2324,7 +2324,7 @@ fn costs_pay_colored_pips_before_generic_mana() {
     ];
     assert!(cost.pay(&mut pool));
     assert_eq!(pool, vec![ManaColor::Red]);
-    assert!(Cost::parse("{W/U}").is_none());
+    assert!(Cost::parse("{W/U}").is_some());
 }
 
 #[test]

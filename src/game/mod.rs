@@ -87,6 +87,22 @@ pub enum CardDefinition {
         cost: Cost,
         effect: SpellEffect,
     },
+    /// An instant or sorcery with an optional kicker and/or a mandatory additional cost.
+    /// The bonus effect resolves after `effect` only when the spell was kicked.
+    SpellWithCosts {
+        oracle_id: String,
+        cost: Cost,
+        effect: SpellEffect,
+        /// Paid in addition to `cost` when the spell is kicked.
+        #[serde(default)]
+        kicker: Option<Cost>,
+        /// Resolves after `effect` when the spell is kicked.
+        #[serde(default)]
+        bonus: Option<SpellEffect>,
+        /// Paid as part of casting, before the spell resolves.
+        #[serde(default)]
+        additional: Option<AdditionalCost>,
+    },
     /// A spell that resolves several effects in order. At most one of them may target,
     /// because the engine selects a single target for the whole spell.
     CompoundSpell {
@@ -1059,8 +1075,13 @@ impl Keywords {
     }
 }
 
+/// Capacity for each kind of non-generic symbol in a single cost. Costs are tiny, so a
+/// fixed table keeps `Cost` `Copy` while still round-tripping through serde.
+pub const SYMBOL_SLOTS: usize = 8;
+
 /// A printed mana cost. Colored pips must be paid with their color; the generic part
-/// can be paid with any remaining mana.
+/// can be paid with any remaining mana. Hybrid, twobrid, colorless and Phyrexian
+/// symbols are supported on both the printed and payment sides.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Cost {
     pub generic: u8,
@@ -1077,6 +1098,18 @@ pub struct Cost {
     /// permanent variant.
     #[serde(default)]
     pub cast_keywords: Keywords,
+    /// Two-color hybrid symbols `{W/U}`; each is payable with either color.
+    #[serde(default)]
+    pub hybrid: [Option<(ManaColor, ManaColor)>; SYMBOL_SLOTS],
+    /// Twobrid symbols `{2/W}`; each is payable with two generic mana or the color.
+    #[serde(default)]
+    pub twobrid: [Option<ManaColor>; SYMBOL_SLOTS],
+    /// Phyrexian symbols `{W/P}`; each is payable with the color or 2 life.
+    #[serde(default)]
+    pub phyrexian: [Option<ManaColor>; SYMBOL_SLOTS],
+    /// Colorless pips `{C}`, payable only with colorless mana.
+    #[serde(default)]
+    pub colorless: u8,
 }
 
 impl Cost {
@@ -1090,6 +1123,10 @@ impl Cost {
             green: 0,
             x: 0,
             cast_keywords: Keywords::NONE,
+            hybrid: [None; SYMBOL_SLOTS],
+            twobrid: [None; SYMBOL_SLOTS],
+            phyrexian: [None; SYMBOL_SLOTS],
+            colorless: 0,
         }
     }
 
@@ -1103,18 +1140,37 @@ impl Cost {
         Self::generic(0)
     }
 
-    pub const fn total(&self) -> u8 {
-        self.generic + self.white + self.blue + self.black + self.red + self.green
+    pub fn total(&self) -> u8 {
+        let pips = u32::from(self.generic)
+            + u32::from(self.white)
+            + u32::from(self.blue)
+            + u32::from(self.black)
+            + u32::from(self.red)
+            + u32::from(self.green)
+            + u32::from(self.colorless);
+        let hybrid = self.hybrid.iter().flatten().count() as u32;
+        let twobrid = self.twobrid.iter().flatten().count() as u32 * 2;
+        let phyrexian = self.phyrexian.iter().flatten().count() as u32;
+        u8::try_from(pips + hybrid + twobrid + phyrexian).unwrap_or(u8::MAX)
     }
 
     /// Number of distinct colored symbols in the printed cost. Two or more means the
     /// spell is multicolored.
-    pub const fn distinct_colors(&self) -> u8 {
-        (self.white > 0) as u8
-            + (self.blue > 0) as u8
-            + (self.black > 0) as u8
-            + (self.red > 0) as u8
-            + (self.green > 0) as u8
+    pub fn distinct_colors(&self) -> u8 {
+        let mut mask = 0_u8;
+        for (color, count) in self.pips() {
+            if count > 0 {
+                mask |= 1_u8 << color.index();
+            }
+        }
+        for (first, second) in self.hybrid.iter().flatten() {
+            mask |= 1_u8 << first.index();
+            mask |= 1_u8 << second.index();
+        }
+        for color in self.twobrid.iter().flatten().chain(self.phyrexian.iter().flatten()) {
+            mask |= 1_u8 << color.index();
+        }
+        mask.count_ones() as u8
     }
 
     /// One bit per colored symbol, in WUBRG order; colorless cards produce 0.
@@ -1136,9 +1192,39 @@ impl Cost {
         ]
     }
 
-    /// Parses a printed cost such as `{4}{G}{G}`. Any symbol this engine cannot pay
-    /// exactly (hybrid, phyrexian, snow, colorless `{C}`) makes the cost unsupported.
-    /// `{X}` is accepted once and recorded as `x = 1`.
+    fn symbol_color(symbol: &str) -> Option<ManaColor> {
+        match symbol {
+            "W" => Some(ManaColor::White),
+            "U" => Some(ManaColor::Blue),
+            "B" => Some(ManaColor::Black),
+            "R" => Some(ManaColor::Red),
+            "G" => Some(ManaColor::Green),
+            "C" => Some(ManaColor::Colorless),
+            _ => None,
+        }
+    }
+
+    fn push_hybrid(&mut self, first: ManaColor, second: ManaColor) -> Option<()> {
+        let slot = self.hybrid.iter_mut().find(|slot| slot.is_none())?;
+        *slot = Some((first, second));
+        Some(())
+    }
+
+    fn push_twobrid(&mut self, color: ManaColor) -> Option<()> {
+        let slot = self.twobrid.iter_mut().find(|slot| slot.is_none())?;
+        *slot = Some(color);
+        Some(())
+    }
+
+    fn push_phyrexian(&mut self, color: ManaColor) -> Option<()> {
+        let slot = self.phyrexian.iter_mut().find(|slot| slot.is_none())?;
+        *slot = Some(color);
+        Some(())
+    }
+
+    /// Parses a printed cost such as `{4}{G}{G}`. Hybrid `{W/U}`, twobrid `{2/W}`,
+    /// colorless `{C}` and Phyrexian `{W/P}` symbols are accepted. `{X}` is accepted
+    /// once and recorded as `x = 1`.
     pub fn parse(cost: &str) -> Option<Self> {
         let mut parsed = Self::empty();
         let mut rest = cost;
@@ -1151,6 +1237,7 @@ impl Cost {
                 "B" => parsed.black = parsed.black.checked_add(1)?,
                 "R" => parsed.red = parsed.red.checked_add(1)?,
                 "G" => parsed.green = parsed.green.checked_add(1)?,
+                "C" => parsed.colorless = parsed.colorless.checked_add(1)?,
                 "X" => {
                     if parsed.x != 0 {
                         return None;
@@ -1158,11 +1245,36 @@ impl Cost {
                     parsed.x = 1;
                 }
                 _ => {
-                    if symbol.len() > 1 && symbol.starts_with('0') {
-                        return None;
+                    if let Some((left, right)) = symbol.split_once('/') {
+                        if let Some(first) = Self::symbol_color(left) {
+                            if first == ManaColor::Colorless {
+                                return None;
+                            }
+                            if right == "P" {
+                                parsed.push_phyrexian(first)?;
+                            } else {
+                                let second = Self::symbol_color(right)?;
+                                if second == ManaColor::Colorless {
+                                    return None;
+                                }
+                                parsed.push_hybrid(first, second)?;
+                            }
+                        } else if left == "2" {
+                            let color = Self::symbol_color(right)?;
+                            if color == ManaColor::Colorless {
+                                return None;
+                            }
+                            parsed.push_twobrid(color)?;
+                        } else {
+                            return None;
+                        }
+                    } else {
+                        if symbol.len() > 1 && symbol.starts_with('0') {
+                            return None;
+                        }
+                        let generic: u8 = symbol.parse().ok()?;
+                        parsed.generic = parsed.generic.checked_add(generic)?;
                     }
-                    let generic: u8 = symbol.parse().ok()?;
-                    parsed.generic = parsed.generic.checked_add(generic)?;
                 }
             }
             rest = &rest[end + 1..];
@@ -1175,21 +1287,28 @@ impl Cost {
     }
 
     /// Like `is_affordable`, but pays `x` for each `{X}` symbol in addition to the
-    /// printed generic component.
+    /// printed generic component. Phyrexian symbols are paid with mana only here,
+    /// because no life total is supplied.
     pub fn is_affordable_with_x(&self, pool: &[ManaColor], x: u8) -> bool {
-        let mut available = [0_u8; 6];
-        for mana in pool {
-            available[mana.index()] += 1;
-        }
-        for (color, need) in self.pips() {
-            let have = available[color.index()];
-            if have < need {
-                return false;
-            }
-            available[color.index()] = have - need;
-        }
-        let generic = u16::from(self.generic) + u16::from(self.x) * u16::from(x);
-        available.iter().map(|count| u16::from(*count)).sum::<u16>() >= generic
+        self.is_affordable_with_x_and_life(pool, x, 0)
+    }
+
+    /// Affordability using the same plan as `pay_with_x_and_life`; Phyrexian symbols
+    /// may be paid with life when the pool has no matching mana.
+    pub fn is_affordable_with_x_and_life(&self, pool: &[ManaColor], x: u8, life: i32) -> bool {
+        plan_costs(std::slice::from_ref(self), pool, x, life, 0).is_some()
+    }
+
+    /// Affordability for several costs paid together (for example a spell plus its
+    /// kicker), optionally reserving `extra_life` for a mandatory additional cost.
+    pub fn is_affordable_costs_with_x_and_life(
+        costs: &[Cost],
+        pool: &[ManaColor],
+        x: u8,
+        life: i32,
+        extra_life: i32,
+    ) -> bool {
+        plan_costs(costs, pool, x, life, extra_life).is_some()
     }
 
     /// Pays the cost from `pool`, colored pips first, then generic from what remains.
@@ -1199,24 +1318,40 @@ impl Cost {
     }
 
     /// Like `pay`, but charges `x` for each `{X}` symbol in addition to generic.
+    /// Phyrexian symbols must be paid with mana here; use `pay_with_x_and_life` to
+    /// allow paying 2 life.
     /// A false result leaves `pool` unchanged.
     pub fn pay_with_x(&self, pool: &mut Vec<ManaColor>, x: u8) -> bool {
-        if !self.is_affordable_with_x(pool, x) {
+        let mut life = 0;
+        Self::pay_costs_with_x_and_life(std::slice::from_ref(self), pool, x, &mut life)
+    }
+
+    /// Pays a single cost, spending the supplied life total on Phyrexian symbols when
+    /// the pool has no matching mana. A false result leaves both arguments unchanged.
+    pub fn pay_with_x_and_life(&self, pool: &mut Vec<ManaColor>, x: u8, life: &mut i32) -> bool {
+        Self::pay_costs_with_x_and_life(std::slice::from_ref(self), pool, x, life)
+    }
+
+    /// Pays several costs together. Colored pips are matched across all of them before
+    /// generic mana, so a spell and its kicker are charged deterministically.
+    pub fn pay_costs_with_x_and_life(costs: &[Cost], pool: &mut Vec<ManaColor>, x: u8, life: &mut i32) -> bool {
+        Self::pay_costs_with_x_and_life_and_extra(costs, pool, x, life, 0)
+    }
+
+    /// Like `pay_costs_with_x_and_life`, but also reserves and pays `extra_life` for a
+    /// mandatory additional cost such as "pay N life as an additional cost".
+    pub fn pay_costs_with_x_and_life_and_extra(
+        costs: &[Cost],
+        pool: &mut Vec<ManaColor>,
+        x: u8,
+        life: &mut i32,
+        extra_life: i32,
+    ) -> bool {
+        let Some(payment) = plan_costs(costs, pool, x, *life, extra_life) else {
             return false;
-        }
-        for (color, need) in self.pips() {
-            let mut remaining = need;
-            pool.retain(|mana| {
-                if *mana == color && remaining > 0 {
-                    remaining -= 1;
-                    false
-                } else {
-                    true
-                }
-            });
-        }
-        let generic = usize::from(self.generic) + usize::from(self.x) * usize::from(x);
-        pool.truncate(pool.len().saturating_sub(generic));
+        };
+        apply_payment(pool, &payment);
+        *life -= payment.life;
         true
     }
 }
@@ -1269,12 +1404,177 @@ impl SourceInfo {
     }
 }
 
+enum CostSymbol {
+    Hybrid(ManaColor, ManaColor),
+    Twobrid(ManaColor),
+}
+
+struct Payment {
+    remove: [u8; 6],
+    generic: u32,
+    life: i32,
+}
+
+/// Builds a deterministic payment plan, or `None` when the costs cannot be paid.
+/// Fixed pips are matched first, then Phyrexian symbols (mana before life), then the
+/// flexible symbols via backtracking, and finally the generic total.
+fn plan_costs(costs: &[Cost], pool: &[ManaColor], x: u8, life: i32, extra_life: i32) -> Option<Payment> {
+    if extra_life > 0 && life <= extra_life {
+        return None;
+    }
+    let mut initial = [0_u8; 6];
+    for mana in pool {
+        initial[mana.index()] = initial[mana.index()].saturating_add(1);
+    }
+    let mut counts = initial;
+    let mut generic = 0_u32;
+    let mut symbols = Vec::new();
+    let mut phyrexian = Vec::new();
+    for cost in costs {
+        for (color, need) in cost.pips() {
+            let available = counts[color.index()];
+            if available < need {
+                return None;
+            }
+            counts[color.index()] = available - need;
+        }
+        let colorless = counts[ManaColor::Colorless.index()];
+        if colorless < cost.colorless {
+            return None;
+        }
+        counts[ManaColor::Colorless.index()] = colorless - cost.colorless;
+        generic = generic
+            .saturating_add(u32::from(cost.generic))
+            .saturating_add(u32::from(cost.x) * u32::from(x));
+        for (first, second) in cost.hybrid.iter().flatten() {
+            symbols.push(CostSymbol::Hybrid(*first, *second));
+        }
+        for color in cost.twobrid.iter().flatten() {
+            symbols.push(CostSymbol::Twobrid(*color));
+        }
+        phyrexian.extend(cost.phyrexian.iter().flatten().copied());
+    }
+    let mut life_spent = extra_life;
+    let mut working_life = life - extra_life;
+    for color in phyrexian {
+        let index = color.index();
+        if counts[index] > 0 {
+            counts[index] -= 1;
+        } else if working_life > 2 {
+            working_life -= 2;
+            life_spent += 2;
+        } else {
+            return None;
+        }
+    }
+    let generic = solve_symbols(&mut counts, &symbols, 0, generic)?;
+    let mut remove = [0_u8; 6];
+    for index in 0..6 {
+        remove[index] = initial[index] - counts[index];
+    }
+    Some(Payment {
+        remove,
+        generic,
+        life: life_spent,
+    })
+}
+
+fn solve_symbols(counts: &mut [u8; 6], symbols: &[CostSymbol], index: usize, generic: u32) -> Option<u32> {
+    if index == symbols.len() {
+        let available: u32 = counts.iter().map(|count| u32::from(*count)).sum();
+        return (available >= generic).then_some(generic);
+    }
+    match symbols[index] {
+        CostSymbol::Hybrid(first, second) => {
+            for color in [first, second] {
+                let slot = counts[color.index()];
+                if slot == 0 {
+                    continue;
+                }
+                counts[color.index()] = slot - 1;
+                if let Some(found) = solve_symbols(counts, symbols, index + 1, generic) {
+                    return Some(found);
+                }
+                counts[color.index()] = slot;
+            }
+            None
+        }
+        CostSymbol::Twobrid(color) => {
+            let slot = counts[color.index()];
+            if slot > 0 {
+                counts[color.index()] = slot - 1;
+                if let Some(found) = solve_symbols(counts, symbols, index + 1, generic) {
+                    return Some(found);
+                }
+                counts[color.index()] = slot;
+            }
+            solve_symbols(counts, symbols, index + 1, generic.saturating_add(2))
+        }
+    }
+}
+
 /// Whether `keywords` contains a protection ability that shields its permanent from
 /// `source`.
 fn keywords_protect_from(keywords: Keywords, source: SourceInfo) -> bool {
     keywords.protects_from_color_mask(source.color_mask)
         || (keywords.protects_from_creatures() && source.is_creature)
         || (keywords.protects_from_artifacts() && source.is_artifact)
+}
+
+fn apply_payment(pool: &mut Vec<ManaColor>, payment: &Payment) {
+    for (index, removed) in payment.remove.iter().enumerate() {
+        let mut remaining = *removed;
+        if remaining == 0 {
+            continue;
+        }
+        pool.retain(|mana| {
+            if mana.index() == index && remaining > 0 {
+                remaining -= 1;
+                false
+            } else {
+                true
+            }
+        });
+    }
+    let generic = usize::try_from(payment.generic).unwrap_or(usize::MAX);
+    pool.truncate(pool.len().saturating_sub(generic));
+}
+
+fn pay_costs_for(
+    player: &mut Player,
+    player_id: PlayerId,
+    costs: &[Cost],
+    x: u8,
+    extra_life: i32,
+    events: &mut Vec<Event>,
+) -> bool {
+    let before = player.life;
+    let mut life = before;
+    if !Cost::pay_costs_with_x_and_life_and_extra(costs, &mut player.mana, x, &mut life, extra_life) {
+        return false;
+    }
+    player.life = life;
+    if life < before {
+        events.push(Event::LifeLost {
+            player: player_id,
+            amount: u16::try_from(before - life).unwrap_or(u16::MAX),
+        });
+    }
+    true
+}
+
+/// The card/permanent chosen to pay an additional spell cost.
+type AdditionalPayment = (Option<ObjectId>, Option<ObjectId>);
+
+/// An additional cost paid while casting a spell.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum AdditionalCost {
+    /// Discard a card from hand.
+    Discard,
+    /// Sacrifice a creature you control.
+    SacrificeCreature,
+    /// Pay this much life.
+    PayLife(u8),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1395,6 +1695,10 @@ pub enum DelayedEffect {
     SacrificeAtEndStep { object: ObjectId },
 }
 
+// The spell variant carries the full card definition by value so the stack is cheap to
+// clone and the persisted state stays flat; boxing it would push that indirection into
+// every construction site.
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum StackEntry {
     Spell(StackSpell),
@@ -1500,6 +1804,22 @@ pub enum Command {
         /// The chosen value of X for a spell with an `{X}` cost.
         #[serde(default)]
         x: Option<u8>,
+    },
+    /// Casts a spell that has a kicker and/or a mandatory additional cost. `x` is the
+    /// value chosen for `{X}` in the printed cost; `kicked` pays the kicker and resolves
+    /// the bonus; `discard`/`sacrifice` name the permanent or card paying the additional
+    /// cost (mirroring `Activate`).
+    CastSpellWithCosts {
+        card: ObjectId,
+        target: Option<Target>,
+        #[serde(default)]
+        x: Option<u8>,
+        #[serde(default)]
+        kicked: bool,
+        #[serde(default)]
+        discard: Option<ObjectId>,
+        #[serde(default)]
+        sacrifice: Option<ObjectId>,
     },
     /// Casts one mode of a "choose one" modal spell.
     CastModal {
@@ -1756,6 +2076,11 @@ pub fn choose_bot_action(view: &GameView, legal: &[Command]) -> Option<Command> 
         .iter()
         .find(|action| matches!(action, Command::PlayLand { .. }))
         .or_else(|| legal.iter().find(|action| matches!(action, Command::CastSpell { .. })))
+        .or_else(|| {
+            legal
+                .iter()
+                .find(|action| matches!(action, Command::CastSpellWithCosts { .. }))
+        })
         .or_else(|| {
             should_tap
                 .then(|| legal.iter().find(|action| matches!(action, Command::TapLand { .. })))
@@ -2086,7 +2411,10 @@ fn card_matches_target(object: &CardObject, kind: TargetKind) -> bool {
         TargetKind::GraveyardArtifactCard => is_artifact_definition(definition),
         TargetKind::GraveyardInstantOrSorceryCard => matches!(
             definition,
-            CardDefinition::Spell { .. } | CardDefinition::ModalSpell { .. } | CardDefinition::CompoundSpell { .. }
+            CardDefinition::Spell { .. }
+                | CardDefinition::SpellWithCosts { .. }
+                | CardDefinition::ModalSpell { .. }
+                | CardDefinition::CompoundSpell { .. }
         ),
         TargetKind::GraveyardEnchantmentCard => matches!(
             definition,
@@ -2177,7 +2505,10 @@ fn spell_definition_matches(definition: &CardDefinition, kind: TargetKind) -> bo
         TargetKind::NoncreatureSpell => !creature,
         TargetKind::InstantOrSorcerySpell => matches!(
             definition,
-            CardDefinition::Spell { .. } | CardDefinition::ModalSpell { .. } | CardDefinition::CompoundSpell { .. }
+            CardDefinition::Spell { .. }
+                | CardDefinition::SpellWithCosts { .. }
+                | CardDefinition::ModalSpell { .. }
+                | CardDefinition::CompoundSpell { .. }
         ),
         _ => false,
     }
@@ -2218,7 +2549,10 @@ fn library_matches(definition: &CardDefinition, filter: LibraryFilter) -> bool {
         LibraryFilter::Permanent => is_permanent_card(definition),
         LibraryFilter::InstantOrSorcery => matches!(
             definition,
-            CardDefinition::Spell { .. } | CardDefinition::ModalSpell { .. } | CardDefinition::CompoundSpell { .. }
+            CardDefinition::Spell { .. }
+                | CardDefinition::SpellWithCosts { .. }
+                | CardDefinition::ModalSpell { .. }
+                | CardDefinition::CompoundSpell { .. }
         ),
     }
 }
@@ -2616,7 +2950,11 @@ impl Game {
                 if ability.tap && (object.tapped || sick) {
                     continue;
                 }
-                if ability.mana.is_some_and(|cost| !cost.is_affordable(&p.mana)) {
+                if ability
+                    .mana
+                    .as_ref()
+                    .is_some_and(|cost| !cost.is_affordable_with_x_and_life(&p.mana, 0, p.life))
+                {
                     continue;
                 }
                 let any_color = ability.effects.iter().any(|effect| {
@@ -2689,7 +3027,7 @@ impl Game {
         if self.stack.iter().any(|entry| matches!(entry, StackEntry::Spell(_))) {
             for card in &p.hand {
                 if let CardDefinition::ModalSpell { cost, modes, .. } = &card.definition {
-                    if cost.x != 0 || !cost.is_affordable(&p.mana) {
+                    if cost.x != 0 || !cost.is_affordable_with_x_and_life(&p.mana, 0, p.life) {
                         continue;
                     }
                     for (index, mode) in modes.iter().enumerate() {
@@ -2735,7 +3073,7 @@ impl Game {
                     }
                     _ => continue,
                 };
-                if cost.x != 0 || !cost.is_affordable(&p.mana) {
+                if cost.x != 0 || !cost.is_affordable_with_x_and_life(&p.mana, 0, p.life) {
                     continue;
                 }
                 let source = SourceInfo::from_definition(&card.definition);
@@ -2847,7 +3185,7 @@ impl Game {
                     | CardDefinition::Vehicle { cost, .. }
                     | CardDefinition::Equipment { cost, .. }
                     | CardDefinition::Enchantment { cost, .. } => {
-                        if cost.x == 0 && cost.is_affordable(&p.mana) {
+                        if cost.x == 0 && cost.is_affordable_with_x_and_life(&p.mana, 0, p.life) {
                             actions.push(Command::CastSpell {
                                 card: card.id,
                                 target: None,
@@ -2859,7 +3197,7 @@ impl Game {
                         cost,
                         target: aura_target,
                         ..
-                    } if cost.x == 0 && cost.is_affordable(&p.mana) => {
+                    } if cost.x == 0 && cost.is_affordable_with_x_and_life(&p.mana, 0, p.life) => {
                         let kind = match aura_target {
                             AuraTarget::Creature => TargetKind::Creature,
                             AuraTarget::Land => TargetKind::Land,
@@ -2873,7 +3211,9 @@ impl Game {
                             });
                         }
                     }
-                    CardDefinition::ModalSpell { cost, modes, .. } if cost.x == 0 && cost.is_affordable(&p.mana) => {
+                    CardDefinition::ModalSpell { cost, modes, .. }
+                        if cost.x == 0 && cost.is_affordable_with_x_and_life(&p.mana, 0, p.life) =>
+                    {
                         for (index, mode) in modes.iter().enumerate() {
                             let Ok(mode_index) = u8::try_from(index) else {
                                 continue;
@@ -2900,7 +3240,7 @@ impl Game {
                     CardDefinition::Spell { cost, effect, .. } => {
                         let kind = spell_target_kind(effect);
                         if cost.x == 0 {
-                            if !cost.is_affordable(&p.mana) {
+                            if !cost.is_affordable_with_x_and_life(&p.mana, 0, p.life) {
                                 continue;
                             }
                             match kind {
@@ -2925,11 +3265,11 @@ impl Game {
                             }
                             continue;
                         }
-                        if !cost.is_affordable_with_x(&p.mana, 0) {
+                        if !cost.is_affordable_with_x_and_life(&p.mana, 0, p.life) {
                             continue;
                         }
                         let mut max_x = 0_u8;
-                        while max_x < u8::MAX && cost.is_affordable_with_x(&p.mana, max_x + 1) {
+                        while max_x < u8::MAX && cost.is_affordable_with_x_and_life(&p.mana, max_x + 1, p.life) {
                             max_x += 1;
                         }
                         for x in 0..=max_x {
@@ -2956,7 +3296,7 @@ impl Game {
                         }
                     }
                     CardDefinition::CompoundSpell { cost, effects, .. }
-                        if cost.x == 0 && cost.is_affordable(&p.mana) =>
+                        if cost.x == 0 && cost.is_affordable_with_x_and_life(&p.mana, 0, p.life) =>
                     {
                         match spell_targets(effects) {
                             None => actions.push(Command::CastSpell {
@@ -2976,12 +3316,100 @@ impl Game {
                             }
                         }
                     }
+                    CardDefinition::SpellWithCosts { .. } => {
+                        actions.extend(self.spell_with_costs_actions(player, card, p));
+                    }
                     _ => {}
                 }
             }
             actions.push(Command::EndTurn);
         }
         Ok(actions)
+    }
+
+    /// Enumerates casts of a kicker/additional-cost spell, pairing each affordable
+    /// kicker choice with every legal source for its additional cost and target.
+    fn spell_with_costs_actions(&self, player: PlayerId, card: &CardObject, state: &Player) -> Vec<Command> {
+        let CardDefinition::SpellWithCosts {
+            cost,
+            effect,
+            kicker,
+            additional,
+            ..
+        } = &card.definition
+        else {
+            return Vec::new();
+        };
+        let (mandatory_life, payments): (i32, Vec<AdditionalPayment>) = match additional {
+            None => (0, vec![(None, None)]),
+            Some(AdditionalCost::Discard) => {
+                let cards = state
+                    .hand
+                    .iter()
+                    .filter(|held| held.id != card.id)
+                    .map(|held| (Some(held.id), None))
+                    .collect();
+                (0, cards)
+            }
+            Some(AdditionalCost::SacrificeCreature) => {
+                let creatures = state
+                    .battlefield
+                    .iter()
+                    .filter(|object| matches!(object.definition, CardDefinition::Creature { .. }))
+                    .map(|object| (None, Some(object.id)))
+                    .collect();
+                (0, creatures)
+            }
+            Some(AdditionalCost::PayLife(amount)) => (i32::from(*amount), vec![(None, None)]),
+        };
+        if payments.is_empty() {
+            return Vec::new();
+        }
+        let mut actions = Vec::new();
+        for kicked in [false, true] {
+            let mut costs = vec![*cost];
+            if kicked {
+                let Some(kicker) = kicker else {
+                    continue;
+                };
+                costs.push(*kicker);
+            }
+            let mut x_values = Vec::new();
+            let mut x = 0;
+            loop {
+                if !Cost::is_affordable_costs_with_x_and_life(&costs, &state.mana, x, state.life, mandatory_life) {
+                    break;
+                }
+                x_values.push(x);
+                if cost.x == 0 || x == u8::MAX {
+                    break;
+                }
+                x += 1;
+            }
+            let targets: Vec<Option<Target>> = match spell_target_kind(effect) {
+                None => vec![None],
+                Some(kind) => self
+                    .legal_targets_for(player, SourceInfo::default(), kind)
+                    .into_iter()
+                    .map(Some)
+                    .collect(),
+            };
+            for x in x_values {
+                for (discard, sacrifice) in &payments {
+                    for target in &targets {
+                        actions.push(Command::CastSpellWithCosts {
+                            card: card.id,
+                            target: *target,
+                            x: (cost.x != 0).then_some(x),
+                            kicked,
+                            discard: *discard,
+                            sacrifice: *sacrifice,
+                        });
+                    }
+                }
+            }
+        }
+        actions
     }
 
     /// The activated abilities a permanent can use: its own, followed by any granted by
@@ -4664,9 +5092,10 @@ impl Game {
             CardDefinition::Aura { .. } | CardDefinition::Enchantment { .. } => {
                 events.push(TriggerEvent::EnchantmentSpellCast)
             }
-            CardDefinition::Spell { .. } | CardDefinition::ModalSpell { .. } | CardDefinition::CompoundSpell { .. } => {
-                events.push(TriggerEvent::InstantOrSorcerySpellCast)
-            }
+            CardDefinition::Spell { .. }
+            | CardDefinition::SpellWithCosts { .. }
+            | CardDefinition::ModalSpell { .. }
+            | CardDefinition::CompoundSpell { .. } => events.push(TriggerEvent::InstantOrSorcerySpellCast),
             _ => {}
         }
         if !matches!(definition, CardDefinition::Creature { .. }) {
@@ -4680,6 +5109,7 @@ impl Game {
             | CardDefinition::Aura { cost, .. }
             | CardDefinition::Enchantment { cost, .. }
             | CardDefinition::Spell { cost, .. }
+            | CardDefinition::SpellWithCosts { cost, .. }
             | CardDefinition::CompoundSpell { cost, .. }
             | CardDefinition::ModalSpell { cost, .. } => Some(*cost),
             _ => None,
@@ -5678,7 +6108,7 @@ impl Game {
                     (1, Some(value)) => value,
                     _ => return Err(GameError::IllegalAction),
                 };
-                if !cost.pay_with_x(&mut next.players[index].mana, x) {
+                if !pay_costs_for(&mut next.players[index], player, &[cost], x, 0, &mut events) {
                     return Err(GameError::IllegalAction);
                 }
                 let cast_definition = object.definition.base().clone();
@@ -5702,6 +6132,127 @@ impl Game {
                 next.queue_triggers(player, TriggerEvent::SpellCast);
                 next.queue_spell_cast_triggers(player, &cast_definition);
                 next.queue_ward_trigger(player, spell_object, target);
+                next.consecutive_passes = 0;
+            }
+            Command::CastSpellWithCosts {
+                card,
+                target,
+                x,
+                kicked,
+                discard,
+                sacrifice,
+            } => {
+                let position = next.players[index]
+                    .hand
+                    .iter()
+                    .position(|held| held.id == card)
+                    .ok_or(GameError::InvalidState)?;
+                let mut object = next.players[index].hand.remove(position);
+                let (cost, effect, kicker, additional) = match &object.definition {
+                    CardDefinition::SpellWithCosts {
+                        cost,
+                        effect,
+                        kicker,
+                        additional,
+                        ..
+                    } => (*cost, effect.clone(), *kicker, *additional),
+                    _ => return Err(GameError::IllegalAction),
+                };
+                if kicked && kicker.is_none() {
+                    return Err(GameError::IllegalAction);
+                }
+                let mandatory_life = match additional {
+                    None => {
+                        if discard.is_some() || sacrifice.is_some() {
+                            return Err(GameError::IllegalAction);
+                        }
+                        0
+                    }
+                    Some(AdditionalCost::PayLife(amount)) => {
+                        if discard.is_some() || sacrifice.is_some() {
+                            return Err(GameError::IllegalAction);
+                        }
+                        i32::from(amount)
+                    }
+                    Some(AdditionalCost::Discard) => {
+                        if sacrifice.is_some() || discard.is_none() {
+                            return Err(GameError::IllegalAction);
+                        }
+                        0
+                    }
+                    Some(AdditionalCost::SacrificeCreature) => {
+                        if discard.is_some() || sacrifice.is_none() {
+                            return Err(GameError::IllegalAction);
+                        }
+                        0
+                    }
+                };
+                match spell_target_kind(&effect) {
+                    None => {
+                        if target.is_some() {
+                            return Err(GameError::IllegalAction);
+                        }
+                    }
+                    Some(kind) => {
+                        let Some(target) = target else {
+                            return Err(GameError::IllegalAction);
+                        };
+                        let cast_source = SourceInfo::from_definition(&object.definition);
+                        if !self.can_target(player, cast_source, kind, target) {
+                            return Err(GameError::IllegalAction);
+                        }
+                    }
+                }
+                let x = match (cost.x, x) {
+                    (0, None) => 0,
+                    (1, Some(value)) => value,
+                    _ => return Err(GameError::IllegalAction),
+                };
+                let mut costs = vec![cost];
+                if kicked {
+                    costs.push(kicker.ok_or(GameError::IllegalAction)?);
+                }
+                if !pay_costs_for(&mut next.players[index], player, &costs, x, mandatory_life, &mut events) {
+                    return Err(GameError::IllegalAction);
+                }
+                if additional == Some(AdditionalCost::Discard) {
+                    let discarded = discard.ok_or(GameError::IllegalAction)?;
+                    let Some(position) = next.players[index].hand.iter().position(|held| held.id == discarded) else {
+                        return Err(GameError::IllegalAction);
+                    };
+                    let card = next.players[index].hand.remove(position);
+                    next.players[index].graveyard.push(card);
+                    events.push(Event::Discarded {
+                        player,
+                        object: discarded,
+                    });
+                }
+                if additional == Some(AdditionalCost::SacrificeCreature) {
+                    let victim = sacrifice.ok_or(GameError::IllegalAction)?;
+                    let Some(position) = next.players[index].battlefield.iter().position(|object| {
+                        object.id == victim && matches!(object.definition, CardDefinition::Creature { .. })
+                    }) else {
+                        return Err(GameError::IllegalAction);
+                    };
+                    let object = next.players[index].battlefield.remove(position);
+                    next.send_permanent_to_graveyard(player, object, &mut events);
+                }
+                let cast_definition = object.definition.clone();
+                object.id = next.next_object_id;
+                next.next_object_id += 1;
+                events.push(Event::SpellCast {
+                    player,
+                    object: object.id,
+                });
+                next.stack.push(StackEntry::Spell(StackSpell {
+                    controller: player,
+                    card: object,
+                    target,
+                    mode: kicked.then_some(1),
+                    x,
+                }));
+                next.queue_triggers(player, TriggerEvent::SpellCast);
+                next.queue_spell_cast_triggers(player, &cast_definition);
                 next.consecutive_passes = 0;
             }
             Command::CastModal { card, mode, target } => {
@@ -5734,7 +6285,7 @@ impl Game {
                         }
                     }
                 }
-                if !cost.pay(&mut next.players[index].mana) {
+                if !pay_costs_for(&mut next.players[index], player, &[cost], 0, 0, &mut events) {
                     return Err(GameError::IllegalAction);
                 }
                 let cast_definition = object.definition.base().clone();
@@ -5901,7 +6452,7 @@ impl Game {
                     }
                 }
                 if let Some(cost) = ability.mana
-                    && !cost.pay(&mut next.players[index].mana)
+                    && !pay_costs_for(&mut next.players[index], player, &[cost], 0, 0, &mut events)
                 {
                     return Err(GameError::IllegalAction);
                 }
@@ -6339,6 +6890,15 @@ impl Game {
                         Some(StackEntry::Spell(spell)) => {
                             let spell_effects = match &spell.card.definition {
                                 CardDefinition::Spell { effect, .. } => Some(vec![effect.clone()]),
+                                CardDefinition::SpellWithCosts { effect, bonus, .. } => {
+                                    let mut effects = vec![effect.clone()];
+                                    if spell.mode.is_some()
+                                        && let Some(bonus) = bonus
+                                    {
+                                        effects.push(bonus.clone());
+                                    }
+                                    Some(effects)
+                                }
                                 CardDefinition::CompoundSpell { effects, .. } => Some(effects.clone()),
                                 CardDefinition::ModalSpell { modes, .. } => spell
                                     .mode
