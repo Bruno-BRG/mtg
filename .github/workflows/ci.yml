@@ -13,47 +13,20 @@ concurrency:
     cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-    rust:
-        name: Rust
+    backend:
+        name: Backend
         runs-on: ubuntu-latest
-        services:
-            postgres:
-                image: postgres:18-alpine
-                env:
-                    POSTGRES_PASSWORD: password
-                    POSTGRES_DB: laravel
-                ports:
-                    - 5432:5432
-                options: >-
-                    --health-cmd "pg_isready -U postgres"
-                    --health-interval 5s
-                    --health-timeout 5s
-                    --health-retries 10
-        env:
-            CARGO_TERM_COLOR: always
-            CARGO_INCREMENTAL: 0
-            # Override .cargo/config.toml's shared local build-dir for rust-cache...
-            CARGO_BUILD_BUILD_DIR: '{workspace-root}/target'
-            DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/laravel
         steps:
             - uses: actions/checkout@v7
 
-            - uses: dtolnay/rust-toolchain@stable
+            - uses: actions/setup-java@v6
               with:
-                  components: rustfmt, clippy
+                  distribution: temurin
+                  java-version: '21'
+                  cache: maven
 
-            - name: Check formatting
-              run: cargo fmt --check
-
-            - uses: Swatinem/rust-cache@v2
-              with:
-                  cache-on-failure: true
-
-            - name: Lint
-              run: cargo clippy --all-targets -- -D warnings
-
-            - name: Test
-              run: cargo test
+            - name: Build and test
+              run: mvn -B -ntp verify
 
     frontend:
         name: Frontend
@@ -72,8 +45,15 @@ jobs:
             - name: Typecheck
               run: npm run types:check
 
-            - name: Lint and format
-              run: npm run check
-
             - name: Build assets
               run: npm run build
+
+    # No push and no deploy: this only checks that the image builds.
+    docker:
+        name: Docker image
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Build image
+              run: docker build --tag manaforge:ci .

@@ -187,16 +187,7 @@ export const AVATAR_OPTIONS: AvatarOption[] = [
     { id: 'sword', label: 'Mythic Blade', glyph: '⚔️' },
 ];
 
-export const AVATAR_COLORS = [
-    '#10b981',
-    '#0ea5e9',
-    '#3b82f6',
-    '#14b8a6',
-    '#6366f1',
-    '#f59e0b',
-    '#ef4444',
-    '#94a3b8',
-];
+export const AVATAR_COLORS = ['#10b981', '#0ea5e9', '#3b82f6', '#14b8a6', '#6366f1', '#f59e0b', '#ef4444', '#94a3b8'];
 
 export function getSleeve(id?: string | null): SleeveOption {
     return SLEEVE_OPTIONS.find((s) => s.id === id) ?? SLEEVE_OPTIONS[0];

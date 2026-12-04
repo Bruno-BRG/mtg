@@ -1,34 +1,64 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# ManaForge
 
-## About Laravel
+ManaForge is a browser Magic: The Gathering table. The rules come from [Forge](https://github.com/Card-Forge/forge), vendored under `forge/` and pinned at `b1eebd8c`. The server runs Forge in-process. The browser renders each seat's view and sends one chosen option.
 
-Laravel for Rust is a full-stack web framework built for ambitious applications. We believe building software should be a productive, rewarding experience from day one. Laravel gives you everything you need out of the box by handling the foundational pieces of modern web development, such as:
+## Stack
 
-- [Simple, fast routing engine](https://laravel.com/rust/docs/routing).
-- Modern frontends in React or Vue with [Inertia](https://laravel.com/rust/docs/inertia).
-- Expressive [request validation](https://laravel.com/rust/docs/validation).
-- Multiple back-ends for [session](https://laravel.com/rust/docs/session) and [cache](https://laravel.com/rust/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/rust/docs/models).
-- Database agnostic [schema migrations](https://laravel.com/rust/docs/migrations).
-- [Robust background job processing](https://laravel.com/rust/docs/queues).
-- [Concurrent task management](https://laravel.com/rust/docs/tasks).
-- [Durable, fault-tolerant workflows](https://laravel.com/rust/docs/workflows).
-- [Real-time event broadcasting](https://laravel.com/rust/docs/broadcasting).
+- **Front end:** React, TypeScript and Vite in `resources/js`. `npm run build` writes `dist/`.
+- **Back end:** Spring Boot 3.5 on Java 21, built with Maven in `backend/`. It serves the built UI at `/` and the JSON API at `/api`.
+- **Engine:** Forge, in-process, with card data and AI.
+- **Database:** PostgreSQL 17 in Docker. H2 for local development.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Local development
 
-## Learning Laravel
+Requirements: JDK 21 or later, Maven 3.9 or later, Node 24.
 
-Laravel for Rust has extensive and thorough [documentation](https://laravel.com/rust/docs), making it a breeze to get started with the framework. If you're new to Laravel for Rust, start with the [installation guide](https://laravel.com/rust/docs/installation).
+Back end on port 8080, with the local H2 database:
 
-## Code of Conduct
+    mvn -f backend/pom.xml -Dspring-boot.run.profiles=local spring-boot:run
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Front end on port 5173. The Vite dev server proxies `/api` to the back end:
 
-## Security Vulnerabilities
+    npm ci
+    npm run dev
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Import the card catalog into the local database. Put the SQLite catalog at `import/database.sqlite` (it is gitignored). With `MANAFORGE_CATALOG_IMPORT_ONLY=true` the back end runs the import and stops. The SQLite path is relative to `backend/`, where `spring-boot:run` starts the app.
 
-## License
+Bash:
 
-Laravel for Rust is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+    MANAFORGE_CATALOG_IMPORT_SQLITE=../import/database.sqlite MANAFORGE_CATALOG_IMPORT_ONLY=true \
+      mvn -f backend/pom.xml -Dspring-boot.run.profiles=local spring-boot:run
+
+PowerShell:
+
+    $env:MANAFORGE_CATALOG_IMPORT_SQLITE="../import/database.sqlite"; $env:MANAFORGE_CATALOG_IMPORT_ONLY="true"; mvn -f backend/pom.xml -Dspring-boot.run.profiles=local spring-boot:run
+
+Checks: `mvn -B -ntp verify` from the repo root for the back end; `npm run types:check` and `npm run build` for the front end.
+
+## Docker
+
+The image has three stages: the React build on Node 24, the Forge and backend build on Temurin 21, and a JRE runtime that runs as a non-root user. Docker Compose runs PostgreSQL and the app.
+
+1. Copy `.env.example` to `.env` and set `POSTGRES_PASSWORD`.
+2. Put the SQLite catalog at `import/database.sqlite`. Do this before step 3. If the file is missing, Docker creates an empty directory with that name.
+3. Import the catalog once:
+
+        docker compose --profile import run --rm catalog-import
+
+4. Start the database and the app:
+
+        docker compose up -d
+
+The app is at http://localhost:8080, or the port set by `APP_PORT`. Card images are cached in `./data`. On Linux, create that folder and make it writable by UID 10001, the container user: `mkdir -p data && sudo chown 10001:10001 data`.
+
+## Licence
+
+Forge is GPL-3.0. Shipping the combined backend means the whole distribution must follow GPL-3.0. `LICENSE.md` still holds the Laravel MIT template. Decide the licence before publishing the repository or the image.
+
+## More
+
+- [`docs/API.md`](docs/API.md): the HTTP API
+- [`docs/FORGE-JAVA-MIGRATION.md`](docs/FORGE-JAVA-MIGRATION.md): architecture, migration plan and open items
+- [`AGENTS.md`](AGENTS.md): conventions for coding agents
+
+The Rust and Laravel versions are kept at the git tag `rust-laravel-final`.

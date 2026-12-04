@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import type { Card, CardArtMode } from '../types/mtg';
 import { cardMotionStrength } from '../lib/cardMotion';
-import { useCardArtMode } from '../lib/cardArt';
+import { catalogImageUrl, useCardArtMode } from '../lib/cardArt';
 import { ManaCost, ManaPip } from './ManaSymbols';
 import { SleeveBack } from './SleeveBack';
 
@@ -216,9 +216,8 @@ export const ProxyCard: React.FC<ProxyCardProps> = ({
     const palette = useMemo(() => getPalette(card), [card]);
     const seed = useMemo(() => hashString(`${card.name}:${card.scryfall_id}`), [card.name, card.scryfall_id]);
     const hasValidScryfallId = useMemo(() => isScryfallUuid(card.scryfall_id), [card.scryfall_id]);
-    const fullImageKind = size === 'lg' || size === 'xl' ? 'large' : 'normal';
     const artUrl = hasValidScryfallId
-        ? `/cards/${card.scryfall_id}/image?kind=${artMode === 'full' ? fullImageKind : 'art'}`
+        ? catalogImageUrl(card.scryfall_id, artMode === 'full' ? 'normal' : 'art_crop')
         : null;
     const imgLoaded = loadedUrl === artUrl;
     const showRealArt = Boolean(artUrl) && failedUrl !== artUrl;

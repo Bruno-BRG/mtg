@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
-import { Head, router } from '@inertiajs/react';
+import { useSearchParams } from 'react-router';
 import { Search, X } from 'lucide-react';
+import { errorMessage } from '../../lib/api';
+import { useApi, usePageTitle } from '../../lib/useApi';
 import { AppLayout } from '../../layouts/AppLayout';
 import { ManaCost, ManaPip } from '../../components/ManaSymbols';
 import { ProxyCard, type ProxyCardArtMode } from '../../components/ProxyCard';
@@ -23,10 +25,8 @@ function renderOracleText(text: string): React.ReactNode {
     });
 }
 
-interface CardsIndexProps {
-    cards: Card[];
-    query: string;
-}
+/** What the catalog shows before anyone searches. */
+const DEFAULT_QUERY = 'is:commander order:edhrec';
 
 const QUICK_FILTERS = [
     { label: 'Popular commanders', q: 'is:commander order:edhrec' },
@@ -37,16 +37,24 @@ const QUICK_FILTERS = [
     { label: 'Planeswalkers', q: 't:planeswalker order:edhrec' },
 ];
 
-export default function CardsIndex({ cards, query }: CardsIndexProps) {
+export default function CardsIndex() {
+    usePageTitle('Cards — ManaForge');
+    const [params, setParams] = useSearchParams();
+    const query = params.get('q') ?? '';
+    const results = useApi<{ data: Card[] }>(
+        `/api/cards/search?q=${encodeURIComponent(query.trim() || DEFAULT_QUERY)}&per_page=24`,
+    );
+    const cards = results.data?.data ?? [];
+
     const preferredArtMode = useCardArtMode();
-    const [searchText, setSearchText] = useState(query || '');
+    const [searchText, setSearchText] = useState(query);
     const [activeFinish, setActiveFinish] = useState<CardFinish>('standard');
     const [artMode, setArtMode] = useState<ProxyCardArtMode>(preferredArtMode);
     const [selectedCard, setSelectedCard] = useState<Card | null>(null);
     const [modalFinish, setModalFinish] = useState<CardFinish>('standard');
 
     const runSearch = (q: string) => {
-        router.get('/cards', { q }, { preserveState: true });
+        setParams(q.trim() ? { q: q.trim() } : {});
     };
 
     const handleSubmit = (e: React.FormEvent) => {
@@ -56,8 +64,6 @@ export default function CardsIndex({ cards, query }: CardsIndexProps) {
 
     return (
         <AppLayout>
-            <Head title="Cards — ManaForge" />
-
             <div className="mb-6 flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
                 <div>
                     <h1 className="page-title">Cards</h1>
@@ -123,10 +129,7 @@ export default function CardsIndex({ cards, query }: CardsIndexProps) {
                         className="w-full rounded-md border border-line bg-void py-2.5 pl-10 pr-4 text-sm text-ink placeholder:text-ink-faint focus:border-gold focus:outline-none"
                     />
                 </div>
-                <button
-                    type="submit"
-                    className="arcane-btn-gold rounded-md px-5 py-2.5 text-sm font-semibold"
-                >
+                <button type="submit" className="arcane-btn-gold rounded-md px-5 py-2.5 text-sm font-semibold">
                     Search
                 </button>
             </form>
@@ -149,14 +152,19 @@ export default function CardsIndex({ cards, query }: CardsIndexProps) {
             </div>
 
             {/* Cards Grid */}
-            {cards.length === 0 ? (
+            {results.error ? (
+                <p
+                    role="alert"
+                    className="rounded-lg border border-dashed border-line py-16 text-center text-sm text-danger"
+                >
+                    {errorMessage(results.error, 'The catalog could not be searched.')}
+                </p>
+            ) : results.loading && cards.length === 0 ? (
+                <p className="py-16 text-center text-sm text-ink-muted">Searching…</p>
+            ) : cards.length === 0 ? (
                 <div className="rounded-lg border border-dashed border-line py-16 text-center">
-                    <p className="text-base font-semibold text-ink">
-                        No cards found.
-                    </p>
-                    <p className="mt-1 text-xs text-ink-muted">
-                        Try a different name or filter.
-                    </p>
+                    <p className="text-base font-semibold text-ink">No cards found.</p>
+                    <p className="mt-1 text-xs text-ink-muted">Try a different name or filter.</p>
                 </div>
             ) : (
                 <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 justify-items-center">
@@ -225,18 +233,12 @@ export default function CardsIndex({ cards, query }: CardsIndexProps) {
                                     </div>
 
                                     <div className="mt-1.5 flex flex-wrap items-center justify-between gap-3">
-                                        <h2 className="text-2xl font-semibold text-ink">
-                                            {selectedCard.name}
-                                        </h2>
-                                        {selectedCard.mana_cost && (
-                                            <ManaCost cost={selectedCard.mana_cost} size="md" />
-                                        )}
+                                        <h2 className="text-2xl font-semibold text-ink">{selectedCard.name}</h2>
+                                        {selectedCard.mana_cost && <ManaCost cost={selectedCard.mana_cost} size="md" />}
                                     </div>
 
                                     <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                                        <p className="text-sm font-medium text-ink-muted">
-                                            {selectedCard.type_line}
-                                        </p>
+                                        <p className="text-sm font-medium text-ink-muted">{selectedCard.type_line}</p>
                                         {selectedCard.power !== null &&
                                         selectedCard.toughness !== null &&
                                         selectedCard.power !== '' &&
@@ -258,9 +260,7 @@ export default function CardsIndex({ cards, query }: CardsIndexProps) {
                                             {renderOracleText(selectedCard.oracle_text)}
                                         </p>
                                     ) : (
-                                        <p className="font-card text-sm italic text-ink-faint">
-                                            No oracle text.
-                                        </p>
+                                        <p className="font-card text-sm italic text-ink-faint">No oracle text.</p>
                                     )}
                                     {selectedCard.flavor_text && (
                                         <p className="font-card mt-4 border-t border-line pt-3 text-sm italic leading-relaxed text-ink-muted">

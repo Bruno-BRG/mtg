@@ -1,8 +1,9 @@
 import React from 'react';
-import { Link, router, usePage } from '@inertiajs/react';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { LogOut } from 'lucide-react';
-import type { SharedPageProps } from '../types/mtg';
 import { getAvatar } from '../lib/cosmetics';
+import { errorMessage } from '../lib/api';
+import { useSession } from '../lib/session';
 
 interface AppLayoutProps {
     children: React.ReactNode;
@@ -12,16 +13,21 @@ interface AppLayoutProps {
 }
 
 export const AppLayout: React.FC<AppLayoutProps> = ({ children, fullWidth = false, backdropArt = null }) => {
-    const page = usePage<SharedPageProps>();
-    const user = page.props.auth?.user;
-    const toast = page.props.flash?.toast;
-    const currentUrl = page.url;
+    const { user, toast, logout, showToast } = useSession();
+    const navigate = useNavigate();
+    const currentPath = useLocation().pathname;
 
     const navItems = [
-        { href: '/', label: 'Play', active: currentUrl === '/' || currentUrl.startsWith('/tables') },
-        { href: '/decks', label: 'Decks', active: currentUrl.startsWith('/decks') },
-        { href: '/cards', label: 'Cards', active: currentUrl.startsWith('/cards') },
+        { href: '/', label: 'Play', active: currentPath === '/' || currentPath.startsWith('/tables') },
+        { href: '/decks', label: 'Decks', active: currentPath.startsWith('/decks') },
+        { href: '/cards', label: 'Cards', active: currentPath.startsWith('/cards') },
     ];
+
+    const signOut = () => {
+        logout()
+            .then(() => navigate('/'))
+            .catch((failure: unknown) => showToast(errorMessage(failure, 'Sign out failed.')));
+    };
 
     const avatar = getAvatar(user?.avatar_icon);
 
@@ -29,14 +35,18 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fullWidth = fals
         <div className="relative min-h-screen bg-void text-ink">
             {backdropArt && (
                 <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
-                    <img src={backdropArt} alt="" className="h-full w-full scale-110 object-cover opacity-35 blur-3xl" />
+                    <img
+                        src={backdropArt}
+                        alt=""
+                        className="h-full w-full scale-110 object-cover opacity-35 blur-3xl"
+                    />
                     <div className="absolute inset-0 bg-gradient-to-b from-void/40 via-void/70 to-void" />
                 </div>
             )}
 
             <header className="sticky top-0 z-40 border-b border-line/70 bg-void/80 backdrop-blur-md">
                 <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-8 px-4 sm:px-8">
-                    <Link href="/" className="flex items-center gap-2.5">
+                    <Link to="/" className="flex items-center gap-2.5">
                         <span className="flex h-6 w-6 items-center justify-center" aria-hidden="true">
                             <span className="h-3 w-3 rotate-45 border-[1.5px] border-gold" />
                         </span>
@@ -49,13 +59,15 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fullWidth = fals
                         {navItems.map((item) => (
                             <Link
                                 key={item.href}
-                                href={item.href}
+                                to={item.href}
                                 className={`relative flex h-full items-center px-3 text-sm font-medium transition-colors ${
                                     item.active ? 'text-ink' : 'text-ink-muted hover:text-ink'
                                 }`}
                             >
                                 {item.label}
-                                {item.active && <span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-gold" />}
+                                {item.active && (
+                                    <span className="absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-gold" />
+                                )}
                             </Link>
                         ))}
                     </nav>
@@ -64,7 +76,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fullWidth = fals
                         {user ? (
                             <>
                                 <Link
-                                    href="/profile"
+                                    to="/profile"
                                     className="flex items-center gap-2.5 rounded-full border border-line bg-surface-1/80 py-1 pl-1 pr-3.5 transition-colors hover:border-line-strong"
                                 >
                                     <span
@@ -80,7 +92,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fullWidth = fals
                                 </Link>
                                 <button
                                     type="button"
-                                    onClick={() => router.post('/logout')}
+                                    onClick={signOut}
                                     title="Sign out"
                                     aria-label="Sign out"
                                     className="flex h-9 w-9 items-center justify-center rounded-full text-ink-faint transition-colors hover:bg-surface-2 hover:text-danger"
@@ -90,10 +102,16 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fullWidth = fals
                             </>
                         ) : (
                             <>
-                                <Link href="/login" className="px-3 py-1.5 text-sm font-medium text-ink-muted hover:text-ink">
+                                <Link
+                                    to="/login"
+                                    className="px-3 py-1.5 text-sm font-medium text-ink-muted hover:text-ink"
+                                >
                                     Sign in
                                 </Link>
-                                <Link href="/register" className="arcane-btn-gold rounded-full px-4 py-1.5 text-sm font-semibold">
+                                <Link
+                                    to="/register"
+                                    className="arcane-btn-gold rounded-full px-4 py-1.5 text-sm font-semibold"
+                                >
                                     Create account
                                 </Link>
                             </>

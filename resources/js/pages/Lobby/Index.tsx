@@ -1,28 +1,24 @@
 import React, { useMemo, useState } from 'react';
-import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { Link, useNavigate } from 'react-router';
 import { Bot, Play, Plus, Search, X } from 'lucide-react';
 import { AppLayout } from '../../layouts/AppLayout';
 import { ColorIdentityPips } from '../../components/ManaSymbols';
+import { api, errorMessage } from '../../lib/api';
 import { getAvatar } from '../../lib/cosmetics';
-import { cardArtUrl, cardImageUrl } from '../../lib/cardArt';
-import type { Deck, GameTable, SharedPageProps } from '../../types/mtg';
-
-interface LobbyProps {
-    tables: GameTable[];
-    myDecks: Deck[];
-}
+import { cardArtUrl } from '../../lib/cardArt';
+import { useSession } from '../../lib/session';
+import { useForm } from '../../lib/useForm';
+import { useApi, usePageTitle } from '../../lib/useApi';
+import type { Deck, DeckSummary, GameTable } from '../../types/mtg';
 
 interface Seat {
     name: string;
-    avatarIcon: string;
-    avatarColor: string;
     isBot: boolean;
 }
 
 interface TableSummary {
     table: GameTable;
     seats: Seat[];
-    commanderName: string | null;
 }
 
 const FORMATS = ['any', 'commander', 'standard', 'modern', 'pauper', 'casual'] as const;
@@ -31,41 +27,18 @@ const inputClass =
     'w-full rounded-md border border-line bg-void px-3 py-2.5 text-sm text-ink placeholder:text-ink-faint focus:border-gold focus:outline-none';
 
 function summarize(table: GameTable): TableSummary {
-    let state: {
-        host?: { name: string; avatar_icon: string; avatar_color: string };
-        opponents?: { name: string; avatarIcon: string; avatarColor: string }[];
-        viewMode?: string;
-        deck_cards?: { name: string; zone: string }[];
-    } = {};
-    try {
-        state = JSON.parse(table.state_json || '{}');
-    } catch {
-        state = {};
-    }
-
-    const seats: Seat[] = [];
-    if (state.host) {
-        seats.push({
-            name: state.host.name,
-            avatarIcon: state.host.avatar_icon,
-            avatarColor: state.host.avatar_color,
-            isBot: false,
-        });
-    }
-    if (state.viewMode !== 'solo') {
-        for (const bot of state.opponents ?? []) {
-            seats.push({ name: bot.name, avatarIcon: bot.avatarIcon, avatarColor: bot.avatarColor, isBot: true });
-        }
-    }
-
-    const commanderName = state.deck_cards?.find((c) => c.zone === 'commander')?.name ?? null;
-
-    return { table, seats: seats.slice(0, table.max_players), commanderName };
+    const seats = (table.seats ?? []).map((seat) => ({ name: seat.owner_name, isBot: seat.is_bot }));
+    return { table, seats: seats.slice(0, table.max_players) };
 }
 
-export default function LobbyIndex({ tables, myDecks }: LobbyProps) {
-    const { props } = usePage<SharedPageProps>();
-    const user = props.auth?.user;
+export default function LobbyIndex() {
+    usePageTitle('Play — ManaForge');
+    const navigate = useNavigate();
+    const { user, showToast } = useSession();
+    const tables = useApi<{ tables: GameTable[] }>('/api/tables');
+    const decks = useApi<{ decks: DeckSummary[] }>(user ? '/api/decks' : null);
+    const myDecks = useMemo<Deck[]>(() => (decks.data?.decks ?? []).map((item) => item.deck), [decks.data]);
+    const tableList = tables.data?.tables ?? [];
 
     const [showHostModal, setShowHostModal] = useState(false);
     const [format, setFormat] = useState<(typeof FORMATS)[number]>('any');
@@ -75,36 +48,39 @@ export default function LobbyIndex({ tables, myDecks }: LobbyProps) {
     const hostForm = useForm({
         name: 'Casual Commander Table',
         format: 'commander',
-        max_players: 4,
-        deck_id: myDecks[0] ? String(myDecks[0].id) : '',
+        deck_id: '',
     });
+
+    const openHostModal = () => {
+        hostForm.setData('deck_id', hostForm.data.deck_id || String(myDecks[0]?.id ?? ''));
+        setShowHostModal(true);
+    };
 
     const handleHostTable = (e: React.FormEvent) => {
         e.preventDefault();
-        const deck = myDecks.find((item) => String(item.id) === hostForm.data.deck_id);
-        router.post('/tables', {
-            name: hostForm.data.name,
-            format: hostForm.data.format,
-            max_players: Number(hostForm.data.max_players),
-            deck_id: hostForm.data.deck_id ? Number(hostForm.data.deck_id) : null,
-            playmat_style: deck?.playmat_style,
-            sleeve_style: deck?.sleeve_style,
+        const playerDeckId = hostForm.data.deck_id ? Number(hostForm.data.deck_id) : null;
+        void hostForm.post<{ table: GameTable }>('/api/tables', {
+            body: { name: hostForm.data.name, format: hostForm.data.format },
+            onSuccess: ({ table }) => {
+                setShowHostModal(false);
+                navigate(`/tables/${table.code}`, { state: { playerDeckId } });
+            },
         });
     };
 
     const launchQuickPlaytest = (deck?: Deck) => {
         const selectedDeck = deck ?? myDecks[0];
-        router.post('/tables', {
+        api.post<{ table: GameTable }>('/api/tables', {
             name: deck ? `Playtest · ${deck.name}` : 'Instant Playtest',
-            format: deck?.format ?? 'commander',
-            max_players: 4,
-            deck_id: selectedDeck?.id ?? null,
-            playmat_style: selectedDeck?.playmat_style,
-            sleeve_style: selectedDeck?.sleeve_style,
-        });
+            format: selectedDeck?.format ?? 'commander',
+        })
+            .then(({ table }) =>
+                navigate(`/tables/${table.code}`, { state: { playerDeckId: selectedDeck?.id ?? null } }),
+            )
+            .catch((failure: unknown) => showToast(errorMessage(failure, 'The table could not be created.')));
     };
 
-    const summaries = useMemo(() => tables.map(summarize), [tables]);
+    const summaries = useMemo(() => tableList.map(summarize), [tableList]);
 
     const visible = summaries.filter(({ table }) => {
         if (format !== 'any' && table.format.toLowerCase() !== format) return false;
@@ -121,13 +97,11 @@ export default function LobbyIndex({ tables, myDecks }: LobbyProps) {
 
     return (
         <AppLayout backdropArt={backdrop}>
-            <Head title="Play — ManaForge" />
-
             {/* Title row */}
             <div className="mb-5 flex flex-wrap items-center gap-x-6 gap-y-3">
                 <div className="flex items-baseline gap-3">
                     <h1 className="page-title">Find a table</h1>
-                    <span className="text-sm text-ink-faint">{tables.length} open</span>
+                    <span className="text-sm text-ink-faint">{tableList.length} open</span>
                 </div>
                 <div className="ml-auto flex gap-2">
                     <button
@@ -140,7 +114,7 @@ export default function LobbyIndex({ tables, myDecks }: LobbyProps) {
                     </button>
                     <button
                         type="button"
-                        onClick={() => setShowHostModal(true)}
+                        onClick={openHostModal}
                         className="arcane-btn-gold glow-primary inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold"
                     >
                         <Plus className="h-4 w-4" strokeWidth={2} />
@@ -227,7 +201,7 @@ export default function LobbyIndex({ tables, myDecks }: LobbyProps) {
                                     Playtest
                                 </button>
                                 <Link
-                                    href={`/decks/${featuredDeck.id}`}
+                                    to={`/decks/${featuredDeck.id}`}
                                     className="rounded-full px-3 py-1.5 text-sm font-medium text-ink-muted hover:text-ink"
                                 >
                                     Edit deck
@@ -243,7 +217,7 @@ export default function LobbyIndex({ tables, myDecks }: LobbyProps) {
                             Import a list from Moxfield or Archidekt and play it here.
                         </p>
                         <Link
-                            href="/decks"
+                            to="/decks"
                             className="arcane-btn-gold self-start rounded-full px-4 py-1.5 text-sm font-semibold"
                         >
                             Import a deck
@@ -256,7 +230,7 @@ export default function LobbyIndex({ tables, myDecks }: LobbyProps) {
                         <p className="section-title text-[11px] text-ink-faint">Goldfish</p>
                         <h2 className="mt-2 text-xl text-ink">Test an opening hand</h2>
                         <p className="mt-1 text-sm text-ink-muted">
-                            Solo table against three bots. Mulligan, play lands, cast your commander.
+                            One match against the Forge bot. Mulligan, play lands, cast your commander.
                         </p>
                     </div>
                     <button
@@ -272,14 +246,20 @@ export default function LobbyIndex({ tables, myDecks }: LobbyProps) {
             {/* Tables */}
             <h2 className="section-title mb-4">Open tables</h2>
 
-            {visible.length === 0 ? (
+            {tables.error ? (
+                <p role="alert" className="py-14 text-center text-sm text-danger">
+                    {errorMessage(tables.error, 'The tables could not be loaded.')}
+                </p>
+            ) : tables.loading && visible.length === 0 ? (
+                <p className="py-14 text-center text-sm text-ink-muted">Loading tables…</p>
+            ) : visible.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-line px-6 py-14 text-center">
                     <p className="text-sm font-medium text-ink">No tables match.</p>
                     <p className="mt-1 text-sm text-ink-muted">Clear the filters or host one yourself.</p>
                 </div>
             ) : (
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                    {visible.map(({ table, seats, commanderName }) => {
+                    {visible.map(({ table, seats }) => {
                         const openSeats = Math.max(0, table.max_players - seats.length);
                         const botSeats = seats.filter((s) => s.isBot).length;
                         return (
@@ -294,9 +274,9 @@ export default function LobbyIndex({ tables, myDecks }: LobbyProps) {
                                                 key={idx}
                                                 title={seat.name}
                                                 className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-surface-1 bg-surface-3 text-xs"
-                                                style={{ boxShadow: `inset 0 0 0 1.5px ${seat.avatarColor}` }}
+                                                style={{ boxShadow: 'inset 0 0 0 1.5px #52525b' }}
                                             >
-                                                {getAvatar(seat.avatarIcon).glyph}
+                                                {getAvatar().glyph}
                                             </span>
                                         ))}
                                         {Array.from({ length: openSeats }).map((_, idx) => (
@@ -308,28 +288,13 @@ export default function LobbyIndex({ tables, myDecks }: LobbyProps) {
                                     </div>
                                     <span className="chip">
                                         <span className="h-1.5 w-1.5 rounded-full bg-ready" />
-                                        Turn {table.turn_number}
+                                        {table.status}
                                     </span>
                                 </div>
 
-                                <div className="flex items-start gap-3">
-                                    {commanderName && (
-                                        <img
-                                            src={cardImageUrl(commanderName)}
-                                            alt={commanderName}
-                                            loading="lazy"
-                                            className="w-12 shrink-0 rounded-[4px] border border-line"
-                                        />
-                                    )}
-                                    <div className="min-w-0">
-                                        <h3 className="font-display text-lg capitalize text-ink">{table.format}</h3>
-                                        <p className="truncate text-sm text-ink-muted">{table.name}</p>
-                                        {commanderName && (
-                                            <p className="mt-0.5 truncate text-xs text-ink-faint">
-                                                Host plays {commanderName}
-                                            </p>
-                                        )}
-                                    </div>
+                                <div className="min-w-0">
+                                    <h3 className="font-display text-lg capitalize text-ink">{table.format}</h3>
+                                    <p className="truncate text-sm text-ink-muted">{table.name}</p>
                                 </div>
 
                                 <div className="flex flex-wrap gap-1.5">
@@ -346,7 +311,7 @@ export default function LobbyIndex({ tables, myDecks }: LobbyProps) {
                                 <div className="mt-auto flex items-center justify-between border-t border-line pt-4">
                                     <span className="font-mono text-xs text-ink-faint">{table.code}</span>
                                     <Link
-                                        href={`/tables/${table.code}`}
+                                        to={`/tables/${table.code}`}
                                         className="arcane-btn-blue rounded-full px-4 py-1.5 text-[13px] font-medium group-hover:border-gold/60"
                                     >
                                         {openSeats > 0 ? `Join · ${openSeats} open` : 'Open table'}
@@ -378,7 +343,7 @@ export default function LobbyIndex({ tables, myDecks }: LobbyProps) {
 
                         <h2 className="section-title text-base">Host a table</h2>
                         <p className="mt-1 text-sm text-ink-muted">
-                            Share the code with friends, or fill seats with bots.
+                            Your table plays against the Forge bot. Pick the deck in the setup screen.
                         </p>
 
                         <form onSubmit={handleHostTable} className="mt-6 space-y-4">
@@ -393,51 +358,49 @@ export default function LobbyIndex({ tables, myDecks }: LobbyProps) {
                                 />
                             </label>
 
-                            <div className="grid grid-cols-2 gap-3">
-                                <label className="block">
-                                    <span className="mb-1.5 block text-sm font-medium text-ink-muted">Format</span>
-                                    <select
-                                        value={hostForm.data.format}
-                                        onChange={(e) => hostForm.setData('format', e.target.value)}
-                                        className={inputClass}
-                                    >
-                                        <option value="commander">Commander (40 life)</option>
-                                        <option value="standard">Standard (20 life)</option>
-                                        <option value="modern">Modern (20 life)</option>
-                                        <option value="pauper">Pauper (20 life)</option>
-                                        <option value="casual">Casual (20 life)</option>
-                                    </select>
-                                </label>
-                                <label className="block">
-                                    <span className="mb-1.5 block text-sm font-medium text-ink-muted">Players</span>
-                                    <select
-                                        value={hostForm.data.max_players}
-                                        onChange={(e) => hostForm.setData('max_players', Number(e.target.value))}
-                                        className={inputClass}
-                                    >
-                                        <option value={1}>1 — solo</option>
-                                        <option value={2}>2 — duel</option>
-                                        <option value={4}>4 — Commander pod</option>
-                                    </select>
-                                </label>
-                            </div>
+                            <label className="block">
+                                <span className="mb-1.5 block text-sm font-medium text-ink-muted">Format</span>
+                                <select
+                                    value={hostForm.data.format}
+                                    onChange={(e) => hostForm.setData('format', e.target.value)}
+                                    className={inputClass}
+                                >
+                                    <option value="commander">Commander (40 life)</option>
+                                    <option value="standard">Standard (20 life)</option>
+                                    <option value="modern">Modern (20 life)</option>
+                                    <option value="pauper">Pauper (20 life)</option>
+                                    <option value="casual">Casual (20 life)</option>
+                                </select>
+                            </label>
 
-                            {myDecks.length > 0 && (
-                                <label className="block">
-                                    <span className="mb-1.5 block text-sm font-medium text-ink-muted">Deck</span>
+                            <label className="block">
+                                <span className="mb-1.5 block text-sm font-medium text-ink-muted">Deck</span>
+                                {myDecks.length > 0 ? (
                                     <select
                                         value={hostForm.data.deck_id}
                                         onChange={(e) => hostForm.setData('deck_id', e.target.value)}
                                         className={inputClass}
                                     >
-                                        <option value="">Starter deck</option>
                                         {myDecks.map((d) => (
                                             <option key={d.id} value={d.id}>
                                                 {d.name} ({d.format})
                                             </option>
                                         ))}
                                     </select>
-                                </label>
+                                ) : (
+                                    <span className="text-sm text-ink-muted">
+                                        Import a deck first.{' '}
+                                        <Link to="/decks" className="text-gold underline underline-offset-4">
+                                            Open decks
+                                        </Link>
+                                    </span>
+                                )}
+                            </label>
+
+                            {hostForm.errors._form && (
+                                <p role="alert" className="text-xs text-danger">
+                                    {hostForm.errors._form}
+                                </p>
                             )}
 
                             <div className="flex justify-end gap-2 pt-2">
@@ -450,9 +413,10 @@ export default function LobbyIndex({ tables, myDecks }: LobbyProps) {
                                 </button>
                                 <button
                                     type="submit"
+                                    disabled={hostForm.processing}
                                     className="arcane-btn-gold rounded-full px-5 py-2 text-sm font-semibold"
                                 >
-                                    Create table
+                                    {hostForm.processing ? 'Creating…' : 'Create table'}
                                 </button>
                             </div>
                         </form>

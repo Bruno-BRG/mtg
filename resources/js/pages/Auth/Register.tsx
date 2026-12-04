@@ -1,33 +1,59 @@
 import React from 'react';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Link, useNavigate } from 'react-router';
 import { AppLayout } from '../../layouts/AppLayout';
+import { api } from '../../lib/api';
 import { AVATAR_COLORS, AVATAR_OPTIONS } from '../../lib/cosmetics';
+import { useSession } from '../../lib/session';
+import { useForm } from '../../lib/useForm';
+import { usePageTitle } from '../../lib/useApi';
+import type { User } from '../../types/mtg';
+
+const DEFAULT_AVATAR_ICON = 'dragon';
+const DEFAULT_AVATAR_COLOR = '#7c3aed';
 
 export default function Register() {
+    usePageTitle('Create an account — ManaForge');
+    const navigate = useNavigate();
+    const { setUser } = useSession();
+
     const form = useForm({
         name: '',
         email: '',
         password: '',
         password_confirmation: '',
-        avatar_icon: 'dragon',
-        avatar_color: '#7c3aed',
+        avatar_icon: DEFAULT_AVATAR_ICON,
+        avatar_color: DEFAULT_AVATAR_COLOR,
     });
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        form.post('/register');
+        const { name, email, password, password_confirmation, avatar_icon, avatar_color } = form.data;
+        const avatarChosen = avatar_icon !== DEFAULT_AVATAR_ICON || avatar_color !== DEFAULT_AVATAR_COLOR;
+
+        void form.post<{ user: User }>('/api/auth/register', {
+            body: { name, email, password, password_confirmation },
+            onSuccess: (body) => {
+                setUser(body.user);
+                if (!avatarChosen) {
+                    navigate('/');
+                    return;
+                }
+                // The register endpoint takes no avatar, so the chosen avatar is saved as a profile update.
+                api.patch<{ user: User }>('/api/profile', { avatar_icon, avatar_color })
+                    .then((updated) => setUser(updated.user))
+                    .catch(() => undefined)
+                    .finally(() => navigate('/'));
+            },
+        });
     };
 
     return (
         <AppLayout>
-            <Head title="Create an account — ManaForge" />
             <div className="mx-auto max-w-md py-16">
                 <div>
                     <div className="mb-6">
                         <h1 className="text-3xl text-ink">Create an account</h1>
-                        <p className="mt-1 text-sm text-ink-muted">
-                            Save your decks and pick your sleeves.
-                        </p>
+                        <p className="mt-1 text-sm text-ink-muted">Save your decks and pick your sleeves.</p>
                     </div>
 
                     <form onSubmit={handleSubmit} className="space-y-4">
@@ -68,9 +94,7 @@ export default function Register() {
                         </div>
 
                         <div>
-                            <label className="mb-1.5 block text-sm font-medium text-ink-muted">
-                                Name
-                            </label>
+                            <label className="mb-1.5 block text-sm font-medium text-ink-muted">Name</label>
                             <input
                                 type="text"
                                 required
@@ -78,15 +102,11 @@ export default function Register() {
                                 onChange={(e) => form.setData('name', e.target.value)}
                                 className="w-full rounded-md border border-line bg-void px-4 py-2.5 text-sm text-ink placeholder:text-ink-faint focus:border-gold focus:outline-none"
                             />
-                            {form.errors.name && (
-                                <p className="mt-1 text-xs text-danger">{form.errors.name}</p>
-                            )}
+                            {form.errors.name && <p className="mt-1 text-xs text-danger">{form.errors.name}</p>}
                         </div>
 
                         <div>
-                            <label className="mb-1.5 block text-sm font-medium text-ink-muted">
-                                Email
-                            </label>
+                            <label className="mb-1.5 block text-sm font-medium text-ink-muted">Email</label>
                             <input
                                 type="email"
                                 required
@@ -95,16 +115,12 @@ export default function Register() {
                                 placeholder="you@example.com"
                                 className="w-full rounded-md border border-line bg-void px-4 py-2.5 text-sm text-ink placeholder:text-ink-faint focus:border-gold focus:outline-none"
                             />
-                            {form.errors.email && (
-                                <p className="mt-1 text-xs text-danger">{form.errors.email}</p>
-                            )}
+                            {form.errors.email && <p className="mt-1 text-xs text-danger">{form.errors.email}</p>}
                         </div>
 
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div>
-                                <label className="mb-1.5 block text-sm font-medium text-ink-muted">
-                                    Password
-                                </label>
+                                <label className="mb-1.5 block text-sm font-medium text-ink-muted">Password</label>
                                 <input
                                     type="password"
                                     required
@@ -132,6 +148,12 @@ export default function Register() {
                             </div>
                         </div>
 
+                        {form.errors._form && (
+                            <p role="alert" className="text-xs text-danger">
+                                {form.errors._form}
+                            </p>
+                        )}
+
                         <button
                             type="submit"
                             disabled={form.processing}
@@ -143,7 +165,7 @@ export default function Register() {
 
                     <p className="mt-6 text-sm text-ink-muted">
                         Already have an account?{' '}
-                        <Link href="/login" className="font-medium text-ink underline underline-offset-4 hover:text-gold">
+                        <Link to="/login" className="font-medium text-ink underline underline-offset-4 hover:text-gold">
                             Sign in
                         </Link>
                     </p>

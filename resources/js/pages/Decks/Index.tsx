@@ -1,16 +1,18 @@
 import React, { useMemo, useState } from 'react';
-import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { Link, useNavigate } from 'react-router';
 import { Check, Layers, Play, Search, Users, X } from 'lucide-react';
 import { AppLayout } from '../../layouts/AppLayout';
 import { ColorIdentityPips } from '../../components/ManaSymbols';
 import { SleeveBack } from '../../components/SleeveBack';
-import { cardArtUrl, cardImageUrl } from '../../lib/cardArt';
-import type { DeckPower, DeckSummary, SharedPageProps } from '../../types/mtg';
+import { api, errorMessage } from '../../lib/api';
+import { cardArtUrl, catalogImageUrl } from '../../lib/cardArt';
+import { useSession } from '../../lib/session';
+import { useForm } from '../../lib/useForm';
+import { useApi, usePageTitle } from '../../lib/useApi';
+import type { Deck, DeckPower, DeckSummary, GameTable } from '../../types/mtg';
 
-interface DecksIndexProps {
-    myDecks: DeckSummary[];
-    publicDecks: DeckSummary[];
-}
+/** Decks other players shared. The API has no such list yet (see the report). */
+const COMMUNITY_DECKS = '/api/decks?scope=public';
 
 const SAMPLE_COMMANDER_LIST = `Commander
 1 Atraxa, Praetors' Voice
@@ -49,14 +51,17 @@ const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 const IDENTITY_HEX: Record<string, string> = { W: '#f3e7b5', U: '#6ea8ff', B: '#a78bfa', R: '#ef7b5b', G: '#6cc08f' };
 
 function identityGradient(identity: string): string {
-    const colors = identity.split('').map((c) => IDENTITY_HEX[c.toUpperCase()]).filter(Boolean);
+    const colors = identity
+        .split('')
+        .map((c) => IDENTITY_HEX[c.toUpperCase()])
+        .filter(Boolean);
     if (colors.length === 0) return 'linear-gradient(90deg, transparent, #a1a1a8, transparent)';
     if (colors.length === 1) colors.push(colors[0]);
     return `linear-gradient(90deg, ${colors.join(', ')})`;
 }
 
 function coverArt(item: DeckSummary): string | null {
-    if (item.cover) return `/cards/${item.cover.scryfall_id}/image?kind=art`;
+    if (item.cover) return catalogImageUrl(item.cover.scryfall_id, 'art_crop');
     return item.deck.commander_name ? cardArtUrl(item.deck.commander_name) : null;
 }
 
@@ -107,9 +112,14 @@ function PowerLine({ power }: { power: DeckPower }) {
     );
 }
 
-export default function DecksIndex({ myDecks, publicDecks }: DecksIndexProps) {
-    const { props } = usePage<SharedPageProps>();
-    const user = props.auth?.user;
+export default function DecksIndex() {
+    usePageTitle('Decks — ManaForge');
+    const navigate = useNavigate();
+    const { user, showToast } = useSession();
+    const mine = useApi<{ decks: DeckSummary[] }>(user ? '/api/decks' : null);
+    const community = useApi<{ decks: DeckSummary[] }>(COMMUNITY_DECKS);
+    const myDecks = mine.data?.decks ?? [];
+    const publicDecks = community.data?.decks ?? [];
 
     const [showImport, setShowImport] = useState(false);
     const [showCreate, setShowCreate] = useState(false);
@@ -128,36 +138,50 @@ export default function DecksIndex({ myDecks, publicDecks }: DecksIndexProps) {
 
     const handleImport = (e: React.FormEvent) => {
         e.preventDefault();
-        importForm.post('/decks/import', {
-            onSuccess: () => setShowImport(false),
+        void importForm.post<{ deck: Deck; imported: number; unresolved: string[] }>('/api/decks/import', {
+            body: { name: importForm.data.name, format: importForm.data.format, text: importForm.data.raw_list },
+            onSuccess: (body) => {
+                setShowImport(false);
+                mine.reload();
+                showToast(
+                    body.unresolved.length > 0
+                        ? `Imported ${body.imported} cards. Not found: ${body.unresolved.join(', ')}`
+                        : `Imported ${body.imported} cards.`,
+                );
+            },
         });
     };
 
     const handleCreate = (e: React.FormEvent) => {
         e.preventDefault();
-        createForm.post('/decks', {
-            onSuccess: () => setShowCreate(false),
+        void createForm.post<{ deck: Deck }>('/api/decks', {
+            onSuccess: () => {
+                setShowCreate(false);
+                mine.reload();
+            },
         });
     };
 
     const launchPlaytest = (summary: DeckSummary) => {
-        router.post('/tables', {
+        api.post<{ table: GameTable }>('/api/tables', {
             name: `Playtest • ${summary.deck.name}`,
             format: summary.deck.format,
-            max_players: summary.deck.format === 'commander' ? 4 : 2,
-            deck_id: summary.deck.id,
-            sleeve_style: summary.deck.sleeve_style,
-            playmat_style: summary.deck.playmat_style,
-        });
+        })
+            .then(({ table }) => navigate(`/tables/${table.code}`, { state: { playerDeckId: summary.deck.id } }))
+            .catch((failure: unknown) => showToast(errorMessage(failure, 'The table could not be created.')));
     };
 
-    const [tab, setTab] = useState<'mine' | 'community'>(user && myDecks.length > 0 ? 'mine' : 'community');
+    const [chosenTab, setTab] = useState<'mine' | 'community' | null>(null);
+    const tab = chosenTab ?? (user && myDecks.length > 0 ? 'mine' : 'community');
     const [formatFilter, setFormatFilter] = useState('all');
     const [query, setQuery] = useState('');
     const [sort, setSort] = useState<'recent' | 'name' | 'size'>('recent');
 
     const source = tab === 'mine' ? myDecks : publicDecks;
-    const formats = useMemo(() => ['all', ...Array.from(new Set(source.map((d) => d.deck.format.toLowerCase())))], [source]);
+    const formats = useMemo(
+        () => ['all', ...Array.from(new Set(source.map((d) => d.deck.format.toLowerCase())))],
+        [source],
+    );
 
     const visible = useMemo(() => {
         const q = query.toLowerCase();
@@ -166,7 +190,7 @@ export default function DecksIndex({ myDecks, publicDecks }: DecksIndexProps) {
                 (formatFilter === 'all' || item.deck.format.toLowerCase() === formatFilter) &&
                 (!q ||
                     item.deck.name.toLowerCase().includes(q) ||
-                    (item.deck.commander_name ?? '').toLowerCase().includes(q))
+                    (item.deck.commander_name ?? '').toLowerCase().includes(q)),
         );
         return [...list].sort((x, y) => {
             if (sort === 'name') return x.deck.name.localeCompare(y.deck.name);
@@ -186,9 +210,9 @@ export default function DecksIndex({ myDecks, publicDecks }: DecksIndexProps) {
     ];
 
     return (
-        <AppLayout backdropArt={backdropDeck?.deck.commander_name ? cardArtUrl(backdropDeck.deck.commander_name) : null}>
-            <Head title="Decks — ManaForge" />
-
+        <AppLayout
+            backdropArt={backdropDeck?.deck.commander_name ? cardArtUrl(backdropDeck.deck.commander_name) : null}
+        >
             <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
                 <div>
                     <h1 className="page-title">{tab === 'mine' ? 'My decks' : 'Community'}</h1>
@@ -215,7 +239,10 @@ export default function DecksIndex({ myDecks, publicDecks }: DecksIndexProps) {
                         </button>
                     </div>
                 ) : (
-                    <Link href="/register" className="arcane-btn-gold glow-primary rounded-full px-4 py-2 text-sm font-semibold">
+                    <Link
+                        to="/register"
+                        className="arcane-btn-gold glow-primary rounded-full px-4 py-2 text-sm font-semibold"
+                    >
                         Create account to import decks
                     </Link>
                 )}
@@ -231,7 +258,9 @@ export default function DecksIndex({ myDecks, publicDecks }: DecksIndexProps) {
                             setFormatFilter('all');
                         }}
                         className={`relative -mb-px flex items-center gap-2 border-b-2 px-1 pb-3 text-[13px] font-semibold uppercase tracking-[0.1em] transition-colors ${
-                            tab === t.id ? 'border-gold text-ink' : 'border-transparent text-ink-faint hover:text-ink-muted'
+                            tab === t.id
+                                ? 'border-gold text-ink'
+                                : 'border-transparent text-ink-faint hover:text-ink-muted'
                         }`}
                     >
                         <t.icon className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -270,21 +299,35 @@ export default function DecksIndex({ myDecks, publicDecks }: DecksIndexProps) {
                     </button>
                 ))}
                 <div className="ml-auto flex items-center gap-2 text-[13px] text-ink-faint">
-                    <span>{visible.length} {visible.length === 1 ? 'deck' : 'decks'}</span>
+                    <span>
+                        {visible.length} {visible.length === 1 ? 'deck' : 'decks'}
+                    </span>
                     <select
                         value={sort}
                         onChange={(e) => setSort(e.target.value as typeof sort)}
                         aria-label="Sort decks"
                         className="cursor-pointer bg-transparent font-medium text-ink focus:outline-none"
                     >
-                        <option value="recent" className="bg-surface-1">Recently edited</option>
-                        <option value="name" className="bg-surface-1">Name</option>
-                        <option value="size" className="bg-surface-1">Card count</option>
+                        <option value="recent" className="bg-surface-1">
+                            Recently edited
+                        </option>
+                        <option value="name" className="bg-surface-1">
+                            Name
+                        </option>
+                        <option value="size" className="bg-surface-1">
+                            Card count
+                        </option>
                     </select>
                 </div>
             </div>
 
-            {visible.length === 0 ? (
+            {(tab === 'mine' ? mine : community).error ? (
+                <p role="alert" className="py-14 text-center text-sm text-danger">
+                    {errorMessage((tab === 'mine' ? mine : community).error, 'The decks could not be loaded.')}
+                </p>
+            ) : (tab === 'mine' ? mine : community).loading && visible.length === 0 ? (
+                <p className="py-14 text-center text-sm text-ink-muted">Loading decks…</p>
+            ) : visible.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-line px-6 py-14 text-center">
                     <p className="text-sm font-medium text-ink">
                         {source.length === 0
@@ -294,7 +337,9 @@ export default function DecksIndex({ myDecks, publicDecks }: DecksIndexProps) {
                             : 'No decks match.'}
                     </p>
                     {tab === 'mine' && source.length === 0 && (
-                        <p className="mt-1 text-sm text-ink-muted">Import a list from Moxfield, Archidekt or plain text.</p>
+                        <p className="mt-1 text-sm text-ink-muted">
+                            Import a list from Moxfield, Archidekt or plain text.
+                        </p>
                     )}
                 </div>
             ) : (
@@ -302,7 +347,7 @@ export default function DecksIndex({ myDecks, publicDecks }: DecksIndexProps) {
                     {visible.map((item) => (
                         <Link
                             key={item.deck.id}
-                            href={`/decks/${item.deck.id}`}
+                            to={`/decks/${item.deck.id}`}
                             className="group relative flex min-h-44 flex-col overflow-hidden rounded-2xl border border-line bg-surface-1 transition-colors hover:border-line-strong"
                         >
                             {coverArt(item) && (
@@ -324,7 +369,7 @@ export default function DecksIndex({ myDecks, publicDecks }: DecksIndexProps) {
                                 <div className="w-[76px] shrink-0">
                                     {item.cover ? (
                                         <img
-                                            src={`/cards/${item.cover.scryfall_id}/image?kind=normal`}
+                                            src={catalogImageUrl(item.cover.scryfall_id, 'normal')}
                                             alt={item.cover.name}
                                             loading="lazy"
                                             className="w-full rounded-[5px] shadow-[0_10px_24px_-8px_rgba(0,0,0,0.9)] ring-1 ring-black/60 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:-rotate-2"
@@ -339,7 +384,9 @@ export default function DecksIndex({ myDecks, publicDecks }: DecksIndexProps) {
                                         {item.deck.name}
                                     </h3>
                                     <p className="mt-0.5 text-[13px] text-ink-muted">
-                                        {item.cover?.is_commander ? item.cover.name : (item.deck.commander_name ?? `by ${item.owner_name}`)}
+                                        {item.cover?.is_commander
+                                            ? item.cover.name
+                                            : (item.deck.commander_name ?? `by ${item.owner_name}`)}
                                     </p>
                                     <div className="mt-2.5 flex flex-wrap items-center gap-2">
                                         <ColorIdentityPips identity={item.deck.color_identity} size="sm" />
@@ -352,7 +399,9 @@ export default function DecksIndex({ myDecks, publicDecks }: DecksIndexProps) {
                                         </span>
                                     </div>
                                     {editedAgo(item.deck.updated_at) && (
-                                        <p className="mt-2 text-xs text-ink-faint">Edited {editedAgo(item.deck.updated_at)}</p>
+                                        <p className="mt-2 text-xs text-ink-faint">
+                                            Edited {editedAgo(item.deck.updated_at)}
+                                        </p>
                                     )}
                                 </div>
                             </div>
@@ -397,19 +446,16 @@ export default function DecksIndex({ myDecks, publicDecks }: DecksIndexProps) {
                             <X className="h-4 w-4" />
                         </button>
 
-                        <h2 className="text-lg font-semibold text-ink">
-                            Import a deck
-                        </h2>
+                        <h2 className="text-lg font-semibold text-ink">Import a deck</h2>
                         <p className="mt-1 text-xs text-ink-muted">
-                            Paste decklists in Moxfield, Archidekt, MTGGoldfish, or Arena format (`1 Sol Ring`, `4x Lightning Bolt`).
+                            Paste decklists in Moxfield, Archidekt, MTGGoldfish, or Arena format (`1 Sol Ring`, `4x
+                            Lightning Bolt`).
                         </p>
 
                         <form onSubmit={handleImport} className="mt-5 space-y-4">
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                                 <div className="sm:col-span-2">
-                                    <label className="mb-1.5 block text-sm font-medium text-ink-muted">
-                                        Deck Name
-                                    </label>
+                                    <label className="mb-1.5 block text-sm font-medium text-ink-muted">Deck Name</label>
                                     <input
                                         type="text"
                                         required
@@ -420,9 +466,7 @@ export default function DecksIndex({ myDecks, publicDecks }: DecksIndexProps) {
                                     />
                                 </div>
                                 <div>
-                                    <label className="mb-1.5 block text-sm font-medium text-ink-muted">
-                                        Format
-                                    </label>
+                                    <label className="mb-1.5 block text-sm font-medium text-ink-muted">Format</label>
                                     <select
                                         value={importForm.data.format}
                                         onChange={(e) => importForm.setData('format', e.target.value)}
@@ -440,9 +484,7 @@ export default function DecksIndex({ myDecks, publicDecks }: DecksIndexProps) {
 
                             <div>
                                 <div className="mb-1.5 flex items-center justify-between">
-                                    <label className="text-sm font-medium text-ink-muted">
-                                        Card List
-                                    </label>
+                                    <label className="text-sm font-medium text-ink-muted">Card List</label>
                                     <button
                                         type="button"
                                         onClick={() => {
@@ -462,7 +504,9 @@ export default function DecksIndex({ myDecks, publicDecks }: DecksIndexProps) {
                                     rows={10}
                                     value={importForm.data.raw_list}
                                     onChange={(e) => importForm.setData('raw_list', e.target.value)}
-                                    placeholder={'Commander\n1 Atraxa, Praetors\' Voice\n\nDeck\n1 Sol Ring\n1 Arcane Signet...'}
+                                    placeholder={
+                                        "Commander\n1 Atraxa, Praetors' Voice\n\nDeck\n1 Sol Ring\n1 Arcane Signet..."
+                                    }
                                     className="w-full rounded-md border border-line bg-void p-3.5 font-mono text-xs text-ink placeholder:text-ink-faint focus:border-gold focus:outline-none"
                                 />
                             </div>
@@ -472,9 +516,7 @@ export default function DecksIndex({ myDecks, publicDecks }: DecksIndexProps) {
                                 disabled={importForm.processing}
                                 className="arcane-btn-gold w-full rounded-md py-2.5 text-sm font-semibold"
                             >
-                                {importForm.processing
-                                    ? 'Importing…'
-                                    : 'Import Deck'}
+                                {importForm.processing ? 'Importing…' : 'Import Deck'}
                             </button>
                         </form>
                     </div>
@@ -499,14 +541,10 @@ export default function DecksIndex({ myDecks, publicDecks }: DecksIndexProps) {
                         >
                             <X className="h-4 w-4" />
                         </button>
-                        <h2 className="text-lg font-semibold text-ink">
-                            New deck
-                        </h2>
+                        <h2 className="text-lg font-semibold text-ink">New deck</h2>
                         <form onSubmit={handleCreate} className="mt-4 space-y-4">
                             <div>
-                                <label className="mb-1.5 block text-sm font-medium text-ink-muted">
-                                    Name
-                                </label>
+                                <label className="mb-1.5 block text-sm font-medium text-ink-muted">Name</label>
                                 <input
                                     type="text"
                                     required
@@ -517,9 +555,7 @@ export default function DecksIndex({ myDecks, publicDecks }: DecksIndexProps) {
                                 />
                             </div>
                             <div>
-                                <label className="mb-1.5 block text-sm font-medium text-ink-muted">
-                                    Format
-                                </label>
+                                <label className="mb-1.5 block text-sm font-medium text-ink-muted">Format</label>
                                 <select
                                     value={createForm.data.format}
                                     onChange={(e) => createForm.setData('format', e.target.value)}

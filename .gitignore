@@ -1,23 +1,34 @@
-# Rust
-/target
+# Build output and dependencies
+node_modules/
+/dist/
+/.vite/
+backend/target/
+engine/target/
+forge/**/target/
 
-# Node and Vite
-/node_modules
-/.vite
-
-# Vite build output and dev server hot file
-/public/build
-/public/hot
-
-# Vite SSR bundle
-/bootstrap/ssr
-
-# Local environment
+# Local environment and secrets
 .env
-/.cargo/config.local.toml
+.env.*
+!.env.example
+.claude/settings.local.json
 
-# Local databases (generated from the Scryfall catalog)
-/storage/app/*.sqlite
-/storage/app/*.sqlite-journal
-/storage/app/*.sqlite-wal
-/storage/app/*.sqlite-shm
+# Local runtime data: the card image cache (Docker bind mount) and H2 files
+/data/
+
+# Catalog source and card image cache (never committed)
+/import/
+storage/app/card_images/
+storage/app/*.sqlite
+storage/app/*.sqlite-journal
+storage/app/*.sqlite-wal
+storage/app/*.sqlite-shm
+
+# Logs and editors
+*.log
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# Local agent worktrees
+.claude/worktrees/

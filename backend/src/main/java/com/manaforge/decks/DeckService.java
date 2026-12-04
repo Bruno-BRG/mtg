@@ -1,0 +1,305 @@
+package com.manaforge.decks;
+
+import com.manaforge.auth.AuthPrincipal;
+import com.manaforge.cards.CardRecord;
+import com.manaforge.cards.CardRepository;
+import com.manaforge.decks.DeckRepository.Cosmetics;
+import com.manaforge.decks.DeckRequests.AddCardRequest;
+import com.manaforge.decks.DeckRequests.CreateDeckRequest;
+import com.manaforge.decks.DeckRequests.ImportDeckRequest;
+import com.manaforge.decks.DeckRequests.UpdateCardRequest;
+import com.manaforge.decks.DeckRequests.UpdateDeckRequest;
+import com.manaforge.decks.DeckViews.Detail;
+import com.manaforge.decks.DeckViews.DeckCardView;
+import com.manaforge.decks.DeckViews.DeckCover;
+import com.manaforge.decks.DeckViews.ImportResult;
+import com.manaforge.decks.DeckViews.Summary;
+import com.manaforge.web.ApiException;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class DeckService {
+
+    private static final List<String> COLOR_ORDER = List.of("W", "U", "B", "R", "G");
+    private static final String DEFAULT_OWNER = "Planeswalker";
+
+    private final DeckRepository decks;
+    private final CardRepository cards;
+
+    public DeckService(DeckRepository decks, CardRepository cards) {
+        this.decks = decks;
+        this.cards = cards;
+    }
+
+    /** The caller's own decks, or every public deck when scope is "public". */
+    public List<Summary> list(AuthPrincipal principal, String scope) {
+        if (scope == null) {
+            return summaries(decks.forUser(principal.id()));
+        }
+        if (!"public".equals(scope)) {
+            throw ApiException.invalid("scope", "Scope must be public, or left out.");
+        }
+        return summaries(decks.publicDecks());
+    }
+
+    private List<Summary> summaries(List<DeckRecord> found) {
+        Map<Long, List<DeckCardRow>> rows = decks.cardRowsFor(found.stream().map(DeckRecord::id).toList());
+        Map<Long, String> owners = decks.ownerNames(found.stream().map(DeckRecord::userId).toList());
+        return found.stream()
+                .map(deck -> summary(deck, rows.getOrDefault(deck.id(), List.of()), owners))
+                .toList();
+    }
+
+    public Detail show(AuthPrincipal principal, long id) {
+        DeckRecord deck = decks.find(id).orElseThrow(() -> ApiException.notFound("Deck not found."));
+        boolean canEdit = deck.userId() == principal.id();
+        if (!deck.isPublic() && !canEdit) {
+            throw ApiException.notFound("Deck not found.");
+        }
+        List<DeckCardRow> rows = decks.cardRows(id);
+        return new Detail(
+                deck,
+                rows.stream().map(DeckCardView::of).toList(),
+                DeckPower.estimate(entries(rows)),
+                ownerName(decks.ownerNames(List.of(deck.userId())), deck.userId()),
+                canEdit);
+    }
+
+    @Transactional
+    public DeckRecord create(AuthPrincipal principal, CreateDeckRequest in) {
+        Cosmetics cosmetics = decks.defaultCosmetics(principal.id());
+        long id = decks.insert(
+                principal.id(),
+                in.name().strip(),
+                in.format().strip(),
+                in.description() == null ? "" : in.description(),
+                cosmetics.sleeve(),
+                cosmetics.playmat(),
+                true);
+        return decks.find(id).orElseThrow();
+    }
+
+    /** Resolves each line by name (or a double-faced card's front face). Unknown names are returned, not dropped silently. */
+    @Transactional
+    public ImportResult importDeck(AuthPrincipal principal, ImportDeckRequest in) {
+        List<DeckParser.Line> lines = DeckParser.parse(in.text());
+        Map<String, Optional<CardRecord>> resolved = new HashMap<>();
+        for (DeckParser.Line line : lines) {
+            resolved.computeIfAbsent(lower(line.name()), cards::findByNameOrFrontFace);
+        }
+
+        Cosmetics cosmetics = decks.defaultCosmetics(principal.id());
+        long deckId = decks.insert(
+                principal.id(),
+                in.name().strip(),
+                in.format().strip(),
+                "",
+                cosmetics.sleeve(),
+                cosmetics.playmat(),
+                true);
+
+        Set<String> unresolved = new LinkedHashSet<>();
+        Set<String> colors = new HashSet<>();
+        String commander = null;
+        int imported = 0;
+        for (DeckParser.Line line : lines) {
+            Optional<CardRecord> match = resolved.get(lower(line.name()));
+            if (match.isEmpty()) {
+                unresolved.add(line.name());
+                continue;
+            }
+            CardRecord card = match.get();
+            colors.addAll(colorsOf(card));
+            if (line.zone().equals("commander") && commander == null) {
+                commander = card.name();
+            }
+            decks.insertCard(deckId, card.id(), line.quantity(), line.zone(), line.finish());
+            imported += line.quantity();
+        }
+        decks.updateIdentity(deckId, orderColors(colors), commander);
+        return new ImportResult(decks.find(deckId).orElseThrow(), imported, List.copyOf(unresolved));
+    }
+
+    @Transactional
+    public DeckRecord update(AuthPrincipal principal, long id, UpdateDeckRequest in) {
+        DeckRecord deck = owned(principal, id);
+        DeckRecord next = new DeckRecord(
+                deck.id(),
+                deck.userId(),
+                in.name() == null ? deck.name() : text("name", in.name()),
+                in.format() == null ? deck.format() : text("format", in.format()),
+                in.description() == null ? deck.description() : in.description(),
+                deck.commanderName(),
+                deck.colorIdentity(),
+                in.sleeveStyle() == null ? deck.sleeveStyle() : text("sleeve_style", in.sleeveStyle()),
+                in.playmatStyle() == null ? deck.playmatStyle() : text("playmat_style", in.playmatStyle()),
+                in.isPublic() == null ? deck.isPublic() : in.isPublic(),
+                deck.createdAt(),
+                deck.updatedAt());
+        decks.updateFields(next);
+        return decks.find(id).orElseThrow();
+    }
+
+    @Transactional
+    public void delete(AuthPrincipal principal, long id) {
+        owned(principal, id);
+        decks.delete(id);
+    }
+
+    @Transactional
+    public DeckCardView addCard(AuthPrincipal principal, long deckId, AddCardRequest in) {
+        owned(principal, deckId);
+        CardRecord card = cards.findByScryfallId(in.scryfallId())
+                .orElseThrow(() -> ApiException.notFound("No card with that id."));
+        int quantity = in.quantity() == null ? 1 : in.quantity();
+        String zone = in.zone() == null ? "mainboard" : in.zone();
+        String finish = in.finish() == null ? "standard" : in.finish();
+
+        long rowId;
+        Optional<DeckCardRow> existing = decks.findCardInZone(deckId, card.id(), zone);
+        if (existing.isPresent()) {
+            DeckCardRow row = existing.get();
+            decks.setCardQuantity(row.id(), Math.clamp((long) row.quantity() + quantity, 1, 99), finish);
+            rowId = row.id();
+        } else {
+            rowId = decks.insertCard(deckId, card.id(), quantity, zone, finish);
+        }
+        syncIdentity(deckId);
+        return DeckCardView.of(decks.findCard(rowId).orElseThrow());
+    }
+
+    @Transactional
+    public DeckCardView updateCard(AuthPrincipal principal, long deckId, long deckCardId, UpdateCardRequest in) {
+        owned(principal, deckId);
+        DeckCardRow row = cardInDeck(deckId, deckCardId);
+        decks.updateCard(
+                row.id(),
+                in.quantity() == null ? row.quantity() : in.quantity(),
+                in.zone() == null ? row.zone() : in.zone(),
+                in.finish() == null ? row.finish() : in.finish(),
+                in.customArtSeed() == null ? row.customArtSeed() : in.customArtSeed());
+        syncIdentity(deckId);
+        return DeckCardView.of(decks.findCard(row.id()).orElseThrow());
+    }
+
+    @Transactional
+    public void deleteCard(AuthPrincipal principal, long deckId, long deckCardId) {
+        owned(principal, deckId);
+        DeckCardRow row = cardInDeck(deckId, deckCardId);
+        decks.deleteCard(row.id());
+        syncIdentity(deckId);
+    }
+
+    private DeckRecord owned(AuthPrincipal principal, long deckId) {
+        DeckRecord deck = decks.find(deckId).orElseThrow(() -> ApiException.notFound("Deck not found."));
+        if (deck.userId() != principal.id()) {
+            throw ApiException.forbidden("Only the owner can change this deck.");
+        }
+        return deck;
+    }
+
+    private DeckCardRow cardInDeck(long deckId, long deckCardId) {
+        return decks.findCard(deckCardId)
+                .filter(row -> row.deckId() == deckId)
+                .orElseThrow(() -> ApiException.notFound("Card not found in this deck."));
+    }
+
+    /** Keeps the deck's colours and commander in step with its cards. */
+    private void syncIdentity(long deckId) {
+        Set<String> colors = new HashSet<>();
+        String commander = null;
+        for (DeckCardRow row : decks.cardRows(deckId)) {
+            colors.addAll(colorsOf(row.card()));
+            if (commander == null && row.zone().equals("commander")) {
+                commander = row.card().name();
+            }
+        }
+        decks.updateIdentity(deckId, orderColors(colors), commander);
+    }
+
+    private Summary summary(DeckRecord deck, List<DeckCardRow> rows, Map<Long, String> owners) {
+        long total = rows.stream().mapToLong(DeckCardRow::quantity).sum();
+        return new Summary(
+                deck,
+                ownerName(owners, deck.userId()),
+                total,
+                DeckPower.estimate(entries(rows)),
+                cover(rows));
+    }
+
+    /** The card a deck is pictured by: its commander, or else its most striking spell. */
+    static DeckCover cover(List<DeckCardRow> rows) {
+        DeckCardRow commander = rows.stream()
+                .filter(row -> row.zone().equals("commander"))
+                .findFirst()
+                .orElse(null);
+        DeckCardRow pick = commander;
+        if (pick == null) {
+            for (DeckCardRow row : rows) {
+                // Ties go to the later row, as max_by_key did in the old code.
+                if (pick == null || rank(row.card()) >= rank(pick.card())) {
+                    pick = row;
+                }
+            }
+        }
+        if (pick == null) {
+            return null;
+        }
+        return new DeckCover(pick.card().scryfallId(), pick.card().name(), commander != null);
+    }
+
+    private static int rank(CardRecord card) {
+        int rarity = switch (card.rarity()) {
+            case "mythic" -> 4;
+            case "rare" -> 3;
+            case "uncommon" -> 2;
+            default -> 1;
+        };
+        int spell = card.typeLine().toLowerCase(Locale.ROOT).contains("land") ? 0 : 1;
+        return rarity * 100 + spell * 10 + Math.min((int) card.cmc(), 9);
+    }
+
+    private static List<DeckPower.Entry> entries(List<DeckCardRow> rows) {
+        return rows.stream()
+                .map(row -> new DeckPower.Entry(row.card(), row.quantity(), row.zone()))
+                .toList();
+    }
+
+    private static String ownerName(Map<Long, String> owners, long userId) {
+        return owners.getOrDefault(userId, DEFAULT_OWNER);
+    }
+
+    private static Set<String> colorsOf(CardRecord card) {
+        Set<String> colors = new HashSet<>();
+        for (String color : card.colorIdentity().split(",")) {
+            if (!color.isEmpty()) {
+                colors.add(color);
+            }
+        }
+        return colors;
+    }
+
+    private static String orderColors(Set<String> colors) {
+        return COLOR_ORDER.stream().filter(colors::contains).reduce((a, b) -> a + "," + b).orElse("");
+    }
+
+    private static String lower(String name) {
+        return name.strip().toLowerCase(Locale.ROOT);
+    }
+
+    private static String text(String field, String value) {
+        if (value.isBlank()) {
+            throw ApiException.invalid(field, "This field cannot be empty.");
+        }
+        return value.strip();
+    }
+}

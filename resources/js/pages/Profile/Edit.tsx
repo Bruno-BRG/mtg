@@ -1,6 +1,8 @@
 import React from 'react';
-import { Head, useForm } from '@inertiajs/react';
 import { Check } from 'lucide-react';
+import { useSession } from '../../lib/session';
+import { useForm } from '../../lib/useForm';
+import { usePageTitle } from '../../lib/useApi';
 import { AppLayout } from '../../layouts/AppLayout';
 import { SleeveBack } from '../../components/SleeveBack';
 import {
@@ -17,7 +19,15 @@ import { ProxyCard } from '../../components/ProxyCard';
 import { STARTER_COMMANDER_DECK } from '../../lib/starterDeck';
 import type { User } from '../../types/mtg';
 
-export default function ProfileEdit({ user }: { user: User }) {
+export default function ProfileEdit() {
+    const { user } = useSession();
+    if (!user) return null;
+    return <ProfileForm user={user} />;
+}
+
+function ProfileForm({ user }: { user: User }) {
+    usePageTitle('Profile — ManaForge');
+    const { setUser, showToast } = useSession();
     const [motion, setMotion] = React.useState<CardMotion>('full');
     React.useEffect(() => setMotion(readCardMotion()), []);
     const form = useForm({
@@ -35,13 +45,16 @@ export default function ProfileEdit({ user }: { user: User }) {
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        form.patch('/profile');
+        void form.patch<{ user: User }>('/api/profile', {
+            onSuccess: (body) => {
+                setUser(body.user);
+                showToast('Profile saved.');
+            },
+        });
     };
 
     return (
         <AppLayout>
-            <Head title="Profile — ManaForge" />
-
             <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
                 <div>
                     <h1 className="page-title">Profile</h1>

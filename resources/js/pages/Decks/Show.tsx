@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Head, router, useForm } from '@inertiajs/react';
+import { useNavigate, useParams } from 'react-router';
 import {
     ArrowLeftRight,
     ChevronDown,
@@ -35,7 +35,13 @@ import { SleeveBack } from '../../components/SleeveBack';
 import { BracketBadge, BracketSummaryCard, DeckAnalyticsPanel } from '../../components/DeckAnalyticsPanel';
 import { analyzeDeck, type DeckRole } from '../../lib/deckAnalytics';
 import { FINISH_OPTIONS, PLAYMAT_OPTIONS, SLEEVE_OPTIONS } from '../../lib/cosmetics';
-import type { Card, CardFinish, Deck, DeckCardWithCard } from '../../types/mtg';
+import { ApiError, api, errorMessage } from '../../lib/api';
+import { catalogImageUrl } from '../../lib/cardArt';
+import { useSession } from '../../lib/session';
+import { useForm } from '../../lib/useForm';
+import { useApi, usePageTitle } from '../../lib/useApi';
+import ErrorPage from '../Error';
+import type { Card, CardFinish, Deck, DeckCardWithCard, DeckDetail, GameTable } from '../../types/mtg';
 
 function renderOracleText(text: string): React.ReactNode {
     if (!text) return null;
@@ -110,14 +116,63 @@ const ROLE_LABELS: Record<DeckRole, string> = {
     counters: 'Counterspells',
 };
 
-interface DeckShowProps {
+/** Loads the deck named by the route. The view reloads it after each change. */
+export default function DeckShow() {
+    const { id = '' } = useParams();
+    const detail = useApi<DeckDetail>(`/api/decks/${encodeURIComponent(id)}`);
+
+    if (detail.error) {
+        const notFound = detail.error instanceof ApiError && detail.error.status === 404;
+        return (
+            <ErrorPage
+                status={notFound ? 404 : 500}
+                message={notFound ? 'Deck not found' : errorMessage(detail.error, 'The deck could not be loaded.')}
+            />
+        );
+    }
+    if (!detail.data) {
+        return (
+            <AppLayout>
+                <p className="py-16 text-center text-sm text-ink-muted">Loading deck…</p>
+            </AppLayout>
+        );
+    }
+
+    const { deck, cards, owner_name, can_edit } = detail.data;
+    return (
+        <DeckView
+            key={deck.id}
+            deck={deck}
+            cards={cards}
+            ownerName={owner_name}
+            canEdit={can_edit}
+            reload={detail.reload}
+        />
+    );
+}
+
+interface DeckViewProps {
     deck: Deck;
     cards: DeckCardWithCard[];
     ownerName: string;
     canEdit: boolean;
+    reload: () => void;
 }
 
-export default function DeckShow({ deck, cards, ownerName, canEdit }: DeckShowProps) {
+function DeckView({ deck, cards, ownerName, canEdit, reload }: DeckViewProps) {
+    usePageTitle(`${deck.name} — ManaForge`);
+    const navigate = useNavigate();
+    const { showToast } = useSession();
+
+    /** Runs a change, then reloads the deck so the view shows what the server kept. */
+    const mutate = (request: Promise<unknown>, after?: () => void) => {
+        request
+            .then(() => {
+                after?.();
+                reload();
+            })
+            .catch((failure: unknown) => showToast(errorMessage(failure, 'The change could not be saved.')));
+    };
     const [cmcFilter, setCmcFilter] = useState<number | null>(null);
     const [roleFilter, setRoleFilter] = useState<DeckRole | null>(null);
     const [typeFilter, setTypeFilter] = useState<string>('all');
@@ -231,17 +286,22 @@ export default function DeckShow({ deck, cards, ownerName, canEdit }: DeckShowPr
     });
 
     const setCommander = (item: DeckCardWithCard) => {
-        const promote = () =>
-            router.patch(
-                `/decks/${deck.id}/cards/${item.id}`,
-                { quantity: item.quantity, zone: 'commander', finish: item.finish },
-                { preserveScroll: true, onSuccess: () => setPickingCommander(false) },
-            );
-        if (!commanderItem) return promote();
-        router.patch(
-            `/decks/${deck.id}/cards/${commanderItem.id}`,
-            { quantity: commanderItem.quantity, zone: 'mainboard', finish: commanderItem.finish },
-            { preserveScroll: true, onSuccess: promote },
+        const demote = commanderItem
+            ? api.patch(`/api/decks/${deck.id}/cards/${commanderItem.id}`, {
+                  quantity: commanderItem.quantity,
+                  zone: 'mainboard',
+                  finish: commanderItem.finish,
+              })
+            : Promise.resolve();
+        mutate(
+            demote.then(() =>
+                api.patch(`/api/decks/${deck.id}/cards/${item.id}`, {
+                    quantity: item.quantity,
+                    zone: 'commander',
+                    finish: item.finish,
+                }),
+            ),
+            () => setPickingCommander(false),
         );
     };
     const targetSize = analytics.isCommanderFormat ? 100 : 60;
@@ -251,103 +311,85 @@ export default function DeckShow({ deck, cards, ownerName, canEdit }: DeckShowPr
         if (!searchQuery.trim()) return;
         setSearching(true);
         try {
-            const res = await fetch(`/cards/search?q=${encodeURIComponent(searchQuery)}&limit=12`);
-            if (res.ok) {
-                const data: Card[] = await res.json();
-                setSearchResults(data);
-                setSearchOpen(true);
-            }
+            const body = await api.get<{ data: Card[] }>(
+                `/api/cards/search?q=${encodeURIComponent(searchQuery)}&per_page=12`,
+            );
+            setSearchResults(body.data);
+            setSearchOpen(true);
+        } catch (failure) {
+            showToast(errorMessage(failure, 'Card search failed.'));
         } finally {
             setSearching(false);
         }
     };
 
     const addCardToDeck = (card: Card) => {
-        router.post(
-            `/decks/${deck.id}/cards`,
-            {
-                card_id: card.id,
+        mutate(
+            api.post(`/api/decks/${deck.id}/cards`, {
+                scryfall_id: card.scryfall_id,
                 quantity: 1,
                 zone: addZone,
                 finish: addZone === 'commander' ? 'foil' : 'standard',
-            },
-            { preserveScroll: true },
+            }),
         );
     };
 
     const updateCardFinish = (item: DeckCardWithCard, finish: CardFinish) => {
-        router.patch(
-            `/decks/${deck.id}/cards/${item.id}`,
-            {
+        mutate(
+            api.patch(`/api/decks/${deck.id}/cards/${item.id}`, {
                 quantity: item.quantity,
                 zone: item.zone,
                 finish,
-            },
-            {
-                preserveScroll: true,
-                onSuccess: () => setSelectedItem({ ...item, finish }),
-            },
+            }),
+            () => setSelectedItem({ ...item, finish }),
         );
     };
 
     const updateCardZone = (item: DeckCardWithCard, zone: string) => {
-        router.patch(
-            `/decks/${deck.id}/cards/${item.id}`,
-            {
+        mutate(
+            api.patch(`/api/decks/${deck.id}/cards/${item.id}`, {
                 quantity: item.quantity,
                 zone,
                 finish: item.finish,
-            },
-            {
-                preserveScroll: true,
-                onSuccess: () => setSelectedItem({ ...item, zone }),
-            },
+            }),
+            () => setSelectedItem({ ...item, zone }),
         );
     };
 
     const updateCardQty = (item: DeckCardWithCard, nextQty: number) => {
         if (nextQty <= 0) {
-            router.delete(`/decks/${deck.id}/cards/${item.id}`, {
-                preserveScroll: true,
-                onSuccess: () => {
-                    if (selectedItem?.id === item.id) setSelectedItem(null);
-                },
+            mutate(api.del(`/api/decks/${deck.id}/cards/${item.id}`), () => {
+                if (selectedItem?.id === item.id) setSelectedItem(null);
             });
             return;
         }
-        router.patch(
-            `/decks/${deck.id}/cards/${item.id}`,
-            {
+        mutate(
+            api.patch(`/api/decks/${deck.id}/cards/${item.id}`, {
                 quantity: nextQty,
                 zone: item.zone,
                 finish: item.finish,
-            },
-            {
-                preserveScroll: true,
-                onSuccess: () => {
-                    if (selectedItem?.id === item.id) {
-                        setSelectedItem({ ...item, quantity: nextQty });
-                    }
-                },
+            }),
+            () => {
+                if (selectedItem?.id === item.id) setSelectedItem({ ...item, quantity: nextQty });
             },
         );
     };
 
     const launchPlaytest = () => {
-        router.post('/tables', {
-            name: `Playtest • ${deck.name}`,
-            format: deck.format,
-            max_players: deck.format === 'commander' ? 4 : 2,
-            deck_id: deck.id,
-            sleeve_style: deck.sleeve_style,
-            playmat_style: deck.playmat_style,
-        });
+        api.post<{ table: GameTable }>('/api/tables', { name: `Playtest • ${deck.name}`, format: deck.format })
+            .then(({ table }) => navigate(`/tables/${table.code}`, { state: { playerDeckId: deck.id } }))
+            .catch((failure: unknown) => showToast(errorMessage(failure, 'The table could not be created.')));
     };
 
     const saveCosmetics = (e: React.FormEvent) => {
         e.preventDefault();
-        cosmeticsForm.patch(`/decks/${deck.id}`, {
-            onSuccess: () => setShowCosmetics(false),
+        const { name, format, description, sleeve_style, playmat_style, is_public } = cosmeticsForm.data;
+        void cosmeticsForm.patch(`/api/decks/${deck.id}`, {
+            body: { name, format, description, sleeve_style, playmat_style, is_public },
+            onSuccess: () => {
+                setShowCosmetics(false);
+                reload();
+            },
         });
     };
 
@@ -384,9 +426,7 @@ export default function DeckShow({ deck, cards, ownerName, canEdit }: DeckShowPr
         cmcFilter !== null || roleFilter !== null || typeFilter !== 'all' || filterText.trim() !== '';
 
     return (
-        <AppLayout backdropArt={featuredCard ? `/cards/${featuredCard.card.scryfall_id}/image?kind=art` : null}>
-            <Head title={`${deck.name} — ManaForge`} />
-
+        <AppLayout backdropArt={featuredCard ? catalogImageUrl(featuredCard.card.scryfall_id, 'art_crop') : null}>
             <header className="mb-8 flex flex-wrap items-end justify-between gap-6">
                 <div className="min-w-0">
                     <h1 className="font-display text-4xl font-medium uppercase leading-tight tracking-[0.06em] text-ink [overflow-wrap:anywhere]">
@@ -533,7 +573,7 @@ export default function DeckShow({ deck, cards, ownerName, canEdit }: DeckShowPr
                                 aria-label={`Inspect ${showcaseItem.card.name}`}
                             >
                                 <img
-                                    src={`/cards/${showcaseItem.card.scryfall_id}/image?kind=art`}
+                                    src={catalogImageUrl(showcaseItem.card.scryfall_id, 'art_crop')}
                                     alt=""
                                     aria-hidden="true"
                                     className="pointer-events-none absolute inset-6 h-[calc(100%-3rem)] w-[calc(100%-3rem)] scale-110 rounded-full object-cover opacity-60 blur-3xl"
@@ -604,6 +644,7 @@ export default function DeckShow({ deck, cards, ownerName, canEdit }: DeckShowPr
                             analytics={analytics}
                             canEdit={canEdit}
                             preferences={suggestionPreferences}
+                            onChanged={reload}
                         />
                     </div>
 
@@ -1015,7 +1056,10 @@ export default function DeckShow({ deck, cards, ownerName, canEdit }: DeckShowPr
                                                                 <td className="px-3 py-2">
                                                                     <span className="flex items-center gap-3">
                                                                         <img
-                                                                            src={`/cards/${item.card.scryfall_id}/image?kind=art`}
+                                                                            src={catalogImageUrl(
+                                                                                item.card.scryfall_id,
+                                                                                'art_crop',
+                                                                            )}
                                                                             alt=""
                                                                             loading="lazy"
                                                                             className="h-8 w-11 shrink-0 rounded-[3px] border border-line object-cover"
@@ -1126,7 +1170,7 @@ export default function DeckShow({ deck, cards, ownerName, canEdit }: DeckShowPr
                                         className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left transition-colors hover:bg-surface-2"
                                     >
                                         <img
-                                            src={`/cards/${item.card.scryfall_id}/image?kind=art`}
+                                            src={catalogImageUrl(item.card.scryfall_id, 'art_crop')}
                                             alt=""
                                             loading="lazy"
                                             className="h-9 w-12 shrink-0 rounded-[3px] object-cover"

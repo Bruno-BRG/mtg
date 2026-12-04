@@ -1,5 +1,5 @@
-import { usePage } from '@inertiajs/react';
-import type { CardArtMode, SharedPageProps } from '../types/mtg';
+import type { CardArtMode } from '../types/mtg';
+import { useSession } from './session';
 
 export const CARD_ART_MODES: { id: CardArtMode; name: string; description: string }[] = [
     {
@@ -15,10 +15,18 @@ export const CARD_ART_MODES: { id: CardArtMode; name: string; description: strin
 ];
 
 export function useCardArtMode(): CardArtMode {
-    const user = usePage<SharedPageProps>().props.auth?.user;
+    const { user } = useSession();
     return user?.card_art_mode === 'framed' ? 'framed' : 'full';
 }
 
+export type CatalogImageSize = 'normal' | 'art_crop';
+
+/** Card image from the backend's disk cache, by Scryfall id. */
+export function catalogImageUrl(scryfallId: string, size: CatalogImageSize): string {
+    return `/api/cards/${encodeURIComponent(scryfallId)}/image?size=${size}`;
+}
+
+/** Scryfall-hosted art for a card name, for backdrops before a deck has a catalog cover. */
 export function cardArtUrl(cardName: string): string {
     return `https://api.scryfall.com/cards/named?format=image&version=art_crop&exact=${encodeURIComponent(cardName)}`;
 }

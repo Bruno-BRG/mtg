@@ -1,0 +1,17 @@
+# Build output and dependencies (rebuilt inside the image)
+target
+backend/target
+engine/target
+forge/**/target
+dist
+**/node_modules
+
+# Local state, secrets and large data the image does not need
+.env
+.git
+.claude
+.card-pools
+data
+docs
+import
+storage

@@ -7,11 +7,7 @@ interface SleeveBackProps {
     compact?: boolean;
 }
 
-export const SleeveBack: React.FC<SleeveBackProps> = ({
-    sleeveId,
-    className = '',
-    compact = false,
-}) => {
+export const SleeveBack: React.FC<SleeveBackProps> = ({ sleeveId, className = '', compact = false }) => {
     const sleeve = getSleeve(sleeveId);
     const patternId = `linen-${sleeve.id}`;
     const gradientId = `sg-${sleeve.id}`;
@@ -32,11 +28,7 @@ export const SleeveBack: React.FC<SleeveBackProps> = ({
                     boxShadow: `inset 0 0 0 1px ${sleeve.border}66`,
                 }}
             >
-                <svg
-                    viewBox="0 0 200 280"
-                    className="absolute inset-0 h-full w-full"
-                    aria-hidden="true"
-                >
+                <svg viewBox="0 0 200 280" className="absolute inset-0 h-full w-full" aria-hidden="true">
                     <defs>
                         <radialGradient id={gradientId} cx="50%" cy="46%" r="58%">
                             <stop offset="0%" stopColor={sleeve.accent} stopOpacity="0.22" />
@@ -44,12 +36,7 @@ export const SleeveBack: React.FC<SleeveBackProps> = ({
                             <stop offset="100%" stopColor="#06090e" stopOpacity="0.38" />
                         </radialGradient>
                         <pattern id={patternId} width="6" height="6" patternUnits="userSpaceOnUse">
-                            <path
-                                d="M0 3 H6 M3 0 V6"
-                                stroke="#ffffff"
-                                strokeOpacity="0.032"
-                                strokeWidth="0.6"
-                            />
+                            <path d="M0 3 H6 M3 0 V6" stroke="#ffffff" strokeOpacity="0.032" strokeWidth="0.6" />
                         </pattern>
                     </defs>
 
@@ -130,11 +117,7 @@ export const SleeveBack: React.FC<SleeveBackProps> = ({
                         strokeOpacity="0.72"
                         strokeWidth="1.2"
                     />
-                    <polygon
-                        points="100,114 115,140 100,166 85,140"
-                        fill={sleeve.accent}
-                        fillOpacity="0.2"
-                    />
+                    <polygon points="100,114 115,140 100,166 85,140" fill={sleeve.accent} fillOpacity="0.2" />
 
                     {/* Corner miters */}
                     <path

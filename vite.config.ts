@@ -1,36 +1,33 @@
-import inertia from '@inertiajs/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { wgslVitePlugin } from '@vgpu/wgsl/loader-vite';
 import react from '@vitejs/plugin-react';
-import laravel from 'laravel-vite-plugin';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 
 export default defineConfig({
     lint: {
-        ignorePatterns: ['public/**', 'bootstrap/ssr/**', 'storage/**', 'target/**'],
+        ignorePatterns: ['dist/**', 'public/**', 'backend/**', 'forge/**'],
         options: { denyWarnings: true, typeAware: true, typeCheck: true },
     },
     fmt: {
         printWidth: 120,
         tabWidth: 4,
         singleQuote: true,
-        ignorePatterns: ['**/*.md', 'resources/views/**'],
+        ignorePatterns: ['**/*.md', 'dist/**'],
     },
-    plugins: lazyPlugins(() => [
-        laravel({
-            input: 'resources/js/app.tsx',
-            refresh: ['resources/views/**'],
-            // The Rust server uses HTTP by default.
-            detectTls: false,
-        }),
-        inertia(),
-        react(),
-        tailwindcss(),
-        wgslVitePlugin(),
-    ]),
+    plugins: lazyPlugins(() => [react(), tailwindcss(), wgslVitePlugin()]),
+    build: {
+        outDir: 'dist',
+        emptyOutDir: true,
+    },
     server: {
         host: 'localhost',
-        // The app writes to storage/ and Cargo to target/: neither is a change to the frontend.
-        watch: { ignored: ['**/storage/**', '**/target/**'] },
+        port: 5173,
+        strictPort: true,
+        // The Spring Boot backend serves /api in local development.
+        proxy: {
+            '/api': 'http://localhost:8080',
+        },
+        // The backend and Forge are not frontend sources; their builds would only trigger reloads.
+        watch: { ignored: ['**/backend/**', '**/forge/**', '**/dist/**', '**/target/**'] },
     },
 });

@@ -19,7 +19,7 @@ function makeCard(
     rarity: string,
     power: string | null = null,
     toughness: string | null = null,
-    flavor_text: string | null = null
+    flavor_text: string | null = null,
 ): Card {
     return {
         id,
@@ -61,7 +61,7 @@ export const STARTER_COMMANDER_DECK: StarterDeckItem[] = [
             'mythic',
             '4',
             '4',
-            'Assembled from the might of four praetors.'
+            'Assembled from the might of four praetors.',
         ),
     },
     {
@@ -80,7 +80,7 @@ export const STARTER_COMMANDER_DECK: StarterDeckItem[] = [
             'uncommon',
             null,
             null,
-            'Lost to time is the artificer’s art of trapping light from a distant star.'
+            'Lost to time is the artificer’s art of trapping light from a distant star.',
         ),
     },
     {
@@ -96,7 +96,7 @@ export const STARTER_COMMANDER_DECK: StarterDeckItem[] = [
             'Artifact',
             "{T}: Add one mana of any color in your commander's color identity.",
             '',
-            'common'
+            'common',
         ),
     },
     {
@@ -112,7 +112,7 @@ export const STARTER_COMMANDER_DECK: StarterDeckItem[] = [
             'Land',
             "{T}: Add one mana of any color in your commander's color identity.",
             '',
-            'common'
+            'common',
         ),
     },
     {
@@ -128,7 +128,7 @@ export const STARTER_COMMANDER_DECK: StarterDeckItem[] = [
             'Instant',
             'Exile target creature. Its controller gains life equal to its power.',
             'W',
-            'uncommon'
+            'uncommon',
         ),
     },
     {
@@ -147,7 +147,7 @@ export const STARTER_COMMANDER_DECK: StarterDeckItem[] = [
             'uncommon',
             null,
             null,
-            'Your will is not your own.'
+            'Your will is not your own.',
         ),
     },
     {
@@ -163,7 +163,7 @@ export const STARTER_COMMANDER_DECK: StarterDeckItem[] = [
             'Enchantment',
             'Whenever an opponent casts a spell, you may draw a card unless that player pays {1}.',
             'U',
-            'rare'
+            'rare',
         ),
     },
     {
@@ -179,7 +179,7 @@ export const STARTER_COMMANDER_DECK: StarterDeckItem[] = [
             'Instant',
             "Return target nonland permanent you don't control to its owner's hand.\nOverload {6}{U}",
             'U',
-            'rare'
+            'rare',
         ),
     },
     {
@@ -195,7 +195,7 @@ export const STARTER_COMMANDER_DECK: StarterDeckItem[] = [
             'Sorcery',
             'Search your library for up to two basic land cards, reveal them, put one onto the battlefield tapped and the other into your hand, then shuffle.',
             'G',
-            'common'
+            'common',
         ),
     },
     {
@@ -213,7 +213,7 @@ export const STARTER_COMMANDER_DECK: StarterDeckItem[] = [
             'G',
             'rare',
             '0',
-            '1'
+            '1',
         ),
     },
     {
@@ -229,7 +229,7 @@ export const STARTER_COMMANDER_DECK: StarterDeckItem[] = [
             'Sorcery',
             'Search your library for a card, put that card into your hand, then shuffle.',
             'B',
-            'rare'
+            'rare',
         ),
     },
     {
@@ -245,7 +245,7 @@ export const STARTER_COMMANDER_DECK: StarterDeckItem[] = [
             'Enchantment',
             'If an effect would create one or more tokens under your control, it creates twice that many of those tokens instead. Same for counters.',
             'G',
-            'mythic'
+            'mythic',
         ),
     },
     {
@@ -261,7 +261,7 @@ export const STARTER_COMMANDER_DECK: StarterDeckItem[] = [
             'Artifact — Equipment',
             'Equipped creature has haste and shroud.\nEquip {0}',
             '',
-            'uncommon'
+            'uncommon',
         ),
     },
     {
@@ -279,7 +279,7 @@ export const STARTER_COMMANDER_DECK: StarterDeckItem[] = [
             'G',
             'uncommon',
             '2',
-            '1'
+            '1',
         ),
     },
     {
@@ -295,7 +295,7 @@ export const STARTER_COMMANDER_DECK: StarterDeckItem[] = [
             'Instant',
             'Exile target nonland permanent. You lose 3 life.',
             'W,B',
-            'rare'
+            'rare',
         ),
     },
     {
@@ -311,7 +311,7 @@ export const STARTER_COMMANDER_DECK: StarterDeckItem[] = [
             'Land — Forest Island',
             '({T}: Add {G} or {U}.)\nAs Breeding Pool enters, you may pay 2 life. If you don’t, it enters tapped.',
             'G,U',
-            'rare'
+            'rare',
         ),
     },
     {
@@ -327,7 +327,7 @@ export const STARTER_COMMANDER_DECK: StarterDeckItem[] = [
             'Land — Plains Island',
             '({T}: Add {W} or {U}.)\nAs Hallowed Fountain enters, you may pay 2 life. If you don’t, it enters tapped.',
             'W,U',
-            'rare'
+            'rare',
         ),
     },
     {
@@ -343,7 +343,7 @@ export const STARTER_COMMANDER_DECK: StarterDeckItem[] = [
             'Land — Island Swamp',
             '({T}: Add {U} or {B}.)\nAs Watery Grave enters, you may pay 2 life. If you don’t, it enters tapped.',
             'U,B',
-            'rare'
+            'rare',
         ),
     },
     {
@@ -359,7 +359,7 @@ export const STARTER_COMMANDER_DECK: StarterDeckItem[] = [
             'Land — Swamp Forest',
             '({T}: Add {B} or {G}.)\nAs Overgrown Tomb enters, you may pay 2 life. If you don’t, it enters tapped.',
             'B,G',
-            'rare'
+            'rare',
         ),
     },
     {
@@ -375,7 +375,7 @@ export const STARTER_COMMANDER_DECK: StarterDeckItem[] = [
             'Basic Land — Forest',
             '({T}: Add {G}.)',
             'G',
-            'common'
+            'common',
         ),
     },
     {
@@ -391,7 +391,7 @@ export const STARTER_COMMANDER_DECK: StarterDeckItem[] = [
             'Basic Land — Island',
             '({T}: Add {U}.)',
             'U',
-            'common'
+            'common',
         ),
     },
     {
@@ -407,7 +407,7 @@ export const STARTER_COMMANDER_DECK: StarterDeckItem[] = [
             'Basic Land — Plains',
             '({T}: Add {W}.)',
             'W',
-            'common'
+            'common',
         ),
     },
     {
@@ -423,7 +423,7 @@ export const STARTER_COMMANDER_DECK: StarterDeckItem[] = [
             'Basic Land — Swamp',
             '({T}: Add {B}.)',
             'B',
-            'common'
+            'common',
         ),
     },
 ];

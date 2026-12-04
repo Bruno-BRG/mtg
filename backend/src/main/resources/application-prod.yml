@@ -1,0 +1,6 @@
+# Production: PostgreSQL comes from SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME and
+# SPRING_DATASOURCE_PASSWORD. MANAFORGE_FORGE_RES_DIR has no default and must be set to the parent
+# of res/ (for example /app/forge/forge-gui); Forge appends res/ itself.
+manaforge:
+    forge:
+        res-dir: ${MANAFORGE_FORGE_RES_DIR}

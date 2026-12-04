@@ -1,0 +1,221 @@
+package com.manaforge.engine.internal;
+
+import com.manaforge.engine.api.EngineTypes.CardView;
+import com.manaforge.engine.api.EngineTypes.MatchView;
+import com.manaforge.engine.api.EngineTypes.PlayerView;
+import com.manaforge.engine.api.EngineTypes.PromptView;
+import com.manaforge.engine.api.EngineTypes.StackItem;
+import com.manaforge.engine.api.PrintingIndex;
+import forge.card.MagicColor;
+import forge.game.Game;
+import forge.game.GameOutcome;
+import forge.game.card.Card;
+import forge.game.player.Player;
+import forge.game.player.RegisteredPlayer;
+import forge.game.spellability.SpellAbility;
+import forge.game.zone.ZoneType;
+import forge.item.IPaperCard;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * Turns Forge objects into the plain records the web layer reads. The opponent's hand is reduced to a count, libraries
+ * to counts, and face-down cards to a placeholder. Only the viewing seat's own hand is listed. Call only under EngineLock.
+ */
+final class ViewProjector {
+
+    static final String FACE_DOWN_NAME = "Face-down card";
+
+    private final String matchId;
+    private final String forgeRevision;
+    private final PrintingIndex printing;
+
+    /** Each seat's player, kept from game start: Forge drops a player who loses from game.getPlayers(). */
+    private List<Player> seats = List.of();
+
+    ViewProjector(String matchId, String forgeRevision, PrintingIndex printing) {
+        this.matchId = matchId;
+        this.forgeRevision = forgeRevision;
+        this.printing = printing;
+    }
+
+    /** Records the seats of a newly created game. Must run before the first projection. */
+    void bind(Game game) {
+        var players = new ArrayList<Player>();
+        game.getPlayers().forEach(players::add);
+        seats = List.copyOf(players);
+    }
+
+    /** The view for one seat. The prompt is attached only when it belongs to that seat. */
+    MatchView project(Game game, int seat, long revision, String status, PromptView prompt) {
+        var phase = game.getPhaseHandler().getPhase();
+        boolean over = game.isGameOver();
+        return new MatchView(
+                matchId,
+                revision,
+                game.getPhaseHandler().getTurn(),
+                phase == null ? "SETUP" : phase.name(),
+                seatOf(game.getPhaseHandler().getPlayerTurn()),
+                over,
+                over ? winnerSeat(game) : null,
+                status,
+                List.of(playerView(0, seat), playerView(1, seat)),
+                stack(game),
+                prompt != null && prompt.seat() == seat ? prompt : null,
+                forgeRevision);
+    }
+
+    /** Same view with a different status, revision or prompt. Used for the running placeholder and for errors. */
+    static MatchView restate(MatchView view, long revision, String status, PromptView prompt) {
+        return new MatchView(
+                view.matchId(),
+                revision,
+                view.turn(),
+                view.phase(),
+                view.activeSeat(),
+                view.finished(),
+                view.winnerSeat(),
+                status,
+                view.players(),
+                view.stack(),
+                prompt,
+                view.forgeRevision());
+    }
+
+    /** Whether a viewer may see the card's identity: its own hand, or any face-up public zone. */
+    static boolean visibleTo(Card card, Player viewer) {
+        if (card.isInZone(ZoneType.Hand) && viewer.getCardsIn(ZoneType.Hand).contains(card)) {
+            return true;
+        }
+        return !card.isFaceDown() && (card.isInZone(ZoneType.Battlefield) || card.isInZone(ZoneType.Exile)
+                || card.isInZone(ZoneType.Graveyard) || card.isInZone(ZoneType.Command) || card.isInZone(ZoneType.Stack));
+    }
+
+    static String publicName(Card card) {
+        return card.isFaceDown() ? FACE_DOWN_NAME : card.getName();
+    }
+
+    private PlayerView playerView(int index, int viewer) {
+        Player player = seats.get(index);
+        List<CardView> hand = index == viewer ? cards(player.getCardsIn(ZoneType.Hand)) : List.of();
+        return new PlayerView(
+                index,
+                player.getName(),
+                player.getLife(),
+                player.getCardsIn(ZoneType.Hand).size(),
+                player.getCardsIn(ZoneType.Library).size(),
+                hand,
+                cards(player.getCardsIn(ZoneType.Battlefield)),
+                cards(player.getCardsIn(ZoneType.Graveyard)),
+                cards(player.getCardsIn(ZoneType.Exile)),
+                cards(player.getCardsIn(ZoneType.Command)),
+                manaPool(player));
+    }
+
+    private List<CardView> cards(Iterable<Card> cards) {
+        var views = new ArrayList<CardView>();
+        for (Card card : cards) {
+            views.add(cardView(card));
+        }
+        return List.copyOf(views);
+    }
+
+    private CardView cardView(Card card) {
+        int controller = seatOf(card.getController());
+        if (card.isFaceDown()) {
+            return new CardView(card.getId(), FACE_DOWN_NAME, null, null, null, null,
+                    card.isTapped(), true, null, List.of(), controller);
+        }
+        IPaperCard printed = card.getPaperCard();
+        String setCode = printed == null ? null : printed.getEdition();
+        String number = printed == null ? null : printed.getCollectorNumber();
+        String stats = card.isCreature() ? card.getNetPower() + "/" + card.getNetToughness() : null;
+        return new CardView(card.getId(), card.getName(), setCode, number,
+                scryfallId(card.getName(), setCode, number), card.getType().toString(),
+                card.isTapped(), false, stats, counters(card), controller);
+    }
+
+    private List<StackItem> stack(Game game) {
+        var items = new ArrayList<StackItem>();
+        for (var entry : game.getStack()) {
+            SpellAbility spell = entry.getSpellAbility();
+            Card host = spell.getHostCard();
+            boolean down = host != null && host.isFaceDown();
+            String name = down ? FACE_DOWN_NAME : host != null ? host.getName() : "Ability";
+            String description = down ? "Face-down spell" : Objects.toString(spell.getStackDescription(), name);
+            String scryfallId = host == null || down ? null : scryfallIdOf(host);
+            items.add(new StackItem(name, scryfallId, description, seatOf(spell.getActivatingPlayer())));
+        }
+        return List.copyOf(items);
+    }
+
+    private String scryfallIdOf(Card card) {
+        IPaperCard printed = card.getPaperCard();
+        return scryfallId(card.getName(), printed == null ? null : printed.getEdition(),
+                printed == null ? null : printed.getCollectorNumber());
+    }
+
+    private String scryfallId(String name, String setCode, String number) {
+        if (setCode != null && number != null) {
+            Optional<String> exact = printing.scryfallId(setCode, number);
+            if (exact.isPresent()) {
+                return exact.get();
+            }
+        }
+        return printing.scryfallIdByName(name).orElse(null);
+    }
+
+    private static List<String> counters(Card card) {
+        var labels = new ArrayList<String>();
+        for (var entry : card.getCounters().entrySet()) {
+            labels.add(entry.getElement().getName() + " x" + entry.getCount());
+        }
+        return List.copyOf(labels);
+    }
+
+    private static Map<String, Integer> manaPool(Player player) {
+        var pool = player.getManaPool();
+        var amounts = new LinkedHashMap<String, Integer>();
+        putIfPositive(amounts, "W", pool.getAmountOfColor(MagicColor.WHITE));
+        putIfPositive(amounts, "U", pool.getAmountOfColor(MagicColor.BLUE));
+        putIfPositive(amounts, "B", pool.getAmountOfColor(MagicColor.BLACK));
+        putIfPositive(amounts, "R", pool.getAmountOfColor(MagicColor.RED));
+        putIfPositive(amounts, "G", pool.getAmountOfColor(MagicColor.GREEN));
+        putIfPositive(amounts, "C", pool.getAmountOfColor(MagicColor.COLORLESS));
+        return Map.copyOf(amounts);
+    }
+
+    private static void putIfPositive(Map<String, Integer> amounts, String symbol, int amount) {
+        if (amount > 0) {
+            amounts.put(symbol, amount);
+        }
+    }
+
+    private Integer winnerSeat(Game game) {
+        GameOutcome outcome = game.getOutcome();
+        RegisteredPlayer winner = outcome == null ? null : outcome.getWinningPlayer();
+        if (winner == null) {
+            return null;
+        }
+        for (int seat = 0; seat < seats.size(); seat++) {
+            if (seats.get(seat).getRegisteredPlayer() == winner) {
+                return seat;
+            }
+        }
+        return null;
+    }
+
+    private int seatOf(Player player) {
+        for (int seat = 0; seat < seats.size(); seat++) {
+            if (seats.get(seat) == player) {
+                return seat;
+            }
+        }
+        return -1;
+    }
+}

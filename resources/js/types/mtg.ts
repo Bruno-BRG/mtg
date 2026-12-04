@@ -1,3 +1,7 @@
+import type { Seat } from './match';
+
+// Shapes follow docs/API.md (snake_case JSON).
+
 export interface User {
     id: number;
     name: string;
@@ -32,8 +36,6 @@ export interface Card {
     collector_number: string;
     artist: string;
     keywords: string;
-    image_art_crop?: string;
-    image_normal?: string;
 }
 
 export interface Deck {
@@ -57,6 +59,15 @@ export interface DeckSummary {
     total_cards: number;
     power: DeckPower;
     cover: DeckCover | null;
+}
+
+/** GET /api/decks/{id} */
+export interface DeckDetail {
+    deck: Deck;
+    cards: DeckCardWithCard[];
+    power: DeckPower;
+    owner_name: string;
+    can_edit: boolean;
 }
 
 export interface DeckCover {
@@ -84,6 +95,7 @@ export interface DeckCardWithCard {
     card: Card;
 }
 
+/** One row of GET /api/tables. `seats` is not in API.md yet; the lobby reads it when present. */
 export interface GameTable {
     id: number;
     code: string;
@@ -93,33 +105,19 @@ export interface GameTable {
     max_players: number;
     starting_life: number;
     status: string;
-    turn_number: number;
-    active_seat: number;
-    current_phase: string;
-    state_json: string;
+    seats?: Seat[];
     created_at: string;
     updated_at: string;
 }
 
+/** GET /api/tables/{code}. Seats are present once decks are picked; the host is compared with the session user. */
+export interface TableState {
+    table: GameTable;
+    host_user_id: number | null;
+    seats: Seat[];
+    match_status: string | null;
+}
+
 export type CardArtMode = 'full' | 'framed';
 
-export type CardFinish =
-    | 'standard'
-    | 'foil'
-    | 'gilded'
-    | 'prismatic'
-    | 'ghost'
-    | 'nebula'
-    | 'borderless';
-
-export interface SharedPageProps {
-    name: string;
-    status: string | null;
-    auth: {
-        user: User | null;
-    };
-    flash?: {
-        toast?: string;
-    };
-    [key: string]: unknown;
-}
+export type CardFinish = 'standard' | 'foil' | 'gilded' | 'prismatic' | 'ghost' | 'nebula' | 'borderless';

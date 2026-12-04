@@ -1,13 +1,6 @@
 import React from 'react';
 
-export type VfxKind =
-    | 'summon'
-    | 'spell'
-    | 'land'
-    | 'combat'
-    | 'treasure'
-    | 'd20'
-    | 'trigger';
+export type VfxKind = 'summon' | 'spell' | 'land' | 'combat' | 'treasure' | 'd20' | 'trigger';
 
 export interface VfxBurst {
     id: number;
@@ -18,10 +11,7 @@ export interface VfxBurst {
     subtitle?: string;
 }
 
-export function getCardMagicColors(
-    colorsStr: string,
-    typeLine?: string
-): { primary: string; secondary: string } {
+export function getCardMagicColors(colorsStr: string, typeLine?: string): { primary: string; secondary: string } {
     const rawTokens = (colorsStr || '')
         .toUpperCase()
         .split(/[\s,]+/)
@@ -441,8 +431,7 @@ function BurstEffect({ burst }: { burst: VfxBurst }) {
                         <div
                             className="pointer-events-none absolute top-[44%] left-1/2 flex flex-col items-center text-center"
                             style={{
-                                animation:
-                                    'vfxDmgCallout 1020ms cubic-bezier(0.16, 1, 0.3, 1) forwards',
+                                animation: 'vfxDmgCallout 1020ms cubic-bezier(0.16, 1, 0.3, 1) forwards',
                             }}
                         >
                             <span
@@ -503,12 +492,60 @@ function BurstEffect({ burst }: { burst: VfxBurst }) {
                             <line x1="70" y1="8" x2="70" y2="22" stroke={burst.colorHex} strokeWidth="1.5" />
                             <line x1="126" y1="39" x2="110" y2="92" stroke={burst.colorHex} strokeWidth="1.5" />
                             <line x1="14" y1="39" x2="30" y2="92" stroke={burst.colorHex} strokeWidth="1.5" />
-                            <line x1="126" y1="39" x2="70" y2="22" stroke={burst.secondaryHex} strokeWidth="1.2" strokeOpacity="0.7" />
-                            <line x1="14" y1="39" x2="70" y2="22" stroke={burst.secondaryHex} strokeWidth="1.2" strokeOpacity="0.7" />
-                            <line x1="126" y1="101" x2="110" y2="92" stroke={burst.secondaryHex} strokeWidth="1.2" strokeOpacity="0.7" />
-                            <line x1="14" y1="101" x2="30" y2="92" stroke={burst.secondaryHex} strokeWidth="1.2" strokeOpacity="0.7" />
-                            <line x1="70" y1="132" x2="110" y2="92" stroke={burst.secondaryHex} strokeWidth="1.2" strokeOpacity="0.7" />
-                            <line x1="70" y1="132" x2="30" y2="92" stroke={burst.secondaryHex} strokeWidth="1.2" strokeOpacity="0.7" />
+                            <line
+                                x1="126"
+                                y1="39"
+                                x2="70"
+                                y2="22"
+                                stroke={burst.secondaryHex}
+                                strokeWidth="1.2"
+                                strokeOpacity="0.7"
+                            />
+                            <line
+                                x1="14"
+                                y1="39"
+                                x2="70"
+                                y2="22"
+                                stroke={burst.secondaryHex}
+                                strokeWidth="1.2"
+                                strokeOpacity="0.7"
+                            />
+                            <line
+                                x1="126"
+                                y1="101"
+                                x2="110"
+                                y2="92"
+                                stroke={burst.secondaryHex}
+                                strokeWidth="1.2"
+                                strokeOpacity="0.7"
+                            />
+                            <line
+                                x1="14"
+                                y1="101"
+                                x2="30"
+                                y2="92"
+                                stroke={burst.secondaryHex}
+                                strokeWidth="1.2"
+                                strokeOpacity="0.7"
+                            />
+                            <line
+                                x1="70"
+                                y1="132"
+                                x2="110"
+                                y2="92"
+                                stroke={burst.secondaryHex}
+                                strokeWidth="1.2"
+                                strokeOpacity="0.7"
+                            />
+                            <line
+                                x1="70"
+                                y1="132"
+                                x2="30"
+                                y2="92"
+                                stroke={burst.secondaryHex}
+                                strokeWidth="1.2"
+                                strokeOpacity="0.7"
+                            />
                         </svg>
                         <span
                             className="absolute text-3xl font-black tracking-tight text-white"
@@ -552,14 +589,7 @@ function BurstEffect({ burst }: { burst: VfxBurst }) {
                         style={{ filter: `drop-shadow(0 0 8px ${burst.colorHex})` }}
                         aria-hidden="true"
                     >
-                        <circle
-                            cx="20"
-                            cy="20"
-                            r="16"
-                            fill="none"
-                            stroke={burst.colorHex}
-                            strokeWidth="1.8"
-                        />
+                        <circle cx="20" cy="20" r="16" fill="none" stroke={burst.colorHex} strokeWidth="1.8" />
                         <polygon
                             points="20,5 33,20 20,35 7,20"
                             fill="none"
@@ -737,10 +767,7 @@ export function SpellVfxLayer({ bursts }: SpellVfxLayerProps) {
     return (
         <>
             <style>{VFX_KEYFRAMES}</style>
-            <div
-                className="pointer-events-none fixed inset-0 z-45 overflow-hidden"
-                aria-hidden="true"
-            >
+            <div className="pointer-events-none fixed inset-0 z-45 overflow-hidden" aria-hidden="true">
                 {bursts.map((burst) => (
                     <BurstEffect key={burst.id} burst={burst} />
                 ))}

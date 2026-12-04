@@ -1,0 +1,148 @@
+package com.manaforge.support;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.Arrays;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+/** Base for HTTP tests: the full application on H2, with the fake engine beans. */
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@Import(TestEngines.class)
+public abstract class ApiTest {
+
+    protected static final String PASSWORD = "correct-horse-battery";
+    protected static final ObjectMapper JSON = new ObjectMapper();
+
+    @Autowired
+    protected MockMvc mvc;
+
+    @Autowired
+    protected JdbcClient jdbc;
+
+    @Autowired
+    protected FakeMatchEngine engine;
+
+    @Autowired
+    protected FakeEngineCatalog catalog;
+
+    @BeforeEach
+    protected void resetFakes() {
+        engine.reset();
+        catalog.reset();
+    }
+
+    protected static MockHttpServletRequestBuilder send(MockHttpServletRequestBuilder request, Object body)
+            throws JsonProcessingException {
+        return request.with(csrf()).contentType(MediaType.APPLICATION_JSON).content(JSON.writeValueAsString(body));
+    }
+
+    protected static MockHttpServletRequestBuilder csrfPost(String url, Object... vars) {
+        return post(url, vars).with(csrf());
+    }
+
+    /** Performs the request, checks the status, and returns the JSON body (a null node when there is none). */
+    protected JsonNode call(MockHttpServletRequestBuilder request, MockHttpSession session, int expected)
+            throws Exception {
+        if (session != null) {
+            request.session(session);
+        }
+        String body = mvc.perform(request)
+                .andExpect(status().is(expected))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        return body.isEmpty() ? JSON.nullNode() : JSON.readTree(body);
+    }
+
+    protected MockHttpSession register(String name) throws Exception {
+        MvcResult result = mvc.perform(send(post("/api/auth/register"), Map.of(
+                        "name", name,
+                        "email", uniqueEmail(),
+                        "password", PASSWORD,
+                        "password_confirmation", PASSWORD)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return (MockHttpSession) result.getRequest().getSession(false);
+    }
+
+    protected static String uniqueEmail() {
+        return "user-" + UUID.randomUUID() + "@example.test";
+    }
+
+    /** A card name that no other test uses, so it can be imported without colliding. */
+    protected static String unique(String prefix) {
+        return prefix + " " + UUID.randomUUID().toString().substring(0, 8);
+    }
+
+    /** Inserts a catalog printing and returns its Scryfall id. */
+    protected String insertCard(String name) {
+        String scryfallId = UUID.randomUUID().toString();
+        jdbc.sql("INSERT INTO cards (scryfall_id, name, oracle_text, type_line, color_identity, colors, rarity, "
+                        + "set_code, collector_number, cmc, image_normal, image_art_crop) "
+                        + "VALUES (:scryfallId, :name, 'Test card.', 'Instant', 'R', 'R', 'common', 'tst', '1', 1, "
+                        + "'', '')")
+                .param("scryfallId", scryfallId)
+                .param("name", name)
+                .update();
+        return scryfallId;
+    }
+
+    /** Imports a deck of one copy of each named card and returns its id. */
+    protected long importDeck(MockHttpSession session, String deckName, String... cardNames) throws Exception {
+        String text = String.join("\n", Arrays.stream(cardNames).map(card -> "1 " + card).toList());
+        JsonNode body = call(
+                send(post("/api/decks/import"), Map.of("name", deckName, "format", "commander", "text", text)),
+                session,
+                201);
+        return body.at("/deck/id").asLong();
+    }
+
+    protected String createTable(MockHttpSession host, String name) throws Exception {
+        JsonNode body = call(
+                send(post("/api/tables"), Map.of("name", name, "format", "commander")),
+                host,
+                201);
+        return body.at("/table/code").asText();
+    }
+
+    protected JsonNode setDecks(MockHttpSession host, String code, long playerDeck, long botDeck, int expected)
+            throws Exception {
+        return call(
+                send(put("/api/tables/{code}/decks", code), Map.of("player_deck_id", playerDeck, "bot_deck_id", botDeck)),
+                host,
+                expected);
+    }
+
+    protected JsonNode startMatch(MockHttpSession session, String code, int expected) throws Exception {
+        return call(csrfPost("/api/tables/{code}/start", code), session, expected);
+    }
+
+    protected JsonNode setDeckPublic(MockHttpSession owner, long deckId, boolean isPublic) throws Exception {
+        return call(
+                send(patch("/api/decks/{id}", deckId), Map.of("is_public", isPublic)),
+                owner,
+                200);
+    }
+}

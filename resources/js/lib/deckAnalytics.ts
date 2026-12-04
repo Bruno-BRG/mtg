@@ -2,14 +2,7 @@ import type { Card, DeckCardWithCard } from '../types/mtg';
 
 export type ManaColor = 'W' | 'U' | 'B' | 'R' | 'G' | 'C';
 
-export type DeckRole =
-    | 'lands'
-    | 'ramp'
-    | 'draw'
-    | 'removal'
-    | 'wipes'
-    | 'tutors'
-    | 'counters';
+export type DeckRole = 'lands' | 'ramp' | 'draw' | 'removal' | 'wipes' | 'tutors' | 'counters';
 
 export type HealthSeverity = 'ok' | 'warn' | 'critical';
 
@@ -268,7 +261,7 @@ export function classifyCardRoles(card: Card): DeckRole[] {
     const isWipe =
         !isLand &&
         /(destroy all|exile all|each creature gets -|all creatures get -|deals? \d+ damage to each creature|each player sacrifices (all|a|two|half))/i.test(
-            oracle
+            oracle,
         );
 
     if (isWipe) {
@@ -284,7 +277,7 @@ export function classifyCardRoles(card: Card): DeckRole[] {
         !isLand &&
         !isWipe &&
         /(destroy target|exile target|deals? (?:\d+|x) damage to target|target creature gets -|return target .* to its owner's hand|target opponent sacrifices|target player sacrifices)/i.test(
-            oracle
+            oracle,
         );
 
     if (isTargetedRemoval) {
@@ -293,23 +286,18 @@ export function classifyCardRoles(card: Card): DeckRole[] {
 
     const searchesBasicLandOnly =
         /search your library for (?:up to (?:one|two|three|\d+) )?(?:a |an )?(?:basic )?(?:land|plains|island|swamp|mountain|forest)/i.test(
-            oracle
+            oracle,
         );
-    const searchesAnyCard =
-        /search your library for (?:a |an |up to )/i.test(oracle) && !searchesBasicLandOnly;
+    const searchesAnyCard = /search your library for (?:a |an |up to )/i.test(oracle) && !searchesBasicLandOnly;
 
     if (!isLand && searchesAnyCard) {
         roles.push('tutors');
     }
 
-    const addsMana =
-        /add (?:\{[wubrgc]\}|one mana|two mana|three mana|mana of any)/i.test(oracle);
+    const addsMana = /add (?:\{[wubrgc]\}|one mana|two mana|three mana|mana of any)/i.test(oracle);
     const rampsLands =
-        /search your library for .*?(?:land|plains|island|swamp|mountain|forest).*?onto the battlefield/i.test(
-            oracle
-        );
-    const makesTreasureEarly =
-        card.cmc <= 4 && /create (?:a|two|three|x) treasure token/i.test(oracle);
+        /search your library for .*?(?:land|plains|island|swamp|mountain|forest).*?onto the battlefield/i.test(oracle);
+    const makesTreasureEarly = card.cmc <= 4 && /create (?:a|two|three|x) treasure token/i.test(oracle);
 
     if (!isLand && (addsMana || rampsLands || makesTreasureEarly || matchesNameSet(card.name, FAST_MANA_SET))) {
         roles.push('ramp');
@@ -317,7 +305,7 @@ export function classifyCardRoles(card: Card): DeckRole[] {
 
     const drawsCards =
         /draw (?:a|an|two|three|four|x|\d+) cards?|draws? (?:a|two|three|x) cards?|whenever .*? draw a card|look at the top .*? put .*? into your hand|exile the top .*? you may play/i.test(
-            oracle
+            oracle,
         );
 
     if (!isLand && drawsCards) {
@@ -343,7 +331,7 @@ function hypergeometricAtLeast(
     population: number,
     successesInPop: number,
     sampleSize: number,
-    minSuccesses: number
+    minSuccesses: number,
 ): number {
     if (population <= 0 || sampleSize <= 0) return 0;
     const draw = Math.min(sampleSize, population);
@@ -360,11 +348,7 @@ function hypergeometricAtLeast(
     return Math.min(1, Math.max(0, favorableWays / totalWays));
 }
 
-function calculateOpeningHand(
-    librarySize: number,
-    landCount: number,
-    earlyPlayCount: number
-): OpeningHandStats {
+function calculateOpeningHand(librarySize: number, landCount: number, earlyPlayCount: number): OpeningHandStats {
     if (librarySize < 7) {
         return {
             librarySize,
@@ -405,7 +389,7 @@ function evaluateGaugeStatus(
     minTarget: number,
     maxTarget: number,
     criticalLow: number,
-    criticalHigh: number | null = null
+    criticalHigh: number | null = null,
 ): HealthSeverity {
     if (count < criticalLow) return 'critical';
     if (criticalHigh !== null && count > criticalHigh) return 'critical';
@@ -413,10 +397,7 @@ function evaluateGaugeStatus(
     return 'ok';
 }
 
-const BRACKET_META: Record<
-    BracketNumber,
-    { roman: BracketRoman; label: string; playsLike: string }
-> = {
+const BRACKET_META: Record<BracketNumber, { roman: BracketRoman; label: string; playsLike: string }> = {
     1: {
         roman: 'I',
         label: 'Exhibition',
@@ -445,9 +426,7 @@ const BRACKET_META: Record<
 };
 
 export function analyzeDeck(cards: DeckCardWithCard[], format: string): DeckAnalyticsResult {
-    const playableItems = cards.filter(
-        (item) => item.zone !== 'sideboard' && item.zone !== 'maybeboard'
-    );
+    const playableItems = cards.filter((item) => item.zone !== 'sideboard' && item.zone !== 'maybeboard');
 
     const totalCards = playableItems.reduce((sum, item) => sum + item.quantity, 0);
     const commanderCards = playableItems
@@ -526,10 +505,7 @@ export function analyzeDeck(cards: DeckCardWithCard[], format: string): DeckAnal
             mldSet.add(card.name);
         }
 
-        if (
-            matchesNameSet(card.name, EXTRA_TURN_SET) ||
-            /take an extra turn/i.test(oracle)
-        ) {
+        if (matchesNameSet(card.name, EXTRA_TURN_SET) || /take an extra turn/i.test(oracle)) {
             extraTurnsSet.add(card.name);
         }
 

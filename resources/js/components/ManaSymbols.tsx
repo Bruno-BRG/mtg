@@ -193,10 +193,7 @@ export function parseManaCost(manaCost: string): string[] {
     return matches ? matches.map((m) => m.slice(1, -1)) : [];
 }
 
-export const ManaPip: React.FC<{ symbol: string; size?: 'xs' | 'sm' | 'md' }> = ({
-    symbol,
-    size = 'sm',
-}) => {
+export const ManaPip: React.FC<{ symbol: string; size?: 'xs' | 'sm' | 'md' }> = ({ symbol, size = 'sm' }) => {
     const clean = symbol.trim().toUpperCase();
     const isHybrid = clean.includes('/');
 
@@ -252,10 +249,7 @@ export const ManaPip: React.FC<{ symbol: string; size?: 'xs' | 'sm' | 'md' }> = 
     );
 };
 
-export const ManaCost: React.FC<{ cost: string; size?: 'xs' | 'sm' | 'md' }> = ({
-    cost,
-    size = 'sm',
-}) => {
+export const ManaCost: React.FC<{ cost: string; size?: 'xs' | 'sm' | 'md' }> = ({ cost, size = 'sm' }) => {
     const symbols = parseManaCost(cost);
     if (symbols.length === 0) return null;
 
@@ -268,10 +262,7 @@ export const ManaCost: React.FC<{ cost: string; size?: 'xs' | 'sm' | 'md' }> = (
     );
 };
 
-export const ColorIdentityPips: React.FC<{ identity: string; size?: 'xs' | 'sm' }> = ({
-    identity,
-    size = 'xs',
-}) => {
+export const ColorIdentityPips: React.FC<{ identity: string; size?: 'xs' | 'sm' }> = ({ identity, size = 'xs' }) => {
     const colors = identity
         .split(',')
         .map((c) => c.trim())

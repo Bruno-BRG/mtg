@@ -1,0 +1,37 @@
+package com.manaforge.engine.api;
+
+import com.manaforge.engine.api.EngineTypes.MatchSpec;
+import com.manaforge.engine.api.EngineTypes.MatchView;
+
+import java.time.Duration;
+import java.util.Optional;
+
+/**
+ * The only way the web layer touches Forge. Implementations own every Forge object and serialize
+ * all engine work; callers never block the engine and never receive Forge types.
+ */
+public interface MatchEngine {
+
+    /** Starts the match, runs it to the first human decision (or to game over), and returns seat 0's view. */
+    MatchView start(MatchSpec spec);
+
+    /**
+     * Seat-scoped view. If the match is not in memory (after a restart), it is rebuilt from the journal
+     * first. A normal poll or reconnect never replays.
+     */
+    MatchView view(String matchId, int seat);
+
+    /**
+     * Accepts one choice. Rejects it with StaleChoice unless revision and promptId match the pending prompt,
+     * and with IllegalChoice unless optionId was offered and the seat owes that decision. On acceptance the
+     * choice is journaled first, then the engine advances (the bot plays on the same thread). Returns the
+     * seat's view at its next decision or at game over.
+     */
+    MatchView submit(String matchId, int seat, long revision, long promptId, int optionId);
+
+    /**
+     * Waits until the seat's view has changed since sinceRevision, or until timeout. Empty on timeout.
+     * Used by the event stream; it never advances the engine.
+     */
+    Optional<MatchView> awaitChange(String matchId, int seat, long sinceRevision, Duration timeout);
+}

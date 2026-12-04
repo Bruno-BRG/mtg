@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { router } from '@inertiajs/react';
 import { ArrowRight, Check, Loader2, Target } from 'lucide-react';
+import { api, errorMessage } from '../lib/api';
+import { catalogImageUrl } from '../lib/cardArt';
+import { useSession } from '../lib/session';
 import {
     ROMAN,
     currentPosition,
@@ -43,18 +45,23 @@ interface Props {
     analytics: DeckAnalyticsResult;
     canEdit: boolean;
     preferences: SuggestionPreferences;
+    /** Called after a swap is saved, so the deck can be reloaded. */
+    onChanged?: () => void;
 }
 
 async function searchCards(q: string): Promise<Card[]> {
-    const res = await fetch(`/cards/search?q=${encodeURIComponent(q)}&limit=40`, {
-        headers: { Accept: 'application/json' },
-    });
-    return res.ok ? res.json() : [];
+    try {
+        const body = await api.get<{ data: Card[] }>(`/api/cards/search?q=${encodeURIComponent(q)}&per_page=40`);
+        return body.data;
+    } catch {
+        return [];
+    }
 }
 
 const titleCase = (t: SubTier) => t.charAt(0).toUpperCase() + t.slice(1);
 
-export function BracketGoalPanel({ deck, cards, analytics, canEdit, preferences }: Props) {
+export function BracketGoalPanel({ deck, cards, analytics, canEdit, preferences, onChanged }: Props) {
+    const { showToast } = useSession();
     const now = currentPosition(analytics);
     const [goal, setGoal] = useState<BracketGoal>(now);
     const [plan, setPlan] = useState<SwapPlan | null>(null);
@@ -164,25 +171,26 @@ export function BracketGoalPanel({ deck, cards, analytics, canEdit, preferences 
     };
 
     const applySwap = (out: DeckCardWithCard, incoming: Card) => {
-        router.post(
-            `/decks/${deck.id}/cards`,
-            { card_id: incoming.id, quantity: 1, zone: 'mainboard', finish: 'standard' },
-            {
-                preserveScroll: true,
-                onSuccess: () => {
-                    const opts = { preserveScroll: true, onSuccess: () => setDone((d) => new Set(d).add(out.id)) };
-                    if (out.quantity > 1) {
-                        router.patch(
-                            `/decks/${deck.id}/cards/${out.id}`,
-                            { quantity: out.quantity - 1, zone: out.zone, finish: out.finish },
-                            opts,
-                        );
-                    } else {
-                        router.delete(`/decks/${deck.id}/cards/${out.id}`, opts);
-                    }
-                },
-            },
-        );
+        api.post(`/api/decks/${deck.id}/cards`, {
+            scryfall_id: incoming.scryfall_id,
+            quantity: 1,
+            zone: 'mainboard',
+            finish: 'standard',
+        })
+            .then(() =>
+                out.quantity > 1
+                    ? api.patch(`/api/decks/${deck.id}/cards/${out.id}`, {
+                          quantity: out.quantity - 1,
+                          zone: out.zone,
+                          finish: out.finish,
+                      })
+                    : api.del(`/api/decks/${deck.id}/cards/${out.id}`),
+            )
+            .then(() => {
+                setDone((d) => new Set(d).add(out.id));
+                onChanged?.();
+            })
+            .catch((failure: unknown) => showToast(errorMessage(failure, 'The swap could not be saved.')));
     };
 
     return (
@@ -325,7 +333,7 @@ export function BracketGoalPanel({ deck, cards, analytics, canEdit, preferences 
                                                         className="flex items-center gap-2.5 rounded-md bg-surface-2/70 px-2 py-1.5"
                                                     >
                                                         <img
-                                                            src={`/cards/${o.card.scryfall_id}/image?kind=art`}
+                                                            src={catalogImageUrl(o.card.scryfall_id, 'art_crop')}
                                                             alt=""
                                                             loading="lazy"
                                                             className="h-7 w-9 shrink-0 rounded-[3px] object-cover"

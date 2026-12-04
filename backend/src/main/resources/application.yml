@@ -1,0 +1,24 @@
+spring:
+    application:
+        name: manaforge-backend
+    profiles:
+        default: local
+    threads:
+        virtual:
+            enabled: true
+    flyway:
+        enabled: true
+        locations: classpath:db/migration
+
+server:
+    port: 8080
+
+manaforge:
+    forge:
+        res-dir: ${MANAFORGE_FORGE_RES_DIR:../forge/forge-gui}
+        revision: ${MANAFORGE_FORGE_REVISION:b1eebd8c}
+    images:
+        cache-dir: ${MANAFORGE_IMAGES_CACHE_DIR:data/card-images}
+    catalog:
+        import-sqlite: ${MANAFORGE_CATALOG_IMPORT_SQLITE:}
+        import-only: ${MANAFORGE_CATALOG_IMPORT_ONLY:false}

@@ -1,0 +1,55 @@
+# Forge (vendored)
+
+A trimmed copy of [Forge](https://github.com/Card-Forge/forge), the Magic: The Gathering rules engine, used by ManaForge as its only rules engine.
+
+| | |
+| --- | --- |
+| Upstream | https://github.com/Card-Forge/forge |
+| Pinned commit | `b1eebd8c6660e91d8cf32167b069542837dacb2c` |
+| Licence | GPL-3.0 (`LICENSE`, unchanged) |
+| Maven coordinates | Unchanged. Parent `forge:forge:2.0.17-SNAPSHOT`; modules `forge:forge-core`, `forge:forge-game`, `forge:forge-ai`, `forge:forge-gui`, all `2.0.17-SNAPSHOT`. |
+
+Only tracked files from the pinned commit were copied (`git archive`). The Java sources and module POMs of the four modules match upstream file for file.
+
+## Changes from upstream
+
+- **Parent POM** (`pom.xml`): modules reduced to the four above. The `ios` profile is removed because it references `forge-gui-ios`, which is not vendored. The `flatten` execution moves from `deploy` to `process-resources`, so `install` writes resolved versions (`2.0.17-SNAPSHOT`) into `~/.m2` instead of the `${revision}` placeholder, which consumers cannot resolve.
+- **Resources** (`forge-gui/res`): trimmed as described below.
+- `checkstyle.xml` is kept because the parent POM's checkstyle execution reads it.
+
+## Removed, and why
+
+Modules not vendored: `forge-gui-desktop`, `forge-gui-android`, `forge-gui-ios`, `forge-gui-mobile`, `forge-gui-mobile-dev`, `forge-installer`, `forge-lda`, `adventure-editor`. They are UI shells, installers and editors. The engine host loads none of them.
+
+Upstream files not vendored: `docs/`, `.github/`, `.mvn/` (points at upstream's local settings), the upstream `README.md`, `CONTRIBUTING.md` and `AppIcon.png`.
+
+Resource folders removed from `forge-gui/res`: `adventure`, `conquest`, `quest`, `rogue`, `puzzle`, `tutorial`, `draft`, `sealed`, `cube`, `deckgendecks`, `geneticaidecks`, `skins`, `fonts`, `music`, `sound`, `effects`, and `howto.txt`. None of them is read by `FModel.initialize`, the AI, or the engine. A headless init with three card lookups loads without a missing-resource error.
+
+Trimmed inside kept folders:
+
+- `languages/`: only `en-US.properties`, the English bundle that `Localizer` requires. The other locales and the `cardnames-*.txt` translation files are removed.
+- `lists/`: only the files that `FModel`, `forge-ai` and `CommanderBracketCalculator` read. Achievement, net-deck, image-list, skin, font and quest lists are removed.
+
+## Kept in `forge-gui/res`
+
+`cardsfolder` (all 34,485 entries), `editions`, `blockdata`, `formats`, `tokenscripts`, `defaults`, `ai`, `setlookup`, `licenses` (third-party notices for the bundled tinylog, XStream and XPP3 libraries, which must travel with any redistribution), and the engine and bracket lists in `lists/`.
+
+Size of `forge-gui/res`: 315.4 MB in 56,612 files before the trim; 32.9 MB in 37,503 files after.
+
+## Build
+
+From the repository root:
+
+```
+mvn -B -ntp -f forge/pom.xml -DskipTests install
+```
+
+Maven 3.8.1 or newer and JDK 17 or newer. The modules compile at release 17.
+
+## Assets directory
+
+`ForgeConstants` appends `res/` to the assets directory, so a headless host must return the `forge-gui` directory (with a trailing separator), not `forge-gui/res`.
+
+## Smoke test
+
+Headless bootstrap: `GuiBase` set to a stub `IGuiBase`, then `FModel.initialize` with `UI_LANGUAGE=en-US`, `LOAD_CARD_SCRIPTS_LAZILY=false` and `DECKGEN_CARDBASED=false`. The lookups `Lightning Bolt` (SLZ 63), `Rest in Peace` (MAR 6) and `Grizzly Bears` (SLZ 77) resolve. The harness is not part of this tree.
