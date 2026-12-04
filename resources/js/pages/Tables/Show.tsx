@@ -539,7 +539,7 @@ function MatchTable({
                             </button>
                         </div>
                     </div>
-                    <div className="flex min-h-[200px] items-end justify-center px-4 pt-6 pb-2">
+                    <div className="flex min-h-[200px] items-end justify-start overflow-x-auto px-4 pt-6 pb-2 sm:justify-center">
                         {me.hand.length === 0 ? (
                             <p className="my-auto rounded border border-line bg-surface-1 px-4 py-1.5 text-xs text-ink-muted">
                                 Your hand is empty.
