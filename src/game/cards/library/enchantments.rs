@@ -1,6 +1,6 @@
 //! Non-aura enchantment cards.
 
-use super::super::{Ability, CardDef, Effect, Keyword, Kind, MillScope, SpellEffect, TargetKind, Trigger};
+use super::super::{Ability, CardDef, Condition, Effect, Keyword, Kind, MillScope, SpellEffect, TargetKind, Trigger};
 
 pub static CARDS: &[CardDef] = &[
     CardDef {
@@ -435,6 +435,29 @@ pub static CARDS: &[CardDef] = &[
             effect: &[Effect::ExileUntilLeaves {
                 target: TargetKind::CreatureOpponentControls,
             }],
+        }],
+    },
+    CardDef {
+        rules_id: "0fd49a61-42ba-400a-8ca9-9f6058bf85ca",
+        name: "Convalescence",
+        cost: "{1}{W}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::TriggeredIf {
+            when: Trigger::AtUpkeep,
+            condition: Condition::YourLifeAtMost(10),
+            effect: &[Effect::GainLife(1)],
+        }],
+    },
+    CardDef {
+        rules_id: "0784b6f0-9ebf-43d2-ba0f-a6bc93ba0c48",
+        name: "Phyrexian Arena",
+        cost: "{1}{B}{B}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Triggered {
+            when: Trigger::Upkeep,
+            effect: &[Effect::DrawAndLoseLife { draw: 1, life: 1 }],
         }],
     },
 ];

@@ -9,7 +9,7 @@ pub mod library;
 
 use super::{
     ActivatedAbility, ActivatedEffect, AdditionalCost, Amount, ArtifactTokenKind, AuraTarget, CardDefinition,
-    Condition, Cost, CyclingKind, DiscardScope, Duration, Keywords, LandDestination, LandFilter, LibraryFilter,
+    Condition, Cost, CyclingKind, DiscardScope, Duration, Filter, Keywords, LandDestination, LandFilter, LibraryFilter,
     ManaColor, ManaKind, MillScope, SpellEffect, TargetKind, TriggerEvent, TriggeredAbility, TriggeredEffect,
 };
 

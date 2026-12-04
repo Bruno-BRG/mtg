@@ -1,8 +1,8 @@
 //! Instant and sorcery cards.
 
 use super::super::{
-    Ability, Amount, CardDef, DiscardScope, Effect, Keyword, Kind, LandDestination, LandFilter, LibraryFilter,
-    MillScope, TargetKind,
+    Ability, Additional, Amount, CardDef, DiscardScope, Effect, Filter, Keyword, Kind, LandDestination, LandFilter,
+    LibraryFilter, MillScope, TargetKind,
 };
 
 pub static CARDS: &[CardDef] = &[
@@ -6529,6 +6529,517 @@ pub static CARDS: &[CardDef] = &[
                 },
                 Effect::Scry(1),
             ],
+        }],
+    ),
+    CardDef::spell(
+        "a24b4cb6-cebb-428b-8654-74347a6a8d63",
+        "Demonic Tutor",
+        "{1}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::SearchLibrary {
+                count: 1,
+                filter: LibraryFilter::Any,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "8de3fdf8-d55e-4ffc-8f8b-6314d4d467ce",
+        "Explosive Vegetation",
+        "{3}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::SearchLand {
+                count: 2,
+                tapped: true,
+                filter: LandFilter::Basic,
+                destination: LandDestination::Battlefield,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "26858a53-1054-407a-b2a2-34a7c4ae0f10",
+        "Ranger's Path",
+        "{3}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::SearchLand {
+                count: 2,
+                tapped: true,
+                filter: LandFilter::Forest,
+                destination: LandDestination::Battlefield,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "ba496182-b249-40fa-8fdf-9823d521fcd9",
+        "Untamed Wilds",
+        "{2}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::SearchLand {
+                count: 1,
+                tapped: false,
+                filter: LandFilter::Basic,
+                destination: LandDestination::Battlefield,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "8d7a4494-2ced-4405-9204-d2617961a1d6",
+        "Bountiful Harvest",
+        "{4}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::GainLifeAmount(Amount::CountControlled(Filter::Land))],
+        }],
+    ),
+    CardDef::spell(
+        "3b64755f-1381-4537-a12d-48da274993e6",
+        "Collective Unconscious",
+        "{4}{G}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::DrawAmount(Amount::CountControlled(Filter::Creature))],
+        }],
+    ),
+    CardDef::spell(
+        "34e61e0f-d0f3-492a-92f1-36f72a91583a",
+        "Get a Leg Up",
+        "{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::PumpAmount {
+                    power: Amount::CountControlled(Filter::Creature),
+                    toughness: Amount::CountControlled(Filter::Creature),
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Reach,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "bba50e47-2417-447f-b334-50ef0faecfae",
+        "Hunger of the Nim",
+        "{1}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::PumpAmount {
+                power: Amount::CountControlled(Filter::Artifact),
+                toughness: Amount::Fixed(0),
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "1e33847f-fa55-4b2e-9d88-9a9e118b5cc8",
+        "Joyous Respite",
+        "{3}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::GainLifeAmount(Amount::CountControlled(Filter::Land))],
+        }],
+    ),
+    CardDef::spell(
+        "eac1d5cd-6e62-4fa3-84ee-177d0312691b",
+        "Might of the Masses",
+        "{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::PumpAmount {
+                power: Amount::CountControlled(Filter::Creature),
+                toughness: Amount::CountControlled(Filter::Creature),
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "dfcf6849-4fac-41b9-8e70-dc77c4562a42",
+        "Tidy Conclusion",
+        "{3}{B}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::Creature,
+                },
+                Effect::GainLifeAmount(Amount::CountControlled(Filter::Artifact)),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "8278069a-bd92-40ee-b7d5-e740dddb00fa",
+        "Arachnoid Adaptation",
+        "{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 2,
+                    toughness: 2,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Reach,
+                    target: TargetKind::Creature,
+                },
+                Effect::Untap {
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "ec0c49ab-da04-4461-8440-d6c9086443c6",
+        "Ornamental Courage",
+        "{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Untap {
+                    target: TargetKind::Creature,
+                },
+                Effect::Pump {
+                    power: 1,
+                    toughness: 3,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "5916d5e7-0825-4d72-82e4-1e4c86d1fafe",
+        "Savage Surge",
+        "{1}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 2,
+                    toughness: 2,
+                    target: TargetKind::Creature,
+                },
+                Effect::Untap {
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "1dc24c93-2670-47c0-bb15-d1fff0fd19eb",
+        "Spidery Grasp",
+        "{2}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Untap {
+                    target: TargetKind::Creature,
+                },
+                Effect::Pump {
+                    power: 2,
+                    toughness: 4,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Reach,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "4e934192-2ea3-48fe-a2a9-42c2ee9b22f7",
+        "Vault Skyward",
+        "{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::GrantKeyword {
+                    keyword: Keyword::Flying,
+                    target: TargetKind::Creature,
+                },
+                Effect::Untap {
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "240e1466-bd02-423d-b829-234dcd2bfab2",
+        "Battle Menu",
+        "{1}{W}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::CreateToken {
+                    power: 2,
+                    toughness: 2,
+                    count: 1,
+                    keywords: &[],
+                }],
+                &[Effect::Pump {
+                    power: 0,
+                    toughness: 4,
+                    target: TargetKind::Creature,
+                }],
+                &[Effect::Destroy {
+                    target: TargetKind::CreaturePowerAtLeast(4),
+                }],
+                &[Effect::GainLife(4)],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "527dd5d4-5f72-40bb-8a9d-1f5ac3f81e2e",
+        "Goblin Surprise",
+        "{2}{R}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::PumpAll {
+                    power: 2,
+                    toughness: 0,
+                    controller_only: true,
+                }],
+                &[Effect::CreateToken {
+                    power: 1,
+                    toughness: 1,
+                    count: 2,
+                    keywords: &[],
+                }],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "eda82e38-c1d4-4019-8f79-f91602d941b0",
+        "Mishra's Onslaught",
+        "{3}{R}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::CreateToken {
+                    power: 1,
+                    toughness: 1,
+                    count: 2,
+                    keywords: &[],
+                }],
+                &[Effect::PumpAll {
+                    power: 2,
+                    toughness: 0,
+                    controller_only: true,
+                }],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "3df10e9a-efb6-4945-9b1b-29200688702a",
+        "Perils of the Past",
+        "{1}{R}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::Pump {
+                    power: 3,
+                    toughness: 2,
+                    target: TargetKind::Creature,
+                }],
+                &[Effect::Destroy {
+                    target: TargetKind::Artifact,
+                }],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "68391b41-4a17-4450-a8ac-0ce8406fe8c1",
+        "Reckless Air Strike",
+        "{R}",
+        Kind::Sorcery,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::Damage {
+                    amount: 3,
+                    target: TargetKind::FlyingCreature,
+                }],
+                &[Effect::Destroy {
+                    target: TargetKind::Artifact,
+                }],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "c6704458-6e9e-4795-a56d-25b68fbf9672",
+        "You Find the Villains' Lair",
+        "{1}{U}{U}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::Counter {
+                    target: TargetKind::Spell,
+                }],
+                &[Effect::DrawThenDiscard { draw: 2, discard: 2 }],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "30c5fd8e-753a-45e1-bcdd-fb6e072ffbb0",
+        "You See a Guard Approach",
+        "{U}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::Tap {
+                    target: TargetKind::Creature,
+                }],
+                &[Effect::GrantKeyword {
+                    keyword: Keyword::Hexproof,
+                    target: TargetKind::CreatureYouControl,
+                }],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "b69e7200-96ea-4455-83cc-0a497d56efe5",
+        "You See a Pair of Goblins",
+        "{2}{R}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::PumpAll {
+                    power: 2,
+                    toughness: 0,
+                    controller_only: true,
+                }],
+                &[Effect::CreateToken {
+                    power: 1,
+                    toughness: 1,
+                    count: 2,
+                    keywords: &[],
+                }],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "df91979c-fb60-433b-8780-366ce1effd9c",
+        "Jund Charm",
+        "{B}{R}{G}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::ExileGraveyard {
+                    scope: MillScope::TargetPlayer,
+                }],
+                &[Effect::DamageAllCreatures(2)],
+                &[Effect::AddCounter {
+                    count: 2,
+                    target: TargetKind::Creature,
+                }],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "bc10173d-25ff-4734-b8f2-84f94fe52b17",
+        "Alley Evasion",
+        "{W}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::Pump {
+                    power: 1,
+                    toughness: 2,
+                    target: TargetKind::CreatureYouControl,
+                }],
+                &[Effect::Bounce {
+                    target: TargetKind::CreatureYouControl,
+                }],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "d72ab698-de67-4ca8-8e42-b05346bf52fa",
+        "Diabolic Intent",
+        "{1}{B}",
+        Kind::Sorcery,
+        &[Ability::SpellWithCosts {
+            effect: &[Effect::SearchLibrary {
+                count: 1,
+                filter: LibraryFilter::Any,
+            }],
+            kicker: None,
+            bonus: &[],
+            additional: Some(Additional::SacrificeCreature),
+        }],
+    ),
+    CardDef::spell(
+        "d650dd8c-edd8-44e4-ae95-aaaf84557a72",
+        "Diabolic Tutor",
+        "{2}{B}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::SearchLibrary {
+                count: 1,
+                filter: LibraryFilter::Any,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "ea751fe2-b64a-4265-8885-a9016b29b5b3",
+        "Eladamri's Call",
+        "{G}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::SearchLibrary {
+                count: 1,
+                filter: LibraryFilter::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "66b55e37-fcad-4d50-89d4-5d88269fee66",
+        "Gaea's Bounty",
+        "{2}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::SearchLand {
+                count: 2,
+                tapped: false,
+                filter: LandFilter::Forest,
+                destination: LandDestination::Hand,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "9474a32d-d846-41c9-9ef4-b4caf981cf12",
+        "Nissa's Renewal",
+        "{5}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::SearchLand {
+                    count: 3,
+                    tapped: true,
+                    filter: LandFilter::Basic,
+                    destination: LandDestination::Battlefield,
+                },
+                Effect::GainLife(7),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "6244cbd8-8cc4-44a7-b11d-2ab159e92c02",
+        "Seek the Horizon",
+        "{3}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::SearchLand {
+                count: 3,
+                tapped: false,
+                filter: LandFilter::Basic,
+                destination: LandDestination::Hand,
+            }],
         }],
     ),
 ];

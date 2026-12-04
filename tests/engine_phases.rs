@@ -2,8 +2,8 @@
 //! "at the beginning of the next end step" effects.
 
 use app::game::{
-    CardDefinition, CardObject, Combat, Command, Cost, DelayedEffect, Event, Game, GameError, Keywords, ManaColor,
-    Phase, Player, StackEntry, TriggerEvent, TriggeredAbility, TriggeredEffect,
+    CardDefinition, CardObject, Combat, Command, Cost, DelayedEffect, DiscardScope, Event, Game, GameError, Keywords,
+    ManaColor, Phase, Player, StackEntry, TriggerEvent, TriggeredAbility, TriggeredEffect,
 };
 
 fn card(id: u64, definition: CardDefinition) -> CardObject {
@@ -152,6 +152,36 @@ fn each_upkeep_fires_for_every_player_on_any_turn() {
     let state = drain_stack(state);
     assert_eq!(state.players[0].life, 21);
     assert_eq!(state.players[1].life, 22);
+}
+
+#[test]
+fn upkeep_discard_with_controller_scope_discards_only_its_controller() {
+    let mut state = game();
+    state.players[0].hand.push(combatant(30, 1, 1));
+    state.players[1].hand.push(combatant(31, 1, 1));
+    state.players[0].battlefield.push(with_trigger(
+        combatant(20, 1, 1),
+        TriggerEvent::Upkeep,
+        TriggeredEffect::Discard {
+            count: 1,
+            scope: DiscardScope::Controller,
+        },
+    ));
+
+    let (state, _) = state.apply(1, Command::EndTurn).unwrap();
+    let (state, _) = state.apply(2, Command::EndTurn).unwrap();
+    assert_eq!(state.active, 1);
+    assert_eq!(state.stack.len(), 1);
+
+    let state = drain_stack(state);
+    assert_eq!(state.players[0].pending_discards, 1);
+    assert_eq!(state.players[1].pending_discards, 0);
+
+    let (state, events) = state.apply(1, Command::Discard { card: 30 }).unwrap();
+    assert_eq!(state.players[0].pending_discards, 0);
+    assert!(state.players[0].graveyard.iter().any(|object| object.id == 30));
+    assert!(state.players[1].hand.iter().any(|object| object.id == 31));
+    assert!(events.contains(&Event::Discarded { player: 1, object: 30 }));
 }
 
 #[test]

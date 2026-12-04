@@ -80,8 +80,45 @@ if (!targetPath || !sourcePath) {
     console.error('usage: node merge-library.mjs <target.rs> <source.rs>');
     process.exit(2);
 }
-const target = parseEntries(readFileSync(targetPath, 'utf8'));
-const source = parseEntries(readFileSync(sourcePath, 'utf8'));
+
+/** Union the brace imports of both files into the target text. */
+export function mergeImports(targetText, sourceText) {
+    const union = (path) => {
+        const escaped = path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const re = new RegExp(`use ${escaped}::\\{([^}]*)\\};`);
+        const target = targetText.match(re);
+        const source = sourceText.match(re);
+        if (!source) return;
+        if (!target) {
+            targetText = targetText.replace(
+                /(use super::super::\{[^}]*\};\r?\n)/,
+                (block) => `${block}use ${path}::{ ${[...new Set(source[1].split(',').map((n) => n.trim()).filter(Boolean))].sort().join(', ')} };\n`,
+            );
+            return;
+        }
+        const names = new Set(
+            target[1]
+                .split(',')
+                .map((name) => name.trim())
+                .filter(Boolean),
+        );
+        for (const name of source[1]
+            .split(',')
+            .map((part) => part.trim())
+            .filter(Boolean)) {
+            names.add(name);
+        }
+        targetText = targetText.replace(re, `use ${path}::{ ${[...names].sort().join(', ')} };`);
+    };
+    union('super::super');
+    union('crate::game');
+    return targetText;
+}
+
+const sourceText = readFileSync(sourcePath, 'utf8');
+const withImports = mergeImports(readFileSync(targetPath, 'utf8'), sourceText);
+const target = parseEntries(withImports);
+const source = parseEntries(sourceText);
 if (target.entries.length === 0) throw new Error(`no CardDef entries in ${targetPath}`);
 
 const seen = new Set(target.entries.map((entry) => idOf(entry.text)).filter(Boolean));

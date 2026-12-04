@@ -683,6 +683,8 @@ pub enum ManaKind {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DiscardScope {
+    /// The player who controls the effect discards.
+    Controller,
     EachOpponent,
     EachPlayer,
     TargetPlayer,
@@ -2489,7 +2491,7 @@ fn spell_target_kind(effect: &SpellEffect) -> Option<TargetKind> {
         SpellEffect::Discard { scope, .. } => match scope {
             DiscardScope::TargetPlayer => Some(TargetKind::Player),
             DiscardScope::TargetOpponent => Some(TargetKind::Opponent),
-            DiscardScope::EachOpponent | DiscardScope::EachPlayer => None,
+            DiscardScope::Controller | DiscardScope::EachOpponent | DiscardScope::EachPlayer => None,
         },
         _ => None,
     }
@@ -4211,6 +4213,12 @@ impl Game {
             }
             SpellEffect::Discard { count, scope } => {
                 let affected: Vec<usize> = match scope {
+                    DiscardScope::Controller => vec![
+                        self.players
+                            .iter()
+                            .position(|player| player.id == controller)
+                            .ok_or(GameError::InvalidState)?,
+                    ],
                     DiscardScope::EachOpponent => (0..self.players.len())
                         .filter(|index| self.players[*index].id != controller)
                         .collect(),
@@ -7290,6 +7298,12 @@ impl Game {
                                 }
                                 TriggeredEffect::Discard { count, scope } => {
                                     let affected: Vec<usize> = match scope {
+                                        DiscardScope::Controller => vec![
+                                            next.players
+                                                .iter()
+                                                .position(|player| player.id == trigger.controller)
+                                                .ok_or(GameError::InvalidState)?,
+                                        ],
                                         DiscardScope::EachOpponent => (0..next.players.len())
                                             .filter(|index| next.players[*index].id != trigger.controller)
                                             .collect(),

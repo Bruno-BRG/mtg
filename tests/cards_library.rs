@@ -4,8 +4,8 @@
 
 use app::game::cards::library;
 use app::game::{
-    ActivatedEffect, AuraTarget, CardDefinition, CardObject, Command, Cost, Game, Keywords, LandFilter, ManaColor,
-    Phase, SpellEffect, StackEntry, StackSpell, Target, TargetKind,
+    ActivatedEffect, AdditionalCost, AuraTarget, CardDefinition, CardObject, Command, Cost, Game, Keywords, LandFilter,
+    ManaColor, Phase, SpellEffect, StackEntry, StackSpell, Target, TargetKind,
 };
 
 fn mana_for(cost: Cost) -> Vec<ManaColor> {
@@ -22,6 +22,20 @@ fn mana_for(cost: Cost) -> Vec<ManaColor> {
         }
     }
     for _ in 0..cost.generic {
+        pool.push(ManaColor::Colorless);
+    }
+    // Every flexible symbol is payable with its named color, so give the harness one of
+    // each; twobrid and phyrexian symbols accept the color for a single mana.
+    for (first, _) in cost.hybrid.iter().flatten() {
+        pool.push(*first);
+    }
+    for color in cost.twobrid.iter().flatten() {
+        pool.push(*color);
+    }
+    for color in cost.phyrexian.iter().flatten() {
+        pool.push(*color);
+    }
+    for _ in 0..cost.colorless {
         pool.push(ManaColor::Colorless);
     }
     pool
@@ -503,7 +517,9 @@ fn effect_target_kind(effect: &SpellEffect) -> Option<TargetKind> {
         | SpellEffect::ExileThenReturn { target }
         | SpellEffect::AddCounter { target, .. }
         | SpellEffect::CantBlock { target }
-        | SpellEffect::CantBeBlocked { target } => Some(*target),
+        | SpellEffect::CantBeBlocked { target }
+        | SpellEffect::PumpAmount { target, .. }
+        | SpellEffect::DamageAmount { target, .. } => Some(*target),
         SpellEffect::DrawToTarget { .. } | SpellEffect::LifeToTarget { .. } => Some(TargetKind::Player),
         _ => None,
     }
@@ -662,6 +678,39 @@ fn cast_equipment(card: &app::game::cards::CardDef, runtime: CardDefinition) {
         .find(|object| object.id == equipment_id)
         .unwrap();
     assert_eq!(equipment.attached_to, Some(host), "{} did not attach", card.name);
+}
+
+fn cast_spell_with_costs(rules_id: &str, cost: Cost, runtime: &CardDefinition) {
+    let CardDefinition::SpellWithCosts { effect, additional, .. } = runtime else {
+        unreachable!()
+    };
+    let mut state = game_with(rules_id);
+    state.players[0].mana = mana_for(cost);
+    if matches!(additional, Some(AdditionalCost::SacrificeCreature)) {
+        let id = free_id(&state, 220);
+        state.players[0].battlefield.push(dummy_creature(id));
+        state.next_object_id = state.next_object_id.max(id + 1).max(300);
+    }
+    seed_target(&mut state, effect);
+    seed_counter_spell(&mut state, effect);
+    let action = state
+        .legal_actions(1)
+        .unwrap()
+        .into_iter()
+        .find(|command| matches!(command, Command::CastSpellWithCosts { card: 1, .. }))
+        .unwrap_or_else(|| panic!("{rules_id} must be castable"));
+    let (state, _) = state.apply(1, action).unwrap();
+    let state = resolve_stack(state);
+    assert!(
+        state.players[0].graveyard.iter().any(|object| {
+            matches!(
+                &object.definition,
+                CardDefinition::SpellWithCosts { oracle_id, .. } if oracle_id == rules_id
+            )
+        }),
+        "{} did not reach the graveyard",
+        rules_id
+    );
 }
 
 fn cast_spell_one(rules_id: &str, cost: Cost, effect: SpellEffect) {
@@ -887,14 +936,7 @@ fn every_library_card_is_playable() {
             CardDefinition::Spell { cost, effect, .. } => cast_spell_one(card.rules_id, *cost, effect.clone()),
             CardDefinition::CompoundSpell { cost, effects, .. } => cast_compound(card.rules_id, *cost, effects),
             CardDefinition::ModalSpell { cost, modes, .. } => cast_modal(card.rules_id, *cost, modes),
-            // No library card uses kicker/additional costs yet; add a cast helper here when
-            // one does so the generic harness exercises it.
-            CardDefinition::SpellWithCosts { .. } => {
-                panic!(
-                    "{} uses a kicker/additional-cost spell not yet covered by the harness",
-                    card.name
-                )
-            }
+            CardDefinition::SpellWithCosts { cost, .. } => cast_spell_with_costs(card.rules_id, *cost, &runtime),
             CardDefinition::Aura { .. } => cast_aura(card.rules_id, &runtime),
             CardDefinition::Cycling { inner, .. } => match inner.as_ref() {
                 CardDefinition::BasicLand { .. } | CardDefinition::Land { .. } => land_one(card.rules_id),

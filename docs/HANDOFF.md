@@ -126,8 +126,15 @@ All engine code is in `src/game/mod.rs` unless noted; the data-side enums are in
   `--config build.build-dir="C:/Users/Chari/AppData/Local/Temp/cargo-build-mtg-w<N>"`.
   Workers may add a small reusable engine primitive when one is genuinely missing, but must
   add a focused test and must not edit `coverage.csv` or `docs/HANDOFF.md`. The supervisor
-  cherry-picks each worker commit, resolves append conflicts by union, deduplicates cards
-  two pools shared, and runs the full gate.
+  integrates each worker commit in two steps:
+  1. For every changed `src/game/cards/library/*.rs` file, run
+     `node database/card-rules/generators/merge-library.mjs <main-file> <worker-file>`.
+     It keeps main's entries, appends the worker's new rules ids and unions the
+     `use super::super::{...}` imports. This replaces hand resolution of append conflicts.
+  2. For the remaining files, apply the commit's non-library diff:
+     `git show <commit> -- ':!src/game/cards/library' | git apply --3way`.
+  Then run the full gate, `mark-implemented.mjs`, and commit. The workflow was validated
+  across wave 2 (71 printings in one integration commit).
 - **Batch gate**: `node database/card-rules/check-coverage.mjs <batch>`; no argument prints
   totals. No batch is complete yet (verification is the separate open workstream).
 

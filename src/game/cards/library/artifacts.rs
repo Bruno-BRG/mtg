@@ -1,7 +1,8 @@
 //! Artifact cards other than equipment.
 
 use super::super::{
-    Ability, CardDef, Effect, Keyword, Kind, LandDestination, LandFilter, ManaColor, MillScope, TargetKind, Trigger,
+    Ability, CardDef, Effect, Keyword, Kind, LandDestination, LandFilter, LibraryFilter, ManaColor, MillScope,
+    TargetKind, Trigger,
 };
 
 pub static CARDS: &[CardDef] = &[
@@ -1126,6 +1127,219 @@ pub static CARDS: &[CardDef] = &[
             effect: &[Effect::Mill {
                 count: 8,
                 scope: MillScope::TargetPlayer,
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "a0046226-7563-4345-aa4b-a2c732c2780a",
+        "Heart of Ramos",
+        "{3}",
+        &[
+            Ability::Activated {
+                tap: true,
+                mana: "",
+                effect: &[Effect::AddMana {
+                    amount: 1,
+                    color: Some(ManaColor::Red),
+                }],
+            },
+            Ability::SacrificeActivated {
+                tap: false,
+                mana: "",
+                effect: &[Effect::AddMana {
+                    amount: 1,
+                    color: Some(ManaColor::Red),
+                }],
+            },
+        ],
+    ),
+    CardDef::artifact(
+        "78d22400-39f6-444d-b508-783a7df7e945",
+        "Eye of Ramos",
+        "{3}",
+        &[
+            Ability::Activated {
+                tap: true,
+                mana: "",
+                effect: &[Effect::AddMana {
+                    amount: 1,
+                    color: Some(ManaColor::Blue),
+                }],
+            },
+            Ability::SacrificeActivated {
+                tap: false,
+                mana: "",
+                effect: &[Effect::AddMana {
+                    amount: 1,
+                    color: Some(ManaColor::Blue),
+                }],
+            },
+        ],
+    ),
+    CardDef::artifact(
+        "f071957c-9bea-4d00-9ffd-30f98d57b8d2",
+        "Skull of Ramos",
+        "{3}",
+        &[
+            Ability::Activated {
+                tap: true,
+                mana: "",
+                effect: &[Effect::AddMana {
+                    amount: 1,
+                    color: Some(ManaColor::Black),
+                }],
+            },
+            Ability::SacrificeActivated {
+                tap: false,
+                mana: "",
+                effect: &[Effect::AddMana {
+                    amount: 1,
+                    color: Some(ManaColor::Black),
+                }],
+            },
+        ],
+    ),
+    CardDef::artifact(
+        "9a3b999d-8e63-4647-a921-15e169022096",
+        "Tooth of Ramos",
+        "{3}",
+        &[
+            Ability::Activated {
+                tap: true,
+                mana: "",
+                effect: &[Effect::AddMana {
+                    amount: 1,
+                    color: Some(ManaColor::White),
+                }],
+            },
+            Ability::SacrificeActivated {
+                tap: false,
+                mana: "",
+                effect: &[Effect::AddMana {
+                    amount: 1,
+                    color: Some(ManaColor::White),
+                }],
+            },
+        ],
+    ),
+    CardDef::artifact(
+        "6b17f541-8e9d-43b0-b688-e3f2e7fa55c8",
+        "Horn of Ramos",
+        "{3}",
+        &[
+            Ability::Activated {
+                tap: true,
+                mana: "",
+                effect: &[Effect::AddMana {
+                    amount: 1,
+                    color: Some(ManaColor::Green),
+                }],
+            },
+            Ability::SacrificeActivated {
+                tap: false,
+                mana: "",
+                effect: &[Effect::AddMana {
+                    amount: 1,
+                    color: Some(ManaColor::Green),
+                }],
+            },
+        ],
+    ),
+    CardDef::artifact(
+        "091600ae-6578-4353-8e0f-d170f555bcd0",
+        "Mind Stone",
+        "{2}",
+        &[
+            Ability::Activated {
+                tap: true,
+                mana: "",
+                effect: &[Effect::AddMana {
+                    amount: 1,
+                    color: Some(ManaColor::Colorless),
+                }],
+            },
+            Ability::SacrificeActivated {
+                tap: true,
+                mana: "{1}",
+                effect: &[Effect::Draw(1)],
+            },
+        ],
+    ),
+    CardDef::artifact(
+        "7ad452a4-be42-4d2f-a161-2b327f423b9c",
+        "Pendulum of Patterns",
+        "{2}",
+        &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::GainLife(3)],
+            },
+            Ability::SacrificeActivated {
+                tap: true,
+                mana: "{5}",
+                effect: &[Effect::Draw(1)],
+            },
+        ],
+    ),
+    CardDef::artifact(
+        "d5edb608-c7d7-4fa9-b969-262c9789fc17",
+        "Potion of Healing",
+        "{1}{W}",
+        &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Draw(1)],
+            },
+            Ability::SacrificeActivated {
+                tap: true,
+                mana: "{W}",
+                effect: &[Effect::GainLife(3)],
+            },
+        ],
+    ),
+    CardDef {
+        rules_id: "ef7011f4-fc08-4b15-973d-d15357cbe744",
+        name: "Instant Ramen",
+        cost: "{2}",
+        kind: Kind::Artifact,
+        keywords: &[Keyword::Flash],
+        abilities: &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Draw(1)],
+            },
+            Ability::SacrificeActivated {
+                tap: true,
+                mana: "{2}",
+                effect: &[Effect::GainLife(3)],
+            },
+        ],
+    },
+    CardDef::artifact(
+        "7ccf086d-6ea2-4222-a7c1-325c22587ed6",
+        "Wayfarer's Bauble",
+        "{1}",
+        &[Ability::SacrificeActivated {
+            tap: true,
+            mana: "{2}",
+            effect: &[Effect::SearchLand {
+                count: 1,
+                tapped: true,
+                filter: LandFilter::Basic,
+                destination: LandDestination::Battlefield,
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "8743b2ce-0e18-42c9-aee4-f13197a9c481",
+        "Planar Portal",
+        "{6}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{6}",
+            effect: &[Effect::SearchLibrary {
+                count: 1,
+                filter: LibraryFilter::Any,
             }],
         }],
     ),
