@@ -9528,4 +9528,42 @@ pub static CARDS: &[CardDef] = &[
             ],
         }],
     ),
+    CardDef::spell(
+        "3bbdba38-2b99-4226-98e3-6d2580345d6d",
+        "Reroute Systems",
+        "{W}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::GrantKeyword {
+                    keyword: Keyword::Indestructible,
+                    target: TargetKind::ArtifactOrCreature,
+                }],
+                &[Effect::Damage {
+                    amount: 2,
+                    target: TargetKind::TappedCreature,
+                }],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "f6913dce-05f5-4e1b-9dd9-67eb347b5be8",
+        "Shamble Back",
+        "{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Exile {
+                    target: TargetKind::GraveyardCreatureCard,
+                },
+                Effect::CreateToken {
+                    power: 2,
+                    toughness: 2,
+                    count: 1,
+                    keywords: &[],
+                },
+                Effect::GainLife(2),
+            ],
+        }],
+    ),
 ];

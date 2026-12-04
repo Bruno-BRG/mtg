@@ -2454,7 +2454,7 @@ batch,scryfall_id,name,status
 25,20fea3f6-e64a-4964-86bc-c0b8fef0ab25,"Ordruun Veteran",pending
 25,7b696878-bf6c-4323-baa5-93c44dde075e,"Chimil, the Inner Sun",pending
 25,b8eacbc6-362e-4257-b29f-78682f4130c1,"Coral Trickster",pending
-25,f6913dce-05f5-4e1b-9dd9-67eb347b5be8,"Shamble Back",pending
+25,f6913dce-05f5-4e1b-9dd9-67eb347b5be8,"Shamble Back",implemented
 25,7f562c38-3c53-4dc6-9816-6e4be3355e2e,"Vulturous Zombie",pending
 25,642be353-a46a-4d14-a35a-7716fd552870,"Captivating Glance",pending
 25,165f4428-e1a1-477d-bd90-138189e88163,"Map the Frontier",pending
@@ -5209,7 +5209,7 @@ batch,scryfall_id,name,status
 53,d2f11135-e9ce-4e4c-bea7-72a46d326e40,"Searing Barrage",pending
 53,0ccffa9d-8896-4364-bc5c-37592d2714f9,"Promise of Tomorrow",pending
 53,8c55b333-dc8b-4332-895b-eec5eb45543f,"True Ancestry",pending
-53,3bbdba38-2b99-4226-98e3-6d2580345d6d,"Reroute Systems",pending
+53,3bbdba38-2b99-4226-98e3-6d2580345d6d,"Reroute Systems",implemented
 53,5ba12cfc-36d3-4f9c-950e-3ed8b8f105fd,"Mana Cannons",pending
 53,57cf9f50-8858-44a6-8bd5-0ce1e281a584,"Fatal Mutation",pending
 53,ee241079-1e5a-4224-b9cb-4fd3e0da687c,"Orim's Chant",pending
