@@ -64,12 +64,14 @@ const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD',
 
 export function DeckTuningGoals({
     lands,
+    landRange,
     tapped,
     coverage,
     preferences,
     onPreferences,
 }: {
     lands: number;
+    landRange: { min: number; max: number };
     tapped: number;
     coverage: { name: string; count: number }[];
     preferences: SuggestionPreferences;
@@ -83,7 +85,8 @@ export function DeckTuningGoals({
     const ceiling = BUDGETS[budget];
     const gap = ceiling != null && estimate !== '' ? ceiling - Number(estimate) : null;
     const landMax = Math.max(60, lands);
-    const targetLands = landGoal ?? lands;
+    // Start from the format's range: a deck already inside it is at target, otherwise the gap is to the nearest edge.
+    const targetLands = landGoal ?? Math.min(Math.max(lands, landRange.min), landRange.max);
     const tappedLimit = Math.floor(targetLands * [0.25, 0.15, 0.05][quality]);
     const landGap = targetLands - lands;
     const budgetNote =

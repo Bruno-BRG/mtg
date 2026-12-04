@@ -142,6 +142,7 @@ export default function DecksIndex() {
             body: { name: importForm.data.name, format: importForm.data.format, text: importForm.data.raw_list },
             onSuccess: (body) => {
                 setShowImport(false);
+                importForm.setData({ name: '', format: 'commander', raw_list: '' });
                 mine.reload();
                 showToast(
                     body.unresolved.length > 0
@@ -157,6 +158,7 @@ export default function DecksIndex() {
         void createForm.post<{ deck: Deck }>('/api/decks', {
             onSuccess: () => {
                 setShowCreate(false);
+                createForm.setData({ name: '', format: 'commander', description: '' });
                 mine.reload();
             },
         });

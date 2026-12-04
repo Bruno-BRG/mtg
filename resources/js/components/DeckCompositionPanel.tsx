@@ -96,6 +96,7 @@ export function DeckCompositionPanel({
             </div>
             <DeckTuningGoals
                 lands={landCount}
+                landRange={{ min: landTarget?.minTarget ?? landCount, max: landTarget?.maxTarget ?? landCount }}
                 tapped={tapped}
                 coverage={coverage}
                 preferences={preferences}
