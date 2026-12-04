@@ -6,8 +6,8 @@ agent needs to continue the card work is here or in the linked files.
 ## 1. Current state
 
 Run `node database/card-rules/check-coverage.mjs` for live totals; the ledger is the
-source of truth. At the 2026-12-04 snapshot the ledger held **3,249 implemented**, **954
-audited**, **29,867 pending**, 0 verified and 0 complete batches. That is about 9.5% of the
+source of truth. At the 2026-12-04 snapshot the ledger held **3,281 implemented**, **952
+audited**, **29,837 pending**, 0 verified and 0 complete batches. That is about 9.6% of the
 34,070 printings; the rest are blocked by the mechanics listed in section 6.
 
 - `cargo test` passes (83 engine tests plus the mechanic suites: protection, cycling,
@@ -191,8 +191,9 @@ Next engine primitives, ranked by how many open printings each would unlock on i
 (every other sentence already implemented). Counted with a scan of the open catalog on
 2026-12-04; the counts for type-based mechanics such as sagas are estimates:
 
-- Kicker on creatures and permanents: about 145. Spells already support kicked costs
-  (`CastSpellWithCosts`); creature and permanent kicker do not.
+- Creature kicker is built (single kicker cost, `Ability::Kicker`, `CastKicked`), including
+  kicked enter triggers (`Ability::KickedTriggered`). Still open: multikicker, two-cost
+  "and/or" kickers, and kicked non-creature permanents.
 - Sagas (chapter abilities, lore counters, sacrifice after the last chapter): about 250 saga
   printings. Needs a precombat-main trigger; check `TriggerEvent` first.
 - Leaves-the-battlefield triggers: about 53 (Thragtusk, Brandywine Farmer).
