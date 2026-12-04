@@ -11641,4 +11641,18 @@ pub static CARDS: &[CardDef] = &[
             ],
         }],
     ),
+    CardDef::spell(
+        "bd7550dd-dfc5-43cd-a117-1244ee3086a8",
+        "Vraska's Contempt",
+        "{2}{B}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Exile {
+                    target: TargetKind::CreatureOrPlaneswalker,
+                },
+                Effect::GainLife(2),
+            ],
+        }],
+    ),
 ];
