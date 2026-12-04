@@ -550,6 +550,10 @@ must convert to a spell effect (`SpellEffect`).
 - "Target artifact or creature" maps to `TargetKind::ArtifactOrCreature`.
 - "Target nonblack creature" maps to `TargetKind::NonblackCreature`. It is judged by the printed
   cost, so a creature with no black mana symbol in its cost is legal.
+- "Put target <kind> on top of its owner's library" maps to `Effect::PutOnLibraryTop { target }`
+  with the target kind (for example `TargetKind::Creature`). The permanent leaves the battlefield
+  and becomes its owner's top card, so the next draw takes it. Only a single-effect spell with this
+  text is covered here.
 - "Target attacking creature" maps to `TargetKind::AttackingCreature` (a creature in combat's
   attackers). "Target creature or planeswalker" maps to `TargetKind::CreatureOrPlaneswalker`.
 - "Target creature with mana value N or less" maps to `TargetKind::CreatureManaValueAtMost(N)`

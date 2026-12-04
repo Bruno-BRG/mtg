@@ -654,6 +654,10 @@ pub enum SpellEffect {
     Bounce {
         target: TargetKind,
     },
+    /// Puts the target permanent on top of its owner's library.
+    PutOnLibraryTop {
+        target: TargetKind,
+    },
     Tap {
         target: TargetKind,
     },
@@ -2458,6 +2462,10 @@ pub enum Event {
         player: PlayerId,
         object: ObjectId,
     },
+    PutOnLibrary {
+        player: PlayerId,
+        object: ObjectId,
+    },
     Attached {
         object: ObjectId,
         host: ObjectId,
@@ -2706,6 +2714,7 @@ fn spell_target_kind(effect: &SpellEffect) -> Option<TargetKind> {
         | SpellEffect::ReturnExileToHand { target }
         | SpellEffect::Pump { target, .. }
         | SpellEffect::Bounce { target }
+        | SpellEffect::PutOnLibraryTop { target }
         | SpellEffect::Tap { target }
         | SpellEffect::Untap { target }
         | SpellEffect::GrantKeyword { target, .. } => Some(*target),
@@ -4833,6 +4842,30 @@ impl Game {
                         let object_id = object.id;
                         self.players[index].hand.push(object);
                         events.push(Event::ReturnedToHand {
+                            player: self.players[index].id,
+                            object: object_id,
+                        });
+                        self.return_cards_exiled_by(object_id, events);
+                        break;
+                    }
+                }
+            }
+            SpellEffect::PutOnLibraryTop { .. } => {
+                let Some(Target::Permanent(permanent)) = target else {
+                    return Err(GameError::InvalidState);
+                };
+                for index in 0..self.players.len() {
+                    if let Some(position) = self.players[index]
+                        .battlefield
+                        .iter()
+                        .position(|object| object.id == permanent)
+                    {
+                        let mut object = self.players[index].battlefield.remove(position);
+                        object.exiled_by = None;
+                        let object_id = object.id;
+                        // The library's top card is the last one: draws take from the end.
+                        self.players[index].library.push(object);
+                        events.push(Event::PutOnLibrary {
                             player: self.players[index].id,
                             object: object_id,
                         });

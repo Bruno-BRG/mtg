@@ -299,6 +299,10 @@ pub enum Effect {
     Bounce {
         target: TargetKind,
     },
+    /// Puts the target permanent on top of its owner's library.
+    PutOnLibraryTop {
+        target: TargetKind,
+    },
     Tap {
         target: TargetKind,
     },
@@ -1525,6 +1529,7 @@ fn effect_target_kind(effect: &Effect) -> Option<TargetKind> {
         | Effect::Destroy { target }
         | Effect::Pump { target, .. }
         | Effect::Bounce { target }
+        | Effect::PutOnLibraryTop { target }
         | Effect::Tap { target }
         | Effect::Untap { target }
         | Effect::Flicker { target }
@@ -1672,6 +1677,7 @@ fn runtime_spell_effect(effect: &[Effect]) -> Option<SpellEffect> {
             controller_only: *controller_only,
         }),
         [Effect::Bounce { target }] => Some(SpellEffect::Bounce { target: *target }),
+        [Effect::PutOnLibraryTop { target }] => Some(SpellEffect::PutOnLibraryTop { target: *target }),
         [Effect::Tap { target }] => Some(SpellEffect::Tap { target: *target }),
         [Effect::Untap { target }] => Some(SpellEffect::Untap { target: *target }),
         [Effect::GrantKeyword { keyword, target }] => Some(SpellEffect::GrantKeyword {
