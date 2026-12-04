@@ -8493,4 +8493,79 @@ pub static CARDS: &[CardDef] = &[
             Ability::Flashback { cost: "{3}{R}" },
         ],
     ),
+    CardDef::spell(
+        "0b983366-385f-41a3-aa46-20151e68d140",
+        "Phyrexian Espionage",
+        "{2}{U}",
+        Kind::Sorcery,
+        &[Ability::SpellWithCosts {
+            effect: &[Effect::Draw(2)],
+            kicker: Some("{1}{B}"),
+            bonus: &[Effect::Discard {
+                count: 1,
+                scope: DiscardScope::EachOpponent,
+            }],
+            additional: None,
+        }],
+    ),
+    CardDef::spell(
+        "5ccd67d4-1a22-4378-804d-6e2c93dc4938",
+        "Scout the Wilderness",
+        "{2}{G}",
+        Kind::Sorcery,
+        &[Ability::SpellWithCosts {
+            effect: &[Effect::SearchLand {
+                count: 1,
+                tapped: true,
+                filter: LandFilter::Basic,
+                destination: LandDestination::Battlefield,
+            }],
+            kicker: Some("{1}{W}"),
+            bonus: &[Effect::CreateToken {
+                power: 1,
+                toughness: 1,
+                count: 2,
+                keywords: &[],
+            }],
+            additional: None,
+        }],
+    ),
+    CardDef::spell(
+        "3daede39-8eef-4272-a483-312dbd2dd30f",
+        "Shell Shield",
+        "{U}",
+        Kind::Instant,
+        &[Ability::SpellWithCosts {
+            effect: &[Effect::Pump {
+                power: 0,
+                toughness: 3,
+                target: TargetKind::CreatureYouControl,
+            }],
+            kicker: Some("{1}"),
+            bonus: &[Effect::GrantKeyword {
+                keyword: Keyword::Hexproof,
+                target: TargetKind::CreatureYouControl,
+            }],
+            additional: None,
+        }],
+    ),
+    CardDef::spell(
+        "57003079-3d0f-48fe-8fc1-94d38a94d1a8",
+        "Vampire's Bite",
+        "{B}",
+        Kind::Instant,
+        &[Ability::SpellWithCosts {
+            effect: &[Effect::Pump {
+                power: 3,
+                toughness: 0,
+                target: TargetKind::Creature,
+            }],
+            kicker: Some("{2}{B}"),
+            bonus: &[Effect::GrantKeyword {
+                keyword: Keyword::Lifelink,
+                target: TargetKind::Creature,
+            }],
+            additional: None,
+        }],
+    ),
 ];

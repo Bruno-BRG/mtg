@@ -28159,4 +28159,27 @@ pub static CARDS: &[CardDef] = &[
             effect: &[Effect::CreateFood(1)],
         }],
     ),
+    CardDef::creature(
+        "30553f61-6edf-4e7b-b60f-b8f62ca2bcad",
+        "Josu Vess, Lich Knight",
+        "{2}{B}{B}",
+        4,
+        5,
+        &[Keyword::Menace],
+        &[
+            Ability::Kicker {
+                cost: "{5}{B}",
+                counters: 0,
+            },
+            Ability::KickedTriggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::CreateToken {
+                    power: 2,
+                    toughness: 2,
+                    count: 8,
+                    keywords: &[Keyword::Menace],
+                }],
+            },
+        ],
+    ),
 ];
