@@ -186,7 +186,9 @@ The stack is LIFO and holds spells and triggers.
 Combat runs in one `DeclareBlockers` resolution. It handles first strike, double strike,
 deathtouch, trample, lifelink, flying/reach, menace, defender and vigilance. Damage is marked
 on creatures; creatures with damage at least equal to effective toughness die unless
-indestructible. Player damage reduces life. There is no game-over check when life reaches zero.
+indestructible. Player damage reduces life. Once a successful command leaves any player at
+zero or less life, `Game.finished` is set; a finished game has no legal actions and rejects
+further commands with `GameError::IllegalAction`.
 
 There is no full phase/step model beyond Main and Blockers, no upkeep/draw step, and no
 upkeep/attack/dies trigger engine.
@@ -424,8 +426,8 @@ is mapped to a seat when the mode starts, so seat 2 is a bot.
   multiface cards, alternative costs or planeswalkers.
 - No full phase/step model; only Main and Blockers. No upkeep or draw step, and instant-speed
   casting is unavailable.
-- No life-total game-over check, no decking out (draws clamp to the library), and no graveyard
-  recursion.
+- Life reaching zero ends the game (`Game.finished`); decking out is still not a loss
+  condition (draws clamp to the library). No graveyard recursion.
 - Combat is a single first-strike/second-strike pass with no planeswalker targets or extra
   combat steps.
 - `Game::experimental_starter` is still the only game the HTTP boundary starts; the

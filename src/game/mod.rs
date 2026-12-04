@@ -881,6 +881,9 @@ pub struct Game {
     /// "You may ..." effects waiting for their controller's yes/no answer.
     #[serde(default)]
     pub pending_choices: Vec<PendingChoice>,
+    /// True once any player's life total has dropped to zero or below.
+    #[serde(default)]
+    pub finished: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -1527,6 +1530,7 @@ impl Game {
             phase: Phase::Main,
             combat: Combat::default(),
             pending_choices: Vec::new(),
+            finished: false,
         }
     }
 
@@ -1591,6 +1595,7 @@ impl Game {
             phase: Phase::Main,
             combat: Combat::default(),
             pending_choices: Vec::new(),
+            finished: false,
         };
         game.validate()?;
         Ok(game)
@@ -1676,6 +1681,9 @@ impl Game {
     /// Enumerates only the actions currently implemented by this experimental core.
     pub fn legal_actions(&self, player: PlayerId) -> Result<Vec<Command>, GameError> {
         self.validate()?;
+        if self.finished {
+            return Ok(Vec::new());
+        }
         if player != self.priority {
             return Err(GameError::NoPriority);
         }
@@ -3545,6 +3553,9 @@ impl Game {
 
     /// Applies a player's command. The caller is responsible for authenticating the player.
     pub fn apply(&self, player: PlayerId, command: Command) -> Result<(Self, Vec<Event>), GameError> {
+        if self.finished {
+            return Err(GameError::IllegalAction);
+        }
         let legal = self.legal_actions(player)?;
         let declaration = matches!(
             command,
@@ -4654,6 +4665,7 @@ impl Game {
         }
         next.revision += 1;
         next.settle_trigger_priority();
+        next.finished = next.players.iter().any(|p| p.life <= 0);
         Ok((next, events))
     }
 }

@@ -33,6 +33,7 @@ fn game() -> Game {
         phase: Phase::Main,
         combat: Combat::default(),
         pending_choices: Vec::new(),
+        finished: false,
         players: vec![
             Player {
                 id: 1,
@@ -3137,11 +3138,86 @@ fn scry_and_surveil_one_move_the_top_card() {
     let (state, _) = state.apply(1, Command::PassPriority).unwrap();
     let (state, _) = state.apply(2, Command::PassPriority).unwrap();
     assert_eq!(state.pending_choices.len(), 1);
-    let (mut state, _) = state.apply(1, Command::AnswerChoice { accept: false }).unwrap();
+    let (state, _) = state.apply(1, Command::AnswerChoice { accept: false }).unwrap();
     assert_eq!(state.players[0].library.first().unwrap().id, 60);
     let (state, _) = state.apply(1, Command::CastSpell { card: 2, target: None }).unwrap();
     let (state, _) = state.apply(1, Command::PassPriority).unwrap();
     let (state, _) = state.apply(2, Command::PassPriority).unwrap();
     let (state, _) = state.apply(1, Command::AnswerChoice { accept: false }).unwrap();
     assert!(state.players[0].graveyard.iter().any(|object| object.id == 61));
+}
+
+#[test]
+fn lethal_damage_finishes_the_game_and_stops_actions() {
+    let mut state = combat_state(combatant(20, 2, 2, Keywords::default()), None);
+    state.players[1].life = 2;
+    let (state, _) = state
+        .apply(
+            1,
+            Command::DeclareAttackers {
+                attackers: vec![20],
+                target: 2,
+            },
+        )
+        .unwrap();
+    let (state, events) = state.apply(2, Command::DeclareBlockers { blocks: vec![] }).unwrap();
+    assert_eq!(state.players[1].life, 0);
+    assert!(events.contains(&Event::DamagedPlayer { player: 2, amount: 2 }));
+    assert!(state.finished);
+}
+
+#[test]
+fn finished_game_has_no_legal_actions() {
+    let mut state = combat_state(combatant(20, 2, 2, Keywords::default()), None);
+    state.players[1].life = 2;
+    let (state, _) = state
+        .apply(
+            1,
+            Command::DeclareAttackers {
+                attackers: vec![20],
+                target: 2,
+            },
+        )
+        .unwrap();
+    let (state, _) = state.apply(2, Command::DeclareBlockers { blocks: vec![] }).unwrap();
+    assert!(state.finished);
+    assert!(state.legal_actions(1).unwrap().is_empty());
+    assert!(state.legal_actions(2).unwrap().is_empty());
+}
+
+#[test]
+fn finished_game_rejects_further_commands_without_mutation() {
+    let mut state = combat_state(combatant(20, 2, 2, Keywords::default()), None);
+    state.players[1].life = 2;
+    let (state, _) = state
+        .apply(
+            1,
+            Command::DeclareAttackers {
+                attackers: vec![20],
+                target: 2,
+            },
+        )
+        .unwrap();
+    let (state, _) = state.apply(2, Command::DeclareBlockers { blocks: vec![] }).unwrap();
+    assert!(state.finished);
+    let before = state.clone();
+    assert_eq!(state.apply(1, Command::PassPriority), Err(GameError::IllegalAction));
+    assert_eq!(state, before);
+}
+
+#[test]
+fn nonlethal_damage_does_not_finish_the_game() {
+    let state = combat_state(combatant(20, 2, 2, Keywords::default()), None);
+    let (state, _) = state
+        .apply(
+            1,
+            Command::DeclareAttackers {
+                attackers: vec![20],
+                target: 2,
+            },
+        )
+        .unwrap();
+    let (state, _) = state.apply(2, Command::DeclareBlockers { blocks: vec![] }).unwrap();
+    assert_eq!(state.players[1].life, 18);
+    assert!(!state.finished);
 }

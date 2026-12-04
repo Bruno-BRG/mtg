@@ -102,6 +102,10 @@ All engine code is in `src/game/mod.rs` unless noted; the data-side enums are in
   become `TriggeredEffect::MaySpell`/`MayGainLife`. The target (if any) is chosen when the
   trigger goes on the stack; resolution pushes a `PendingChoice` whose accept answer applies
   the effect. Existing `MayDraw`/`MaySearchBasicLand`/`MayTapTarget` work the same way.
+- **Game over** — after every successful `apply`, `Game.finished` is set when any player's
+  life is `<= 0`. A finished game returns an empty `legal_actions` list and rejects every
+  command with `GameError::IllegalAction` without mutating state. The field is serde-default
+  so `schema_version` stays 4.
 - **Trigger sources** — `definition_triggers` serves creatures, artifacts, equipment, auras,
   enchantments and lands, so ETB/upkeep/landfall/watcher triggers work on non-creature
   permanents too.
@@ -204,6 +208,8 @@ Known gaps and risks:
 - Auras can enchant creatures or lands; a land aura can grant one `{T}` ability. Auras that
   grant mana/life-costed abilities, static land-type changes, or abilities to creatures are
   not modelled.
+- Decking out is not a loss condition: `finished` only tracks a player's life reaching
+  `<= 0`, so drawing from an empty library still clamps instead of ending the game.
 - No exile zone, planeswalkers, Vehicles/Crew, protection, ward, flash timing, hybrid/X/
   phyrexian costs, kicker, scry, or draw-mill beyond the new mill primitive.
 - Optional "may" is limited to the supported spell effects, draw, basic-land search and
