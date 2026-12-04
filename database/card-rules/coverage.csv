@@ -13280,7 +13280,7 @@ batch,scryfall_id,name,status
 133,9e71190b-c96c-4aea-9696-780c69eff395,"Yotian Soldier",implemented
 133,483e99fd-7e48-400d-9817-451089089e0c,"Glistening Oil",pending
 133,b3d74723-4c9e-4fe7-8276-05d5f1b7ba0c,"Species 8472",pending
-133,42525f8a-aee7-4811-8f05-471b559c2c4a,"Grow from the Ashes",pending
+133,42525f8a-aee7-4811-8f05-471b559c2c4a,"Grow from the Ashes",implemented
 133,304e1f3d-d2a3-4e50-91a6-29fc4c6d478e,"Mystic Skyfish",pending
 133,3f2e65ff-27ae-4dfc-bf17-66f0c4949699,"Love on the Battlefield",pending
 133,ffc2d68e-6543-43ec-b67a-afff1325a32f,"Oboro, Palace in the Clouds",pending
@@ -28606,7 +28606,7 @@ batch,scryfall_id,name,status
 287,d7e530ea-ba51-4f7a-bf56-b657a48e86ae,"Echo Inspector",pending
 287,c44f0c60-5732-4c25-9ba9-4829f1891762,"Ral, Caller of Storms",pending
 287,9a60ac8e-11eb-433f-86f9-8e593b38c617,"Chain of Silence",pending
-287,5516cf97-805f-4a21-a4c6-2d6e55865336,"Cinderclasm",pending
+287,5516cf97-805f-4a21-a4c6-2d6e55865336,"Cinderclasm",implemented
 287,b72b39fd-507d-432b-b5b0-5657e5ed0a47,"Village Bell-Ringer",pending
 287,1f97ef40-9d07-47fa-ad4b-45f26f7351c9,"Swift Maneuver",pending
 287,0d804d47-1f7b-47bd-9eac-aa539eda9af7,"Model of Unity",pending

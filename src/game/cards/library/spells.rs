@@ -11451,4 +11451,44 @@ pub static CARDS: &[CardDef] = &[
             Ability::KickedInstead,
         ],
     ),
+    CardDef::spell(
+        "5516cf97-805f-4a21-a4c6-2d6e55865336",
+        "Cinderclasm",
+        "{1}{R}",
+        Kind::Instant,
+        &[
+            Ability::SpellWithCosts {
+                effect: &[Effect::DamageAllCreatures(1)],
+                kicker: Some("{R}"),
+                bonus: &[Effect::DamageAllCreatures(2)],
+                additional: None,
+            },
+            Ability::KickedInstead,
+        ],
+    ),
+    CardDef::spell(
+        "42525f8a-aee7-4811-8f05-471b559c2c4a",
+        "Grow from the Ashes",
+        "{2}{G}",
+        Kind::Sorcery,
+        &[
+            Ability::SpellWithCosts {
+                effect: &[Effect::SearchLand {
+                    count: 1,
+                    tapped: false,
+                    filter: LandFilter::Basic,
+                    destination: LandDestination::Battlefield,
+                }],
+                kicker: Some("{2}"),
+                bonus: &[Effect::SearchLand {
+                    count: 2,
+                    tapped: false,
+                    filter: LandFilter::Basic,
+                    destination: LandDestination::Battlefield,
+                }],
+                additional: None,
+            },
+            Ability::KickedInstead,
+        ],
+    ),
 ];
