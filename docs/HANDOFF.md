@@ -32,6 +32,9 @@ most common skip reasons in those reports: modal "choose one" with an unsupporte
 number of targets", "toughness N or greater" target filters, afterlife, rebound, retrace,
 convoke, cipher, madness, mayhem, and "put on top of library".
 
+Built in wave 29: `Effect::PutOnLibraryTop` (permanents only). Still open for it: graveyard cards
+as targets (for example False Mourning), and "top or bottom" choices. Wave 29 added 12 cards.
+
 Correction: multi-effect spells are not an engine gap. `CompoundSpell` already exists, and waves
 after 21 used it with ordinary target kinds. An earlier single-effect rule for workers excluded
 most candidates for no engine reason. Only `Ability::UpToOneTarget` is still single-effect.
