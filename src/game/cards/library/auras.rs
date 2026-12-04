@@ -845,30 +845,6 @@ pub static CARDS: &[CardDef] = &[
         }],
     },
     CardDef {
-        rules_id: "17ecd9ff-8c30-4e17-8cff-dd40d653c4af",
-        name: "Flaming Sword",
-        cost: "{1}{R}",
-        kind: Kind::Enchantment,
-        keywords: &[Keyword::Flash],
-        abilities: &[Ability::Aura {
-            pump_power: 1,
-            pump_toughness: 0,
-            keywords: &[Keyword::FirstStrike],
-        }],
-    },
-    CardDef {
-        rules_id: "f9ca9c16-5720-4531-88ea-48b48d189479",
-        name: "Frenzied Rage",
-        cost: "{1}{R}",
-        kind: Kind::Enchantment,
-        keywords: &[],
-        abilities: &[Ability::Aura {
-            pump_power: 2,
-            pump_toughness: 1,
-            keywords: &[Keyword::Menace],
-        }],
-    },
-    CardDef {
         rules_id: "5a7e5dd8-2c7d-4dc1-b991-ce90d8e86b43",
         name: "Lightning Talons",
         cost: "{2}{R}",

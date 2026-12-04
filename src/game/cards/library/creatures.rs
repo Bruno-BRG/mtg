@@ -23561,7 +23561,6 @@ pub static CARDS: &[CardDef] = &[
         }],
     ),
     CardDef::creature(
-    CardDef::creature(
         "7a42f51a-3377-47bb-b6fb-c0515bf1dcfb",
         "Bogwater Lumaret",
         "{B}{G}",
