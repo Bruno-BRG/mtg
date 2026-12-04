@@ -10129,4 +10129,52 @@ pub static CARDS: &[CardDef] = &[
             ],
         }],
     ),
+    CardDef::spell(
+        "a511f9df-b53b-4fea-87cd-9f18f6833f92",
+        "Flame Jet",
+        "{1}{R}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Damage {
+                    amount: 3,
+                    target: TargetKind::PlayerOrPlaneswalker,
+                }],
+            },
+            Ability::Cycling { cost: "{2}" },
+        ],
+    ),
+    CardDef::spell(
+        "0672960b-4cb5-4ed6-ba3c-6b97290e0330",
+        "Scorching Missile",
+        "{3}{R}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Damage {
+                    amount: 4,
+                    target: TargetKind::PlayerOrPlaneswalker,
+                }],
+            },
+            Ability::Flashback { cost: "{9}{R}" },
+        ],
+    ),
+    CardDef::spell(
+        "5845a5bc-6b7d-4bbb-80b3-a0f877b95553",
+        "Thunderbolt",
+        "{1}{R}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::Damage {
+                    amount: 3,
+                    target: TargetKind::PlayerOrPlaneswalker,
+                }],
+                &[Effect::Damage {
+                    amount: 4,
+                    target: TargetKind::FlyingCreature,
+                }],
+            ],
+        }],
+    ),
 ];

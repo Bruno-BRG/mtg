@@ -518,7 +518,7 @@ batch,scryfall_id,name,status
 6,dc98fcdd-8482-4462-ab71-935cea48e409,"Benefaction of Rhonas",audited
 6,8c67872b-f375-42b9-b81c-3c8c52c0c24e,"Chief Engineer",audited
 6,75ec7a31-1893-493c-926b-dc3a8a770e72,"Dragonstorm Forecaster",audited
-6,0672960b-4cb5-4ed6-ba3c-6b97290e0330,"Scorching Missile",audited
+6,0672960b-4cb5-4ed6-ba3c-6b97290e0330,"Scorching Missile",implemented
 6,df6317b0-15fd-4924-9302-41bed2354546,"Obelisk of Naya",audited
 6,6bbbc67d-99d0-4277-a8f2-64509e59ec00,"Coast Watcher",implemented
 6,fe28640d-a030-4da4-882d-87b6e1678bbd,"Spine of Ish Sah",audited
@@ -14855,7 +14855,7 @@ batch,scryfall_id,name,status
 149,7676deeb-b80d-49c9-b810-5ed0a68fa618,"Hanged Executioner",pending
 149,2a2e669b-61b2-4729-b636-094796fb1d93,"Aysen Abbey",pending
 149,896043a7-c7a2-4542-8739-7b4f09c6e1f1,"Bola Slinger",pending
-149,5845a5bc-6b7d-4bbb-80b3-a0f877b95553,"Thunderbolt",pending
+149,5845a5bc-6b7d-4bbb-80b3-a0f877b95553,"Thunderbolt",implemented
 149,79adc3af-5fa3-4cb6-9bbc-52ede0c69263,"Kavu Mauler",pending
 149,b51d3259-c41c-4f64-9666-0a9e676c812f,"Phoenix Fleet Airship",pending
 149,c280fe64-1cda-481c-881c-b667bb8dcc19,"Rankle, Master of Pranksters",pending
@@ -18424,7 +18424,7 @@ batch,scryfall_id,name,status
 185,ca527a9e-3a01-4e0b-add4-a6882f1c89d1,"Doorkeeper",pending
 185,5c88672c-0eba-4e93-a0ec-30bbb1bb7661,"Uncle Iroh",pending
 185,1e71465c-bc55-49e5-916b-6894a8bcd119,"Criminal Enterprise",pending
-185,a511f9df-b53b-4fea-87cd-9f18f6833f92,"Flame Jet",pending
+185,a511f9df-b53b-4fea-87cd-9f18f6833f92,"Flame Jet",implemented
 185,4abe142e-7e87-464b-be2a-ad2fc7aebd51,"Daxos the Returned",pending
 185,87463b68-3642-41c7-a11c-67d524759b60,"Torrent Sculptor // Flamethrower Sonata",pending
 185,9cbc98ab-9f8a-41ed-b368-22f1f4ae594b,"Trapmaker's Snare",pending
