@@ -6677,7 +6677,7 @@ batch,scryfall_id,name,status
 67,cd0e9e53-2710-4c2a-a8e4-48f25375ebc7,"Lava Blister",pending
 67,6701dae4-348e-40f6-9db4-d6f0039be831,"Aradesh, the Founder",pending
 67,927eed13-510b-4b06-811d-91a6a069cb8c,"Festering Wound",pending
-67,bca1d8ba-69a5-4246-bfb8-150d72206c18,"Big Bertha",pending
+67,bca1d8ba-69a5-4246-bfb8-150d72206c18,"Big Bertha",implemented
 67,c7f2c2d5-e052-49e8-b5de-712858c2ea78,"Y'shtola, Night's Blessed",pending
 67,b56ad225-1249-4e94-898c-ca21b132e62d,"Argent Dais",pending
 67,56955e63-db6f-4f1d-b3c4-dd268c902653,"Blood Baron of Vizkopa",pending
@@ -7461,7 +7461,7 @@ batch,scryfall_id,name,status
 75,3aa29fe8-1687-486f-b4df-c04977869ab1,"An Unexpected Party // At the Door",pending
 75,a9406050-d76b-4569-a463-e21acaf84166,"Cinder Crawler",pending
 75,7680a8e1-cd59-43c5-8f06-426b918692c8,"Setessan Champion",pending
-75,8e8aea71-02aa-4799-86fb-efd2a36efc22,"Ivy Elemental",pending
+75,8e8aea71-02aa-4799-86fb-efd2a36efc22,"Ivy Elemental",implemented
 75,a970bebc-08e1-4125-a4c5-8883dfd5a5ca,"Teferi, Who Slows the Sunset Emblem",pending
 75,35a236f7-f008-4eb8-91d9-31ea8589cf0c,"Mothrider Samurai",pending
 75,38e6e9aa-2e5f-49f7-beef-b876c070d72d,"Matter Reshaper",pending
@@ -16255,7 +16255,7 @@ batch,scryfall_id,name,status
 163,713a93a1-4442-4d5b-ad7a-136b87b5f7ab,"Wildwood Rebirth",implemented
 163,7ca95235-6e54-4ff8-bc2e-6a3d483ff007,"Tomik, Orzhov Lawmage",pending
 163,046cd853-0cde-4d44-9111-962d6670710b,"Togglodyte",pending
-163,00b3c10a-799f-4922-bb0a-44981b13203b,"Endless One",pending
+163,00b3c10a-799f-4922-bb0a-44981b13203b,"Endless One",implemented
 163,0a69b668-7b7c-4da9-af49-e8cbc13797cc,"Serra's Emissary",pending
 163,db5686b7-4b7b-4127-9330-9282f36bd70b,"Mangara of Corondor",pending
 163,03d86e0b-294f-41b8-a5cd-d3144a019334,"Adverse Conditions",pending
@@ -24366,7 +24366,7 @@ batch,scryfall_id,name,status
 244,89b47813-9b6c-4e8f-9212-fe37fb50e405,"Eyeblight Cullers",pending
 244,b33c91d2-020e-45a1-aef6-187484a7cb51,"Andúril, Narsil Reforged",pending
 244,678ce3bf-152d-45ca-87ae-ad46c921328b,"Ral, Storm Conduit",pending
-244,1f5d274c-3a03-4f0d-97e8-7eef6508105d,"Shivan Devastator",pending
+244,1f5d274c-3a03-4f0d-97e8-7eef6508105d,"Shivan Devastator",implemented
 244,b9e8b1fe-7a73-4a04-84fa-f0e4696c9121,"Domri Rade Emblem",pending
 244,fd283ef1-fd8c-4288-8efa-6e81c92b3415,"Khan, Despot by Design",pending
 244,58b3b63d-fabb-46ad-aabe-1e9fb34b4f8c,"Lys Alana Scarblade",pending
@@ -27101,7 +27101,7 @@ batch,scryfall_id,name,status
 271,d2b2d07a-9ea1-430d-b432-ae507f4fe73b,"Wall of Distortion",pending
 272,b22586ce-efcc-4b20-83f9-c23b8eeaa88c,"Argothian Opportunist",pending
 272,f532dce5-66b7-4f42-87c3-c7cb8d47d10e,"Ghouls' Night Out",pending
-272,ecd33152-e290-4505-addd-a8d08cefdddd,"Pterafractyl",pending
+272,ecd33152-e290-4505-addd-a8d08cefdddd,"Pterafractyl",implemented
 272,67edf31f-ed67-4617-bf73-28a939a232a7,"Gale, Waterdeep Prodigy",pending
 272,332352c2-98f2-4eb8-b49a-026a39df227b,"Angelic Curator",implemented
 272,17662301-7284-40d4-af51-45a496c0eac0,"Feasting Hobbit",pending
@@ -27289,7 +27289,7 @@ batch,scryfall_id,name,status
 273,effad662-3309-434c-addc-4394db1f359c,"Ripchain Razorkin",pending
 273,fb8fc509-cff6-470f-abf6-b07f6c3f94e1,"Moonlit Lamenter",pending
 273,c3b71cc5-0a81-4cab-bae3-49335c04aaaa,"Crypt Incursion",pending
-273,1efbf7be-bc11-4285-a37d-83790b292b3a,"Nimbus Swimmer",pending
+273,1efbf7be-bc11-4285-a37d-83790b292b3a,"Nimbus Swimmer",implemented
 273,047fd05e-7545-4148-b3d7-eccf72ae43fb,"Silumgar Scavenger",pending
 273,379f1f01-88c6-4cc2-9049-078aa6980582,"Opal Titan",pending
 273,9c8a3119-ce9b-4fe5-aea3-871a7eee216e,"Rowan's Battleguard",pending
