@@ -16010,6 +16010,15 @@ pub static CARDS: &[CardDef] = &[
         &[],
     ),
     CardDef::creature(
+        "562bd376-3fba-4de0-b9fc-183004b03732",
+        "Savage Land Dinosaur",
+        "{4}{G}{G}",
+        7,
+        6,
+        &[Keyword::Trample, Keyword::Cycling],
+        &[Ability::LandCycling { cost: "{2}" }],
+    ),
+    CardDef::creature(
         "9c9ac1bc-cdf3-4fa6-8319-a7ea164e9e47",
         "Savannah Lions",
         "{W}",
@@ -21794,6 +21803,15 @@ pub static CARDS: &[CardDef] = &[
         4,
         &[],
         &[],
+    ),
+    CardDef::creature(
+        "ddbbc7dc-efdf-46e8-bf19-0daa4034f6ec",
+        "Yoked Plowbeast",
+        "{5}{W}{W}",
+        5,
+        5,
+        &[Keyword::Cycling],
+        &[Ability::Cycling { cost: "{2}" }],
     ),
     CardDef::creature(
         "f21b9c48-6eca-4677-961b-614f5ec594ce",

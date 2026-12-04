@@ -115,6 +115,21 @@ pub static CARDS: &[CardDef] = &[
         }],
     },
     CardDef {
+        rules_id: "e1888c61-dc2d-4a33-9ba4-439d97f490be",
+        name: "Crystal Carapace",
+        cost: "{3}{G}",
+        kind: Kind::Enchantment,
+        keywords: &[Keyword::Cycling],
+        abilities: &[
+            Ability::Aura {
+                pump_power: 3,
+                pump_toughness: 3,
+                keywords: &[Keyword::Ward(2)],
+            },
+            Ability::Cycling { cost: "{2}" },
+        ],
+    },
+    CardDef {
         rules_id: "fafb0372-6860-4b0b-b92e-873735489006",
         name: "Debtor's Pulpit",
         cost: "{4}{W}",

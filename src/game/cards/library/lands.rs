@@ -1,6 +1,6 @@
 //! Basic and nonbasic land cards.
 
-use super::super::{Ability, CardDef, Effect, Kind, ManaColor, Trigger};
+use super::super::{Ability, CardDef, Effect, Keyword, Kind, ManaColor, Trigger};
 
 pub static CARDS: &[CardDef] = &[
     CardDef {
@@ -244,6 +244,20 @@ pub static CARDS: &[CardDef] = &[
             colors: &[ManaColor::Black, ManaColor::Red],
             enters_tapped: true,
         }],
+    },
+    CardDef {
+        rules_id: "e8ef0a11-baa9-4e3b-bdc2-8aff249828cd",
+        name: "Coastal Peak",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[Keyword::Cycling],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Blue, ManaColor::Red],
+                enters_tapped: true,
+            },
+            Ability::Cycling { cost: "{2}" },
+        ],
     },
     CardDef {
         rules_id: "9fad6994-1280-4a8e-a2f5-34b4ed6ef6f5",
@@ -977,6 +991,20 @@ pub static CARDS: &[CardDef] = &[
             colors: &[ManaColor::Black, ManaColor::Red, ManaColor::Green],
             enters_tapped: true,
         }],
+    },
+    CardDef {
+        rules_id: "748e6a61-9c1f-4225-9f04-e54002f63ac3",
+        name: "Savai Triome",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[Keyword::Cycling],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Red, ManaColor::White, ManaColor::Black],
+                enters_tapped: true,
+            },
+            Ability::Cycling { cost: "{3}" },
+        ],
     },
     CardDef {
         rules_id: "b4b47b80-69ed-44b0-afa0-ca90206dc16d",

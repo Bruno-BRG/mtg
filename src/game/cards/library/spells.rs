@@ -505,6 +505,18 @@ pub static CARDS: &[CardDef] = &[
         }],
     ),
     CardDef::spell(
+        "0e790851-f0f7-4f1a-80e6-94be649499b6",
+        "Boon of the Wish-Giver",
+        "{4}{U}{U}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Draw(4)],
+            },
+            Ability::Cycling { cost: "{1}" },
+        ],
+    ),
+    CardDef::spell(
         "41f2874a-2417-41cb-9cec-551eea78473c",
         "Breath of Fire",
         "{1}{R}",
@@ -2899,6 +2911,20 @@ pub static CARDS: &[CardDef] = &[
         }],
     ),
     CardDef::spell(
+        "22061b5e-81d3-4c7f-ab39-7ee719c13cef",
+        "Lay Waste",
+        "{3}{R}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Destroy {
+                    target: TargetKind::Land,
+                }],
+            },
+            Ability::Cycling { cost: "{2}" },
+        ],
+    ),
+    CardDef::spell(
         "0841423d-7a27-4bc5-9ac2-0ba47648c6f1",
         "Leap",
         "{U}",
@@ -4396,6 +4422,20 @@ pub static CARDS: &[CardDef] = &[
         }],
     ),
     CardDef::spell(
+        "3f070430-59d6-462f-9f04-306ffc2ae01b",
+        "Scrap",
+        "{2}{R}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Destroy {
+                    target: TargetKind::Artifact,
+                }],
+            },
+            Ability::Cycling { cost: "{2}" },
+        ],
+    ),
+    CardDef::spell(
         "7e8488b6-3785-4346-a81b-c28d355f9d25",
         "Screaming Fury",
         "{2}{R}",
@@ -5112,6 +5152,18 @@ pub static CARDS: &[CardDef] = &[
         }],
     ),
     CardDef::spell(
+        "f11cd406-c6ae-4018-ae45-4e5577aa82ae",
+        "Sweltering Suns",
+        "{1}{R}{R}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::DamageAllCreatures(3)],
+            },
+            Ability::Cycling { cost: "{3}" },
+        ],
+    ),
+    CardDef::spell(
         "5f49f136-7873-4050-a6d5-31b8bb4a525b",
         "Swift Response",
         "{1}{W}",
@@ -5218,6 +5270,20 @@ pub static CARDS: &[CardDef] = &[
                 },
             ],
         }],
+    ),
+    CardDef::spell(
+        "eadffd6b-d707-4fc5-a600-44eb9124b195",
+        "Thornado",
+        "{2}{G}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Destroy {
+                    target: TargetKind::FlyingCreature,
+                }],
+            },
+            Ability::Cycling { cost: "{1}{G}" },
+        ],
     ),
     CardDef::spell(
         "4afee6b3-55a4-44e5-b08c-85e0c813cd09",
