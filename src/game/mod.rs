@@ -289,6 +289,25 @@ fn permanent_cost(definition: &CardDefinition) -> Option<Cost> {
     }
 }
 
+/// Whether a permanent is a saga, which has chapter abilities.
+fn is_saga(definition: &CardDefinition) -> bool {
+    definition_triggers(definition)
+        .iter()
+        .any(|trigger| matches!(trigger.when, TriggerEvent::Chapter(_)))
+}
+
+/// The number of a saga's last chapter.
+fn last_chapter(definition: &CardDefinition) -> u8 {
+    definition_triggers(definition)
+        .iter()
+        .filter_map(|trigger| match trigger.when {
+            TriggerEvent::Chapter(number) => Some(number),
+            _ => None,
+        })
+        .max()
+        .unwrap_or(0)
+}
+
 /// The +1/+1 counters, or loyalty, a permanent's printing says it enters with.
 fn printed_counters(definition: &CardDefinition) -> u8 {
     match definition {
@@ -894,6 +913,8 @@ pub enum TriggerEvent {
     Dies,
     /// A permanent with this trigger left the battlefield, by any means.
     LeavesBattlefield,
+    /// A saga's chapter ability, triggered when its lore counter reaches this chapter number.
+    Chapter(u8),
     Attacks,
     Upkeep,
     Landfall,
@@ -5597,6 +5618,7 @@ impl Game {
             turn: self.turn,
         });
         self.queue_triggers(next_active, TriggerEvent::Upkeep);
+        self.advance_sagas(next_active);
         self.queue_global_watchers(0, TriggerEvent::EachUpkeep);
         Ok(())
     }
@@ -6200,6 +6222,65 @@ impl Game {
                 })
             })
             .collect()
+    }
+
+    /// At the start of a player's turn, adds a lore counter to each saga they control and queues
+    /// the chapter ability that matches it. The turn start stands in for the precombat main phase.
+    fn advance_sagas(&mut self, player: PlayerId) {
+        let Some(index) = self.players.iter().position(|seat| seat.id == player) else {
+            return;
+        };
+        let mut chapters = Vec::new();
+        for object in self.players[index].battlefield.iter_mut() {
+            if !is_saga(&object.definition) {
+                continue;
+            }
+            object.plus_one = object.plus_one.saturating_add(1);
+            let number = object.plus_one;
+            for trigger in definition_triggers(&object.definition) {
+                if trigger.when == TriggerEvent::Chapter(number) {
+                    chapters.push((object.id, trigger.clone()));
+                }
+            }
+        }
+        for (source, trigger) in chapters {
+            self.push_trigger(player, source, &trigger);
+        }
+    }
+
+    /// Sacrifices each saga whose last chapter has resolved: its lore counter has reached the last
+    /// chapter and no chapter ability of it is still on the stack.
+    fn sacrifice_finished_sagas(&mut self, events: &mut Vec<Event>) {
+        let finished: Vec<(PlayerId, ObjectId)> = self
+            .players
+            .iter()
+            .flat_map(|seat| {
+                seat.battlefield
+                    .iter()
+                    .filter(|object| {
+                        is_saga(&object.definition)
+                            && object.plus_one >= last_chapter(&object.definition)
+                            && !self.stack.iter().any(
+                                |entry| matches!(entry, StackEntry::Trigger(trigger) if trigger.source == object.id),
+                            )
+                    })
+                    .map(move |object| (seat.id, object.id))
+            })
+            .collect();
+        for (controller, id) in finished {
+            let Some(index) = self.players.iter().position(|seat| seat.id == controller) else {
+                continue;
+            };
+            let Some(position) = self.players[index]
+                .battlefield
+                .iter()
+                .position(|object| object.id == id)
+            else {
+                continue;
+            };
+            let object = self.players[index].battlefield.remove(position);
+            self.send_permanent_to_graveyard(controller, object, events);
+        }
     }
 
     /// Queues the leave triggers of watched permanents that are no longer on any battlefield.
@@ -7660,6 +7741,9 @@ impl Game {
                                 object.tapped = false;
                                 object.entered_turn = next.turn;
                                 object.plus_one = object.plus_one.saturating_add(printed_counters(&object.definition));
+                                if is_saga(&object.definition) {
+                                    object.plus_one = 1;
+                                }
                                 let entered = object.id;
                                 let aura_host = match (&object.definition, spell.target) {
                                     (CardDefinition::Aura { .. }, Some(Target::Permanent(host))) => Some(host),
@@ -7668,7 +7752,12 @@ impl Game {
                                 object.attached_to = aura_host;
                                 let triggers: Vec<TriggeredAbility> = definition_triggers(&object.definition)
                                     .iter()
-                                    .filter(|trigger| trigger.when == TriggerEvent::EntersBattlefield)
+                                    .filter(|trigger| {
+                                        matches!(
+                                            trigger.when,
+                                            TriggerEvent::EntersBattlefield | TriggerEvent::Chapter(1)
+                                        )
+                                    })
                                     .cloned()
                                     .chain(kicked_triggers)
                                     .collect();
@@ -8158,6 +8247,7 @@ impl Game {
                 }
             }
         }
+        next.sacrifice_finished_sagas(&mut events);
         next.queue_left_battlefield(&leaving_watch);
         next.revision += 1;
         next.settle_trigger_priority();

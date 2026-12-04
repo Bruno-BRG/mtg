@@ -503,6 +503,11 @@ pub enum Ability {
     /// Keywords a creature has only when it was kicked, for example "If this creature was
     /// kicked, it enters with flying and haste".
     KickedKeywords(&'static [Keyword]),
+    /// A saga chapter: its effect resolves when the saga's lore counter reaches `number`.
+    Chapter {
+        number: u8,
+        effect: &'static [Effect],
+    },
     /// A spell with "up to one target": it may be cast without its target, and then does
     /// nothing. Only single-effect spells are supported.
     UpToOneTarget,
@@ -1328,6 +1333,13 @@ fn runtime_triggers(abilities: &[Ability]) -> Option<Vec<TriggeredAbility>> {
                 });
                 continue;
             }
+            Ability::Chapter { number, effect } => {
+                triggers.push(TriggeredAbility {
+                    when: TriggerEvent::Chapter(*number),
+                    effect: runtime_effect(effect)?,
+                });
+                continue;
+            }
             Ability::StaticBonus {
                 anthem,
                 per_count,
@@ -1493,6 +1505,7 @@ fn spell_effects(abilities: &[Ability]) -> Option<Vec<SpellEffect>> {
             | Ability::KickedTriggered { .. }
             | Ability::KickedKeywords(_)
             | Ability::UpToOneTarget
+            | Ability::Chapter { .. }
             | Ability::Crew { .. }
             | Ability::Equipment { .. }
             | Ability::Cycling { .. }

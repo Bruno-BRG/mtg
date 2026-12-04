@@ -547,6 +547,11 @@ must convert to a spell effect (`SpellEffect`).
   `Ability::KickedTriggered { when: Trigger::EntersBattlefield, effect: &[...] }` alongside the
   kicker; it fires only for the kicked cast. A kicked trigger without a kicker stays unsupported.
   Not supported yet: `Multikicker` and kicker lines with "and/or" (two kicker costs).
+- A saga's chapter "I — <effect>", "II — <effect>", and so on maps to one
+  `Ability::Chapter { number, effect }` per chapter, numbered from 1 with no gaps. Chapter I
+  triggers when the saga enters. Each later chapter triggers at the start of its controller's
+  turn, which stands in for the precombat main phase. The saga is sacrificed once its last
+  chapter has resolved. The lore counter is stored in the object's `plus_one` for sagas.
 - A single-effect instant or sorcery with "up to one target" (targeted effect text) maps to
   `Ability::UpToOneTarget` beside its normal spell ability. It may be cast without a target, and
   then does nothing. Only single-effect spells qualify; a compound spell with "up to one" stays
