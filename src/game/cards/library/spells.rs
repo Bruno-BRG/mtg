@@ -8781,4 +8781,165 @@ pub static CARDS: &[CardDef] = &[
             ],
         }],
     ),
+    CardDef::spell(
+        "0f27b92a-cde9-41bc-9b23-d83b74b167d4",
+        "Silverstrike",
+        "{3}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::AttackingCreature,
+                },
+                Effect::GainLife(3),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "b9e27283-7035-4af0-ab29-63ca6ea96f01",
+        "Desperate Lunge",
+        "{1}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 2,
+                    toughness: 2,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Flying,
+                    target: TargetKind::Creature,
+                },
+                Effect::GainLife(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "5d30356b-ab7b-4366-9f90-15703d5c3d10",
+        "Inspirit",
+        "{2}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Untap {
+                    target: TargetKind::Creature,
+                },
+                Effect::Pump {
+                    power: 2,
+                    toughness: 4,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "29267b6b-e0d9-4514-8932-16bf8e6db3bb",
+        "Many Partings",
+        "{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::SearchLand {
+                    count: 1,
+                    tapped: false,
+                    filter: LandFilter::Basic,
+                    destination: LandDestination::Hand,
+                },
+                Effect::CreateFood(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "4f6eb966-67af-4b18-8899-4a99a5179aa3",
+        "Coming In Hot",
+        "{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 1,
+                    toughness: 0,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::FirstStrike,
+                    target: TargetKind::Creature,
+                },
+                Effect::Scry(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "c3471c9c-6354-483f-960d-494f0e0a424f",
+        "Sinister Sabotage",
+        "{1}{U}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Counter {
+                    target: TargetKind::Spell,
+                },
+                Effect::Surveil(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "461987da-8860-4a04-8f93-d182523ca311",
+        "Gut Shot",
+        "{R/P}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 1,
+                target: TargetKind::Any,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "06f9f257-c7ef-44b7-8b2b-f038fba900af",
+        "Chase Inspiration",
+        "{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 0,
+                    toughness: 3,
+                    target: TargetKind::CreatureYouControl,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Hexproof,
+                    target: TargetKind::CreatureYouControl,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "2b7cb1a3-761e-470e-a164-6e29dd9448cd",
+        "Unsubtle Mockery",
+        "{2}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Damage {
+                    amount: 4,
+                    target: TargetKind::Creature,
+                },
+                Effect::Surveil(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "33f36143-85b6-412c-8c79-053728b45c25",
+        "Shredding Winds",
+        "{2}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 7,
+                target: TargetKind::FlyingCreature,
+            }],
+        }],
+    ),
 ];

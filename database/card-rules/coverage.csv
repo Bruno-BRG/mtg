@@ -17828,7 +17828,7 @@ batch,scryfall_id,name,status
 179,edbf9d4f-6027-40b8-81c1-7f001a9119dd,"Alchemist's Retrieval",pending
 179,ea62ec34-be95-4682-a3fd-9a92a89103b5,"Broodmate Dragon",implemented
 179,84e1cc7d-e645-4b0e-b117-63f93528ed12,"Boon-Bringer Valkyrie",pending
-179,0f27b92a-cde9-41bc-9b23-d83b74b167d4,"Silverstrike",pending
+179,0f27b92a-cde9-41bc-9b23-d83b74b167d4,"Silverstrike",implemented
 179,de4c566d-85ef-49af-a5cb-bcfa4aaba245,"The Caldaia",pending
 179,c35aa7a8-5579-46b7-83ef-f5ecc2b31847,"Somnophore",pending
 179,959318c1-3f7e-4418-91ce-be529af27972,"Cloistered Telepath",implemented
@@ -17984,7 +17984,7 @@ batch,scryfall_id,name,status
 180,801f34a6-9f22-43c2-b1e5-194395cc7da1,"Tranquil Domain",pending
 180,fac55604-3635-4af1-b9ca-10d1f89db504,"Nightshade Harvester",pending
 180,fd4aade3-b1e3-43d1-b4a8-6b55ecdb4327,"Draugr's Helm",pending
-180,b9e27283-7035-4af0-ab29-63ca6ea96f01,"Desperate Lunge",pending
+180,b9e27283-7035-4af0-ab29-63ca6ea96f01,"Desperate Lunge",implemented
 180,4c830a99-595b-4aed-9f6b-85a78917f498,"Celestial Colonnade",pending
 180,0810f7e3-03ff-4c46-a88f-2f8144540780,"Crackling Club",implemented
 180,71cb7776-a6af-4efb-b536-6b9b4f3d3874,"Contested Game Ball",pending
@@ -19245,7 +19245,7 @@ batch,scryfall_id,name,status
 193,2887fc25-22cd-48c9-ad2b-6539c8139e27,"Personal Tutor",pending
 193,ebcbbd6f-2915-4b4c-85d3-1d9b55d36c11,"Skeletal Crocodile",implemented
 193,594aefa2-7a5b-4ec1-841b-a6ef4f5aa2b1,"Sculpted Perfection",pending
-193,5d30356b-ab7b-4366-9f90-15703d5c3d10,"Inspirit",pending
+193,5d30356b-ab7b-4366-9f90-15703d5c3d10,"Inspirit",implemented
 193,9f5ba065-2806-4e99-a330-168cfe76250f,"Molten Gatekeeper",pending
 193,523ab8a0-906a-43b3-a554-db0d3dcd62d3,"Thermal Flux",pending
 193,8ce8891f-b44c-4be4-878e-9fc45a9dc9cb,"Pain Seer",pending
@@ -19531,7 +19531,7 @@ batch,scryfall_id,name,status
 196,5e179f0d-2965-44e4-8483-67b330a8608c,"Blaze Commando",pending
 196,42a67262-a5f9-4830-97df-ecaaff2badc1,"Steamflogger Temp",pending
 196,f4b8f7e6-9bff-430b-b2f5-4308d57d1194,"West Wind Avatar",pending
-196,29267b6b-e0d9-4514-8932-16bf8e6db3bb,"Many Partings",pending
+196,29267b6b-e0d9-4514-8932-16bf8e6db3bb,"Many Partings",implemented
 196,cc75ba0d-230e-4ca4-bb40-bd05af2a4457,"Shattered Seraph",pending
 196,112476e7-72ab-4ebc-9e6e-e96fbf5109c0,"Emrakul's Influence",pending
 196,6ada256f-2e55-4c1f-b4d3-d7b10b498956,"Sylvan Library",pending
@@ -19998,7 +19998,7 @@ batch,scryfall_id,name,status
 200,3407ccbd-788d-4fe3-a039-0497724a94b5,"Garza's Assassin",pending
 200,5826d347-9160-4471-af6f-ae6712048301,"Nettling Nuisance",pending
 200,c4aeb45b-13ed-43ad-a366-7be10dec6222,"Spicy Oatmeal Pizza",pending
-200,4f6eb966-67af-4b18-8899-4a99a5179aa3,"Coming In Hot",pending
+200,4f6eb966-67af-4b18-8899-4a99a5179aa3,"Coming In Hot",implemented
 201,e52464ee-df8b-41ec-af93-4b0eb004383e,"Dig Site Inventory",implemented
 201,2d308c11-cc8d-4fa6-bbe1-357b164733ad,"Sensor Splicer",pending
 201,e7e4d8f7-874d-4b2a-ad23-afab479784ea,"Jor Kadeen, First Goldwarden",pending
@@ -20088,7 +20088,7 @@ batch,scryfall_id,name,status
 201,afbec7e7-f5b9-407e-bf96-2e088710e791,"Sting, the Glinting Dagger",pending
 201,06373318-e548-4664-b227-17e3b6fd0a88,"Galvanic Relay",pending
 201,eb4b6ed8-782e-4473-abc9-d50bf2275c6a,"Extended Absence",pending
-201,c3471c9c-6354-483f-960d-494f0e0a424f,"Sinister Sabotage",pending
+201,c3471c9c-6354-483f-960d-494f0e0a424f,"Sinister Sabotage",implemented
 201,c1fb6335-cfd8-438c-b936-09b850d61b28,"Righteous Indignation",pending
 201,6b485cf7-bad0-4824-9ba7-cb112ce4769f,"Druid of the Spade",pending
 201,d11b6df4-449f-44ea-a4fa-f079bcd26a54,"Keeper of Kookus",pending
@@ -20599,7 +20599,7 @@ batch,scryfall_id,name,status
 206,f58cfb23-4d99-4133-bf4b-d7e7c7d17cea,"Pick Your Poison",pending
 206,4ff18307-9ef8-4e3a-89e9-cb8c04997222,"Cut the Tethers",pending
 206,8003a31f-7662-4e9e-8165-1ceea04fdf20,"Mistfire Weaver",pending
-207,461987da-8860-4a04-8f93-d182523ca311,"Gut Shot",pending
+207,461987da-8860-4a04-8f93-d182523ca311,"Gut Shot",implemented
 207,3d946df5-f206-4241-bb55-97db67dc793c,"Doubling Cube",pending
 207,dfdabdda-bd46-4ea2-8b37-5d7f6cec6aff,"Eladamri, Korvecdal",pending
 207,83ec1486-900b-4763-9b5b-390cb00aff02,"Valiant Guard",implemented
@@ -20739,7 +20739,7 @@ batch,scryfall_id,name,status
 208,795a7929-2c32-4006-bdf1-def0a4400f59,"Pyromatics",pending
 208,371d83e8-f514-433c-bc6a-e0eeef3fab2a,"Hurricane",pending
 208,31e2ad37-73cf-4858-8a3a-fc1165cd21a7,"Sidequest: Play Blitzball // World Champion, Celestial Weapon",pending
-208,06f9f257-c7ef-44b7-8b2b-f038fba900af,"Chase Inspiration",pending
+208,06f9f257-c7ef-44b7-8b2b-f038fba900af,"Chase Inspiration",implemented
 208,7e505e8e-51aa-4415-81e6-cf022279edb0,"Glarecaster",pending
 208,97638795-0771-4862-9afc-dbbbfd39515c,"Medicine Runner",pending
 208,ebb42a80-0442-4850-b0e7-41182d5633ff,"Screaming Shield",pending
@@ -20875,7 +20875,7 @@ batch,scryfall_id,name,status
 209,699295ea-edf4-46f4-972e-82359c80bb2e,"Krenko's Command",implemented
 209,5724de5d-0a43-4b83-89cc-2d87a658964a,"Maraxus",pending
 209,91f5c6d3-fb04-4a2e-87b6-9ed2314085a8,"Orcus, Prince of Undeath",pending
-209,2b7cb1a3-761e-470e-a164-6e29dd9448cd,"Unsubtle Mockery",pending
+209,2b7cb1a3-761e-470e-a164-6e29dd9448cd,"Unsubtle Mockery",implemented
 209,95d9668e-05dc-41c4-9326-ef4c0e15dd80,"Ondu Greathorn",implemented
 209,a1a9d323-fb40-411b-a0e7-64024bc6ba58,"Act of Treason",pending
 209,660cee6d-a942-4595-b6cc-7c2053108944,"Blood-Sport Champion",pending
@@ -21203,7 +21203,7 @@ batch,scryfall_id,name,status
 213,034e0929-b2c7-4b5f-94f2-8eaf4fb1a2a1,"Sauron, the Dark Lord",pending
 213,7aed7d9d-d796-493e-98fd-c5b1a26621ed,"Tranquil Thicket",pending
 213,2ac647ea-e81e-46d4-9a65-613d6643362b,"Warren Pilferers",pending
-213,33f36143-85b6-412c-8c79-053728b45c25,"Shredding Winds",pending
+213,33f36143-85b6-412c-8c79-053728b45c25,"Shredding Winds",implemented
 213,f0c21e73-8db1-4ede-bea5-1dcd4b3cef01,"Selective Obliteration",pending
 213,67c30782-0d28-4ce7-ad5b-ffbffeb97584,"Necklace of Girion",pending
 213,a35d3113-6cb7-4b74-94a3-8160d9ac1b89,"Makindi Aeronaut",implemented
