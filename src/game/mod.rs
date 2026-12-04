@@ -501,6 +501,12 @@ pub enum TriggerEvent {
     EachUpkeep,
     /// Every player's end step, on any player's turn.
     EachEndStep,
+    /// You losing life (one event per life-change effect, not per point).
+    YouLoseLife,
+    /// An opponent losing life; fires for every player other than the one who lost.
+    OpponentLosesLife,
+    /// An opponent gaining life; fires for every player other than the one who gained.
+    OpponentGainsLife,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -955,7 +961,8 @@ pub struct Game {
     /// "You may ..." effects waiting for their controller's yes/no answer.
     #[serde(default)]
     pub pending_choices: Vec<PendingChoice>,
-    /// True once any player's life total has dropped to zero or below.
+    /// True once any player's life total has dropped to zero or below, or a player has
+    /// attempted to draw from an empty library.
     #[serde(default)]
     pub finished: bool,
     /// One-shot effects that resolve at the beginning of the next end step.
@@ -1545,7 +1552,7 @@ fn land_matches(definition: &CardDefinition, filter: LandFilter) -> bool {
     }
 }
 
-/// Draws up to `count` cards. Decking out is outside this subset and is not modeled.
+/// Draws up to `count` cards; the caller detects an empty-library draw and ends the game.
 fn draw_cards(player: &mut Player, count: usize) -> usize {
     let drawn = count.min(player.library.len());
     for _ in 0..drawn {
@@ -2522,6 +2529,7 @@ impl Game {
                         .ok_or(GameError::InvalidState)?;
                     self.players[index].life -= i32::from(amount);
                     events.push(Event::DamagedPlayer { player, amount });
+                    self.queue_life_loss_watchers(player);
                 }
                 Some(Target::Permanent(permanent)) => {
                     self.damage_creature(permanent, amount, false);
@@ -2883,6 +2891,12 @@ impl Game {
                 }
             }
             SpellEffect::DamageEachOpponent { amount } => {
+                let affected: Vec<PlayerId> = self
+                    .players
+                    .iter()
+                    .filter(|player| player.id != controller)
+                    .map(|player| player.id)
+                    .collect();
                 for player in self.players.iter_mut() {
                     if player.id != controller {
                         player.life -= i32::from(amount);
@@ -2891,6 +2905,9 @@ impl Game {
                             amount,
                         });
                     }
+                }
+                for player in affected {
+                    self.queue_life_loss_watchers(player);
                 }
             }
             SpellEffect::PumpAll {
@@ -3013,6 +3030,7 @@ impl Game {
                 } else {
                     self.players[index].life -= i32::from(amount);
                     events.push(Event::LifeLost { player, amount });
+                    self.queue_life_loss_watchers(player);
                 }
             }
             SpellEffect::Pump { power, toughness, .. } => {
@@ -3166,7 +3184,37 @@ impl Game {
             self.players[index].life += i32::from(amount);
         }
         events.push(Event::LifeGained { player, amount });
-        self.queue_watchers(player, 0, TriggerEvent::YouGainLife);
+        self.queue_life_gain_watchers(player);
+    }
+
+    /// Queues one watcher pass per life-change event: the gaining player's own "you gain"
+    /// triggers, plus each opponent's "an opponent gains" triggers.
+    fn queue_life_gain_watchers(&mut self, player: PlayerId) {
+        self.queue_triggers(player, TriggerEvent::YouGainLife);
+        let opponents: Vec<PlayerId> = self
+            .players
+            .iter()
+            .map(|seat| seat.id)
+            .filter(|id| *id != player)
+            .collect();
+        for opponent in opponents {
+            self.queue_triggers(opponent, TriggerEvent::OpponentGainsLife);
+        }
+    }
+
+    /// Queues one watcher pass per life-change event: the losing player's own "you lose"
+    /// triggers, plus each opponent's "an opponent loses" triggers.
+    fn queue_life_loss_watchers(&mut self, player: PlayerId) {
+        self.queue_triggers(player, TriggerEvent::YouLoseLife);
+        let opponents: Vec<PlayerId> = self
+            .players
+            .iter()
+            .map(|seat| seat.id)
+            .filter(|id| *id != player)
+            .collect();
+        for opponent in opponents {
+            self.queue_triggers(opponent, TriggerEvent::OpponentLosesLife);
+        }
     }
 
     /// Queues triggers on the other creatures the controller has for a creature event.
@@ -3382,12 +3430,17 @@ impl Game {
         }
     }
 
-    /// Draws cards and queues the drawing player's "whenever you draw" triggers.
+    /// Draws cards and queues the drawing player's "whenever you draw" triggers. Attempting
+    /// to draw from an empty library ends the game; milling does not go through this path.
     fn draw_for(&mut self, player: PlayerId, count: u8, events: &mut Vec<Event>) -> u8 {
         let Some(index) = self.players.iter().position(|seat| seat.id == player) else {
             return 0;
         };
+        let available = self.players[index].library.len();
         let drawn = draw_cards(&mut self.players[index], usize::from(count)) as u8;
+        if usize::from(count) > available {
+            self.finished = true;
+        }
         events.push(Event::CardsDrawn { player, count: drawn });
         for _ in 0..drawn {
             self.queue_triggers(player, TriggerEvent::YouDraw);
@@ -3890,6 +3943,7 @@ impl Game {
                         player: target,
                         amount: to_player,
                     });
+                    self.queue_life_loss_watchers(target);
                     if keywords.contains(Keywords::LIFELINK) {
                         let lifelink_player = self.players[controller].id;
                         self.gain_life(lifelink_player, to_player, events);
@@ -4354,6 +4408,7 @@ impl Game {
                         ActivatedEffect::LoseLife { amount } => {
                             next.players[index].life -= i32::from(amount);
                             events.push(Event::LifeLost { player, amount });
+                            next.queue_life_loss_watchers(player);
                         }
                         ActivatedEffect::GainLife { amount } => {
                             next.gain_life(player, amount, &mut events);
@@ -4363,6 +4418,12 @@ impl Game {
                             next.draw_for(player, cards, &mut events);
                         }
                         ActivatedEffect::Drain { loss, gain } => {
+                            let affected: Vec<PlayerId> = next
+                                .players
+                                .iter()
+                                .map(|seat| seat.id)
+                                .filter(|id| *id != player)
+                                .collect();
                             for seat in next.players.iter_mut() {
                                 if seat.id != player {
                                     seat.life -= i32::from(loss);
@@ -4371,6 +4432,9 @@ impl Game {
                                         amount: loss,
                                     });
                                 }
+                            }
+                            for seat in affected {
+                                next.queue_life_loss_watchers(seat);
                             }
                             next.gain_life(player, gain, &mut events);
                         }
@@ -4760,6 +4824,12 @@ impl Game {
                                     next.draw_for(trigger.controller, cards, &mut events);
                                 }
                                 TriggeredEffect::DamageEachOpponentAndGain { amount, gain } => {
+                                    let affected: Vec<PlayerId> = next
+                                        .players
+                                        .iter()
+                                        .map(|seat| seat.id)
+                                        .filter(|id| *id != trigger.controller)
+                                        .collect();
                                     for player in next.players.iter_mut() {
                                         if player.id != trigger.controller {
                                             player.life -= i32::from(amount);
@@ -4768,6 +4838,9 @@ impl Game {
                                                 amount,
                                             });
                                         }
+                                    }
+                                    for seat in affected {
+                                        next.queue_life_loss_watchers(seat);
                                     }
                                     next.gain_life(trigger.controller, gain, &mut events);
                                 }
@@ -4782,6 +4855,7 @@ impl Game {
                                         player: trigger.controller,
                                         amount,
                                     });
+                                    next.queue_life_loss_watchers(trigger.controller);
                                 }
                                 TriggeredEffect::Draw { cards } => {
                                     next.draw_for(trigger.controller, cards, &mut events);
@@ -4820,6 +4894,12 @@ impl Game {
                                     events.extend(created);
                                 }
                                 TriggeredEffect::Drain { loss, gain } => {
+                                    let affected: Vec<PlayerId> = next
+                                        .players
+                                        .iter()
+                                        .map(|seat| seat.id)
+                                        .filter(|id| *id != trigger.controller)
+                                        .collect();
                                     for player in next.players.iter_mut() {
                                         if player.id != trigger.controller {
                                             player.life -= i32::from(loss);
@@ -4828,6 +4908,9 @@ impl Game {
                                                 amount: loss,
                                             });
                                         }
+                                    }
+                                    for seat in affected {
+                                        next.queue_life_loss_watchers(seat);
                                     }
                                     next.gain_life(trigger.controller, gain, &mut events);
                                 }
@@ -4842,6 +4925,7 @@ impl Game {
                                         player: id,
                                         amount: loss,
                                     });
+                                    next.queue_life_loss_watchers(id);
                                     next.gain_life(trigger.controller, gain, &mut events);
                                 }
                                 TriggeredEffect::DrawAndLoseLife { draw, life } => {
@@ -4856,6 +4940,7 @@ impl Game {
                                         player: trigger.controller,
                                         amount: life,
                                     });
+                                    next.queue_life_loss_watchers(trigger.controller);
                                 }
                                 TriggeredEffect::MayDraw { cards } => {
                                     next.pending_choices.push(PendingChoice {
@@ -4921,6 +5006,12 @@ impl Game {
                                     }
                                 }
                                 TriggeredEffect::EachOpponentLoses { amount } => {
+                                    let affected: Vec<PlayerId> = next
+                                        .players
+                                        .iter()
+                                        .map(|seat| seat.id)
+                                        .filter(|id| *id != trigger.controller)
+                                        .collect();
                                     for player in next.players.iter_mut() {
                                         if player.id != trigger.controller {
                                             player.life -= i32::from(amount);
@@ -4930,8 +5021,17 @@ impl Game {
                                             });
                                         }
                                     }
+                                    for seat in affected {
+                                        next.queue_life_loss_watchers(seat);
+                                    }
                                 }
                                 TriggeredEffect::DamageEachOpponent { amount } => {
+                                    let affected: Vec<PlayerId> = next
+                                        .players
+                                        .iter()
+                                        .map(|seat| seat.id)
+                                        .filter(|id| *id != trigger.controller)
+                                        .collect();
                                     for player in next.players.iter_mut() {
                                         if player.id != trigger.controller {
                                             player.life -= i32::from(amount);
@@ -4941,14 +5041,21 @@ impl Game {
                                             });
                                         }
                                     }
+                                    for seat in affected {
+                                        next.queue_life_loss_watchers(seat);
+                                    }
                                 }
                                 TriggeredEffect::EachPlayerLoses { amount } => {
+                                    let affected: Vec<PlayerId> = next.players.iter().map(|seat| seat.id).collect();
                                     for player in next.players.iter_mut() {
                                         player.life -= i32::from(amount);
                                         events.push(Event::LifeLost {
                                             player: player.id,
                                             amount,
                                         });
+                                    }
+                                    for seat in affected {
+                                        next.queue_life_loss_watchers(seat);
                                     }
                                 }
                                 TriggeredEffect::EachPlayerDraws { cards } => {
@@ -5043,7 +5150,7 @@ impl Game {
         }
         next.revision += 1;
         next.settle_trigger_priority();
-        next.finished = next.players.iter().any(|p| p.life <= 0);
+        next.finished |= next.players.iter().any(|p| p.life <= 0);
         Ok((next, events))
     }
 }

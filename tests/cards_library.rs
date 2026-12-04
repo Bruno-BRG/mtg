@@ -29,7 +29,15 @@ fn mana_for(cost: Cost) -> Vec<ManaColor> {
 
 fn game_with(rules_id: &str) -> Game {
     let seats: &[&[&str]] = &[&[rules_id], &[]];
-    Game::from_library(1, seats, 1).unwrap()
+    let mut state = Game::from_library(1, seats, 1).unwrap();
+    // Drawing from an empty library now ends the game, so give both seats a buffer for
+    // the ETB and activated draw effects the harness exercises.
+    for offset in 0..12 {
+        state.players[0].library.push(basic_land(50 + offset, "Forest"));
+        state.players[1].library.push(basic_land(70 + offset, "Forest"));
+    }
+    state.next_object_id = state.next_object_id.max(82);
+    state
 }
 
 fn resolve_stack(mut state: Game) -> Game {
@@ -139,8 +147,14 @@ fn cast_one(card: &app::game::cards::CardDef, runtime: CardDefinition) {
     let landed = state.players[0]
         .battlefield
         .iter()
-        .find(|object| object.id == 3)
+        .find(|object| match &object.definition {
+            CardDefinition::Creature { oracle_id, .. }
+            | CardDefinition::Artifact { oracle_id, .. }
+            | CardDefinition::Enchantment { oracle_id, .. } => oracle_id.as_str() == card.rules_id,
+            _ => false,
+        })
         .unwrap_or_else(|| panic!("{} did not resolve onto the battlefield", card.name));
+    let landed_id = landed.id;
     match (&landed.definition, &runtime) {
         (
             CardDefinition::Creature {
@@ -185,7 +199,7 @@ fn cast_one(card: &app::game::cards::CardDef, runtime: CardDefinition) {
     }
 
     for (index, ability) in activated.iter().enumerate() {
-        if !state.players[0].battlefield.iter().any(|object| object.id == 3) {
+        if !state.players[0].battlefield.iter().any(|object| object.id == landed_id) {
             break;
         }
         if ability.discard {
@@ -220,17 +234,30 @@ fn cast_one(card: &app::game::cards::CardDef, runtime: CardDefinition) {
             state.players[0].library.push(basic_land(id, "Forest"));
             state.next_object_id = state.next_object_id.max(id + 1).max(100);
         }
-        if let Some(object) = state.players[0].battlefield.iter_mut().find(|object| object.id == 3) {
+        if let Some(object) = state.players[0]
+            .battlefield
+            .iter_mut()
+            .find(|object| object.id == landed_id)
+        {
             object.tapped = false;
         }
         let actions = match state.legal_actions(1) {
             Ok(actions) => actions,
             Err(error) => panic!("{} ability {index} legal_actions failed: {error:?}", card.name),
         };
-        let action = actions.into_iter().find(|command| {
-            matches!(command, Command::Activate { permanent: 3, ability: found, target, .. }
-                    if usize::from(*found) == index
-                        && !matches!(target, Some(Target::Player(1)) | Some(Target::Permanent(3))))
+        let action = actions.into_iter().find(|command| match command {
+            Command::Activate {
+                permanent,
+                ability: found,
+                target,
+                ..
+            } => {
+                *permanent == landed_id
+                    && usize::from(*found) == index
+                    && !matches!(target, Some(Target::Player(1)))
+                    && !matches!(target, Some(Target::Permanent(id)) if *id == landed_id)
+            }
+            _ => false,
         });
         let Some(action) = action else {
             panic!("{} ability {index} is not activatable", card.name);
@@ -283,7 +310,9 @@ fn cast_one(card: &app::game::cards::CardDef, runtime: CardDefinition) {
             card.name
         );
         assert!(!events.is_empty(), "{} ability {index} produced no event", card.name);
-        state = next;
+        // Draw effects can leave a forced discard (and any trigger) waiting; clear it
+        // before the next ability so priority returns to the controller.
+        state = resolve_stack(next);
     }
 }
 
@@ -606,6 +635,8 @@ fn cast_spell_one(rules_id: &str, cost: Cost, effect: SpellEffect) {
     let mut state = game_with(rules_id);
     state.players[0].mana = mana_for(cost);
     if let SpellEffect::SearchLand { count, filter, .. } = effect {
+        // The harness buffer must not survive the exact-count search check.
+        state.players[0].library.clear();
         let name = match filter {
             LandFilter::Forest => "Forest",
             LandFilter::PlainsIslandSwampMountain => "Mountain",
@@ -789,7 +820,7 @@ fn cast_aura(rules_id: &str, runtime: &CardDefinition) {
             .unwrap_or_else(|| panic!("{label} ability must be activatable"));
         let (next, events) = state.apply(1, action).unwrap();
         assert!(!events.is_empty(), "{label} ability produced no event");
-        *state = next;
+        *state = resolve_stack(next);
     };
     if let Some(grant) = grant {
         exercise(&mut state, grant, 40, "granted");

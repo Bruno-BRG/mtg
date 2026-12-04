@@ -250,6 +250,25 @@ timing.
 `CreatureSpellCast`, `InstantOrSorcerySpellCast`, `ArtifactSpellCast`,
 `EnchantmentSpellCast`, `NoncreatureSpellCast`, `MulticoloredSpellCast`,
 `AtUpkeep`, `AtBeginCombat`, `AtEndStep`, `EachUpkeep`, `EachEndStep`.
+`YouLoseLife`, `OpponentLosesLife`, `OpponentGainsLife`.
+
+## Life-change watchers
+
+`Trigger::YouLoseLife`, `Trigger::OpponentLosesLife` and `Trigger::OpponentGainsLife`
+(plus the existing `Trigger::YouGainLife`) fire once per life-change event, not once
+per point: a single "you gain 3 life" or "each opponent loses 2 life" produces one
+trigger for each affected player. `Opponent*` triggers are owned by the player who did
+not gain or lose the life; `You*` triggers fire for the losing or gaining player. All
+life changes route through these watchers (damage to players, Drain,
+`DamageEachOpponent`, `EachOpponentLoses`, `EachPlayerLoses`, activated life loss).
+Matching text: `Whenever you gain life, ...`, `Whenever you lose life, ...`,
+`Whenever an opponent loses life, ...`, `Whenever an opponent gains life, ...`.
+
+## Decking out
+
+Drawing from an empty library ends the game (`Game.finished`): a multi-card draw from a
+short library still draws the available cards and then loses. Milling and other
+library removal do not lose by themselves.
 
 `CreatureEntersAny` includes the entering creature itself; use
 `CreatureEntersAnyOther` for "Whenever another creature enters". For watcher

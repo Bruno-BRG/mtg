@@ -95,6 +95,9 @@ pub enum Trigger {
     EachUpkeep,
     /// Beginning of each end step, on any player's turn.
     EachEndStep,
+    YouLoseLife,
+    OpponentLosesLife,
+    OpponentGainsLife,
 }
 
 /// Effects the engine can resolve today. A card that needs anything else is exotic for
@@ -854,6 +857,9 @@ fn runtime_triggers(abilities: &[Ability]) -> Option<Vec<TriggeredAbility>> {
             Trigger::AtEndStep => TriggerEvent::EndStep,
             Trigger::EachUpkeep => TriggerEvent::EachUpkeep,
             Trigger::EachEndStep => TriggerEvent::EachEndStep,
+            Trigger::YouLoseLife => TriggerEvent::YouLoseLife,
+            Trigger::OpponentLosesLife => TriggerEvent::OpponentLosesLife,
+            Trigger::OpponentGainsLife => TriggerEvent::OpponentGainsLife,
         };
         triggers.push(TriggeredAbility {
             when,
@@ -1566,5 +1572,43 @@ mod tests {
             }],
         );
         assert!(EXOTIC.runtime().is_none());
+    }
+
+    #[test]
+    fn life_watch_triggers_convert_to_engine_events() {
+        const WATCHER: CardDef = CardDef::creature(
+            "watcher",
+            "Life Watcher",
+            "{1}{B}",
+            2,
+            2,
+            &[],
+            &[
+                Ability::Triggered {
+                    when: Trigger::YouLoseLife,
+                    effect: &[Effect::Draw(1)],
+                },
+                Ability::Triggered {
+                    when: Trigger::OpponentLosesLife,
+                    effect: &[Effect::Draw(1)],
+                },
+                Ability::Triggered {
+                    when: Trigger::OpponentGainsLife,
+                    effect: &[Effect::Draw(1)],
+                },
+            ],
+        );
+        let CardDefinition::Creature { triggers, .. } = WATCHER.runtime().unwrap() else {
+            panic!("expected a creature");
+        };
+        let events: Vec<TriggerEvent> = triggers.iter().map(|trigger| trigger.when).collect();
+        assert_eq!(
+            events,
+            vec![
+                TriggerEvent::YouLoseLife,
+                TriggerEvent::OpponentLosesLife,
+                TriggerEvent::OpponentGainsLife,
+            ]
+        );
     }
 }
