@@ -1,8 +1,8 @@
 //! Instant and sorcery cards.
 
 use super::super::{
-    Ability, Additional, Amount, CardDef, DiscardScope, Effect, Filter, Keyword, Kind, LandDestination, LandFilter,
-    LibraryFilter, MillScope, TargetKind,
+    Ability, Additional, Amount, CardDef, Condition, DiscardScope, Effect, Filter, Keyword, Kind, LandDestination,
+    LandFilter, LibraryFilter, MillScope, TargetKind,
 };
 
 pub static CARDS: &[CardDef] = &[
@@ -10210,5 +10210,24 @@ pub static CARDS: &[CardDef] = &[
             },
             Ability::Cycling { cost: "{B}" },
         ],
+    ),
+    CardDef::spell(
+        "4dfbe9c3-db44-4f3e-8e8d-82c81c67bc77",
+        "Dispatch",
+        "{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Tap {
+                    target: TargetKind::Creature,
+                },
+                Effect::Conditional {
+                    condition: Condition::YouControl(Filter::Artifact, 3),
+                    then: &Effect::Exile {
+                        target: TargetKind::Creature,
+                    },
+                },
+            ],
+        }],
     ),
 ];
