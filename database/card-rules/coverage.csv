@@ -11985,7 +11985,7 @@ batch,scryfall_id,name,status
 120,bb1beef2-788b-469b-883b-cf1cca04eeff,"Molten Blast",pending
 120,8b544a59-86b9-447d-b54d-b94a262b6866,"Gate to the Afterlife",pending
 120,7301fdec-ca17-47ae-9a0a-84ea8665ece1,"Clutch of Undeath",pending
-120,77480b11-2470-401a-be19-710ea32b719d,"Griptide",pending
+120,77480b11-2470-401a-be19-710ea32b719d,"Griptide",implemented
 120,f12fee0b-c237-4188-a718-1572f72c63ba,"Defang",pending
 120,0f8f9dc0-67c3-4ded-bf95-02452d4ee635,"Corpsehatch",pending
 120,3b0c77ab-15cd-49d8-ac5b-7b8b968d14cd,"Strix Lookout",pending
@@ -14361,7 +14361,7 @@ batch,scryfall_id,name,status
 144,eb1638c4-effb-460b-af5d-aa17559dbd37,"Foxfire",pending
 144,696678ff-44dc-4fe4-bf17-024e86cd0220,"Avenging Arrow",pending
 144,c80136c2-7230-4fe5-b7dc-37ee32f1bd8e,"Dack Fayden Emblem",pending
-144,8aec6e3f-bc90-4e21-a087-330f7e072fc6,"Excommunicate",pending
+144,8aec6e3f-bc90-4e21-a087-330f7e072fc6,"Excommunicate",implemented
 144,987e0ffe-ea75-4985-b6a3-b874bef78719,"Rootweaver Druid",pending
 144,24e8f2fe-2af0-43f0-ab8f-665daefb33a6,"Fire Nation",pending
 144,791c310f-b50d-4993-9add-9f585f6172af,"Thran Turbine",pending
@@ -14719,7 +14719,7 @@ batch,scryfall_id,name,status
 148,5516854d-ace3-4e02-a2d1-f780c3b15e37,"Phyrexian Rebirth",pending
 148,88d5f8fd-d4de-4e64-9b74-e53719ffbcdc,"Compassionate Healer",pending
 148,14dcae36-a1a7-4fe2-a1ef-974ca1558a7f,"Junktroller",pending
-148,9ed573c6-2b95-4052-8b43-106cbaacb721,"Run Aground",pending
+148,9ed573c6-2b95-4052-8b43-106cbaacb721,"Run Aground",implemented
 148,44ac85d4-0429-4813-b7fe-eed1f6575b7d,"Lady Loki, Agent of Chaos",pending
 148,f9ff3a7a-d9b7-494f-991d-db1d0ff2de56,"Roller Coaster",pending
 148,a0a27ac3-2273-469a-92ba-3f4a3d55de6f,"Goblin Kites",pending

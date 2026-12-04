@@ -10241,4 +10241,37 @@ pub static CARDS: &[CardDef] = &[
             }],
         }],
     ),
+    CardDef::spell(
+        "77480b11-2470-401a-be19-710ea32b719d",
+        "Griptide",
+        "{3}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::PutOnLibraryTop {
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "8aec6e3f-bc90-4e21-a087-330f7e072fc6",
+        "Excommunicate",
+        "{2}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::PutOnLibraryTop {
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "9ed573c6-2b95-4052-8b43-106cbaacb721",
+        "Run Aground",
+        "{3}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::PutOnLibraryTop {
+                target: TargetKind::ArtifactOrCreature,
+            }],
+        }],
+    ),
 ];
