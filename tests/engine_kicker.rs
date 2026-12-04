@@ -28,6 +28,7 @@ fn kicker_creature(counters: u8, kicked_triggers: Vec<TriggeredAbility>) -> Card
         cost: Cost::parse("{1}{G}").unwrap(),
         counters,
         kicked_triggers,
+        kicked_keywords: Keywords::default(),
     }
 }
 

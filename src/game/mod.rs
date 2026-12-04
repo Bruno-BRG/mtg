@@ -175,6 +175,8 @@ pub enum CardDefinition {
         counters: u8,
         /// Enter triggers that apply only to a kicked cast.
         kicked_triggers: Vec<TriggeredAbility>,
+        /// Keywords the creature has only when it was kicked.
+        kicked_keywords: Keywords,
     },
     /// A planeswalker permanent. Loyalty abilities go on the stack when activated; damage
     /// removes loyalty and a planeswalker with no loyalty left is put into the graveyard.
@@ -235,6 +237,14 @@ impl CardDefinition {
         match self {
             CardDefinition::Kicker { cost, counters, .. } => Some((*cost, *counters)),
             _ => None,
+        }
+    }
+
+    /// The keywords a kicked cast gives the creature.
+    pub fn kicked_keywords(&self) -> Keywords {
+        match self {
+            CardDefinition::Kicker { kicked_keywords, .. } => *kicked_keywords,
+            _ => Keywords::default(),
         }
     }
 
@@ -7612,7 +7622,15 @@ impl Game {
                                 } else {
                                     Vec::new()
                                 };
+                                let kicked_keywords = if spell.mode == Some(1) {
+                                    object.definition.kicked_keywords()
+                                } else {
+                                    Keywords::default()
+                                };
                                 object.definition = object.definition.base().clone();
+                                if let CardDefinition::Creature { keywords, .. } = &mut object.definition {
+                                    *keywords = keywords.union(kicked_keywords);
+                                }
                                 object.id = next.next_object_id;
                                 next.next_object_id += 1;
                                 object.tapped = false;

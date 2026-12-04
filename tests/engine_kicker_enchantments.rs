@@ -19,6 +19,7 @@ fn kicker_enchantment() -> CardDefinition {
         cost: Cost::parse("{1}{G}").unwrap(),
         counters: 0,
         kicked_triggers: vec![],
+        kicked_keywords: Keywords::default(),
     }
 }
 

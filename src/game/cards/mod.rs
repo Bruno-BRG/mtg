@@ -500,6 +500,9 @@ pub enum Ability {
         when: Trigger,
         effect: &'static [Effect],
     },
+    /// Keywords a creature has only when it was kicked, for example "If this creature was
+    /// kicked, it enters with flying and haste".
+    KickedKeywords(&'static [Keyword]),
     /// A triggered ability with an intervening-if condition, checked when it would be put
     /// on the stack and again when it resolves.
     TriggeredIf {
@@ -535,6 +538,7 @@ impl CardDef {
         let (abilities, kicker) = split_kicker(&abilities)?;
         let (abilities, kicked) = split_kicked_triggers(&abilities);
         let kicked_triggers = runtime_triggers(&kicked)?;
+        let (abilities, kicked_keywords) = split_kicked_keywords(&abilities)?;
         let mut base = self.runtime_base(&abilities)?;
         if abilities
             .iter()
@@ -548,8 +552,9 @@ impl CardDef {
                 cost,
                 counters,
                 kicked_triggers,
+                kicked_keywords,
             };
-        } else if !kicked_triggers.is_empty() {
+        } else if !kicked_triggers.is_empty() || kicked_keywords != Keywords::default() {
             return None;
         }
         if let Some(cost) = flashback {
@@ -1170,6 +1175,19 @@ fn split_flashback(abilities: &[Ability]) -> Option<(Vec<Ability>, Option<Cost>)
     Some((rest, flashback))
 }
 
+/// Separates the keywords a kicked creature has from its other abilities.
+fn split_kicked_keywords(abilities: &[Ability]) -> Option<(Vec<Ability>, Keywords)> {
+    let mut rest = Vec::with_capacity(abilities.len());
+    let mut keywords = Vec::new();
+    for ability in abilities {
+        match ability {
+            Ability::KickedKeywords(list) => keywords.extend_from_slice(list),
+            other => rest.push(*other),
+        }
+    }
+    Some((rest, runtime_keywords(&keywords)?))
+}
+
 /// Separates kicked triggers from a creature's other abilities. A kicked trigger is returned
 /// as an ordinary trigger, to be stored with the kicker.
 fn split_kicked_triggers(abilities: &[Ability]) -> (Vec<Ability>, Vec<Ability>) {
@@ -1461,6 +1479,7 @@ fn spell_effects(abilities: &[Ability]) -> Option<Vec<SpellEffect>> {
             | Ability::EntersWithXCounters
             | Ability::Kicker { .. }
             | Ability::KickedTriggered { .. }
+            | Ability::KickedKeywords(_)
             | Ability::Crew { .. }
             | Ability::Equipment { .. }
             | Ability::Cycling { .. }

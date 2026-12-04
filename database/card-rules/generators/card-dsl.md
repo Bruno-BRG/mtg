@@ -547,6 +547,9 @@ must convert to a spell effect (`SpellEffect`).
   `Ability::KickedTriggered { when: Trigger::EntersBattlefield, effect: &[...] }` alongside the
   kicker; it fires only for the kicked cast. A kicked trigger without a kicker stays unsupported.
   Not supported yet: `Multikicker` and kicker lines with "and/or" (two kicker costs).
+- "If this creature was kicked, it enters with <keywords>" (for example flying, haste, or first
+  strike) maps to `Ability::KickedKeywords(&[Keyword::...])` alongside the kicker. The keywords
+  are added to the creature only for the kicked cast, and they last as long as it does.
 - "When this <permanent> leaves the battlefield, <effect>" maps to
   `Ability::Triggered { when: Trigger::LeavesBattlefield, effect }`. It fires however the permanent
   leaves (dies, destroy, sacrifice, exile, bounce, or a flicker that gives it a new id). Only the
