@@ -11538,4 +11538,18 @@ pub static CARDS: &[CardDef] = &[
             ],
         }],
     ),
+    CardDef::spell(
+        "87e82be6-d2b4-4c95-8466-477e8c6832e9",
+        "Skycrash",
+        "{1}{R}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Destroy {
+                    target: TargetKind::Artifact,
+                }],
+            },
+            Ability::Cycling { cost: "{R}" },
+        ],
+    ),
 ];
