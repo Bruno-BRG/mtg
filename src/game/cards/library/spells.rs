@@ -12131,4 +12131,52 @@ pub static CARDS: &[CardDef] = &[
             ],
         }],
     ),
+    CardDef::spell(
+        "127367b6-9cfe-4516-9bfd-5b951468a25c",
+        "Thorin's Last Stand",
+        "{2}{W}{W}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::PumpAll {
+                    power: 2,
+                    toughness: 1,
+                    controller_only: true,
+                }],
+                &[
+                    Effect::Destroy {
+                        target: TargetKind::ArtifactOrEnchantment,
+                    },
+                    Effect::GainLife(2),
+                ],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "058490f4-0ada-45e6-b4f0-e433537f52d6",
+        "Mouser Attack!",
+        "{1}{R}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::CreateToken {
+                    power: 1,
+                    toughness: 1,
+                    count: 1,
+                    keywords: &[],
+                }],
+                &[
+                    Effect::Pump {
+                        power: 3,
+                        toughness: 0,
+                        target: TargetKind::Creature,
+                    },
+                    Effect::GrantKeyword {
+                        keyword: Keyword::FirstStrike,
+                        target: TargetKind::Creature,
+                    },
+                ],
+            ],
+        }],
+    ),
 ];

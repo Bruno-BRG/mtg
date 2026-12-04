@@ -243,7 +243,23 @@ function buildCreature(row, lines) {
     return { file: 'creatures.rs', entry: `CardDef::creature("${row.scryfall_id}", "${row.name}", "${row.mana_cost}", ${p}, ${t}, &[${keywords.join(', ')}], &[${abilities.join(', ')}]),` };
 }
 
+const MODAL_HEADER = /^choose one\s*—\s*/i;
+
+/** "Choose one — • mode • mode": each mode is one or more supported sentences with its own targets. */
+function buildModalSpell(row, lines) {
+    const text = lines.join(' ').replace(MODAL_HEADER, '');
+    const modes = text.split('•').map((mode) => mode.trim()).filter(Boolean);
+    if (modes.length < 2) fail('modal shape');
+    const rendered = modes.map((mode) => {
+        const effects = effectsOfText(mode);
+        if (effects.length === 0) fail(shapeOf(mode));
+        return `&[${effects.join(', ')}]`;
+    });
+    return { file: 'spells.rs', entry: `CardDef::spell("${row.scryfall_id}", "${row.name}", "${row.mana_cost}", Kind::${row.type_line}, &[Ability::Modal { modes: &[${rendered.join(', ')}] }]),` };
+}
+
 function buildSpell(row, lines) {
+    if (lines.some((line) => MODAL_HEADER.test(line))) return buildModalSpell(row, lines);
     const kind = row.type_line;
     const effects = [];
     const abilities = [];

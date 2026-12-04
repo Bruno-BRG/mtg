@@ -8017,7 +8017,7 @@ batch,scryfall_id,name,status
 81,f3f7f258-7ac0-4149-9d8c-712b5ea7f0a8,"Angel of Sanctions",pending
 81,f145a7d4-151b-41dd-94f9-eda406080222,"Treasure Trove",pending
 81,714ba062-f8ae-4ae6-a1c2-8fa093cc0fb2,"Moldgraf Monstrosity",pending
-81,127367b6-9cfe-4516-9bfd-5b951468a25c,"Thorin's Last Stand",pending
+81,127367b6-9cfe-4516-9bfd-5b951468a25c,"Thorin's Last Stand",implemented
 81,3ff8a24f-2771-454b-abb3-619b1c56f7e9,"Trelane, Squire of Gothos",pending
 81,9974a543-7429-458b-a24f-c84cbffbb54d,"Surging Flame",pending
 81,a05d2a64-fc37-4bb8-ad98-0cbf08552d81,"Emrakul and Chatterfang",pending
@@ -24764,7 +24764,7 @@ batch,scryfall_id,name,status
 248,1cb3347a-9b32-46a4-a621-4ae5244ba2f5,"Give No Ground",pending
 248,a8f6f03b-5a4e-4532-9c9e-24c75df2769f,"Vampire Slayer",pending
 248,e03f2594-c6e8-4758-86b4-885d1dba3a91,"Shimmering Grotto",pending
-248,058490f4-0ada-45e6-b4f0-e433537f52d6,"Mouser Attack!",pending
+248,058490f4-0ada-45e6-b4f0-e433537f52d6,"Mouser Attack!",implemented
 248,757d58fc-cf26-4095-9616-a47e9501cc0d,"Gideon's Lawkeeper",implemented
 248,5577ac30-ee84-4d3c-b407-82578779dc90,"Warmonger",pending
 248,b0e02737-0193-46e4-a506-cec86a44dc99,"Akki Scrapchomper",pending
