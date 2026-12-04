@@ -10550,4 +10550,182 @@ pub static CARDS: &[CardDef] = &[
             ],
         }],
     ),
+    CardDef::spell(
+        "c1ccaeed-9670-4432-8a45-d5c06119fa9f",
+        "Lightning Javelin",
+        "{3}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Damage {
+                    amount: 3,
+                    target: TargetKind::Any,
+                },
+                Effect::Scry(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "3749181f-7b4e-4b9d-aaf3-94f707c306aa",
+        "Ferocious Charge",
+        "{2}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 4,
+                    toughness: 4,
+                    target: TargetKind::Creature,
+                },
+                Effect::Scry(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "e90d5b7d-e27d-42d6-ba7a-d4a6b0dd8549",
+        "Ancestors' Aid",
+        "{1}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 2,
+                    toughness: 0,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::FirstStrike,
+                    target: TargetKind::Creature,
+                },
+                Effect::CreateTreasure {
+                    count: 1,
+                    tapped: false,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "09c8cf4b-8e65-4a1c-b458-28b5ab56b390",
+        "High Stride",
+        "{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 1,
+                    toughness: 3,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Reach,
+                    target: TargetKind::Creature,
+                },
+                Effect::Untap {
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "dd29a0e5-c1de-4e8a-8866-715e9f9cde1f",
+        "Preordain",
+        "{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Scry(2), Effect::Draw(1)],
+        }],
+    ),
+    CardDef::spell(
+        "44921b2e-5938-4f63-92b9-0b719a2f8c68",
+        "Magic Damper",
+        "{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 1,
+                    toughness: 1,
+                    target: TargetKind::CreatureYouControl,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Hexproof,
+                    target: TargetKind::CreatureYouControl,
+                },
+                Effect::Untap {
+                    target: TargetKind::CreatureYouControl,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "88cdcf69-e04d-46ab-9cce-76f1fac5bc40",
+        "Blight Grenade",
+        "{4}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::Creature,
+                },
+                Effect::PumpAll {
+                    power: -3,
+                    toughness: -3,
+                    controller_only: false,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "d6b26c95-f90d-43fb-8c99-2a3aa13ac2c6",
+        "Wings of the Cosmos",
+        "{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 1,
+                    toughness: 3,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Flying,
+                    target: TargetKind::Creature,
+                },
+                Effect::Untap {
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "7dd51475-2fdb-4be8-a661-892592eaf190",
+        "Titan's Strength",
+        "{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 3,
+                    toughness: 1,
+                    target: TargetKind::Creature,
+                },
+                Effect::Scry(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "5702b757-5be5-4a48-bc73-a87ec4f3193b",
+        "Stymied Hopes",
+        "{1}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::CounterUnlessPays {
+                    amount: 1,
+                    target: TargetKind::Spell,
+                },
+                Effect::Scry(1),
+            ],
+        }],
+    ),
 ];
