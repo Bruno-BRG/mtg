@@ -1681,6 +1681,7 @@ fn land_enters_and_triggers_its_etb() {
                 when: TriggerEvent::EntersBattlefield,
                 effect: TriggeredEffect::GainLife { amount: 1 },
             }],
+            activated: vec![],
         },
     ));
     let (state, _) = start.apply(1, Command::PlayLand { card: 1 }).unwrap();

@@ -25,6 +25,9 @@ pub enum CardDefinition {
         colors: Vec<ManaColor>,
         #[serde(default)]
         triggers: Vec<TriggeredAbility>,
+        /// Utility abilities printed on the land in addition to its mana ability.
+        #[serde(default)]
+        activated: Vec<ActivatedAbility>,
     },
     Creature {
         oracle_id: String,
@@ -3513,7 +3516,8 @@ impl Game {
             | CardDefinition::Artifact { activated, .. }
             | CardDefinition::Vehicle { activated, .. }
             | CardDefinition::Equipment { activated, .. }
-            | CardDefinition::Aura { activated, .. } => activated.clone(),
+            | CardDefinition::Aura { activated, .. }
+            | CardDefinition::Land { activated, .. } => activated.clone(),
             _ => Vec::new(),
         };
         for player in &self.players {

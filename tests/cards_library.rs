@@ -1031,39 +1031,69 @@ fn seed_target_kind(state: &mut Game, kind: TargetKind) {
 
 #[test]
 fn every_library_card_is_playable() {
+    // Every failing card is reported in one run, so bad library entries can be dropped in one pass.
+    let previous_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(|_| {}));
+    let mut failures = Vec::new();
     let mut count = 0;
     for card in library::all() {
-        let runtime = card.runtime().expect(card.name);
-        match &runtime {
+        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| play_library_card(card))) {
+            Ok(()) => count += 1,
+            Err(payload) => failures.push(format!(
+                "{} ({}): {}",
+                card.name,
+                card.rules_id,
+                panic_message(payload.as_ref())
+            )),
+        }
+    }
+    std::panic::set_hook(previous_hook);
+    assert!(count > 0, "the library must not be empty");
+    assert!(
+        failures.is_empty(),
+        "{} library cards failed:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
+}
+
+fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
+    payload
+        .downcast_ref::<String>()
+        .cloned()
+        .or_else(|| payload.downcast_ref::<&str>().map(|text| (*text).to_owned()))
+        .unwrap_or_else(|| "panicked".to_owned())
+}
+
+fn play_library_card(card: &app::game::cards::CardDef) {
+    let runtime = card.runtime().expect(card.name);
+    match &runtime {
+        CardDefinition::BasicLand { .. } | CardDefinition::Land { .. } => land_one(card.rules_id),
+        CardDefinition::Creature { .. } | CardDefinition::Artifact { .. } | CardDefinition::Enchantment { .. } => {
+            cast_one(card, runtime)
+        }
+        CardDefinition::Vehicle { .. } => cast_one(card, runtime),
+        CardDefinition::Equipment { .. } => cast_equipment(card, runtime),
+        CardDefinition::Spell { cost, effect, .. } => cast_spell_one(card.rules_id, *cost, effect.clone()),
+        CardDefinition::CompoundSpell { cost, effects, .. } => cast_compound(card.rules_id, *cost, effects),
+        CardDefinition::ModalSpell { cost, modes, .. } => cast_modal(card.rules_id, *cost, modes),
+        CardDefinition::SpellWithCosts { cost, .. } => cast_spell_with_costs(card.rules_id, *cost, &runtime),
+        CardDefinition::Aura { .. } => cast_aura(card.rules_id, &runtime),
+        CardDefinition::Cycling { inner, .. } => match inner.as_ref() {
             CardDefinition::BasicLand { .. } | CardDefinition::Land { .. } => land_one(card.rules_id),
             CardDefinition::Creature { .. } | CardDefinition::Artifact { .. } | CardDefinition::Enchantment { .. } => {
-                cast_one(card, runtime)
+                cast_one(card, inner.as_ref().clone())
             }
-            CardDefinition::Vehicle { .. } => cast_one(card, runtime),
-            CardDefinition::Equipment { .. } => cast_equipment(card, runtime),
+            CardDefinition::Equipment { .. } => cast_equipment(card, inner.as_ref().clone()),
             CardDefinition::Spell { cost, effect, .. } => cast_spell_one(card.rules_id, *cost, effect.clone()),
             CardDefinition::CompoundSpell { cost, effects, .. } => cast_compound(card.rules_id, *cost, effects),
             CardDefinition::ModalSpell { cost, modes, .. } => cast_modal(card.rules_id, *cost, modes),
-            CardDefinition::SpellWithCosts { cost, .. } => cast_spell_with_costs(card.rules_id, *cost, &runtime),
-            CardDefinition::Aura { .. } => cast_aura(card.rules_id, &runtime),
-            CardDefinition::Cycling { inner, .. } => match inner.as_ref() {
-                CardDefinition::BasicLand { .. } | CardDefinition::Land { .. } => land_one(card.rules_id),
-                CardDefinition::Creature { .. }
-                | CardDefinition::Artifact { .. }
-                | CardDefinition::Enchantment { .. } => cast_one(card, inner.as_ref().clone()),
-                CardDefinition::Equipment { .. } => cast_equipment(card, inner.as_ref().clone()),
-                CardDefinition::Spell { cost, effect, .. } => cast_spell_one(card.rules_id, *cost, effect.clone()),
-                CardDefinition::CompoundSpell { cost, effects, .. } => cast_compound(card.rules_id, *cost, effects),
-                CardDefinition::ModalSpell { cost, modes, .. } => cast_modal(card.rules_id, *cost, modes),
-                CardDefinition::Aura { .. } => cast_aura(card.rules_id, inner),
-                _ => {}
-            },
-            CardDefinition::Planeswalker { .. } => cast_planeswalker(card, &runtime),
-            CardDefinition::Unsupported { .. } => panic!("{} is unsupported", card.name),
-        }
-        count += 1;
+            CardDefinition::Aura { .. } => cast_aura(card.rules_id, inner),
+            _ => {}
+        },
+        CardDefinition::Planeswalker { .. } => cast_planeswalker(card, &runtime),
+        CardDefinition::Unsupported { .. } => panic!("{} is unsupported", card.name),
     }
-    assert!(count > 0, "the library must not be empty");
 }
 
 #[test]

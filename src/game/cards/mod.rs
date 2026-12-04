@@ -945,7 +945,12 @@ impl CardDef {
                             }
                             land = Some((*colors, *enters_tapped));
                         }
-                        Ability::Triggered { .. } => {}
+                        Ability::Triggered { .. }
+                        | Ability::Activated { .. }
+                        | Ability::SacrificeActivated { .. }
+                        | Ability::DiscardActivated { .. }
+                        | Ability::DiscardSacrificeActivated { .. }
+                        | Ability::SacrificeOtherActivated { .. } => {}
                         _ => return None,
                     }
                 }
@@ -956,6 +961,7 @@ impl CardDef {
                     enters_tapped,
                     colors: colors.to_vec(),
                     triggers: runtime_triggers(abilities)?,
+                    activated: activated_abilities(abilities)?,
                 })
             }
             Kind::Planeswalker { loyalty } => {
