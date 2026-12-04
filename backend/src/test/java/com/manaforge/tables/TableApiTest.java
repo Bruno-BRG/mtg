@@ -46,7 +46,7 @@ class TableApiTest extends ApiTest {
     }
 
     @Test
-    void playerDeckMustBeYoursAndBotDeckMustBeOwnOrPublic() throws Exception {
+    void seatsMayUseOwnDecksOrPublicOnesButNotPrivateDecksOfOthers() throws Exception {
         MockHttpSession host = register("Host");
         MockHttpSession other = register("Other");
         String card = unique("Plains");
@@ -55,7 +55,10 @@ class TableApiTest extends ApiTest {
         long theirs = importDeck(other, "Theirs", card);
         String code = createTable(host, "Ownership");
 
+        setDeckPublic(other, theirs, false);
         setDecks(host, code, theirs, mine, 403);
+        setDeckPublic(other, theirs, true);
+        setDecks(host, code, theirs, mine, 200);
         setDeckPublic(other, theirs, false);
         setDecks(host, code, mine, theirs, 403);
     }

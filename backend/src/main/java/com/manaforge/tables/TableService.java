@@ -86,8 +86,8 @@ public class TableService {
         }
         DeckRecord playerDeck = decks.find(in.playerDeckId())
                 .orElseThrow(() -> ApiException.invalid("player_deck_id", "That deck does not exist."));
-        if (playerDeck.userId() != principal.id()) {
-            throw ApiException.forbidden("Your seat must use one of your own decks.");
+        if (playerDeck.userId() != principal.id() && !playerDeck.isPublic()) {
+            throw ApiException.forbidden("Your seat must use your own deck or a public one.");
         }
         DeckRecord botDeck = decks.find(in.botDeckId())
                 .orElseThrow(() -> ApiException.invalid("bot_deck_id", "That deck does not exist."));

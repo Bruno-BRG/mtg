@@ -48,7 +48,16 @@ export function TableReadyRoom({ table, seats, isHost, initialPlayerDeckId, onSt
     const [starting, setStarting] = useState(false);
     const [problem, setProblem] = useState<StartProblem | null>(null);
 
-    const deckChoices: Deck[] = decks.data?.decks.map((entry) => entry.deck) ?? [];
+    const handedOver = useApi<DeckDetail>(
+        isHost && initialPlayerDeckId !== null ? `/api/decks/${initialPlayerDeckId}` : null,
+    );
+    const ownDecks: Deck[] = decks.data?.decks.map((entry) => entry.deck) ?? [];
+    // A public deck from another player is playable but is not in the host's own list, so offer it too.
+    const handedOverDeck = handedOver.data?.deck;
+    const deckChoices: Deck[] =
+        handedOverDeck && !ownDecks.some((deck) => deck.id === handedOverDeck.id)
+            ? [handedOverDeck, ...ownDecks]
+            : ownDecks;
     const playerDeckId = pickedPlayerDeckId ?? deckChoices[0]?.id ?? null;
     const botDeckId = pickedBotDeckId ?? playerDeckId;
     const analysis = useApi<DeckDetail>(isHost && playerDeckId !== null ? `/api/decks/${playerDeckId}` : null);
