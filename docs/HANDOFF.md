@@ -32,8 +32,13 @@ most common skip reasons in those reports: modal "choose one" with an unsupporte
 number of targets", "toughness N or greater" target filters, afterlife, rebound, retrace,
 convoke, cipher, madness, mayhem, and "put on top of library".
 
-Next primitive, by count: "look at the top N cards" (dig). About 200 to 330 open instants and
-sorceries use it. The engine already has the decision flow for this: `PendingChoice` holds the
+Built in wave 35: the dig (`Effect::Dig`, `DigFilter`), covering "look at the top N, one card
+matching a filter to hand, the rest on the bottom". It yielded only 2 cards. Most "look at the
+top" printings are scry or surveil, or send the rest to the graveyard, or add riders. The
+candidate count of 200 to 330 overstated the pool; count by the exact shape before planning.
+
+Earlier note (kept for context): "look at the top N cards" (dig). Roughly 200 to 330 open
+instants and sorceries mention it. The engine already has the decision flow for this: `PendingChoice` holds the
 frozen top-first `cards`, and each card is decided with a `keep` flag (scry and surveil use it).
 A dig effect would add a `ChoiceKind` whose decision puts the chosen card into hand, and sends
 the rest to the bottom, in the same way. Read `apply_choice` near `PendingChoice` first.
