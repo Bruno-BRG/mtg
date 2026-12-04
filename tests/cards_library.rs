@@ -118,7 +118,16 @@ fn cast_one(card: &app::game::cards::CardDef, runtime: CardDefinition) {
     let mut state = game_with(card.rules_id);
     state.players[0].mana = mana_for(cost);
 
-    let (mut state, _) = state.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (mut state, _) = state
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: None,
+                x: None,
+            },
+        )
+        .unwrap();
     // Give the opponent a body while the spell is on the stack, so entry triggers with a
     // choice can pick it instead of destroying their own source.
     if free_id(&state, 1) == 1 {
@@ -418,6 +427,7 @@ fn seed_counter_spell(state: &mut Game, effect: &SpellEffect) {
         card,
         target: None,
         mode: None,
+        x: 0,
     }));
     state.next_object_id = state.next_object_id.max(spell_id + 1).max(100);
 }

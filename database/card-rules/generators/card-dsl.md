@@ -3,7 +3,7 @@
 Normalize Oracle text before matching:
 1. Remove parenthetical reminder text: `\([^)]*\)`.
 2. A line that only names an enforceable keyword (Flying, Trample, First strike, Double strike, Vigilance, Haste, Deathtouch, Lifelink, Reach, Menace, Defender, Indestructible) is represented by the `keywords` argument; ignore that line. Map `First strike`→`Keyword::FirstStrike`, `Double strike`→`Keyword::DoubleStrike`. Any other keyword (Flash, Hexproof, Shroud, Ward, Landwalk, etc.) makes the card unsupported.
-3. The remaining text must be exactly ONE supported form. Anything with targets not listed, "may", conditions, X, kicker, or a second sentence is unsupported.
+3. The remaining text must be exactly ONE supported form. Anything with targets not listed, "may", conditions, kicker, or a second sentence is unsupported. A single `{X}` cost is supported for the X spell forms below.
 
 ## Creature entries
 
@@ -76,6 +76,24 @@ Supported text:
   - `Search your library for a Forest card, put it onto the battlefield, then shuffle.` → `LandFilter::Forest`, `tapped: false`
   - `Search your library for up to two Forest cards, put them onto the battlefield tapped, then shuffle.` → count 2, `LandFilter::Forest`
   - `Search your library for up to two basic land cards, reveal those cards, put one onto the battlefield tapped and the other into your hand, then shuffle.` → `LandDestination::Split`
+
+## X spells
+
+A spell whose printed cost contains exactly one `{X}` (for example `{X}{R}`) may use the
+X effects. The engine lists every X value the mana pool can pay, stores the chosen value
+on the spell, and uses it at resolution (X = 0 resolves as a no-op for damage).
+
+```rust
+CardDef::spell("scryfall-id", "Name", "{X}{R}", Kind::Instant,
+    &[Ability::Spell { effect: &[Effect::DamageX { target: TargetKind::Any }] }])
+```
+
+Supported text:
+- `<Name> deals X damage to any target.` / `to target creature.` / `to target player.` → `Effect::DamageX { target }`
+- `Draw X cards.` → `Effect::DrawX`
+
+Only one `{X}` symbol is allowed. Combining X with any other effect, using it on a
+creature/artifact/aura/modal/compound card, or on an activated ability is unsupported.
 
 ## Modal spells ("Choose one —")
 

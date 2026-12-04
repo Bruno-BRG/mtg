@@ -112,6 +112,8 @@ pub enum Effect {
         life: u16,
     },
     Draw(u8),
+    /// Draws cards equal to the chosen X value.
+    DrawX,
     LoseLife(u16),
     /// `None` means "one mana of any color" and requires the activator's choice.
     AddMana {
@@ -120,6 +122,10 @@ pub enum Effect {
     },
     Damage {
         amount: u16,
+        target: TargetKind,
+    },
+    /// Deals damage equal to the chosen X value to the target.
+    DamageX {
         target: TargetKind,
     },
     Destroy {
@@ -927,6 +933,7 @@ fn spell_effects(abilities: &[Ability]) -> Option<Vec<SpellEffect>> {
 fn effect_target_kind(effect: &Effect) -> Option<TargetKind> {
     match effect {
         Effect::Damage { target, .. }
+        | Effect::DamageX { target }
         | Effect::Destroy { target }
         | Effect::Pump { target, .. }
         | Effect::Bounce { target }
@@ -969,9 +976,11 @@ fn runtime_spell_effect(effect: &[Effect]) -> Option<SpellEffect> {
             amount: *amount,
             target: *target,
         }),
+        [Effect::DamageX { target }] => Some(SpellEffect::DamageX { target: *target }),
         [Effect::Destroy { target }] => Some(SpellEffect::Destroy { target: *target }),
         [Effect::Exile { target }] => Some(SpellEffect::Exile { target: *target }),
         [Effect::Draw(cards)] => Some(SpellEffect::Draw { cards: *cards }),
+        [Effect::DrawX] => Some(SpellEffect::DrawX),
         [Effect::GainLife(amount)] => Some(SpellEffect::GainLife { amount: *amount }),
         [
             Effect::Pump {
@@ -1102,7 +1111,12 @@ fn activated_abilities(abilities: &[Ability]) -> Option<Vec<ActivatedAbility>> {
         let mana = if mana.is_empty() {
             None
         } else {
-            Some(Cost::parse(mana)?)
+            let cost = Cost::parse(mana)?;
+            // X on activated abilities is not supported; reject the card.
+            if cost.x != 0 {
+                return None;
+            }
+            Some(cost)
         };
         activated.push(ActivatedAbility {
             tap,

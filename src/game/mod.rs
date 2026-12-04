@@ -172,6 +172,10 @@ pub enum SpellEffect {
         amount: u16,
         target: TargetKind,
     },
+    /// Deals damage equal to the chosen X value to the target.
+    DamageX {
+        target: TargetKind,
+    },
     Destroy {
         target: TargetKind,
     },
@@ -182,6 +186,8 @@ pub enum SpellEffect {
     Draw {
         cards: u8,
     },
+    /// Draws cards equal to the chosen X value.
+    DrawX,
     GainLife {
         amount: u16,
     },
@@ -679,6 +685,9 @@ pub struct Cost {
     pub black: u8,
     pub red: u8,
     pub green: u8,
+    /// Number of `{X}` symbols in the printed cost. At most one is supported.
+    #[serde(default)]
+    pub x: u8,
 }
 
 impl Cost {
@@ -690,6 +699,7 @@ impl Cost {
             black: 0,
             red: 0,
             green: 0,
+            x: 0,
         }
     }
 
@@ -722,7 +732,8 @@ impl Cost {
     }
 
     /// Parses a printed cost such as `{4}{G}{G}`. Any symbol this engine cannot pay
-    /// exactly (hybrid, phyrexian, X, snow, colorless `{C}`) makes the cost unsupported.
+    /// exactly (hybrid, phyrexian, snow, colorless `{C}`) makes the cost unsupported.
+    /// `{X}` is accepted once and recorded as `x = 1`.
     pub fn parse(cost: &str) -> Option<Self> {
         let mut parsed = Self::empty();
         let mut rest = cost;
@@ -735,6 +746,12 @@ impl Cost {
                 "B" => parsed.black = parsed.black.checked_add(1)?,
                 "R" => parsed.red = parsed.red.checked_add(1)?,
                 "G" => parsed.green = parsed.green.checked_add(1)?,
+                "X" => {
+                    if parsed.x != 0 {
+                        return None;
+                    }
+                    parsed.x = 1;
+                }
                 _ => {
                     if symbol.len() > 1 && symbol.starts_with('0') {
                         return None;
@@ -749,6 +766,12 @@ impl Cost {
     }
 
     pub fn is_affordable(&self, pool: &[ManaColor]) -> bool {
+        self.is_affordable_with_x(pool, 0)
+    }
+
+    /// Like `is_affordable`, but pays `x` for each `{X}` symbol in addition to the
+    /// printed generic component.
+    pub fn is_affordable_with_x(&self, pool: &[ManaColor], x: u8) -> bool {
         let mut available = [0_u8; 6];
         for mana in pool {
             available[mana.index()] += 1;
@@ -760,13 +783,20 @@ impl Cost {
             }
             available[color.index()] = have - need;
         }
-        available.iter().map(|count| u16::from(*count)).sum::<u16>() >= u16::from(self.generic)
+        let generic = u16::from(self.generic) + u16::from(self.x) * u16::from(x);
+        available.iter().map(|count| u16::from(*count)).sum::<u16>() >= generic
     }
 
     /// Pays the cost from `pool`, colored pips first, then generic from what remains.
     /// A false result leaves `pool` unchanged.
     pub fn pay(&self, pool: &mut Vec<ManaColor>) -> bool {
-        if !self.is_affordable(pool) {
+        self.pay_with_x(pool, 0)
+    }
+
+    /// Like `pay`, but charges `x` for each `{X}` symbol in addition to generic.
+    /// A false result leaves `pool` unchanged.
+    pub fn pay_with_x(&self, pool: &mut Vec<ManaColor>, x: u8) -> bool {
+        if !self.is_affordable_with_x(pool, x) {
             return false;
         }
         for (color, need) in self.pips() {
@@ -780,8 +810,8 @@ impl Cost {
                 }
             });
         }
-        let keep = pool.len() - usize::from(self.generic);
-        pool.truncate(keep);
+        let generic = usize::from(self.generic) + usize::from(self.x) * usize::from(x);
+        pool.truncate(pool.len().saturating_sub(generic));
         true
     }
 }
@@ -838,6 +868,9 @@ pub struct StackSpell {
     pub target: Option<Target>,
     #[serde(default)]
     pub mode: Option<u8>,
+    /// The chosen value of X, or 0 for spells without X.
+    #[serde(default)]
+    pub x: u8,
 }
 
 /// A triggered ability waiting on the stack. The source may leave the battlefield before
@@ -951,6 +984,9 @@ pub enum Command {
     CastSpell {
         card: ObjectId,
         target: Option<Target>,
+        /// The chosen value of X for a spell with an `{X}` cost.
+        #[serde(default)]
+        x: Option<u8>,
     },
     /// Casts one mode of a "choose one" modal spell.
     CastModal {
@@ -970,6 +1006,10 @@ pub enum Command {
         /// The other creature sacrificed to pay a sacrifice cost.
         #[serde(default)]
         sacrifice: Option<ObjectId>,
+        /// The chosen value of X for an activated ability with an `{X}` cost. X on
+        /// activated abilities is not supported yet.
+        #[serde(default)]
+        x: Option<u8>,
     },
     /// Chooses the target of a triggered ability that is waiting on top of the stack.
     TargetTrigger {
@@ -1325,6 +1365,7 @@ fn is_graveyard_target_kind(kind: TargetKind) -> bool {
 fn spell_target_kind(effect: &SpellEffect) -> Option<TargetKind> {
     match effect {
         SpellEffect::Damage { target, .. }
+        | SpellEffect::DamageX { target }
         | SpellEffect::Destroy { target }
         | SpellEffect::Exile { target }
         | SpellEffect::Pump { target, .. }
@@ -1846,6 +1887,7 @@ impl Game {
                                 target,
                                 discard: *discard,
                                 sacrifice: *sacrifice,
+                                x: None,
                             });
                         }
                     }
@@ -1855,7 +1897,7 @@ impl Game {
         if self.stack.iter().any(|entry| matches!(entry, StackEntry::Spell(_))) {
             for card in &p.hand {
                 if let CardDefinition::ModalSpell { cost, modes, .. } = &card.definition {
-                    if !cost.is_affordable(&p.mana) {
+                    if cost.x != 0 || !cost.is_affordable(&p.mana) {
                         continue;
                     }
                     for (index, mode) in modes.iter().enumerate() {
@@ -1900,13 +1942,14 @@ impl Game {
                     }
                     _ => continue,
                 };
-                if !cost.is_affordable(&p.mana) {
+                if cost.x != 0 || !cost.is_affordable(&p.mana) {
                     continue;
                 }
                 for target in self.legal_targets_for(player, kind) {
                     actions.push(Command::CastSpell {
                         card: card.id,
                         target: Some(target),
+                        x: None,
                     });
                 }
             }
@@ -1930,10 +1973,11 @@ impl Game {
                     | CardDefinition::Artifact { cost, .. }
                     | CardDefinition::Equipment { cost, .. }
                     | CardDefinition::Enchantment { cost, .. } => {
-                        if cost.is_affordable(&p.mana) {
+                        if cost.x == 0 && cost.is_affordable(&p.mana) {
                             actions.push(Command::CastSpell {
                                 card: card.id,
                                 target: None,
+                                x: None,
                             });
                         }
                     }
@@ -1941,7 +1985,7 @@ impl Game {
                         cost,
                         target: aura_target,
                         ..
-                    } if cost.is_affordable(&p.mana) => {
+                    } if cost.x == 0 && cost.is_affordable(&p.mana) => {
                         let kind = match aura_target {
                             AuraTarget::Creature => TargetKind::Creature,
                             AuraTarget::Land => TargetKind::Land,
@@ -1950,10 +1994,13 @@ impl Game {
                             actions.push(Command::CastSpell {
                                 card: card.id,
                                 target: Some(target),
+                                x: None,
                             });
                         }
                     }
-                    CardDefinition::ModalSpell { cost, ref modes, .. } if cost.is_affordable(&p.mana) => {
+                    CardDefinition::ModalSpell { cost, ref modes, .. }
+                        if cost.x == 0 && cost.is_affordable(&p.mana) =>
+                    {
                         for (index, mode) in modes.iter().enumerate() {
                             let Ok(mode_index) = u8::try_from(index) else {
                                 continue;
@@ -1976,34 +2023,71 @@ impl Game {
                             }
                         }
                     }
-                    CardDefinition::Spell { cost, effect, .. } if cost.is_affordable(&p.mana) => {
+                    CardDefinition::Spell { cost, effect, .. } => {
                         let kind = spell_target_kind(&effect);
-                        match kind {
-                            None => actions.push(Command::CastSpell {
-                                card: card.id,
-                                target: None,
-                            }),
-                            Some(kind) => {
-                                for target in self.legal_targets_for(player, kind) {
-                                    actions.push(Command::CastSpell {
-                                        card: card.id,
-                                        target: Some(target),
-                                    });
+                        if cost.x == 0 {
+                            if !cost.is_affordable(&p.mana) {
+                                continue;
+                            }
+                            match kind {
+                                None => actions.push(Command::CastSpell {
+                                    card: card.id,
+                                    target: None,
+                                    x: None,
+                                }),
+                                Some(kind) => {
+                                    for target in self.legal_targets_for(player, kind) {
+                                        actions.push(Command::CastSpell {
+                                            card: card.id,
+                                            target: Some(target),
+                                            x: None,
+                                        });
+                                    }
+                                }
+                            }
+                            continue;
+                        }
+                        if !cost.is_affordable_with_x(&p.mana, 0) {
+                            continue;
+                        }
+                        let mut max_x = 0_u8;
+                        while max_x < u8::MAX && cost.is_affordable_with_x(&p.mana, max_x + 1) {
+                            max_x += 1;
+                        }
+                        for x in 0..=max_x {
+                            match kind {
+                                None => actions.push(Command::CastSpell {
+                                    card: card.id,
+                                    target: None,
+                                    x: Some(x),
+                                }),
+                                Some(kind) => {
+                                    for target in self.legal_targets_for(player, kind) {
+                                        actions.push(Command::CastSpell {
+                                            card: card.id,
+                                            target: Some(target),
+                                            x: Some(x),
+                                        });
+                                    }
                                 }
                             }
                         }
                     }
-                    CardDefinition::CompoundSpell { cost, ref effects, .. } if cost.is_affordable(&p.mana) => {
+                    CardDefinition::CompoundSpell { cost, ref effects, .. }
+                        if cost.x == 0 && cost.is_affordable(&p.mana) =>
+                    {
                         match spell_targets(effects) {
                             None => actions.push(Command::CastSpell {
                                 card: card.id,
                                 target: None,
+                                x: None,
                             }),
                             Some(kind) => {
                                 for target in self.legal_targets_for(player, kind) {
                                     actions.push(Command::CastSpell {
                                         card: card.id,
                                         target: Some(target),
+                                        x: None,
                                     });
                                 }
                             }
@@ -2305,6 +2389,7 @@ impl Game {
         controller: PlayerId,
         target: Option<Target>,
         effect: SpellEffect,
+        x: u8,
         events: &mut Vec<Event>,
     ) -> Result<(), GameError> {
         match effect {
@@ -2323,6 +2408,31 @@ impl Game {
                     events.push(Event::DamagedCreature {
                         object: permanent,
                         amount,
+                    });
+                }
+                None | Some(Target::GraveyardCard(_)) | Some(Target::StackSpell(_)) => {
+                    return Err(GameError::InvalidState);
+                }
+            },
+            SpellEffect::DamageX { .. } if x == 0 => {}
+            SpellEffect::DamageX { .. } => match target {
+                Some(Target::Player(player)) => {
+                    let index = self
+                        .players
+                        .iter()
+                        .position(|seat| seat.id == player)
+                        .ok_or(GameError::InvalidState)?;
+                    self.players[index].life -= i32::from(x);
+                    events.push(Event::DamagedPlayer {
+                        player,
+                        amount: u16::from(x),
+                    });
+                }
+                Some(Target::Permanent(permanent)) => {
+                    self.damage_creature(permanent, u16::from(x), false);
+                    events.push(Event::DamagedCreature {
+                        object: permanent,
+                        amount: u16::from(x),
                     });
                 }
                 None | Some(Target::GraveyardCard(_)) | Some(Target::StackSpell(_)) => {
@@ -2386,6 +2496,9 @@ impl Game {
             }
             SpellEffect::Draw { cards } => {
                 self.draw_for(controller, cards, events);
+            }
+            SpellEffect::DrawX => {
+                self.draw_for(controller, x, events);
             }
             SpellEffect::GainLife { amount } => {
                 self.gain_life(controller, amount, events);
@@ -3712,7 +3825,7 @@ impl Game {
                 next.consecutive_passes = 0;
                 events.push(Event::ManaAdded { player, color });
             }
-            Command::CastSpell { card, target } => {
+            Command::CastSpell { card, target, x } => {
                 let pos = next.players[index]
                     .hand
                     .iter()
@@ -3763,7 +3876,12 @@ impl Game {
                     _ if target.is_some() => return Err(GameError::IllegalAction),
                     _ => {}
                 }
-                if !cost.pay(&mut next.players[index].mana) {
+                let x = match (cost.x, x) {
+                    (0, None) => 0,
+                    (1, Some(value)) => value,
+                    _ => return Err(GameError::IllegalAction),
+                };
+                if !cost.pay_with_x(&mut next.players[index].mana, x) {
                     return Err(GameError::IllegalAction);
                 }
                 let cast_definition = object.definition.clone();
@@ -3778,6 +3896,7 @@ impl Game {
                     card: object,
                     target,
                     mode: None,
+                    x,
                 }));
                 next.queue_triggers(player, TriggerEvent::SpellCast);
                 next.queue_spell_cast_triggers(player, &cast_definition);
@@ -3827,6 +3946,7 @@ impl Game {
                     card: object,
                     target,
                     mode: Some(mode),
+                    x: 0,
                 }));
                 next.queue_triggers(player, TriggerEvent::SpellCast);
                 next.queue_spell_cast_triggers(player, &cast_definition);
@@ -3904,7 +4024,7 @@ impl Game {
                             events.push(Event::Tapped { object });
                         }
                         ChoiceKind::ResolveSpell { effect, target } => {
-                            next.apply_spell_effect(player, target, effect, &mut events)?;
+                            next.apply_spell_effect(player, target, effect, 0, &mut events)?;
                         }
                         ChoiceKind::GainLife { amount } => {
                             next.gain_life(player, amount, &mut events);
@@ -3944,6 +4064,7 @@ impl Game {
                 target,
                 discard,
                 sacrifice,
+                x: _,
             } => {
                 let position = next.players[index]
                     .battlefield
@@ -4133,7 +4254,7 @@ impl Game {
                             });
                         }
                         ActivatedEffect::Spell(spell) => {
-                            next.apply_spell_effect(player, target, spell, &mut events)?;
+                            next.apply_spell_effect(player, target, spell, 0, &mut events)?;
                         }
                     }
                 }
@@ -4346,7 +4467,13 @@ impl Game {
                             };
                             if let Some(effects) = spell_effects {
                                 for effect in effects {
-                                    next.apply_spell_effect(spell.controller, spell.target, effect, &mut events)?;
+                                    next.apply_spell_effect(
+                                        spell.controller,
+                                        spell.target,
+                                        effect,
+                                        spell.x,
+                                        &mut events,
+                                    )?;
                                 }
                                 let controller = next
                                     .players
@@ -4706,7 +4833,13 @@ impl Game {
                                     events.push(Event::KeywordGranted { object, keyword });
                                 }
                                 TriggeredEffect::Spell(effect) => {
-                                    next.apply_spell_effect(trigger.controller, trigger.target, effect, &mut events)?;
+                                    next.apply_spell_effect(
+                                        trigger.controller,
+                                        trigger.target,
+                                        effect,
+                                        0,
+                                        &mut events,
+                                    )?;
                                 }
                             }
                             next.check_deaths(&mut events);

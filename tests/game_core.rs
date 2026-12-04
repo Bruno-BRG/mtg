@@ -1,7 +1,7 @@
 use app::game::{
     ActivatedAbility, ActivatedEffect, ArtifactTokenKind, AuraTarget, CardDefinition, CardObject, Combat, Command,
     Cost, Event, Game, GameError, Keywords, LandDestination, LandFilter, ManaColor, ManaKind, Phase, Player,
-    SpellEffect, StackEntry, Target, TargetKind, TriggerEvent, TriggeredAbility, TriggeredEffect,
+    SpellEffect, StackEntry, StackSpell, Target, TargetKind, TriggerEvent, TriggeredAbility, TriggeredEffect,
 };
 
 fn card(id: u64, definition: CardDefinition) -> CardObject {
@@ -108,7 +108,16 @@ fn land_mana_cast_and_all_players_pass_before_resolution() {
             },
         )
         .unwrap();
-    let (state, _) = state.apply(1, Command::CastSpell { card: 2, target: None }).unwrap();
+    let (state, _) = state
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 2,
+                target: None,
+                x: None,
+            },
+        )
+        .unwrap();
     assert_eq!(state.stack.len(), 1);
     let (state, _) = state.apply(1, Command::PassPriority).unwrap();
     assert_eq!(state.stack.len(), 1);
@@ -142,7 +151,16 @@ fn enters_trigger_uses_the_stack_and_resolves_after_all_players_pass() {
         },
     );
 
-    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = start
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: None,
+                x: None,
+            },
+        )
+        .unwrap();
     assert_eq!(state.players[0].life, 20);
 
     let (state, _) = state.apply(1, Command::PassPriority).unwrap();
@@ -165,11 +183,25 @@ fn illegal_or_unsupported_commands_do_not_mutate_state() {
     let state = game();
     assert_eq!(state.apply(2, Command::PassPriority), Err(GameError::NoPriority));
     assert_eq!(
-        state.apply(1, Command::CastSpell { card: 3, target: None }),
+        state.apply(
+            1,
+            Command::CastSpell {
+                card: 3,
+                target: None,
+                x: None
+            }
+        ),
         Err(GameError::UnsupportedCard)
     );
     assert_eq!(
-        state.apply(1, Command::CastSpell { card: 2, target: None }),
+        state.apply(
+            1,
+            Command::CastSpell {
+                card: 2,
+                target: None,
+                x: None
+            }
+        ),
         Err(GameError::IllegalAction)
     );
     assert_eq!(state, game());
@@ -192,6 +224,7 @@ fn rejects_duplicate_ids_and_invalid_stack_controllers() {
         card: card(4, CardDefinition::Unsupported { oracle_id: "x".into() }),
         target: None,
         mode: None,
+        x: 0,
     }));
     assert_eq!(state.legal_actions(1), Err(GameError::InvalidState));
 }
@@ -241,7 +274,14 @@ fn bot_choices_are_engine_actions_and_use_the_same_apply_path() {
     );
     let (state, _) = state.apply(1, tap).unwrap();
     let cast = app::game::choose_bot_action(&state.view_for(1).unwrap(), &state.legal_actions(1).unwrap()).unwrap();
-    assert_eq!(cast, Command::CastSpell { card: 2, target: None });
+    assert_eq!(
+        cast,
+        Command::CastSpell {
+            card: 2,
+            target: None,
+            x: None
+        }
+    );
     assert!(state.apply(1, cast).is_ok());
 }
 
@@ -265,7 +305,16 @@ fn artifacts_cast_and_tap_for_mana() {
     let mut start = Game::from_library(7, seats, 1).unwrap();
     start.players[0].mana = vec![ManaColor::Red];
 
-    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = start
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: None,
+                x: None,
+            },
+        )
+        .unwrap();
     let (state, _) = state.apply(1, Command::PassPriority).unwrap();
     let (state, events) = state.apply(2, Command::PassPriority).unwrap();
     assert!(events.contains(&Event::ArtifactEntered { player: 1, object: 3 }));
@@ -277,6 +326,7 @@ fn artifacts_cast_and_tap_for_mana() {
         target: None,
         discard: None,
         sacrifice: None,
+        x: None,
     };
     assert!(state.legal_actions(1).unwrap().contains(&activate));
     let (state, events) = state.apply(1, activate).unwrap();
@@ -294,7 +344,16 @@ fn creature_tap_abilities_wait_for_the_next_turn() {
     let mut start = Game::from_library(7, seats, 1).unwrap();
     start.players[0].mana = vec![ManaColor::Green];
 
-    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = start
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: None,
+                x: None,
+            },
+        )
+        .unwrap();
     let (state, _) = state.apply(1, Command::PassPriority).unwrap();
     let (state, _) = state.apply(2, Command::PassPriority).unwrap();
     assert!(
@@ -314,6 +373,7 @@ fn creature_tap_abilities_wait_for_the_next_turn() {
         target: None,
         discard: None,
         sacrifice: None,
+        x: None,
     };
     assert!(state.legal_actions(1).unwrap().contains(&activate));
     let (state, _) = state.apply(1, activate).unwrap();
@@ -327,7 +387,16 @@ fn talisman_mana_costs_life() {
     let mut start = Game::from_library(7, seats, 1).unwrap();
     start.players[0].mana = vec![ManaColor::Red, ManaColor::Red];
 
-    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = start
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: None,
+                x: None,
+            },
+        )
+        .unwrap();
     let (state, _) = state.apply(1, Command::PassPriority).unwrap();
     let (state, _) = state.apply(2, Command::PassPriority).unwrap();
     let (state, events) = state
@@ -340,6 +409,7 @@ fn talisman_mana_costs_life() {
                 target: None,
                 discard: None,
                 sacrifice: None,
+                x: None,
             },
         )
         .unwrap();
@@ -607,7 +677,16 @@ fn enters_with_counter_trigger_increases_the_body() {
         },
     );
 
-    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = start
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: None,
+                x: None,
+            },
+        )
+        .unwrap();
     let (state, _) = state.apply(1, Command::PassPriority).unwrap();
     let (mut state, _) = state.apply(2, Command::PassPriority).unwrap();
     let mut guard = 0;
@@ -675,6 +754,7 @@ fn activated_pump_and_keyword_grants_work() {
                 target: None,
                 discard: None,
                 sacrifice: None,
+                x: None,
             },
         )
         .unwrap();
@@ -691,6 +771,7 @@ fn activated_pump_and_keyword_grants_work() {
                 target: None,
                 discard: None,
                 sacrifice: None,
+                x: None,
             },
         )
         .unwrap();
@@ -873,7 +954,16 @@ fn mass_damage_kills_creatures_on_both_sides() {
         .push(combatant(21, 1, 1, Keywords::default()));
     state.next_object_id = 100;
 
-    let (state, _) = state.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = state
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: None,
+                x: None,
+            },
+        )
+        .unwrap();
     let state = resolve_all(state);
     assert_eq!(state.players[0].graveyard.len(), 2);
     assert_eq!(state.players[1].graveyard.len(), 1);
@@ -903,7 +993,16 @@ fn mass_pump_is_controller_scoped() {
         .push(combatant(21, 1, 1, Keywords::default()));
     state.next_object_id = 100;
 
-    let (state, _) = state.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = state
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: None,
+                x: None,
+            },
+        )
+        .unwrap();
     let state = resolve_all(state);
     assert_eq!(state.players[0].battlefield[0].pump_power, 1);
     assert_eq!(state.players[1].battlefield[0].pump_power, 0);
@@ -952,7 +1051,8 @@ fn aura_pumps_grants_and_falls_off_when_the_host_dies() {
                 command,
                 Command::CastSpell {
                     card: 1,
-                    target: Some(Target::Permanent(20))
+                    target: Some(Target::Permanent(20)),
+                    x: None
                 }
             )
         })
@@ -1048,7 +1148,16 @@ fn landfall_and_spellcast_triggers_queue() {
         },
     ));
     let hand_before = state.players[0].hand.len();
-    let (state, _) = state.apply(1, Command::CastSpell { card: 41, target: None }).unwrap();
+    let (state, _) = state
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 41,
+                target: None,
+                x: None,
+            },
+        )
+        .unwrap();
     assert_eq!(state.stack.len(), 2);
     let state = resolve_all(state);
     assert_eq!(state.players[0].hand.len(), hand_before);
@@ -1139,6 +1248,7 @@ fn sacrifice_activation_moves_the_permanent_and_searches() {
                 target: None,
                 discard: None,
                 sacrifice: None,
+                x: None,
             },
         )
         .unwrap();
@@ -1188,7 +1298,16 @@ fn etb_land_search_trigger_resolves() {
     ));
     start.next_object_id = 100;
 
-    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = start
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: None,
+                x: None,
+            },
+        )
+        .unwrap();
     let state = resolve_all(state);
     let land = state.players[0]
         .battlefield
@@ -1280,6 +1399,7 @@ fn compound_spell_applies_every_effect_to_the_shared_target() {
             Command::CastSpell {
                 card: 1,
                 target: Some(Target::Permanent(20)),
+                x: None,
             },
         )
         .unwrap();
@@ -1314,7 +1434,16 @@ fn creature_enters_with_its_counters() {
         },
     ));
 
-    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = start
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: None,
+                x: None,
+            },
+        )
+        .unwrap();
     let state = resolve_all(state);
     let object = state.players[0]
         .battlefield
@@ -1347,7 +1476,16 @@ fn equipment_attaches_and_stays_when_its_host_dies() {
             triggers: vec![],
         },
     ));
-    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = start
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: None,
+                x: None,
+            },
+        )
+        .unwrap();
     let mut state = resolve_all(state);
     let equipment = state.players[0]
         .battlefield
@@ -1370,6 +1508,7 @@ fn equipment_attaches_and_stays_when_its_host_dies() {
                 target: Some(Target::Permanent(20)),
                 discard: None,
                 sacrifice: None,
+                x: None,
             },
         )
         .unwrap();
@@ -1400,6 +1539,7 @@ fn equipment_attaches_and_stays_when_its_host_dies() {
             Command::CastSpell {
                 card: 2,
                 target: Some(Target::Permanent(20)),
+                x: None,
             },
         )
         .unwrap();
@@ -1426,7 +1566,16 @@ fn treasure_token_sacrifices_for_any_color() {
             },
         },
     ));
-    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = start
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: None,
+                x: None,
+            },
+        )
+        .unwrap();
     let state = resolve_all(state);
     let treasure = state.players[0]
         .battlefield
@@ -1466,7 +1615,8 @@ fn shroud_and_hexproof_restrict_targeting() {
         command,
         Command::CastSpell {
             card: 1,
-            target: Some(_)
+            target: Some(_),
+            x: None
         }
     )));
     assert_eq!(
@@ -1475,6 +1625,7 @@ fn shroud_and_hexproof_restrict_targeting() {
             Command::CastSpell {
                 card: 1,
                 target: Some(Target::Permanent(20)),
+                x: None
             }
         ),
         Err(GameError::IllegalAction)
@@ -1490,6 +1641,7 @@ fn shroud_and_hexproof_restrict_targeting() {
             Command::CastSpell {
                 card: 1,
                 target: Some(Target::Permanent(20)),
+                x: None
             }
         ),
         Err(GameError::IllegalAction)
@@ -1501,6 +1653,7 @@ fn shroud_and_hexproof_restrict_targeting() {
                 Command::CastSpell {
                     card: 1,
                     target: Some(Target::Permanent(21)),
+                    x: None
                 }
             )
             .is_ok()
@@ -1558,7 +1711,8 @@ fn raise_dead_returns_a_graveyard_card_to_hand() {
                 command,
                 Command::CastSpell {
                     card: 1,
-                    target: Some(_)
+                    target: Some(_),
+                    x: None
                 }
             )
         })
@@ -1602,7 +1756,16 @@ fn etb_trigger_chooses_its_target_and_resolves() {
         .push(combatant(20, 2, 2, Keywords::default()));
     start.next_object_id = 100;
 
-    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = start
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: None,
+                x: None,
+            },
+        )
+        .unwrap();
     let (state, _) = state.apply(1, Command::PassPriority).unwrap();
     let (state, _) = state.apply(2, Command::PassPriority).unwrap();
     let actions = state.legal_actions(1).unwrap();
@@ -1661,7 +1824,16 @@ fn counterspell_removes_the_target_spell_from_the_stack() {
         },
     ));
 
-    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = start
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: None,
+                x: None,
+            },
+        )
+        .unwrap();
     let (state, _) = state.apply(1, Command::PassPriority).unwrap();
     let stack_spell = state
         .stack
@@ -1681,7 +1853,7 @@ fn counterspell_removes_the_target_spell_from_the_stack() {
                 Command::CastSpell {
                     card: 2,
                     target: Some(Target::StackSpell(id))
-                } if *id == stack_spell
+                , x: None} if *id == stack_spell
             )
         })
         .expect("the counterspell must be castable");
@@ -1724,7 +1896,16 @@ fn etb_mass_life_loss_hits_every_opponent() {
             enters_with_counters: 0,
         },
     ));
-    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = start
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: None,
+                x: None,
+            },
+        )
+        .unwrap();
     let state = resolve_all(state);
     assert_eq!(state.players[0].life, 20);
     assert_eq!(state.players[1].life, 18);
@@ -1758,6 +1939,7 @@ fn discard_effect_makes_the_target_player_choose() {
             Command::CastSpell {
                 card: 1,
                 target: Some(Target::Player(2)),
+                x: None,
             },
         )
         .unwrap();
@@ -1809,7 +1991,16 @@ fn another_creature_enter_watcher_triggers() {
     ));
     start.next_object_id = 30;
 
-    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = start
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: None,
+                x: None,
+            },
+        )
+        .unwrap();
     let state = resolve_all(state);
     assert_eq!(state.players[0].life, 21);
 }
@@ -1847,7 +2038,16 @@ fn lifegain_watcher_triggers_when_you_gain_life() {
     ));
     start.next_object_id = 30;
 
-    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = start
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: None,
+                x: None,
+            },
+        )
+        .unwrap();
     let state = resolve_all(state);
     assert_eq!(state.players[0].life, 23);
     assert_eq!(
@@ -1894,7 +2094,16 @@ fn pump_and_grant_trigger_applies_both_to_the_target() {
         .push(combatant(20, 2, 2, Keywords::default()));
     start.next_object_id = 100;
 
-    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = start
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: None,
+                x: None,
+            },
+        )
+        .unwrap();
     let (state, _) = state.apply(1, Command::PassPriority).unwrap();
     let (state, _) = state.apply(2, Command::PassPriority).unwrap();
     let action = state
@@ -1993,7 +2202,16 @@ fn clue_token_sacrifices_to_draw_a_card() {
     ));
     start.players[0].library.push(basic_land_card(30, "Forest"));
     start.next_object_id = 100;
-    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = start
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: None,
+                x: None,
+            },
+        )
+        .unwrap();
     let state = resolve_all(state);
     let clue = state.players[0]
         .battlefield
@@ -2051,7 +2269,16 @@ fn optional_draw_waits_for_the_players_answer() {
     start.players[0].library.push(basic_land_card(30, "Forest"));
     start.next_object_id = 100;
 
-    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = start
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: None,
+                x: None,
+            },
+        )
+        .unwrap();
     let (state, _) = state.apply(1, Command::PassPriority).unwrap();
     let (state, _) = state.apply(2, Command::PassPriority).unwrap();
     let (state, _) = state.apply(1, Command::PassPriority).unwrap();
@@ -2102,7 +2329,16 @@ fn an_audited_card_plays_through_the_engine_from_the_library() {
     assert_eq!(start.players[0].hand.len(), 1);
     start.players[0].mana = vec![ManaColor::Green; 6];
 
-    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = start
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: None,
+                x: None,
+            },
+        )
+        .unwrap();
     assert!(state.players[0].mana.is_empty());
     let (state, _) = state.apply(1, Command::PassPriority).unwrap();
     let (state, _) = state.apply(2, Command::PassPriority).unwrap();
@@ -2140,6 +2376,7 @@ fn bounce_and_tap_move_and_tap_the_targeted_permanent() {
             Command::CastSpell {
                 card: 1,
                 target: Some(Target::Permanent(20)),
+                x: None,
             },
         )
         .unwrap();
@@ -2166,6 +2403,7 @@ fn bounce_and_tap_move_and_tap_the_targeted_permanent() {
             Command::CastSpell {
                 card: 2,
                 target: Some(Target::Permanent(21)),
+                x: None,
             },
         )
         .unwrap();
@@ -2206,6 +2444,7 @@ fn player_targeted_spells_draw_and_change_life() {
             Command::CastSpell {
                 card: 1,
                 target: Some(Target::Player(2)),
+                x: None,
             },
         )
         .unwrap();
@@ -2227,6 +2466,7 @@ fn player_targeted_spells_draw_and_change_life() {
             Command::CastSpell {
                 card: 2,
                 target: Some(Target::Player(2)),
+                x: None,
             },
         )
         .unwrap();
@@ -2256,7 +2496,16 @@ fn compound_spell_resolves_its_effects_in_order() {
     ));
     start.next_object_id = 100;
 
-    let (state, _) = start.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = start
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: None,
+                x: None,
+            },
+        )
+        .unwrap();
     let state = resolve_all(state);
     assert_eq!(state.players[0].life, 23);
     assert_eq!(state.players[0].hand.len(), 1);
@@ -2352,7 +2601,8 @@ fn land_aura_grants_mana_and_runs_its_enter_trigger() {
                 command,
                 Command::CastSpell {
                     card: 1,
-                    target: Some(Target::Permanent(20))
+                    target: Some(Target::Permanent(20)),
+                    x: None
                 }
             )
         })
@@ -2374,6 +2624,7 @@ fn land_aura_grants_mana_and_runs_its_enter_trigger() {
                     target: None,
                     discard: None,
                     sacrifice: None,
+                    x: None
                 }
             )
         })
@@ -2416,7 +2667,16 @@ fn non_aura_enchantment_anthem_buffs_creatures() {
             triggers: vec![],
         },
     ));
-    let (state, _) = state.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = state
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: None,
+                x: None,
+            },
+        )
+        .unwrap();
     let state = resolve_all(state);
     assert!(
         state.players[0]
@@ -2461,7 +2721,16 @@ fn optional_trigger_waits_for_the_choice_and_can_be_declined() {
             enters_with_counters: 0,
         },
     ));
-    let (state, _) = state.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = state
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: None,
+                x: None,
+            },
+        )
+        .unwrap();
     let mut state = state;
     for _ in 0..4 {
         if !state.pending_choices.is_empty() {
@@ -2577,7 +2846,8 @@ fn destroying_a_creature_runs_its_dies_triggers() {
                 command,
                 Command::CastSpell {
                     card: 1,
-                    target: Some(Target::Permanent(20))
+                    target: Some(Target::Permanent(20)),
+                    x: None
                 }
             )
         })
@@ -2614,7 +2884,16 @@ fn blood_token_activation_discards_and_sacrifices_itself() {
         },
     ));
     state.players[0].mana = vec![ManaColor::Colorless];
-    let (state, _) = state.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = state
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: None,
+                x: None,
+            },
+        )
+        .unwrap();
     let mut state = resolve_all(state);
     let blood_id = state.players[0]
         .battlefield
@@ -2755,6 +3034,7 @@ fn counter_unless_pays_counters_when_the_controller_declines() {
         card: dummy,
         target: None,
         mode: None,
+        x: 0,
     }));
     let action = state
         .legal_actions(1)
@@ -2765,7 +3045,8 @@ fn counter_unless_pays_counters_when_the_controller_declines() {
                 command,
                 Command::CastSpell {
                     card: 1,
-                    target: Some(Target::StackSpell(50))
+                    target: Some(Target::StackSpell(50)),
+                    x: None
                 }
             )
         })
@@ -2821,6 +3102,7 @@ fn counter_unless_pays_lets_the_controller_pay_to_keep_the_spell() {
         card: dummy,
         target: None,
         mode: None,
+        x: 0,
     }));
     let action = state
         .legal_actions(1)
@@ -2831,7 +3113,8 @@ fn counter_unless_pays_lets_the_controller_pay_to_keep_the_spell() {
                 command,
                 Command::CastSpell {
                     card: 1,
-                    target: Some(Target::StackSpell(50))
+                    target: Some(Target::StackSpell(50)),
+                    x: None
                 }
             )
         })
@@ -2898,7 +3181,8 @@ fn reanimation_returns_a_creature_card_with_a_new_identity() {
                 command,
                 Command::CastSpell {
                     card: 1,
-                    target: Some(Target::GraveyardCard(60))
+                    target: Some(Target::GraveyardCard(60)),
+                    x: None
                 }
             )
         })
@@ -2965,7 +3249,8 @@ fn exile_moves_a_battlefield_creature_to_exile_and_orphans_its_auras() {
                 command,
                 Command::CastSpell {
                     card: 1,
-                    target: Some(Target::Permanent(20))
+                    target: Some(Target::Permanent(20)),
+                    x: None
                 }
             )
         })
@@ -3013,7 +3298,8 @@ fn exile_moves_a_graveyard_card_to_its_owners_exile() {
                 command,
                 Command::CastSpell {
                     card: 1,
-                    target: Some(Target::GraveyardCard(20))
+                    target: Some(Target::GraveyardCard(20)),
+                    x: None
                 }
             )
         })
@@ -3075,7 +3361,14 @@ fn illegal_exile_targeting_does_not_mutate_state() {
     let before = start.clone();
 
     assert_eq!(
-        start.apply(1, Command::CastSpell { card: 1, target: None }),
+        start.apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: None,
+                x: None
+            }
+        ),
         Err(GameError::IllegalAction)
     );
     assert_eq!(
@@ -3083,7 +3376,8 @@ fn illegal_exile_targeting_does_not_mutate_state() {
             1,
             Command::CastSpell {
                 card: 1,
-                target: Some(Target::GraveyardCard(21))
+                target: Some(Target::GraveyardCard(21)),
+                x: None
             }
         ),
         Err(GameError::IllegalAction)
@@ -3093,7 +3387,8 @@ fn illegal_exile_targeting_does_not_mutate_state() {
             1,
             Command::CastSpell {
                 card: 2,
-                target: Some(Target::Permanent(20))
+                target: Some(Target::Permanent(20)),
+                x: None
             }
         ),
         Err(GameError::IllegalAction)
@@ -3103,7 +3398,8 @@ fn illegal_exile_targeting_does_not_mutate_state() {
             1,
             Command::CastSpell {
                 card: 1,
-                target: Some(Target::Permanent(999))
+                target: Some(Target::Permanent(999)),
+                x: None
             }
         ),
         Err(GameError::IllegalAction)
@@ -3166,10 +3462,28 @@ fn draw_and_artifact_entry_watchers_fire() {
             mana: ManaColor::Green,
         },
     ));
-    let (state, _) = state.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = state
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: None,
+                x: None,
+            },
+        )
+        .unwrap();
     let state = resolve_all(state);
     assert_eq!(state.players[1].life, 19);
-    let (state, _) = state.apply(1, Command::CastSpell { card: 2, target: None }).unwrap();
+    let (state, _) = state
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 2,
+                target: None,
+                x: None,
+            },
+        )
+        .unwrap();
     let state = resolve_all(state);
     assert_eq!(state.players[0].life, 21);
 }
@@ -3220,7 +3534,16 @@ fn typed_spell_cast_and_attack_watchers_fire() {
             enters_with_counters: 0,
         },
     ));
-    let (state, _) = state.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = state
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: None,
+                x: None,
+            },
+        )
+        .unwrap();
     let state = resolve_all(state);
     assert_eq!(
         state.players[0]
@@ -3284,7 +3607,16 @@ fn any_other_creature_enters_watcher_gains_life() {
             enters_with_counters: 0,
         },
     ));
-    let (state, _) = state.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = state
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: None,
+                x: None,
+            },
+        )
+        .unwrap();
     let state = resolve_all(state);
     assert_eq!(state.players[0].life, 21);
 }
@@ -3326,13 +3658,31 @@ fn scry_and_surveil_one_move_the_top_card() {
             mana: ManaColor::Green,
         },
     ));
-    let (state, _) = state.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = state
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: None,
+                x: None,
+            },
+        )
+        .unwrap();
     let (state, _) = state.apply(1, Command::PassPriority).unwrap();
     let (state, _) = state.apply(2, Command::PassPriority).unwrap();
     assert_eq!(state.pending_choices.len(), 1);
     let (state, _) = state.apply(1, Command::AnswerChoice { accept: false }).unwrap();
     assert_eq!(state.players[0].library.first().unwrap().id, 60);
-    let (state, _) = state.apply(1, Command::CastSpell { card: 2, target: None }).unwrap();
+    let (state, _) = state
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 2,
+                target: None,
+                x: None,
+            },
+        )
+        .unwrap();
     let (state, _) = state.apply(1, Command::PassPriority).unwrap();
     let (state, _) = state.apply(2, Command::PassPriority).unwrap();
     let (state, _) = state.apply(1, Command::AnswerChoice { accept: false }).unwrap();
@@ -3412,4 +3762,165 @@ fn nonlethal_damage_does_not_finish_the_game() {
     let (state, _) = state.apply(2, Command::DeclareBlockers { blocks: vec![] }).unwrap();
     assert_eq!(state.players[1].life, 18);
     assert!(!state.finished);
+}
+
+fn x_damage_spell(cost: Cost) -> CardDefinition {
+    CardDefinition::Spell {
+        oracle_id: "x-damage".into(),
+        cost,
+        effect: SpellEffect::DamageX {
+            target: TargetKind::Any,
+        },
+    }
+}
+
+fn x_game(definition: CardDefinition, mana: Vec<ManaColor>) -> Game {
+    let mut state = game();
+    state.players[0].hand = vec![card(1, definition)];
+    state.players[0].mana = mana;
+    state
+}
+
+#[test]
+fn x_cost_parses_once_and_rejects_multiple_x() {
+    let cost = Cost::parse("{X}{R}").unwrap();
+    assert_eq!((cost.generic, cost.red, cost.x), (0, 1, 1));
+    assert!(Cost::parse("{X}{X}{R}").is_none());
+}
+
+#[test]
+fn x_spell_casts_at_chosen_value_and_pays_mana() {
+    let state = x_game(
+        x_damage_spell(Cost::parse("{X}{R}").unwrap()),
+        vec![
+            ManaColor::Red,
+            ManaColor::Colorless,
+            ManaColor::Colorless,
+            ManaColor::Colorless,
+        ],
+    );
+    let legal = state.legal_actions(1).unwrap();
+    for x in 0..=3 {
+        assert!(legal.contains(&Command::CastSpell {
+            card: 1,
+            target: Some(Target::Player(2)),
+            x: Some(x),
+        }));
+    }
+    assert_eq!(
+        state.apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: Some(Target::Player(2)),
+                x: Some(4),
+            }
+        ),
+        Err(GameError::IllegalAction)
+    );
+
+    let (state, _) = state
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: Some(Target::Player(2)),
+                x: Some(3),
+            },
+        )
+        .unwrap();
+    assert!(state.players[0].mana.is_empty());
+    let (state, _) = state.apply(1, Command::PassPriority).unwrap();
+    let (state, _) = state.apply(2, Command::PassPriority).unwrap();
+    assert_eq!(state.players[1].life, 17);
+}
+
+#[test]
+fn x_equal_to_zero_is_legal_and_deals_no_damage() {
+    let state = x_game(
+        x_damage_spell(Cost::parse("{X}{R}").unwrap()),
+        vec![ManaColor::Red, ManaColor::Colorless, ManaColor::Colorless],
+    );
+    let legal = state.legal_actions(1).unwrap();
+    let zero = Command::CastSpell {
+        card: 1,
+        target: Some(Target::Player(2)),
+        x: Some(0),
+    };
+    assert!(legal.contains(&zero));
+
+    let (state, _) = state.apply(1, zero).unwrap();
+    assert_eq!(state.players[0].mana, vec![ManaColor::Colorless, ManaColor::Colorless]);
+    let (state, _) = state.apply(1, Command::PassPriority).unwrap();
+    let (state, _) = state.apply(2, Command::PassPriority).unwrap();
+    assert_eq!(state.players[1].life, 20);
+}
+
+#[test]
+fn draw_x_draws_the_chosen_number_of_cards() {
+    let mut state = x_game(
+        CardDefinition::Spell {
+            oracle_id: "x-draw".into(),
+            cost: Cost::parse("{X}{R}").unwrap(),
+            effect: SpellEffect::DrawX,
+        },
+        vec![ManaColor::Red, ManaColor::Colorless, ManaColor::Colorless],
+    );
+    state.players[0].library = vec![
+        card(
+            20,
+            CardDefinition::BasicLand {
+                oracle_id: "island".into(),
+                name: "Island".into(),
+                mana: ManaColor::Blue,
+            },
+        ),
+        card(
+            21,
+            CardDefinition::BasicLand {
+                oracle_id: "forest".into(),
+                name: "Forest".into(),
+                mana: ManaColor::Green,
+            },
+        ),
+    ];
+    state.next_object_id = 100;
+    let (state, _) = state
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: None,
+                x: Some(2),
+            },
+        )
+        .unwrap();
+    assert!(state.players[0].mana.is_empty());
+    let (state, _) = state.apply(1, Command::PassPriority).unwrap();
+    let (state, _) = state.apply(2, Command::PassPriority).unwrap();
+    assert_eq!(state.players[0].hand.len(), 2);
+    assert!(state.players[0].library.is_empty());
+}
+
+#[test]
+fn x_survives_serde_round_trip() {
+    let command = Command::CastSpell {
+        card: 1,
+        target: None,
+        x: Some(3),
+    };
+    let json = serde_json::to_string(&command).unwrap();
+    assert_eq!(serde_json::from_str::<Command>(&json).unwrap(), command);
+
+    let spell = StackSpell {
+        controller: 1,
+        card: card(1, x_damage_spell(Cost::parse("{X}{R}").unwrap())),
+        target: None,
+        mode: None,
+        x: 3,
+    };
+    let json = serde_json::to_string(&spell).unwrap();
+    let restored: StackSpell = serde_json::from_str(&json).unwrap();
+    assert_eq!(restored, spell);
+    assert_eq!(restored.x, 3);
 }
