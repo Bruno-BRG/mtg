@@ -8,6 +8,7 @@ import com.manaforge.engine.api.EngineTypes.MatchRecord;
 import com.manaforge.engine.api.EngineTypes.MatchSpec;
 import com.manaforge.engine.api.EngineTypes.MatchView;
 import com.manaforge.engine.api.EngineTypes.OptionView;
+import com.manaforge.engine.api.EngineTypes.SeatSpec;
 import com.manaforge.engine.api.MatchEngine;
 import com.manaforge.engine.api.MatchJournal;
 import com.manaforge.engine.api.PrintingIndex;
@@ -77,8 +78,21 @@ final class EngineTestKit {
         return new DeckSpec(name, List.of(card("Forest", 12), card("Plains", 8), card("Grizzly Bears", 4)), List.of());
     }
 
+    /** A one-versus-bot match: seat 0 is a person, seat 1 is the Forge bot. */
     static MatchSpec match(String matchId, long seed, DeckSpec first, DeckSpec second) {
-        return new MatchSpec(matchId, "table-" + matchId, seed, List.of(first, second));
+        return matchSeats(matchId, seed, List.of(person("You", first), bot(second)));
+    }
+
+    static MatchSpec matchSeats(String matchId, long seed, List<SeatSpec> seats) {
+        return new MatchSpec(matchId, "table-" + matchId, seed, seats);
+    }
+
+    static SeatSpec person(String name, DeckSpec deck) {
+        return new SeatSpec(name, true, deck);
+    }
+
+    static SeatSpec bot(DeckSpec deck) {
+        return new SeatSpec("Forge bot", false, deck);
     }
 
     static Optional<OptionView> option(MatchView view, String label) {
@@ -165,7 +179,7 @@ final class EngineTestKit {
         @Override
         public synchronized void setStatus(String matchId, String status) {
             MatchRecord old = records.get(matchId);
-            records.put(matchId, new MatchRecord(old.matchId(), old.tableCode(), old.seed(), old.decks(),
+            records.put(matchId, new MatchRecord(old.matchId(), old.tableCode(), old.seed(), old.seats(),
                     status, old.createdAt(), old.forgeRevision()));
         }
 

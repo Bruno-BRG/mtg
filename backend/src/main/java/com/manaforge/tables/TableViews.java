@@ -1,5 +1,6 @@
 package com.manaforge.tables;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import com.manaforge.engine.api.EngineTypes.MatchView;
 import java.util.List;
@@ -9,7 +10,15 @@ public final class TableViews {
 
     private TableViews() {}
 
-    public record TableDetail(GameTable table, Long hostUserId, List<Seat> seats, String matchStatus) {}
+    /**
+     * A table with its seats. inviteToken is sent only to the host, so friends cannot read the link from the page.
+     */
+    public record TableDetail(
+            GameTable table,
+            Long hostUserId,
+            List<Seat> seats,
+            String matchStatus,
+            @JsonInclude(JsonInclude.Include.NON_NULL) String inviteToken) {}
 
     public record SeatsResponse(GameTable table, List<Seat> seats) {}
 

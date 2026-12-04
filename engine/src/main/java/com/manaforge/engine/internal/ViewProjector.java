@@ -55,8 +55,13 @@ final class ViewProjector {
     MatchView project(Game game, int seat, long revision, String status, PromptView prompt) {
         var phase = game.getPhaseHandler().getPhase();
         boolean over = game.isGameOver();
+        var players = new ArrayList<PlayerView>();
+        for (int index = 0; index < seats.size(); index++) {
+            players.add(playerView(index, seat));
+        }
         return new MatchView(
                 matchId,
+                seat,
                 revision,
                 game.getPhaseHandler().getTurn(),
                 phase == null ? "SETUP" : phase.name(),
@@ -64,7 +69,7 @@ final class ViewProjector {
                 over,
                 over ? winnerSeat(game) : null,
                 status,
-                List.of(playerView(0, seat), playerView(1, seat)),
+                List.copyOf(players),
                 stack(game),
                 prompt != null && prompt.seat() == seat ? prompt : null,
                 forgeRevision);
@@ -74,6 +79,7 @@ final class ViewProjector {
     static MatchView restate(MatchView view, long revision, String status, PromptView prompt) {
         return new MatchView(
                 view.matchId(),
+                view.seat(),
                 revision,
                 view.turn(),
                 view.phase(),

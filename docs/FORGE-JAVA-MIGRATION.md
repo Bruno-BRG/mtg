@@ -16,9 +16,9 @@ React (resources/js, Vite)  ──HTTP JSON + SSE──▶  Spring Boot (backend
 ```
 
 - **Forge owns game state and rules.** The browser renders the seat view and submits one option. It never sends board state.
-- **The backend owns the boundary.** It derives the seat from the session. It sends prompts only to the seat that owes the decision. It accepts a choice only if `revision` and `prompt_id` match the pending prompt, and the option was offered. Hidden zones (opponent hand, libraries, face-down cards) are never built into a view.
+- **The backend owns the boundary.** It derives the seat from the caller's place at the table, never from the request. It sends prompts only to the seat that owes the decision. It accepts a choice only if `revision` and `prompt_id` match the pending prompt, and the option was offered. Hidden zones (opponent hand, libraries, face-down cards) are never built into a view.
 - **Forge runs in-process.** There is no child JVM. Forge's statics (`MyRandom`, `FModel`, `GuiBase`) are shared, so every engine step runs under one `EngineLock`. Each match sets its own RNG at the start of each locked step, and a waiting human releases the lock. The prototype's child-process bridge is not carried over.
-- **Restart recovery is seeded replay.** The journal stores seed, both decks, the Forge revision, and every accepted choice with its `optionKey`. After a restart, the first touch of a match replays the journal. If a replayed prompt does not match its recorded `optionKey`, the match is marked `error`. It is never resumed on a different game.
+- **Restart recovery is seeded replay.** The journal stores the seed, every seat's deck and kind, the Forge revision, and every accepted choice with its seat and `optionKey`. After a restart, the first touch of a match replays the journal. If a replayed prompt does not match its recorded `optionKey`, the match is marked `error`. It is never resumed on a different game.
 
 Engine contract: `backend/src/main/java/com/manaforge/engine/api/`. HTTP contract: [`docs/API.md`](API.md).
 
@@ -48,7 +48,7 @@ A headless `GuiBase` replaces `GuiDesktop`. It supplies only the asset directory
 - **Match execution.** Each match runs on its own virtual thread. A human decision parks the match thread: it releases `EngineLock`, waits on a future, and reacquires the lock when a choice arrives. The HTTP thread only completes that future. It never runs Forge code.
 - **Choices.** A choice is journaled (write-ahead) before the future completes. A journal failure rejects the choice and leaves the game unchanged.
 - **Deck checks.** Before any engine work, `EngineCatalog.unresolved` lists every card name Forge cannot resolve. Resolution prefers set code and collector number, then the name. Split and double-faced names resolve to the front face only when the back face matches.
-- **Supported formats (first gate).** 1v1 constructed and 1v1 Commander against the Forge bot. Sideboards are ignored. Commander decks need one or two commanders. Other formats are added only after their checks and browser tests pass.
+- **Supported formats (first gate).** Constructed and Commander, with two to four seats. Each seat is a person or the Forge bot. Sideboards are ignored. Commander decks need one or two commanders. Other formats are added only after their checks and browser tests pass.
 - **Views.** Built per seat from Forge objects. Opponent hand, libraries, and face-down cards are reduced to counts and placeholders. Stack items show public text only.
 - **Prompt kinds the UI supports.** Priority (play land, cast, activate), targets, modes, choose-card, choose-player, confirm, opening hand, play or draw, attackers, blockers. A prompt the UI cannot show is not sent; Forge's default answers apply instead, and the match view says so.
 - **Blocks.** Forge asks the defender to declare blockers only when one of their creatures can block (`PhaseHandler.declareBlockersFor`). A seat with no creatures gets no blockers prompt. That is Forge's behaviour, not a missing prompt.
@@ -103,4 +103,4 @@ Performance targets (150 ms p95 for ordinary actions, 1/10/25 concurrent matches
 - **Licence.** ManaForge is GPL-3.0 (`LICENSE.md`), the same as the vendored Forge. The third-party notices in `forge/forge-gui/res/licenses/` ship with the image.
 - **Card data.** Card scripts and images come from upstream sources. Their terms are not reviewed here.
 - **Scale.** One JVM and one `EngineLock` serve every match. That is fine for a small group. More concurrency needs worker processes; the boundary in `MatchEngine` is designed so that can be added later.
-- **Formats.** Only 1v1 constructed and 1v1 Commander against the bot are supported. The old Rust format list is not carried over.
+- **Formats.** Only constructed and Commander, with two to four seats, are supported. The old Rust format list is not carried over.

@@ -11,17 +11,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/** Stands in for Forge: records starts, serves canned views, and can be told to fail a submit. */
+/** Stands in for Forge: records starts and the seat of every submit, serves canned views, and can be told to fail a submit. */
 public class FakeMatchEngine implements MatchEngine {
 
     public final List<MatchSpec> started = new ArrayList<>();
+    public final List<Integer> submittedSeats = new ArrayList<>();
     public RuntimeException submitFailure;
     public Optional<MatchView> changeOnWait = Optional.empty();
     private final Map<String, MatchView> views = new HashMap<>();
 
     public static MatchView sample(String matchId, long revision, String status, boolean finished) {
         return new MatchView(
-                matchId, revision, 1, "MAIN1", 0, finished, null, status,
+                matchId, 0, revision, 1, "MAIN1", 0, finished, null, status,
                 List.of(), List.of(), null, "test");
     }
 
@@ -33,35 +34,48 @@ public class FakeMatchEngine implements MatchEngine {
         return view;
     }
 
+    /** The stored view, as seen from the given seat. */
     @Override
     public MatchView view(String matchId, int seat) {
         MatchView view = views.get(matchId);
         if (view == null) {
             throw new MatchNotFound(matchId);
         }
-        return view;
+        return withSeat(view, seat);
     }
 
     @Override
     public MatchView submit(String matchId, int seat, long revision, long promptId, int optionId) {
+        submittedSeats.add(seat);
         if (submitFailure != null) {
             throw submitFailure;
         }
-        MatchView current = view(matchId, seat);
+        MatchView current = views.get(matchId);
+        if (current == null) {
+            throw new MatchNotFound(matchId);
+        }
         MatchView next = sample(matchId, current.revision() + 1, current.status(), current.finished());
         views.put(matchId, next);
-        return next;
+        return withSeat(next, seat);
     }
 
     @Override
     public Optional<MatchView> awaitChange(String matchId, int seat, long sinceRevision, Duration timeout) {
-        return changeOnWait;
+        return changeOnWait.map(view -> withSeat(view, seat));
     }
 
     public void reset() {
         started.clear();
+        submittedSeats.clear();
         submitFailure = null;
         changeOnWait = Optional.empty();
         views.clear();
+    }
+
+    private static MatchView withSeat(MatchView view, int seat) {
+        return new MatchView(
+                view.matchId(), seat, view.revision(), view.turn(), view.phase(), view.activeSeat(),
+                view.finished(), view.winnerSeat(), view.status(), view.players(), view.stack(), view.prompt(),
+                view.forgeRevision());
     }
 }

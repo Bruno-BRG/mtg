@@ -16,7 +16,7 @@ import org.springframework.stereotype.Service;
 public class AuthService {
 
     private static final String DEFAULT_AVATAR_ICON = "dragon";
-    private static final String DEFAULT_AVATAR_COLOR = "#7c3aed";
+    private static final String DEFAULT_AVATAR_COLOR = "#d9b26a";
 
     private final UserRepository users;
     private final PasswordEncoder passwords;

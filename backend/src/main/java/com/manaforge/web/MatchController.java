@@ -58,26 +58,26 @@ class MatchController {
             @PathVariable("code") String code,
             @RequestParam(name = "since", defaultValue = "0") long since) {
         SseEmitter emitter = new SseEmitter(-1L);
-        Optional<String> matchId = matches.streamMatchId(principal, code);
-        if (matchId.isEmpty()) {
+        Optional<MatchService.SeatedMatch> match = matches.seatedMatch(principal, code);
+        if (match.isEmpty()) {
             emitter.complete();
         } else {
-            Thread.ofVirtual().start(() -> push(emitter, matchId.get(), since));
+            Thread.ofVirtual().start(() -> push(emitter, match.get(), since));
         }
         return emitter;
     }
 
-    private void push(SseEmitter emitter, String matchId, long since) {
+    private void push(SseEmitter emitter, MatchService.SeatedMatch match, long since) {
         try {
             // The first write sends the response headers, so the client sees the stream open now, not after a keepalive.
             emitter.send(SseEmitter.event().comment("connected"));
-            MatchView view = engine.view(matchId, MatchService.HOST_SEAT);
+            MatchView view = engine.view(match.matchId(), match.seat());
             long seen = view.revision();
             if (view.revision() > since) {
                 emitter.send(matchEvent(view));
             }
             while (!ended(view)) {
-                Optional<MatchView> next = engine.awaitChange(matchId, MatchService.HOST_SEAT, seen, KEEPALIVE);
+                Optional<MatchView> next = engine.awaitChange(match.matchId(), match.seat(), seen, KEEPALIVE);
                 if (next.isPresent()) {
                     view = next.get();
                     seen = view.revision();

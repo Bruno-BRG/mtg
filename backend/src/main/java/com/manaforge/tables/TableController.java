@@ -3,7 +3,8 @@ package com.manaforge.tables;
 import com.manaforge.auth.AuthPrincipal;
 import com.manaforge.engine.api.EngineTypes.MatchView;
 import com.manaforge.tables.TableRequests.CreateTableRequest;
-import com.manaforge.tables.TableRequests.SetDecksRequest;
+import com.manaforge.tables.TableRequests.JoinTableRequest;
+import com.manaforge.tables.TableRequests.SeatDeckRequest;
 import com.manaforge.tables.TableRequests.UpdateTableRequest;
 import com.manaforge.tables.TableViews.MatchEnvelope;
 import com.manaforge.tables.TableViews.SeatsResponse;
@@ -14,6 +15,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -47,8 +49,8 @@ class TableController {
     }
 
     @GetMapping("/{code}")
-    TableDetail show(@PathVariable("code") String code) {
-        return tables.detail(code);
+    TableDetail show(@AuthenticationPrincipal AuthPrincipal principal, @PathVariable("code") String code) {
+        return tables.detail(principal, code);
     }
 
     @PatchMapping("/{code}")
@@ -59,12 +61,44 @@ class TableController {
         return new TableEnvelope(tables.update(principal, code, in));
     }
 
-    @PutMapping("/{code}/decks")
-    SeatsResponse setDecks(
+    /** Takes the first open seat of the table, for the person who opened the invite link. */
+    @PostMapping("/{code}/join")
+    TableDetail join(
             @AuthenticationPrincipal AuthPrincipal principal,
             @PathVariable("code") String code,
-            @Valid @RequestBody SetDecksRequest in) {
-        return tables.setDecks(principal, code, in);
+            @Valid @RequestBody JoinTableRequest in) {
+        return tables.join(principal, code, in.inviteToken());
+    }
+
+    /** The host makes a new invite link. */
+    @PostMapping("/{code}/invite")
+    TableDetail invite(@AuthenticationPrincipal AuthPrincipal principal, @PathVariable("code") String code) {
+        return tables.rotateInvite(principal, code);
+    }
+
+    @PutMapping("/{code}/seats/{seat}/deck")
+    SeatsResponse seatDeck(
+            @AuthenticationPrincipal AuthPrincipal principal,
+            @PathVariable("code") String code,
+            @PathVariable("seat") int seat,
+            @Valid @RequestBody SeatDeckRequest in) {
+        return tables.setSeatDeck(principal, code, seat, in.deckId());
+    }
+
+    @PostMapping("/{code}/seats/{seat}/bot")
+    SeatsResponse bot(
+            @AuthenticationPrincipal AuthPrincipal principal,
+            @PathVariable("code") String code,
+            @PathVariable("seat") int seat) {
+        return tables.fillWithBot(principal, code, seat);
+    }
+
+    @DeleteMapping("/{code}/seats/{seat}")
+    SeatsResponse clear(
+            @AuthenticationPrincipal AuthPrincipal principal,
+            @PathVariable("code") String code,
+            @PathVariable("seat") int seat) {
+        return tables.clearSeat(principal, code, seat);
     }
 
     @PostMapping("/{code}/start")

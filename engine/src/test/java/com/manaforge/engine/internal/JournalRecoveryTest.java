@@ -49,8 +49,8 @@ class JournalRecoveryTest {
         assertThat(view.revision()).isPositive();
 
         JournalEntry recorded = journal.entries(ID).get(0);
-        journal.replaceEntry(ID, 0, new JournalEntry(recorded.seq(), recorded.promptId(), recorded.optionId(),
-                "other|tampered|"));
+        journal.replaceEntry(ID, 0, new JournalEntry(recorded.seq(), recorded.seat(), recorded.promptId(),
+                recorded.optionId(), "other|tampered|"));
 
         var restarted = engine(journal);
         assertThatThrownBy(() -> restarted.view(ID, 0)).isInstanceOf(EngineUnavailable.class);

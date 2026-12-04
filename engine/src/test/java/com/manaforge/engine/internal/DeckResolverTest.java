@@ -66,14 +66,19 @@ class DeckResolverTest {
 
     @Test
     void acceptsTwoConstructedDecks() {
-        resolver.check(basicDeck("A"), basicDeck("B"));
+        resolver.check(List.of(basicDeck("A"), basicDeck("B")));
+    }
+
+    @Test
+    void acceptsFourConstructedDecks() {
+        resolver.check(List.of(basicDeck("A"), basicDeck("B"), basicDeck("C"), basicDeck("D")));
     }
 
     @Test
     void rejectsDecksBelowSevenMainboardCards() {
         var short6 = new DeckSpec("Short", List.of(card("Forest", 6)), List.of());
 
-        UnsupportedDeck error = catchThrowableOfType(() -> resolver.check(short6, basicDeck("B")), UnsupportedDeck.class);
+        UnsupportedDeck error = catchThrowableOfType(() -> resolver.check(List.of(short6, basicDeck("B"))), UnsupportedDeck.class);
 
         assertThat(error).isNotNull();
         assertThat(error.unresolved()).isEmpty();
@@ -84,7 +89,18 @@ class DeckResolverTest {
         var commanderDeck = new DeckSpec("Commander", List.of(card("Forest", 20), card("Plains", 20)),
                 List.of(card("Grizzly Bears", 1)));
 
-        UnsupportedDeck error = catchThrowableOfType(() -> resolver.check(commanderDeck, basicDeck("B")), UnsupportedDeck.class);
+        UnsupportedDeck error = catchThrowableOfType(() -> resolver.check(List.of(commanderDeck, basicDeck("B"))), UnsupportedDeck.class);
+
+        assertThat(error).isNotNull();
+    }
+
+    @Test
+    void rejectsMixingKindsAcrossThreeSeats() {
+        var commanderDeck = new DeckSpec("Commander", List.of(card("Forest", 20), card("Plains", 20)),
+                List.of(card("Grizzly Bears", 1)));
+
+        UnsupportedDeck error = catchThrowableOfType(
+                () -> resolver.check(List.of(basicDeck("A"), commanderDeck, basicDeck("C"))), UnsupportedDeck.class);
 
         assertThat(error).isNotNull();
     }
@@ -94,7 +110,7 @@ class DeckResolverTest {
         var first = new DeckSpec("Commander A", List.of(card("Forest", 20), card("Plains", 20)), List.of(card("Grizzly Bears", 1)));
         var second = new DeckSpec("Commander B", List.of(card("Forest", 20), card("Plains", 20)), List.of(card("Lightning Bolt", 1)));
 
-        resolver.check(first, second);
+        resolver.check(List.of(first, second));
     }
 
     @Test
@@ -103,7 +119,7 @@ class DeckResolverTest {
                 List.of(card("Grizzly Bears", 1), card("Lightning Bolt", 1), card("Fire // Ice", 1)));
         var second = new DeckSpec("Commander B", List.of(card("Forest", 20), card("Plains", 20)), List.of(card("Grizzly Bears", 1)));
 
-        UnsupportedDeck error = catchThrowableOfType(() -> resolver.check(crowded, second), UnsupportedDeck.class);
+        UnsupportedDeck error = catchThrowableOfType(() -> resolver.check(List.of(crowded, second)), UnsupportedDeck.class);
 
         assertThat(error).isNotNull();
     }
@@ -112,7 +128,7 @@ class DeckResolverTest {
     void reportsUnresolvedCardsWhenCheckingDecks() {
         var missing = new DeckSpec("Missing", List.of(card("Forest", 10), card("No Such Card", 1), card("Plains", 10)), List.of());
 
-        UnsupportedDeck error = catchThrowableOfType(() -> resolver.check(missing, basicDeck("B")), UnsupportedDeck.class);
+        UnsupportedDeck error = catchThrowableOfType(() -> resolver.check(List.of(missing, basicDeck("B"))), UnsupportedDeck.class);
 
         assertThat(error).isNotNull();
         assertThat(error.unresolved()).containsExactly("No Such Card");

@@ -62,17 +62,20 @@ final class DeckResolver implements EngineCatalog {
     }
 
     @Override
-    public void check(DeckSpec first, DeckSpec second) {
+    public void check(List<DeckSpec> decks) {
         requireReady();
-        var missing = new LinkedHashSet<String>(unresolved(first));
-        missing.addAll(unresolved(second));
+        var missing = new LinkedHashSet<String>();
+        for (DeckSpec deck : decks) {
+            missing.addAll(unresolved(deck));
+        }
         if (!missing.isEmpty()) {
             throw new UnsupportedDeck("Forge does not know some cards in these decks.", List.copyOf(missing));
         }
-        checkSize(first);
-        checkSize(second);
-        if (isCommanderDeck(first) != isCommanderDeck(second)) {
-            throw new UnsupportedDeck("Choose two Commander decks or two decks without commanders.", List.of());
+        decks.forEach(DeckResolver::checkSize);
+        boolean commanders = isCommanderDeck(decks.get(0));
+        if (decks.stream().anyMatch(deck -> isCommanderDeck(deck) != commanders)) {
+            throw new UnsupportedDeck("Choose Commander decks for every seat, or decks without commanders for every seat.",
+                    List.of());
         }
     }
 

@@ -59,14 +59,18 @@ Deck legality (`legality: { legal, problems }`, in `DeckSummary` and `DeckDetail
 | Method | Path | Body | Response |
 | --- | --- | --- | --- |
 | GET | `/api/tables` | — | `200 { tables: TableSummary[] }`: `TableSummary` is a `GameTable` plus `seats: Seat[]` and `host_name` |
-| POST | `/api/tables` | `{ name, format?, starting_life? }` | `201 { table }` (caller is host) |
-| GET | `/api/tables/{code}` | — | `200 { table, host_user_id, seats: Seat[], match_status: string \| null }` |
+| POST | `/api/tables` | `{ name, format?, starting_life?, max_players? }` | `201 { table }`. The caller is the host and holds seat 0. `max_players` is 2 to 4 (default 2) and cannot change later; `422` otherwise. |
+| GET | `/api/tables/{code}` | — | `200 { table, host_user_id, seats: Seat[], match_status: string \| null, invite_token? }`. `invite_token` is sent to the host only. |
 | PATCH | `/api/tables/{code}` | `{ name?, format?, starting_life? }` | `200 { table }` (host only) |
-| PUT | `/api/tables/{code}/decks` | `{ player_deck_id, bot_deck_id }` | `200 { table, seats }` (host only, before start) |
-| POST | `/api/tables/{code}/start` | — | `201 { match: MatchView }` (host only) |
+| POST | `/api/tables/{code}/join` | `{ invite_token }` | `200` with the table detail. The caller takes the first open seat. `403` for an unknown token; `409` when the caller already has a seat, the table is full, or a match is open. |
+| POST | `/api/tables/{code}/invite` | — | `200` with the table detail and a new `invite_token`. The old link stops working. (host only) |
+| PUT | `/api/tables/{code}/seats/{seat}/deck` | `{ deck_id }` | `200 { table, seats }`. The person in the seat chooses it; the host chooses a bot seat's deck. The deck must be the caller's own or public (`403` otherwise). `409` while a match is open. |
+| POST | `/api/tables/{code}/seats/{seat}/bot` | — | `200 { table, seats }`. The host gives an open seat to the Forge bot. `409` when a person holds it. (host only) |
+| DELETE | `/api/tables/{code}/seats/{seat}` | — | `200 { table, seats }`. The host empties any seat but seat 0; a person may leave their own seat. `409` for seat 0 and while a match is open. |
+| POST | `/api/tables/{code}/start` | — | `201 { match: MatchView }` (host only). `422` unless every seat holds a person or the bot and has a deck, and the decks are all Commander or all without one. |
 
-`Seat` is `{ seat: 0 | 1, deck_id, deck_name, owner_name, is_bot }`. Seat 0 is the host's browser player; seat 1 is the Forge bot.
-`start` answers 422 with `unresolved` when a card has no Forge rules object, before any engine work happens. It also answers 422, with the problems in `message`, when either deck is not legal in its own format.
+A table has two to four seats; seat 0 is the host's. `Seat` is `{ seat, user_id, deck_id, deck_name, owner_name, is_bot }`. An open seat has `user_id`, `deck_id` and `deck_name` set to `null`, and `is_bot: false`. A bot seat has `is_bot: true` and `owner_name: "Forge bot"`.
+`start` answers 422 with `unresolved` when a card has no Forge rules object, before any engine work happens. It also answers 422, with the problems in `message`, when a deck is not legal in its own format.
 
 ## Match (Forge)
 
@@ -76,7 +80,7 @@ Deck legality (`legality: { legal, problems }`, in `DeckSummary` and `DeckDetail
 | POST | `/api/tables/{code}/match/choices` | `{ revision, prompt_id, option_id }` | `200 { match: MatchView }`. `409` stale, `422` illegal. |
 | GET | `/api/tables/{code}/match/stream?since=<revision>` | — | `text/event-stream`. Event `match` carries a `MatchView` on every change. A `: connected` comment is sent as the stream opens, and a `: keepalive` comment every 15 s. |
 
-Only the seat's own view is ever sent. The opponent's hand is never present; only its size is.
+Only the viewer's own seat view is ever sent, and `seat` names that seat. Every other seat is an opponent in `players`. An opponent's hand is never present; only its size is.
 Clients must echo `revision` and `prompt_id` from the latest `prompt`. A `409` response means: refetch, then show the new prompt.
 
 ### `MatchView`
@@ -84,6 +88,7 @@ Clients must echo `revision` and `prompt_id` from the latest `prompt`. A `409` r
 ```json
 {
   "match_id": "m_01J…",
+  "seat": 0,
   "revision": 12,
   "turn": 4,
   "phase": "MAIN1",

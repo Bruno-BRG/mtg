@@ -4,11 +4,11 @@ import com.manaforge.engine.api.EngineExceptions.EngineUnavailable;
 import com.manaforge.engine.api.EngineExceptions.IllegalChoice;
 import com.manaforge.engine.api.EngineExceptions.MatchNotFound;
 import com.manaforge.engine.api.EngineExceptions.UnsupportedDeck;
-import com.manaforge.engine.api.EngineTypes.DeckSpec;
 import com.manaforge.engine.api.EngineTypes.JournalEntry;
 import com.manaforge.engine.api.EngineTypes.MatchRecord;
 import com.manaforge.engine.api.EngineTypes.MatchSpec;
 import com.manaforge.engine.api.EngineTypes.MatchView;
+import com.manaforge.engine.api.EngineTypes.SeatSpec;
 import com.manaforge.engine.api.MatchEngine;
 import com.manaforge.engine.api.MatchJournal;
 import com.manaforge.engine.api.PrintingIndex;
@@ -33,6 +33,8 @@ import java.util.concurrent.locks.ReentrantLock;
 final class ForgeMatchEngine implements MatchEngine {
 
     private static final Duration WAIT = Duration.ofSeconds(60);
+    private static final int MIN_SEATS = 2;
+    private static final int MAX_SEATS = 4;
 
     private final MatchJournal journal;
     private final PrintingIndex printing;
@@ -62,19 +64,23 @@ final class ForgeMatchEngine implements MatchEngine {
         this.replays = new ReplayDriver(journal, this::restore);
     }
 
+    /** Starts the match and returns seat 0's view. Seat 0 is the table's host by convention. */
     @Override
     public MatchView start(MatchSpec spec) {
         requireReady();
-        if (spec.decks().size() != 2) {
-            throw new UnsupportedDeck("A match needs two decks.", List.of());
+        if (spec.seats().size() < MIN_SEATS || spec.seats().size() > MAX_SEATS) {
+            throw new UnsupportedDeck("A match needs two to four seats.", List.of());
         }
-        resolver.check(spec.decks().get(0), spec.decks().get(1));
+        if (spec.seats().stream().noneMatch(SeatSpec::human)) {
+            throw new UnsupportedDeck("A match needs at least one seat for a person.", List.of());
+        }
+        resolver.check(spec.seats().stream().map(SeatSpec::deck).toList());
         if (matches.containsKey(spec.matchId())) {
             throw new IllegalStateException("Match " + spec.matchId() + " already exists.");
         }
-        journal.create(new MatchRecord(spec.matchId(), spec.tableCode(), spec.seed(), spec.decks(),
+        journal.create(new MatchRecord(spec.matchId(), spec.tableCode(), spec.seed(), spec.seats(),
                 MatchRuntime.RUNNING, Instant.now(), forgeRevision));
-        MatchRuntime match = newMatch(spec.matchId(), spec.seed(), spec.decks(), null);
+        MatchRuntime match = newMatch(spec.matchId(), spec.seed(), spec.seats(), null);
         matches.put(spec.matchId(), match);
         launch(match);
         if (!match.awaitSettled(WAIT)) {
@@ -85,28 +91,33 @@ final class ForgeMatchEngine implements MatchEngine {
 
     @Override
     public MatchView view(String matchId, int seat) {
-        requireSeat(matchId, seat);
+        requireSeatNumber(matchId, seat);
         MatchRuntime match = open(matchId);
+        requireSeat(match, matchId, seat);
         match.awaitFirstDecision(WAIT);
         return viewOf(match, seat);
     }
 
+    /** The seat must be a person's, and the answer is checked against the prompt that seat owes. */
     @Override
     public MatchView submit(String matchId, int seat, long revision, long promptId, int optionId) {
-        requireSeat(matchId, seat);
-        if (seat != 0) {
+        requireSeatNumber(matchId, seat);
+        MatchRuntime match = open(matchId);
+        requireSeat(match, matchId, seat);
+        if (!match.isHuman(seat)) {
             throw new IllegalChoice("The bot does not choose.");
         }
-        MatchRuntime match = open(matchId);
-        match.accept(revision, promptId, optionId, entry -> journal.append(matchId, entry));
+        match.accept(seat, revision, promptId, optionId, entry -> journal.append(matchId, entry));
         match.awaitSettled(WAIT);
-        return viewOf(match, 0);
+        return viewOf(match, seat);
     }
 
     @Override
     public Optional<MatchView> awaitChange(String matchId, int seat, long sinceRevision, Duration timeout) {
-        requireSeat(matchId, seat);
-        return open(matchId).awaitRevisionAfter(seat, sinceRevision, timeout);
+        requireSeatNumber(matchId, seat);
+        MatchRuntime match = open(matchId);
+        requireSeat(match, matchId, seat);
+        return match.awaitRevisionAfter(seat, sinceRevision, timeout);
     }
 
     private MatchRuntime open(String matchId) {
@@ -129,14 +140,14 @@ final class ForgeMatchEngine implements MatchEngine {
     }
 
     private MatchRuntime restore(MatchRecord record, ArrayDeque<JournalEntry> replay) {
-        MatchRuntime match = newMatch(record.matchId(), record.seed(), record.decks(), replay);
+        MatchRuntime match = newMatch(record.matchId(), record.seed(), record.seats(), replay);
         launch(match);
         return match;
     }
 
-    private MatchRuntime newMatch(String matchId, long seed, List<DeckSpec> decks, ArrayDeque<JournalEntry> replay) {
+    private MatchRuntime newMatch(String matchId, long seed, List<SeatSpec> seats, ArrayDeque<JournalEntry> replay) {
         var projector = new ViewProjector(matchId, forgeRevision, printing);
-        return new MatchRuntime(matchId, seed, decks, fixture, resolver, projector, journal, replay);
+        return new MatchRuntime(matchId, seed, seats, fixture, resolver, projector, journal, replay);
     }
 
     private static void launch(MatchRuntime match) {
@@ -159,8 +170,14 @@ final class ForgeMatchEngine implements MatchEngine {
         }
     }
 
-    private static void requireSeat(String matchId, int seat) {
-        if (seat != 0 && seat != 1) {
+    private static void requireSeatNumber(String matchId, int seat) {
+        if (seat < 0 || seat >= MAX_SEATS) {
+            throw new MatchNotFound(matchId);
+        }
+    }
+
+    private static void requireSeat(MatchRuntime match, String matchId, int seat) {
+        if (seat >= match.seatCount()) {
             throw new MatchNotFound(matchId);
         }
     }

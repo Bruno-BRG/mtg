@@ -15,17 +15,20 @@ import com.manaforge.engine.api.EngineTypes.FormatReport;
 import com.manaforge.engine.api.EngineTypes.MatchRecord;
 import com.manaforge.engine.api.EngineTypes.MatchSpec;
 import com.manaforge.engine.api.EngineTypes.MatchView;
+import com.manaforge.engine.api.EngineTypes.SeatSpec;
 import com.manaforge.engine.api.MatchEngine;
 import com.manaforge.engine.api.MatchJournal;
 import com.manaforge.tables.MatchRequests.ChoiceRequest;
-import com.manaforge.tables.TableRepository.SeatDeck;
+import com.manaforge.tables.TableRepository.SeatRow;
 import com.manaforge.web.ApiException;
 import java.security.SecureRandom;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -36,10 +39,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class MatchService {
 
-    /** Seat 0 is the browser player; the web layer only ever answers for this seat. */
+    /** Seat 0 is the host's. A start answers with seat 0's view. */
     public static final int HOST_SEAT = 0;
-    private static final int BOT_SEAT = 1;
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final String UNNAMED_PLAYER = "Player";
+
+    /** The open match and the seat the caller plays in it. */
+    public record SeatedMatch(String matchId, int seat) {}
 
     private final TableService tableService;
     private final TableRepository tables;
@@ -76,7 +82,7 @@ public class MatchService {
         }
         MatchRecord record = transactions.execute(status -> journalNewMatch(table));
         try {
-            MatchView view = engine.start(new MatchSpec(record.matchId(), code, record.seed(), record.decks()));
+            MatchView view = engine.start(new MatchSpec(record.matchId(), code, record.seed(), record.seats()));
             journal.setStatus(record.matchId(), view.status());
             return view;
         } catch (RuntimeException ex) {
@@ -85,54 +91,59 @@ public class MatchService {
         }
     }
 
-    /** The host's open match, seen from seat 0. Null when no match is open on the table. */
+    /** The caller's view of the open match, from the seat they play. Null when no match is open on the table. */
     public MatchView current(AuthPrincipal principal, String code) {
-        tableService.hostedTable(principal, code);
-        return journal.findOpenByTable(code)
-                .map(match -> engine.view(match.matchId(), HOST_SEAT))
+        return seatedMatch(principal, code)
+                .map(match -> engine.view(match.matchId(), match.seat()))
                 .orElse(null);
     }
 
+    /** Takes a choice from the caller's own seat. The engine checks that the seat owes the decision. */
     public MatchView choose(AuthPrincipal principal, String code, ChoiceRequest in) {
-        tableService.hostedTable(principal, code);
-        MatchRecord open = openMatch(code);
-        MatchView view = engine.submit(open.matchId(), HOST_SEAT, in.revision(), in.promptId(), in.optionId());
-        journal.setStatus(open.matchId(), view.status());
+        SeatedMatch match = seatedMatch(principal, code)
+                .orElseThrow(() -> ApiException.notFound("No match is open on this table."));
+        MatchView view = engine.submit(match.matchId(), match.seat(), in.revision(), in.promptId(), in.optionId());
+        journal.setStatus(match.matchId(), view.status());
         return view;
     }
 
-    /** The id of the match a stream should follow, or empty when no match is open. */
-    public Optional<String> streamMatchId(AuthPrincipal principal, String code) {
-        tableService.hostedTable(principal, code);
-        return journal.findOpenByTable(code).map(MatchRecord::matchId);
+    /**
+     * The open match and the caller's seat in it, or empty when no match is open. Only people seated at the table
+     * may follow its match. Seats do not change while a match is open, so the seat found here is the seat they started in.
+     */
+    public Optional<SeatedMatch> seatedMatch(AuthPrincipal principal, String code) {
+        GameTable table = tableService.table(code);
+        int seat = tables.seatOfUser(table.id(), principal.id())
+                .orElseThrow(() -> ApiException.forbidden("Only players seated at this table can see its match."));
+        return journal.findOpenByTable(code).map(match -> new SeatedMatch(match.matchId(), seat));
     }
 
-    private MatchRecord openMatch(String code) {
-        return journal.findOpenByTable(code)
-                .orElseThrow(() -> ApiException.notFound("No match is open on this table."));
-    }
-
-    /** Runs under the table lock: rechecks for an open match, reads both decks, and journals the new match. */
+    /** Runs under the table lock: rechecks for an open match, reads every seat, and journals the new match. */
     private MatchRecord journalNewMatch(GameTable table) {
         tables.lock(table.id());
         if (journal.findOpenByTable(table.code()).isPresent()) {
             throw ApiException.conflict("A match is already running on this table.");
         }
-        List<SeatDeck> seats = tables.seatDecks(table.id());
-        Long playerDeckId = deckAt(seats, HOST_SEAT);
-        Long botDeckId = deckAt(seats, BOT_SEAT);
-        if (playerDeckId == null || botDeckId == null) {
-            throw ApiException.invalid("decks", "Both seats need a deck before the match can start.");
+        List<SeatRow> rows = tables.seatRows(table.id());
+        boolean empty = rows.stream().anyMatch(row -> row.userId() == null && !row.bot());
+        boolean noDeck = rows.stream().anyMatch(row -> row.deckId() == null);
+        if (empty || noDeck) {
+            throw ApiException.invalid("seats", "Every seat needs a player or a bot, and a deck, before the match can start.");
         }
-        List<DeckSpec> specs = List.of(deckSpec(playerDeckId), deckSpec(botDeckId));
-        checkPlayable(specs.get(0), specs.get(1));
-        checkFormat(playerDeckId);
-        checkFormat(botDeckId);
+        var seats = new ArrayList<SeatSpec>();
+        var taken = new HashMap<String, Integer>();
+        for (SeatRow row : rows) {
+            seats.add(new SeatSpec(seatName(row, taken), !row.bot(), deckSpec(row.deckId())));
+        }
+        checkPlayable(seats.stream().map(SeatSpec::deck).toList());
+        for (SeatRow row : rows) {
+            checkFormat(row.deckId());
+        }
         MatchRecord record = new MatchRecord(
                 "m_" + UUID.randomUUID().toString().replace("-", ""),
                 table.code(),
                 RANDOM.nextLong(),
-                specs,
+                List.copyOf(seats),
                 "running",
                 Instant.now(),
                 properties.forge().revision());
@@ -140,15 +151,22 @@ public class MatchService {
         return record;
     }
 
-    private void checkPlayable(DeckSpec first, DeckSpec second) {
-        List<String> unresolved = Stream.of(first, second)
+    /** A seat's name at the table. Two seats never share a name, so the engine can tell them apart in its views. */
+    private static String seatName(SeatRow row, Map<String, Integer> taken) {
+        String base = row.bot() ? Seat.BOT_NAME : row.userName() == null ? UNNAMED_PLAYER : row.userName();
+        int count = taken.merge(base, 1, Integer::sum);
+        return count == 1 ? base : base + " " + count;
+    }
+
+    private void checkPlayable(List<DeckSpec> specs) {
+        List<String> unresolved = specs.stream()
                 .flatMap(deck -> catalog.unresolved(deck).stream())
                 .distinct()
                 .toList();
         if (!unresolved.isEmpty()) {
             throw new UnsupportedDeck("Some cards are not in the Forge card database yet.", unresolved);
         }
-        catalog.check(first, second);
+        catalog.check(specs);
     }
 
     /** A deck must follow the official rules of its own format. Casual decks have none to break. */
@@ -182,13 +200,5 @@ public class MatchService {
                         row.card().collectorNumber(),
                         row.quantity()))
                 .toList();
-    }
-
-    private static Long deckAt(List<SeatDeck> seats, int seat) {
-        return seats.stream()
-                .filter(row -> row.seat() == seat)
-                .findFirst()
-                .map(SeatDeck::deckId)
-                .orElse(null);
     }
 }

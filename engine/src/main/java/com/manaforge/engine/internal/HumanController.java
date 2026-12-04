@@ -37,27 +37,31 @@ final class HumanController extends PlayerControllerAi {
     private static final Object LET_FORGE_CHOOSE = new Object();
 
     private final MatchRuntime match;
+    private final int seat;
     private boolean assistedCast;
 
-    HumanController(Game game, Player player, LobbyPlayerAi lobby, MatchRuntime match) {
+    HumanController(Game game, Player player, LobbyPlayerAi lobby, MatchRuntime match, int seat) {
         super(game, player, lobby);
         this.match = match;
+        this.seat = seat;
     }
 
-    /** The human's lobby seat. Its ingame player gets a HumanController bound to the match. */
+    /** A person's lobby seat. Its ingame player gets a HumanController bound to the match and the seat. */
     static final class Seat extends LobbyPlayerAi {
 
         private final MatchRuntime match;
+        private final int seat;
 
-        Seat(MatchRuntime match) {
-            super("You", null);
+        Seat(String name, MatchRuntime match, int seat) {
+            super(name, null);
             this.match = match;
+            this.seat = seat;
         }
 
         @Override
         public Player createIngamePlayer(Game game, int id) {
             Player human = new Player(getName(), game, id);
-            human.setFirstController(new HumanController(game, human, this, match));
+            human.setFirstController(new HumanController(game, human, this, match, seat));
             return human;
         }
     }
@@ -72,7 +76,7 @@ final class HumanController extends PlayerControllerAi {
     }
 
     private int pick(String kind, String title, List<Offer> offers) {
-        return match.ask(kind, title, offers);
+        return match.ask(seat, kind, title, offers);
     }
 
     private Integer cardId(GameObject object) {

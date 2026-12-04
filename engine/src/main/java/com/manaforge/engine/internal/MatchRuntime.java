@@ -3,8 +3,8 @@ package com.manaforge.engine.internal;
 import com.manaforge.engine.api.EngineExceptions.EngineUnavailable;
 import com.manaforge.engine.api.EngineExceptions.IllegalChoice;
 import com.manaforge.engine.api.EngineExceptions.StaleChoice;
-import com.manaforge.engine.api.EngineTypes.DeckSpec;
 import com.manaforge.engine.api.EngineTypes.JournalEntry;
+import com.manaforge.engine.api.EngineTypes.SeatSpec;
 import com.manaforge.engine.api.EngineTypes.MatchView;
 import com.manaforge.engine.api.EngineTypes.OptionView;
 import com.manaforge.engine.api.EngineTypes.PromptView;
@@ -51,8 +51,8 @@ final class MatchRuntime {
     /** One answer the engine offers. payload is the Forge object behind it and never leaves the engine. */
     record Offer(String kind, String label, Integer cardId, Object payload) {}
 
-    /** A decision the human owes. Its future completes with the chosen option id. */
-    record PendingPrompt(long promptId, long revision, PromptView view, CompletableFuture<Integer> answer) {}
+    /** A decision a human seat owes. Its future completes with the chosen option id. */
+    record PendingPrompt(long promptId, long revision, int seat, PromptView view, CompletableFuture<Integer> answer) {}
 
     /** Writes one accepted choice to the journal. Called before the engine is released. */
     @FunctionalInterface
@@ -76,7 +76,7 @@ final class MatchRuntime {
 
     private final String matchId;
     private final long seed;
-    private final List<DeckSpec> decks;
+    private final List<SeatSpec> seats;
     private final GameFixture fixture;
     private final DeckResolver resolver;
     private final ViewProjector projector;
@@ -94,14 +94,15 @@ final class MatchRuntime {
     private long accepted;
     private long settledRevision;
     private PendingPrompt pending;
-    private final MatchView[] settled = new MatchView[2];
+    private final MatchView[] settled;
     private RuntimeException failure;
 
-    MatchRuntime(String matchId, long seed, List<DeckSpec> decks, GameFixture fixture, DeckResolver resolver,
+    MatchRuntime(String matchId, long seed, List<SeatSpec> seats, GameFixture fixture, DeckResolver resolver,
                  ViewProjector projector, MatchJournal journal, ArrayDeque<JournalEntry> replay) {
         this.matchId = matchId;
         this.seed = seed;
-        this.decks = List.copyOf(decks);
+        this.seats = List.copyOf(seats);
+        this.settled = new MatchView[seats.size()];
         this.fixture = fixture;
         this.resolver = resolver;
         this.projector = projector;
@@ -111,6 +112,15 @@ final class MatchRuntime {
 
     String matchId() {
         return matchId;
+    }
+
+    int seatCount() {
+        return seats.size();
+    }
+
+    /** Whether a person sits in this seat. Bot seats never answer a prompt. */
+    boolean isHuman(int seat) {
+        return seats.get(seat).human();
     }
 
     Game game() {
@@ -157,23 +167,23 @@ final class MatchRuntime {
     }
 
     /**
-     * Called by a controller on the match thread, with EngineLock held. Returns the index of the offer chosen.
-     * During a recovery replay the recorded choice is taken without waiting; otherwise the game waits for a human.
+     * Called by a human seat's controller on the match thread, with EngineLock held. Returns the index of the offer
+     * chosen. During a recovery replay the recorded choice is taken without waiting; otherwise the game waits for that seat.
      */
-    int ask(String kind, String title, List<Offer> offers) {
+    int ask(int seat, String kind, String title, List<Offer> offers) {
         ensureNotFailed();
         long promptId = ++promptCounter;
         List<OptionView> options = optionsOf(offers);
         if (replay != null) {
             if (!replay.isEmpty()) {
-                return replayChoice(replay.poll(), promptId, options);
+                return replayChoice(replay.poll(), seat, promptId, options);
             }
             replay = null;
         }
         long revision = acceptedNow();
         var answer = new CompletableFuture<Integer>();
-        var prompt = new PromptView(promptId, revision, 0, kind, title, options);
-        publishWaiting(new PendingPrompt(promptId, revision, prompt, answer));
+        var prompt = new PromptView(promptId, revision, seat, kind, title, options);
+        publishWaiting(new PendingPrompt(promptId, revision, seat, prompt, answer));
         int holds = EngineLock.suspend();
         try {
             return answer.get();
@@ -187,12 +197,13 @@ final class MatchRuntime {
         }
     }
 
-    private int replayChoice(JournalEntry entry, long promptId, List<OptionView> options) {
-        boolean sameDecision = entry.promptId() == promptId
+    private int replayChoice(JournalEntry entry, int seat, long promptId, List<OptionView> options) {
+        boolean sameDecision = entry.seat() == seat
+                && entry.promptId() == promptId
                 && entry.optionId() >= 0 && entry.optionId() < options.size()
                 && optionKey(options.get(entry.optionId())).equals(entry.optionKey());
         if (!sameDecision) {
-            var divergence = new ReplayDivergence("The game asked prompt " + promptId
+            var divergence = new ReplayDivergence("The game asked prompt " + promptId + " of seat " + seat
                     + " in a different state than the journal recorded at choice " + entry.seq() + ".");
             fail(divergence);
             throw divergence;
@@ -202,15 +213,18 @@ final class MatchRuntime {
     }
 
     /**
-     * Accepts one choice from the web layer. The choice must match the pending prompt and offer the option.
-     * The journal write comes first; if it fails, nothing changes and the error propagates.
+     * Accepts one choice from a seat. The seat must owe the pending prompt, the choice must echo it, and the option
+     * must be one it offered. The journal write comes first; if it fails, nothing changes and the error propagates.
      */
-    void accept(long revision, long promptId, int optionId, JournalWriter writer) {
+    void accept(int seat, long revision, long promptId, int optionId, JournalWriter writer) {
         CompletableFuture<Integer> answer;
         monitor.lock();
         try {
             if (pending == null) {
                 throw notWaiting();
+            }
+            if (pending.seat() != seat) {
+                throw new IllegalChoice("Another seat owes this decision.");
             }
             if (revision != pending.revision() || promptId != pending.promptId()) {
                 throw new StaleChoice();
@@ -219,7 +233,7 @@ final class MatchRuntime {
             if (optionId < 0 || optionId >= options.size()) {
                 throw new IllegalChoice("That option was not offered.");
             }
-            writer.write(new JournalEntry(Math.toIntExact(accepted + 1), promptId, optionId,
+            writer.write(new JournalEntry(Math.toIntExact(accepted + 1), seat, promptId, optionId,
                     optionKey(options.get(optionId))));
             accepted++;
             answer = pending.answer();
@@ -357,20 +371,24 @@ final class MatchRuntime {
 
     private Match newMatch() {
         var built = new ArrayList<Deck>();
-        for (int seat = 0; seat < 2; seat++) {
-            built.add(fixture == null ? resolver.build(decks.get(seat)) : new Deck("Fixture deck " + (seat + 1)));
+        for (int seat = 0; seat < seats.size(); seat++) {
+            built.add(fixture == null ? resolver.build(seats.get(seat).deck()) : new Deck("Fixture deck " + (seat + 1)));
         }
         boolean commander = !built.get(0).getCommanders().isEmpty();
-        RegisteredPlayer first = commander ? RegisteredPlayer.forCommander(built.get(0)) : new RegisteredPlayer(built.get(0));
-        RegisteredPlayer second = commander ? RegisteredPlayer.forCommander(built.get(1)) : new RegisteredPlayer(built.get(1));
-        List<RegisteredPlayer> seats = List.of(
-                first.setPlayer(new HumanController.Seat(this)),
-                second.setPlayer(new LobbyPlayerAi("Forge bot", null)));
+        var players = new ArrayList<RegisteredPlayer>();
+        for (int seat = 0; seat < seats.size(); seat++) {
+            SeatSpec spec = seats.get(seat);
+            Deck deck = built.get(seat);
+            RegisteredPlayer registered = commander ? RegisteredPlayer.forCommander(deck) : new RegisteredPlayer(deck);
+            players.add(registered.setPlayer(spec.human()
+                    ? new HumanController.Seat(spec.name(), this, seat)
+                    : new LobbyPlayerAi(spec.name(), null)));
+        }
         var rules = new GameRules(commander ? GameType.Commander : GameType.Constructed);
         if (commander) {
             rules.setAppliedVariants(Set.of(GameType.Commander));
         }
-        return new Match(rules, seats, "ManaForge " + matchId);
+        return new Match(rules, players, "ManaForge " + matchId);
     }
 
     private void finish() {
@@ -378,13 +396,13 @@ final class MatchRuntime {
             fail(new ReplayDivergence("The journal holds choices the game never asked for."));
             return;
         }
-        MatchView[] views = projectBoth(FINISHED, null);
+        MatchView[] views = projectAll(FINISHED, null);
         journal.setStatus(matchId, FINISHED);
         publish(FINISHED, views, acceptedNow());
     }
 
     private void publishWaiting(PendingPrompt prompt) {
-        MatchView[] views = projectBoth(WAITING, prompt.view());
+        MatchView[] views = projectAll(WAITING, prompt.view());
         publish(WAITING, views, prompt.revision(), prompt);
     }
 
@@ -400,20 +418,21 @@ final class MatchRuntime {
             }
             status = newStatus;
             settledRevision = revision;
-            settled[0] = views[0];
-            settled[1] = views[1];
+            System.arraycopy(views, 0, settled, 0, settled.length);
             changed.signalAll();
         } finally {
             monitor.unlock();
         }
     }
 
-    private MatchView[] projectBoth(String newStatus, PromptView prompt) {
+    /** One view per seat, in seat order. The prompt is attached only to the seat that owes it. */
+    private MatchView[] projectAll(String newStatus, PromptView prompt) {
         long revision = acceptedNow();
-        return new MatchView[] {
-                projector.project(game, 0, revision, newStatus, prompt),
-                projector.project(game, 1, revision, newStatus, prompt),
-        };
+        var views = new MatchView[seats.size()];
+        for (int seat = 0; seat < views.length; seat++) {
+            views[seat] = projector.project(game, seat, revision, newStatus, prompt);
+        }
+        return views;
     }
 
     private long acceptedNow() {

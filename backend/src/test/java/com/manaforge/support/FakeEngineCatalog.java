@@ -38,8 +38,8 @@ public class FakeEngineCatalog implements EngineCatalog {
     }
 
     @Override
-    public void check(DeckSpec first, DeckSpec second) {
-        // Deck size and seats are the engine's concern; the fake accepts every pair.
+    public void check(List<DeckSpec> decks) {
+        // Deck size and seats are the engine's concern; the fake accepts every set of decks.
     }
 
     @Override

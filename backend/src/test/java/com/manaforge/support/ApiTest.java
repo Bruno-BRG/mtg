@@ -1,5 +1,6 @@
 package com.manaforge.support;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -120,19 +121,40 @@ public abstract class ApiTest {
     }
 
     protected String createTable(MockHttpSession host, String name) throws Exception {
+        return createTable(host, name, 2);
+    }
+
+    protected String createTable(MockHttpSession host, String name, int players) throws Exception {
         JsonNode body = call(
-                send(post("/api/tables"), Map.of("name", name, "format", "commander")),
+                send(post("/api/tables"), Map.of("name", name, "format", "commander", "max_players", players)),
                 host,
                 201);
         return body.at("/table/code").asText();
     }
 
-    protected JsonNode setDecks(MockHttpSession host, String code, long playerDeck, long botDeck, int expected)
+    /** Gives a seat its deck: the person in the seat chooses it, and the host chooses a bot seat's deck. */
+    protected JsonNode setSeatDeck(MockHttpSession session, String code, int seat, long deck, int expected)
             throws Exception {
         return call(
-                send(put("/api/tables/{code}/decks", code), Map.of("player_deck_id", playerDeck, "bot_deck_id", botDeck)),
-                host,
+                send(put("/api/tables/{code}/seats/{seat}/deck", code, seat), Map.of("deck_id", deck)),
+                session,
                 expected);
+    }
+
+    protected JsonNode fillWithBot(MockHttpSession host, String code, int seat, int expected) throws Exception {
+        return call(csrfPost("/api/tables/{code}/seats/{seat}/bot", code, seat), host, expected);
+    }
+
+    protected JsonNode clearSeat(MockHttpSession session, String code, int seat, int expected) throws Exception {
+        return call(delete("/api/tables/{code}/seats/{seat}", code, seat).with(csrf()), session, expected);
+    }
+
+    protected JsonNode join(MockHttpSession session, String code, String inviteToken, int expected) throws Exception {
+        return call(send(post("/api/tables/{code}/join", code), Map.of("invite_token", inviteToken)), session, expected);
+    }
+
+    protected JsonNode invite(MockHttpSession host, String code) throws Exception {
+        return call(csrfPost("/api/tables/{code}/invite", code), host, 200);
     }
 
     protected JsonNode startMatch(MockHttpSession session, String code, int expected) throws Exception {

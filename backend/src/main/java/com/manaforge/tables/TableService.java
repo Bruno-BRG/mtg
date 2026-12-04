@@ -5,30 +5,36 @@ import com.manaforge.decks.DeckRecord;
 import com.manaforge.decks.DeckRepository;
 import com.manaforge.engine.api.EngineTypes.MatchRecord;
 import com.manaforge.engine.api.MatchJournal;
+import com.manaforge.tables.TableRepository.SeatRow;
 import com.manaforge.tables.TableRequests.CreateTableRequest;
-import com.manaforge.tables.TableRequests.SetDecksRequest;
 import com.manaforge.tables.TableRequests.UpdateTableRequest;
 import com.manaforge.tables.TableViews.SeatsResponse;
 import com.manaforge.tables.TableViews.TableDetail;
 import com.manaforge.tables.TableViews.TableSummary;
 import com.manaforge.web.ApiException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.util.Base64;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Lobby tables: settings, seats and their decks. Match play lives in MatchService. */
+/** Lobby tables: settings, seats, invites and the deck in each seat. Match play lives in MatchService. */
 @Service
 public class TableService {
 
     private static final List<String> CODE_PREFIXES =
             List.of("MANA", "AETH", "SOLR", "BOLT", "LOTU", "URZA", "JACE", "NISS");
     private static final String DEFAULT_FORMAT = "constructed";
-    private static final int MAX_PLAYERS = 2;
+    private static final int DEFAULT_PLAYERS = 2;
+    private static final int MIN_PLAYERS = 2;
+    private static final int MAX_PLAYERS = 4;
     private static final int LIST_LIMIT = 20;
     private static final int CODE_ATTEMPTS = 100;
     private static final int DEFAULT_LIFE = 20;
     private static final int COMMANDER_LIFE = 40;
+    private static final int INVITE_BYTES = 24;
     private static final String UNNAMED_HOST = "Player";
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -44,10 +50,7 @@ public class TableService {
 
     public List<TableSummary> list() {
         return tables.recent(LIST_LIMIT).stream()
-                .map(table -> {
-                    String host = hostName(table);
-                    return new TableSummary(table, tables.seats(table, host), host);
-                })
+                .map(table -> new TableSummary(table, seats(table), hostName(table)))
                 .toList();
     }
 
@@ -55,14 +58,21 @@ public class TableService {
     public GameTable create(AuthPrincipal principal, CreateTableRequest in) {
         String format = in.format() == null || in.format().isBlank() ? DEFAULT_FORMAT : in.format().strip();
         int startingLife = in.startingLife() != null ? in.startingLife() : defaultLife(format);
-        long id = tables.insert(freeCode(), principal.id(), in.name().strip(), format, MAX_PLAYERS, startingLife);
-        tables.insertSeats(id);
+        int players = in.maxPlayers() == null ? DEFAULT_PLAYERS : in.maxPlayers();
+        if (players < MIN_PLAYERS || players > MAX_PLAYERS) {
+            throw ApiException.invalid("max_players", "A table has two to four seats.");
+        }
+        long id = tables.insert(freeCode(), principal.id(), in.name().strip(), format, players, startingLife);
+        tables.insertSeats(id, principal.id(), players);
+        tables.setInviteToken(id, newInviteToken());
         return tables.findById(id).orElseThrow();
     }
 
-    public TableDetail detail(String code) {
+    /** The table with its seats. Only the host is sent the invite link. */
+    public TableDetail detail(AuthPrincipal principal, String code) {
         GameTable table = byCode(code);
-        return new TableDetail(table, table.hostUserId(), tables.seats(table, hostName(table)), openMatchStatus(code));
+        String invite = isHost(table, principal) ? tables.inviteToken(table.id()) : null;
+        return new TableDetail(table, table.hostUserId(), seats(table), openMatchStatus(code), invite);
     }
 
     @Transactional
@@ -76,37 +86,128 @@ public class TableService {
         return tables.findById(table.id()).orElseThrow();
     }
 
-    /** Sets both seats. Runs under the table lock so it cannot interleave with a start. */
+    /** A friend takes the first open seat with the table's invite token. */
     @Transactional
-    public SeatsResponse setDecks(AuthPrincipal principal, String code, SetDecksRequest in) {
+    public TableDetail join(AuthPrincipal principal, String code, String inviteToken) {
+        GameTable table = byCode(code);
+        tables.lock(table.id());
+        if (tables.seatOfUser(table.id(), principal.id()).isPresent()) {
+            throw ApiException.conflict("You already have a seat at this table.");
+        }
+        requireNoOpenMatch(code, "Seats cannot change while a match is running.");
+        String token = tables.inviteToken(table.id());
+        if (token == null || !MessageDigest.isEqual(
+                token.getBytes(StandardCharsets.UTF_8), inviteToken.getBytes(StandardCharsets.UTF_8))) {
+            throw ApiException.forbidden("That invite link is not valid.");
+        }
+        int seat = tables.firstOpenSeat(table.id())
+                .orElseThrow(() -> ApiException.conflict("This table is full."));
+        tables.occupy(table.id(), seat, principal.id());
+        return detail(principal, code);
+    }
+
+    /** The host makes a new invite link. The link it replaces stops working. */
+    @Transactional
+    public TableDetail rotateInvite(AuthPrincipal principal, String code) {
+        GameTable table = hostedTable(principal, code);
+        tables.setInviteToken(table.id(), newInviteToken());
+        return detail(principal, code);
+    }
+
+    /** The person in a seat chooses its deck. The host chooses the deck of a bot seat. */
+    @Transactional
+    public SeatsResponse setSeatDeck(AuthPrincipal principal, String code, int seat, long deckId) {
+        GameTable table = byCode(code);
+        tables.lock(table.id());
+        requireNoOpenMatch(code, "Decks cannot change while a match is running.");
+        SeatRow row = seatRow(table, seat);
+        boolean occupant = row.userId() != null && row.userId() == principal.id();
+        boolean hostOfBot = row.bot() && isHost(table, principal);
+        if (!occupant && !hostOfBot) {
+            throw ApiException.forbidden("Only the player in this seat, or the host for a bot, can choose its deck.");
+        }
+        DeckRecord deck = decks.find(deckId)
+                .orElseThrow(() -> ApiException.invalid("deck_id", "That deck does not exist."));
+        if (deck.userId() != principal.id() && !deck.isPublic()) {
+            throw ApiException.forbidden("A seat must use your own deck or a public one.");
+        }
+        tables.setSeatDeck(table.id(), seat, deck.id());
+        return seatsResponse(table);
+    }
+
+    /** The host gives an open seat to the Forge bot. The bot's deck is chosen next. */
+    @Transactional
+    public SeatsResponse fillWithBot(AuthPrincipal principal, String code, int seat) {
         GameTable table = hostedTable(principal, code);
         tables.lock(table.id());
-        if (journal.findOpenByTable(code).isPresent()) {
-            throw ApiException.conflict("A match is running on this table. Decks cannot change until it ends.");
+        requireNoOpenMatch(code, "Seats cannot change while a match is running.");
+        SeatRow row = seatRow(table, seat);
+        if (row.userId() != null) {
+            throw ApiException.conflict("A person holds this seat. Remove them first.");
         }
-        DeckRecord playerDeck = decks.find(in.playerDeckId())
-                .orElseThrow(() -> ApiException.invalid("player_deck_id", "That deck does not exist."));
-        if (playerDeck.userId() != principal.id() && !playerDeck.isPublic()) {
-            throw ApiException.forbidden("Your seat must use your own deck or a public one.");
+        if (!row.bot()) {
+            tables.makeBot(table.id(), seat);
         }
-        DeckRecord botDeck = decks.find(in.botDeckId())
-                .orElseThrow(() -> ApiException.invalid("bot_deck_id", "That deck does not exist."));
-        if (botDeck.userId() != principal.id() && !botDeck.isPublic()) {
-            throw ApiException.forbidden("The bot's deck must be yours or public.");
+        return seatsResponse(table);
+    }
+
+    /** Empties a seat. The host empties any seat but the first; a person may leave their own seat. */
+    @Transactional
+    public SeatsResponse clearSeat(AuthPrincipal principal, String code, int seat) {
+        GameTable table = byCode(code);
+        tables.lock(table.id());
+        requireNoOpenMatch(code, "Seats cannot change while a match is running.");
+        SeatRow row = seatRow(table, seat);
+        boolean occupant = row.userId() != null && row.userId() == principal.id();
+        if (!occupant && !isHost(table, principal)) {
+            throw ApiException.forbidden("Only the host can empty this seat.");
         }
-        tables.setSeatDeck(table.id(), 0, playerDeck.id());
-        tables.setSeatDeck(table.id(), 1, botDeck.id());
-        GameTable updated = tables.findById(table.id()).orElseThrow();
-        return new SeatsResponse(updated, tables.seats(updated, hostName(updated)));
+        if (seat == 0) {
+            throw ApiException.conflict("The host keeps the first seat.");
+        }
+        tables.clearSeat(table.id(), seat);
+        return seatsResponse(table);
     }
 
     /** The table with this code, provided the caller is its host. */
     public GameTable hostedTable(AuthPrincipal principal, String code) {
         GameTable table = byCode(code);
-        if (table.hostUserId() == null || table.hostUserId() != principal.id()) {
+        if (!isHost(table, principal)) {
             throw ApiException.forbidden("Only the host can do that.");
         }
         return table;
+    }
+
+    /** The table with this code. */
+    public GameTable table(String code) {
+        return byCode(code);
+    }
+
+    /** Refuses a seat change while a match is open on the table: the seats of a running match stay as they started. */
+    void requireNoOpenMatch(String code, String message) {
+        if (journal.findOpenByTable(code).isPresent()) {
+            throw ApiException.conflict(message);
+        }
+    }
+
+    List<Seat> seats(GameTable table) {
+        return tables.seatRows(table.id()).stream().map(SeatRow::view).toList();
+    }
+
+    private SeatsResponse seatsResponse(GameTable table) {
+        GameTable updated = tables.findById(table.id()).orElseThrow();
+        return new SeatsResponse(updated, seats(updated));
+    }
+
+    private SeatRow seatRow(GameTable table, int seat) {
+        return tables.seatRows(table.id()).stream()
+                .filter(row -> row.seat() == seat)
+                .findFirst()
+                .orElseThrow(() -> ApiException.notFound("This table has no such seat."));
+    }
+
+    private static boolean isHost(GameTable table, AuthPrincipal principal) {
+        return table.hostUserId() != null && table.hostUserId() == principal.id();
     }
 
     private GameTable byCode(String code) {
@@ -129,6 +230,12 @@ public class TableService {
             }
         }
         throw ApiException.conflict("No free table code was found. Try again.");
+    }
+
+    private static String newInviteToken() {
+        byte[] bytes = new byte[INVITE_BYTES];
+        RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     private static int defaultLife(String format) {

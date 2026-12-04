@@ -2,19 +2,20 @@ package com.manaforge.tables;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.manaforge.engine.api.EngineExceptions.StaleChoice;
+import com.manaforge.engine.api.EngineTypes.SeatSpec;
 import com.manaforge.support.ApiTest;
 import com.manaforge.support.FakeMatchEngine;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MvcResult;
-
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 class TableApiTest extends ApiTest {
 
@@ -32,17 +33,31 @@ class TableApiTest extends ApiTest {
     }
 
     @Test
-    void hostSetsBothSeatsAndSeesTheSeatDecks() throws Exception {
+    void aTableHasTwoToFourSeats() throws Exception {
+        MockHttpSession host = register("Host");
+
+        JsonNode four = call(send(post("/api/tables"), Map.of("name", "Four", "max_players", 4)), host, 201);
+        call(send(post("/api/tables"), Map.of("name", "Five", "max_players", 5)), host, 422);
+
+        assertThat(four.at("/table/max_players").asInt()).isEqualTo(4);
+        assertThat(call(get("/api/tables/{code}", four.at("/table/code").asText()), host, 200).get("seats")).hasSize(4);
+    }
+
+    @Test
+    void hostChoosesTheDeckOfItsSeatAndFillsTheOtherWithABot() throws Exception {
         MockHttpSession host = register("Host");
         String card = unique("Forest");
         insertCard(card);
         long deck = importDeck(host, "Green", card);
         String code = createTable(host, "Seats");
 
-        JsonNode seats = setDecks(host, code, deck, deck, 200);
+        setSeatDeck(host, code, 0, deck, 200);
+        fillWithBot(host, code, 1, 200);
+        JsonNode seats = setSeatDeck(host, code, 1, deck, 200);
 
         assertThat(seats.at("/seats/0/deck_id").asLong()).isEqualTo(deck);
         assertThat(seats.at("/seats/1/is_bot").asBoolean()).isTrue();
+        assertThat(seats.at("/seats/1/owner_name").asText()).isEqualTo("Forge bot");
     }
 
     @Test
@@ -54,13 +69,15 @@ class TableApiTest extends ApiTest {
         long mine = importDeck(host, "Mine", card);
         long theirs = importDeck(other, "Theirs", card);
         String code = createTable(host, "Ownership");
+        fillWithBot(host, code, 1, 200);
 
         setDeckPublic(other, theirs, false);
-        setDecks(host, code, theirs, mine, 403);
+        setSeatDeck(host, code, 1, theirs, 403);
         setDeckPublic(other, theirs, true);
-        setDecks(host, code, theirs, mine, 200);
+        setSeatDeck(host, code, 1, theirs, 200);
         setDeckPublic(other, theirs, false);
-        setDecks(host, code, mine, theirs, 403);
+        setSeatDeck(host, code, 0, theirs, 403);
+        setSeatDeck(host, code, 0, mine, 200);
     }
 
     @Test
@@ -70,7 +87,9 @@ class TableApiTest extends ApiTest {
         insertCard(card);
         long deck = importDeck(host, "Odd deck", card);
         String code = createTable(host, "Odd");
-        setDecks(host, code, deck, deck, 200);
+        setSeatDeck(host, code, 0, deck, 200);
+        fillWithBot(host, code, 1, 200);
+        setSeatDeck(host, code, 1, deck, 200);
         catalog.missing.add(card);
 
         JsonNode body = startMatch(host, code, 422);
@@ -86,7 +105,9 @@ class TableApiTest extends ApiTest {
         insertCard(card);
         long deck = importDeck(host, "Thin", card);
         String code = createTable(host, "Thin");
-        setDecks(host, code, deck, deck, 200);
+        setSeatDeck(host, code, 0, deck, 200);
+        fillWithBot(host, code, 1, 200);
+        setSeatDeck(host, code, 1, deck, 200);
         catalog.deckProblems.add("should have at least 99 cards");
 
         JsonNode body = startMatch(host, code, 422);
@@ -96,26 +117,145 @@ class TableApiTest extends ApiTest {
     }
 
     @Test
-    void hostStartsTheMatchAndOnlyTheHostCanSeeIt() throws Exception {
+    void startNeedsEverySeatFilled() throws Exception {
+        MockHttpSession host = register("Host");
+        String card = unique("Forest");
+        insertCard(card);
+        long deck = importDeck(host, "Green", card);
+        String code = createTable(host, "Open seats", 3);
+        setSeatDeck(host, code, 0, deck, 200);
+        fillWithBot(host, code, 1, 200);
+        setSeatDeck(host, code, 1, deck, 200);
+
+        startMatch(host, code, 422);
+
+        assertThat(engine.started).isEmpty();
+    }
+
+    @Test
+    void hostStartsTheMatchAndOnlyTheSeatedCanSeeIt() throws Exception {
         MockHttpSession host = register("Host");
         MockHttpSession guest = register("Guest");
         String card = unique("Forest");
         insertCard(card);
         long deck = importDeck(host, "Green", card);
         String code = createTable(host, "Start");
-        setDecks(host, code, deck, deck, 200);
+        setSeatDeck(host, code, 0, deck, 200);
+        fillWithBot(host, code, 1, 200);
+        setSeatDeck(host, code, 1, deck, 200);
 
         JsonNode started = startMatch(host, code, 201);
 
         String matchId = started.at("/match/match_id").asText();
         assertThat(matchId).startsWith("m_");
         assertThat(engine.started).hasSize(1);
-        assertThat(engine.started.get(0).decks().get(0).mainboard()).hasSize(1);
+        List<SeatSpec> seats = engine.started.get(0).seats();
+        assertThat(seats.get(0).human()).isTrue();
+        assertThat(seats.get(0).deck().mainboard()).hasSize(1);
+        assertThat(seats.get(1).human()).isFalse();
         assertThat(call(get("/api/tables/{code}", code), host, 200).get("match_status").asText()).isEqualTo("waiting");
         assertThat(call(get("/api/tables/{code}/match", code), host, 200).at("/match/match_id").asText())
                 .isEqualTo(matchId);
         call(get("/api/tables/{code}/match", code), guest, 403);
         startMatch(guest, code, 403);
+    }
+
+    @Test
+    void friendJoinsWithTheInviteLinkAndTheHostFillsTheRestWithBots() throws Exception {
+        MockHttpSession host = register("Host");
+        MockHttpSession guest = register("Guest");
+        MockHttpSession stranger = register("Stranger");
+        String card = unique("Forest");
+        insertCard(card);
+        long deck = importDeck(host, "Green", card);
+        String code = createTable(host, "Four", 4);
+        setSeatDeck(host, code, 0, deck, 200);
+        String token = call(get("/api/tables/{code}", code), host, 200).get("invite_token").asText();
+
+        join(guest, code, "not-the-link", 403);
+        JsonNode joined = join(guest, code, token, 200);
+        assertThat(joined.at("/seats/1/owner_name").asText()).isEqualTo("Guest");
+        join(guest, code, token, 409);
+        setSeatDeck(host, code, 1, deck, 403);
+        fillWithBot(guest, code, 2, 403);
+        setSeatDeck(guest, code, 1, deck, 200);
+        fillWithBot(host, code, 2, 200);
+        fillWithBot(host, code, 3, 200);
+        setSeatDeck(host, code, 2, deck, 200);
+        setSeatDeck(host, code, 3, deck, 200);
+        join(stranger, code, token, 409);
+
+        startMatch(host, code, 201);
+
+        List<SeatSpec> seats = engine.started.get(0).seats();
+        assertThat(seats).extracting(SeatSpec::name).containsExactly("Host", "Guest", "Forge bot", "Forge bot 2");
+        assertThat(seats).extracting(SeatSpec::human).containsExactly(true, true, false, false);
+    }
+
+    @Test
+    void theSeatedPlayersChoicesGoFromTheirOwnSeat() throws Exception {
+        MockHttpSession host = register("Host");
+        MockHttpSession guest = register("Guest");
+        String card = unique("Mountain");
+        insertCard(card);
+        long deck = importDeck(host, "Red", card);
+        String code = createTable(host, "Seated");
+        setSeatDeck(host, code, 0, deck, 200);
+        join(guest, code, token(host, code), 200);
+        setSeatDeck(guest, code, 1, deck, 200);
+        startMatch(host, code, 201);
+
+        call(send(post("/api/tables/{code}/match/choices", code),
+                        Map.of("revision", 1, "prompt_id", 1, "option_id", 0)), guest, 200);
+
+        assertThat(engine.submittedSeats).containsExactly(1);
+    }
+
+    @Test
+    void seatsCannotChangeWhileAMatchRuns() throws Exception {
+        MockHttpSession host = register("Host");
+        MockHttpSession guest = register("Guest");
+        String card = unique("Island");
+        insertCard(card);
+        long deck = importDeck(host, "Blue", card);
+        String code = createTable(host, "Locked");
+        setSeatDeck(host, code, 0, deck, 200);
+        join(guest, code, token(host, code), 200);
+        setSeatDeck(guest, code, 1, deck, 200);
+        startMatch(host, code, 201);
+
+        clearSeat(guest, code, 1, 409);
+        setSeatDeck(guest, code, 1, deck, 409);
+        clearSeat(host, code, 1, 409);
+        join(register("Late"), code, token(host, code), 409);
+    }
+
+    @Test
+    void theHostKeepsTheFirstSeatAndCanEmptyTheOthers() throws Exception {
+        MockHttpSession host = register("Host");
+        MockHttpSession guest = register("Guest");
+        String code = createTable(host, "Empty");
+        join(guest, code, token(host, code), 200);
+
+        clearSeat(host, code, 0, 409);
+        clearSeat(host, code, 1, 200);
+        join(guest, code, token(host, code), 200);
+        clearSeat(guest, code, 1, 200);
+    }
+
+    @Test
+    void rotatingTheInviteStopsTheOldLink() throws Exception {
+        MockHttpSession host = register("Host");
+        MockHttpSession guest = register("Guest");
+        String code = createTable(host, "Rotate");
+        String old = token(host, code);
+
+        String fresh = invite(host, code).get("invite_token").asText();
+
+        assertThat(fresh).isNotEqualTo(old);
+        join(guest, code, old, 403);
+        join(guest, code, fresh, 200);
+        assertThat(call(get("/api/tables/{code}", code), guest, 200).has("invite_token")).isFalse();
     }
 
     @Test
@@ -125,7 +265,9 @@ class TableApiTest extends ApiTest {
         insertCard(card);
         long deck = importDeck(host, "Blue", card);
         String code = createTable(host, "Twice");
-        setDecks(host, code, deck, deck, 200);
+        setSeatDeck(host, code, 0, deck, 200);
+        fillWithBot(host, code, 1, 200);
+        setSeatDeck(host, code, 1, deck, 200);
         startMatch(host, code, 201);
 
         startMatch(host, code, 409);
@@ -140,7 +282,9 @@ class TableApiTest extends ApiTest {
         insertCard(card);
         long deck = importDeck(host, "Black", card);
         String code = createTable(host, "Stale");
-        setDecks(host, code, deck, deck, 200);
+        setSeatDeck(host, code, 0, deck, 200);
+        fillWithBot(host, code, 1, 200);
+        setSeatDeck(host, code, 1, deck, 200);
         startMatch(host, code, 201);
         engine.submitFailure = new StaleChoice();
 
@@ -158,7 +302,9 @@ class TableApiTest extends ApiTest {
         insertCard(card);
         long deck = importDeck(host, "Red", card);
         String code = createTable(host, "Stream");
-        setDecks(host, code, deck, deck, 200);
+        setSeatDeck(host, code, 0, deck, 200);
+        fillWithBot(host, code, 1, 200);
+        setSeatDeck(host, code, 1, deck, 200);
         String matchId = startMatch(host, code, 201).at("/match/match_id").asText();
         engine.changeOnWait = Optional.of(FakeMatchEngine.sample(matchId, 2, "finished", true));
 
@@ -169,6 +315,10 @@ class TableApiTest extends ApiTest {
         String body = async.getResponse().getContentAsString();
 
         assertThat(body).contains("event:match").contains("\"finished\":true");
+    }
+
+    private String token(MockHttpSession host, String code) throws Exception {
+        return call(get("/api/tables/{code}", code), host, 200).get("invite_token").asText();
     }
 
     private static JsonNode findTable(JsonNode envelope, String code) {

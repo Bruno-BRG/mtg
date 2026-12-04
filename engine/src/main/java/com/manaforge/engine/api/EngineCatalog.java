@@ -17,9 +17,9 @@ public interface EngineCatalog {
 
     /**
      * Rules the engine supports: 7 to 250 mainboard cards; commander decks have one or two commanders
-     * and constructed decks have none. Both seats must match each other. Throws UnsupportedDeck otherwise.
+     * and constructed decks have none. Every seat's deck must match the others. Throws UnsupportedDeck otherwise.
      */
-    void check(DeckSpec first, DeckSpec second);
+    void check(List<DeckSpec> decks);
 
     /**
      * The official rules of a deck format ("commander", "standard", "pioneer", "modern", "pauper"), checked

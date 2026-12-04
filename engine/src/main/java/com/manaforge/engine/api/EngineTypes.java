@@ -45,10 +45,15 @@ public final class EngineTypes {
     }
 
     /**
-     * Everything needed to recreate a match deterministically: the RNG seed and both decks.
-     * Seat 0 is the browser player; seat 1 is the Forge bot.
+     * One seat at the table: a person (human) or a Forge bot, with the deck it plays and the name the table shows.
      */
-    public record MatchSpec(String matchId, String tableCode, long seed, List<DeckSpec> decks) {}
+    public record SeatSpec(String name, boolean human, DeckSpec deck) {}
+
+    /**
+     * Everything needed to recreate a match deterministically: the RNG seed and every seat, in seat order.
+     * A match has two to four seats, and at least one of them is human.
+     */
+    public record MatchSpec(String matchId, String tableCode, long seed, List<SeatSpec> seats) {}
 
     /**
      * A card as one seat may see it. Hidden cards (opponent hand, face-down cards) are never built.
@@ -97,7 +102,7 @@ public final class EngineTypes {
     /**
      * The decision the seat owes right now. revision and promptId must both be echoed on submit.
      * kind uses the same vocabulary as OptionView.kind (priority, target, mode, choose_card, mulligan,
-     * play_or_draw, attackers, blockers, confirm, ...).
+     * play_or_draw, attackers, blockers, confirm, ...). Only the seat that owes it has it in its view.
      */
     public record PromptView(long promptId, long revision, int seat, String kind, String title, List<OptionView> options) {}
 
@@ -107,6 +112,7 @@ public final class EngineTypes {
      */
     public record MatchView(
             String matchId,
+            int seat,
             long revision,
             int turn,
             String phase,
@@ -119,19 +125,19 @@ public final class EngineTypes {
             PromptView prompt,
             String forgeRevision) {}
 
-    /** Persisted with the match row. Decks are stored as given so the match can be replayed. */
+    /** Persisted with the match row. Seats are stored as given so the match can be replayed. */
     public record MatchRecord(
             String matchId,
             String tableCode,
             long seed,
-            List<DeckSpec> decks,
+            List<SeatSpec> seats,
             String status,
             Instant createdAt,
             String forgeRevision) {}
 
     /**
-     * One accepted choice. optionKey is a stable textual fingerprint of the option that was offered
+     * One accepted choice, made by seat. optionKey is a stable textual fingerprint of the option that was offered
      * (kind + label + card id), so a replay can prove it reached the same decision.
      */
-    public record JournalEntry(int seq, long promptId, int optionId, String optionKey) {}
+    public record JournalEntry(int seq, int seat, long promptId, int optionId, String optionKey) {}
 }

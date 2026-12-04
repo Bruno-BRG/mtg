@@ -1,10 +1,13 @@
 package com.manaforge.persistence;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.manaforge.engine.api.EngineTypes.DeckSpec;
 import com.manaforge.engine.api.EngineTypes.JournalEntry;
 import com.manaforge.engine.api.EngineTypes.MatchRecord;
+import com.manaforge.engine.api.EngineTypes.SeatSpec;
 import com.manaforge.engine.api.MatchJournal;
 import java.util.List;
 import java.util.Optional;
@@ -14,21 +17,22 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Write-ahead journal for matches. Decks are stored as JSON so a restart can replay the same game. */
+/** Write-ahead journal for matches. Seats are stored as JSON so a restart can replay the same game. */
 @Repository
 public class JdbcMatchJournal implements MatchJournal {
 
-    private static final String COLUMNS = "match_id, table_code, seed, decks_json, status, created_at, forge_revision";
+    private static final String COLUMNS = "match_id, table_code, seed, seats_json, status, created_at, forge_revision";
     private static final String OPEN = "('running', 'waiting')";
 
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final TypeReference<List<DeckSpec>> DECKS = new TypeReference<>() {};
+    private static final TypeReference<List<SeatSpec>> SEATS = new TypeReference<>() {};
+    private static final TypeReference<List<DeckSpec>> LEGACY_DECKS = new TypeReference<>() {};
 
     private static final RowMapper<MatchRecord> MATCH = (rs, row) -> new MatchRecord(
             rs.getString("match_id"),
             rs.getString("table_code"),
             rs.getLong("seed"),
-            decks(rs.getString("decks_json")),
+            seats(rs.getString("seats_json")),
             rs.getString("status"),
             Times.instant(rs, "created_at"),
             rs.getString("forge_revision"));
@@ -47,12 +51,12 @@ public class JdbcMatchJournal implements MatchJournal {
             return;
         }
         try {
-            jdbc.sql("INSERT INTO matches (match_id, table_code, seed, decks_json, status, created_at, forge_revision) "
-                            + "VALUES (:matchId, :tableCode, :seed, :decksJson, :status, :createdAt, :forgeRevision)")
+            jdbc.sql("INSERT INTO matches (match_id, table_code, seed, seats_json, status, created_at, forge_revision) "
+                            + "VALUES (:matchId, :tableCode, :seed, :seatsJson, :status, :createdAt, :forgeRevision)")
                     .param("matchId", record.matchId())
                     .param("tableCode", record.tableCode())
                     .param("seed", record.seed())
-                    .param("decksJson", encodeDecks(record.decks()))
+                    .param("seatsJson", encodeSeats(record.seats()))
                     .param("status", record.status())
                     .param("createdAt", Times.toUtc(record.createdAt()))
                     .param("forgeRevision", record.forgeRevision())
@@ -83,10 +87,11 @@ public class JdbcMatchJournal implements MatchJournal {
     @Override
     @Transactional
     public void append(String matchId, JournalEntry entry) {
-        jdbc.sql("INSERT INTO match_choices (match_id, seq, prompt_id, option_id, option_key) "
-                        + "VALUES (:matchId, :seq, :promptId, :optionId, :optionKey)")
+        jdbc.sql("INSERT INTO match_choices (match_id, seq, seat, prompt_id, option_id, option_key) "
+                        + "VALUES (:matchId, :seq, :seat, :promptId, :optionId, :optionKey)")
                 .param("matchId", matchId)
                 .param("seq", entry.seq())
+                .param("seat", entry.seat())
                 .param("promptId", entry.promptId())
                 .param("optionId", entry.optionId())
                 .param("optionKey", entry.optionKey())
@@ -95,11 +100,12 @@ public class JdbcMatchJournal implements MatchJournal {
 
     @Override
     public List<JournalEntry> entries(String matchId) {
-        return jdbc.sql("SELECT seq, prompt_id, option_id, option_key FROM match_choices "
+        return jdbc.sql("SELECT seq, seat, prompt_id, option_id, option_key FROM match_choices "
                         + "WHERE match_id = :matchId ORDER BY seq")
                 .param("matchId", matchId)
                 .query((rs, row) -> new JournalEntry(
                         rs.getInt("seq"),
+                        rs.getInt("seat"),
                         rs.getLong("prompt_id"),
                         rs.getInt("option_id"),
                         rs.getString("option_key")))
@@ -115,19 +121,28 @@ public class JdbcMatchJournal implements MatchJournal {
                 .update();
     }
 
-    private static String encodeDecks(List<DeckSpec> decks) {
+    private static String encodeSeats(List<SeatSpec> seats) {
         try {
-            return JSON.writeValueAsString(decks);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException ex) {
-            throw new IllegalStateException("Decks could not be stored with the match.", ex);
+            return JSON.writeValueAsString(seats);
+        } catch (JsonProcessingException ex) {
+            throw new IllegalStateException("Seats could not be stored with the match.", ex);
         }
     }
 
-    private static List<DeckSpec> decks(String json) {
+    /**
+     * Reads the seats of a match. Matches saved before seats existed hold two decks: seat 0 was the person and
+     * seat 1 the Forge bot, and they are read that way.
+     */
+    private static List<SeatSpec> seats(String json) {
         try {
-            return JSON.readValue(json, DECKS);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException ex) {
-            throw new IllegalStateException("Stored decks are unreadable.", ex);
+            JsonNode root = JSON.readTree(json);
+            if (!root.isEmpty() && root.get(0).has("deck")) {
+                return JSON.readValue(json, SEATS);
+            }
+            List<DeckSpec> decks = JSON.readValue(json, LEGACY_DECKS);
+            return List.of(new SeatSpec("You", true, decks.get(0)), new SeatSpec("Forge bot", false, decks.get(1)));
+        } catch (JsonProcessingException ex) {
+            throw new IllegalStateException("Stored seats are unreadable.", ex);
         }
     }
 }
