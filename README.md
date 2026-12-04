@@ -53,7 +53,7 @@ The app is at http://localhost:8080, or the port set by `APP_PORT`. Card images 
 
 ## Licence
 
-Forge is GPL-3.0. Shipping the combined backend means the whole distribution must follow GPL-3.0. `LICENSE.md` still holds the Laravel MIT template. Decide the licence before publishing the repository or the image.
+ManaForge is licensed under the GNU General Public License v3.0, in [`LICENSE.md`](LICENSE.md). It runs Forge, which is also GPL-3.0. The bundled third-party notices for tinylog, XStream and XPP3 are in `forge/forge-gui/res/licenses/` and must ship with any copy of the image or the source.
 
 ## More
 

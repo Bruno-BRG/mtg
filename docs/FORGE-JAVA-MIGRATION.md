@@ -100,7 +100,7 @@ Performance targets (150 ms p95 for ordinary actions, 1/10/25 concurrent matches
 
 ## Open items and risks
 
-- **Licence.** Forge is GPL-3.0. Shipping the combined backend means the whole distribution must follow GPL-3.0. `LICENSE.md` still holds the Laravel MIT template. This needs a decision before publishing the image.
+- **Licence.** ManaForge is GPL-3.0 (`LICENSE.md`), the same as the vendored Forge. The third-party notices in `forge/forge-gui/res/licenses/` ship with the image.
 - **Card data.** Card scripts and images come from upstream sources. Their terms are not reviewed here.
 - **Scale.** One JVM and one `EngineLock` serve every match. That is fine for a small group. More concurrency needs worker processes; the boundary in `MatchEngine` is designed so that can be added later.
 - **Formats.** Only 1v1 constructed and 1v1 Commander against the bot are supported. The old Rust format list is not carried over.
