@@ -27447,7 +27447,7 @@ batch,scryfall_id,name,status
 275,d96f1c41-3d11-48a8-b962-db46a2d054de,"Cut Propulsion",pending
 275,81875876-c1a0-4f64-8dfc-39217b5e4020,"Fractured Sanity",pending
 275,51173564-cd0e-410f-82fc-3d071e6f4d17,"Nebelgast Herald",pending
-275,9671c116-98cb-43b4-ace2-1e4f51a4a4c6,"Rebuke",pending
+275,9671c116-98cb-43b4-ace2-1e4f51a4a4c6,"Rebuke",implemented
 275,0ac43386-bd32-425c-8776-cec00b064cbc,"Stormscale Scion",pending
 275,c011b432-ec39-44c8-bf2a-1c3fec32a576,"Leap of Flame",pending
 275,187ebb67-1bdd-4a9c-aeeb-554e7580ce24,"Mystic Enforcer",pending
@@ -28163,7 +28163,7 @@ batch,scryfall_id,name,status
 282,e249a406-6783-4502-952a-27ec744a38b3,"Soulflayer",pending
 282,b2fb3995-5b43-4776-88b2-346d353edee0,"Great Gilded Boat",pending
 282,8bf3929c-957f-4ea2-a27d-7d53979844af,"Breya, Etherium Shaper",pending
-282,b18e1c55-29bc-434f-85b7-765d7ba71ff3,"Run Amok",pending
+282,b18e1c55-29bc-434f-85b7-765d7ba71ff3,"Run Amok",implemented
 282,c217b672-c724-4fc2-936c-b3f0feaf6ea0,"Nether Horror",implemented
 282,7d27a00e-4402-4410-bab7-ccb34a0de72f,"Khalni Hydra",pending
 282,880047fd-d258-40fb-bcd5-37cb26678dfe,"Goblin Assault Team",implemented
@@ -29956,7 +29956,7 @@ batch,scryfall_id,name,status
 300,6ade097b-349f-4876-bdc8-7bcd051e9952,"Uthros Research Craft",pending
 300,5317077b-370e-41a9-9162-c713362fd7f4,"Gryff Rider",pending
 300,e8abc1eb-6225-4b18-8502-b5324b818aed,"Group Project",pending
-300,61b0b9a3-8f50-4fba-9978-409f3369afa6,"Kill Shot",pending
+300,61b0b9a3-8f50-4fba-9978-409f3369afa6,"Kill Shot",implemented
 300,17a278d0-f601-4d57-bc3d-2972f8602a69,"Kalitas, Traitor of Ghet",pending
 300,ab7e2cfa-9c5f-4594-bdcd-2dcd2fb3340b,"Promise of Loyalty",pending
 300,22abdc2f-bdc8-46c4-8ce2-f06befedbc32,"Thunderscape Master",pending
@@ -31935,7 +31935,7 @@ batch,scryfall_id,name,status
 320,f34cd305-d823-4996-9f8f-806386491f5d,"Coral Barrier",pending
 320,ad8933d6-cdc7-4d60-a78e-b43ffecfb136,"Zuko's Conviction",pending
 320,44917638-3c84-4c21-b139-5084e6e1efc6,"Spawning Kraken",pending
-320,1d607221-943f-469b-914b-24b1753a6d2e,"Smashing Spree",pending
+320,1d607221-943f-469b-914b-24b1753a6d2e,"Smashing Spree",implemented
 320,03b6dc43-62d3-4572-a2e1-b0e67dcc21c7,"Permafrost Trap",pending
 320,9c1b3e7d-0fd8-4324-be7b-382e75ae9c17,"Veteran's Sidearm",implemented
 320,22cc9c49-54d7-4989-8d7d-651b17b84b4e,"Kirri, Talented Sprout",pending

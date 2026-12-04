@@ -8650,4 +8650,64 @@ pub static CARDS: &[CardDef] = &[
             }],
         }],
     ),
+    CardDef::spell(
+        "61b0b9a3-8f50-4fba-9978-409f3369afa6",
+        "Kill Shot",
+        "{2}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::AttackingCreature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "9671c116-98cb-43b4-ace2-1e4f51a4a4c6",
+        "Rebuke",
+        "{2}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::AttackingCreature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "b18e1c55-29bc-434f-85b7-765d7ba71ff3",
+        "Run Amok",
+        "{1}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 3,
+                    toughness: 3,
+                    target: TargetKind::AttackingCreature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Trample,
+                    target: TargetKind::AttackingCreature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "1d607221-943f-469b-914b-24b1753a6d2e",
+        "Smashing Spree",
+        "{1}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 3,
+                    toughness: 3,
+                    target: TargetKind::AttackingCreature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Trample,
+                    target: TargetKind::AttackingCreature,
+                },
+            ],
+        }],
+    ),
 ];
