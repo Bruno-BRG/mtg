@@ -913,4 +913,20 @@ pub static CARDS: &[CardDef] = &[
             }],
         }],
     ),
+    CardDef::artifact(
+        "26894980-8961-4479-85dd-5f01c899718b",
+        "Fountain of Renewal",
+        "{1}",
+        &[
+            Ability::Triggered {
+                when: Trigger::Upkeep,
+                effect: &[Effect::GainLife(1)],
+            },
+            Ability::SacrificeActivated {
+                tap: false,
+                mana: "{3}",
+                effect: &[Effect::Draw(1)],
+            },
+        ],
+    ),
 ];

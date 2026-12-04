@@ -6178,4 +6178,21 @@ pub static CARDS: &[CardDef] = &[
             ],
         }],
     ),
+    CardDef::spell(
+        "0863a19d-4511-4a78-98dd-d194afd1c39b",
+        "Oracle's Restoration",
+        "{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 1,
+                    toughness: 1,
+                    target: TargetKind::CreatureYouControl,
+                },
+                Effect::Draw(1),
+                Effect::GainLife(1),
+            ],
+        }],
+    ),
 ];

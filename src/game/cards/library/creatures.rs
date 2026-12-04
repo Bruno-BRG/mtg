@@ -23607,4 +23607,118 @@ pub static CARDS: &[CardDef] = &[
             effect: &[Effect::Scry(1)],
         }],
     ),
+    CardDef::creature(
+        "35f77a00-1880-416c-813b-c6a870dd5f58",
+        "Dross Harvester",
+        "{1}{B}{B}",
+        4,
+        4,
+        &[Keyword::Protection(ProtectionFrom::Color(ManaColor::White))],
+        &[
+            Ability::Triggered {
+                when: Trigger::AtEndStep,
+                effect: &[Effect::LoseLife(4)],
+            },
+            Ability::Triggered {
+                when: Trigger::CreatureDiesAny,
+                effect: &[Effect::GainLife(2)],
+            },
+        ],
+    ),
+    CardDef::creature(
+        "ced4b4a9-73a8-4135-b150-cd78d1558aca",
+        "Vampire Opportunist",
+        "{1}{B}",
+        2,
+        1,
+        &[],
+        &[Ability::Activated {
+            tap: false,
+            mana: "{6}{B}",
+            effect: &[Effect::EachOpponentLoses(2), Effect::GainLife(2)],
+        }],
+    ),
+    CardDef::creature(
+        "0d51a3f0-2546-43c1-9a92-625997a24e9b",
+        "Celestial Force",
+        "{5}{W}{W}{W}",
+        7,
+        7,
+        &[],
+        &[Ability::Triggered {
+            when: Trigger::EachUpkeep,
+            effect: &[Effect::GainLife(3)],
+        }],
+    ),
+    CardDef::creature(
+        "c7649d57-3537-45a2-b57e-98e7d32025c9",
+        "Vampire Neonate",
+        "{B}",
+        0,
+        3,
+        &[],
+        &[Ability::Activated {
+            tap: true,
+            mana: "{2}",
+            effect: &[Effect::EachOpponentLoses(1), Effect::GainLife(1)],
+        }],
+    ),
+    CardDef::creature(
+        "096d3c0c-98e2-4cfc-a6e1-fddb0359c63f",
+        "Prosperous Innkeeper",
+        "{1}{G}",
+        1,
+        1,
+        &[],
+        &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::CreateTreasure {
+                    count: 1,
+                    tapped: false,
+                }],
+            },
+            Ability::Triggered {
+                when: Trigger::AnotherCreatureEnters,
+                effect: &[Effect::GainLife(1)],
+            },
+        ],
+    ),
+    CardDef::creature(
+        "cf4b5ad9-3de6-4d53-93a0-3b8d2e484687",
+        "Dawnhart Rejuvenator",
+        "{3}{G}",
+        2,
+        4,
+        &[],
+        &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::GainLife(3)],
+            },
+            Ability::Activated {
+                tap: true,
+                mana: "",
+                effect: &[Effect::AddMana { amount: 1, color: None }],
+            },
+        ],
+    ),
+    CardDef::creature(
+        "7a42f51a-3377-47bb-b6fb-c0515bf1dcfb",
+        "Bogwater Lumaret",
+        "{B}{G}",
+        2,
+        2,
+        &[],
+        &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::GainLife(1)],
+            },
+            Ability::Triggered {
+                when: Trigger::AnotherCreatureEnters,
+                effect: &[Effect::GainLife(1)],
+            },
+        ],
+    ),
 ];

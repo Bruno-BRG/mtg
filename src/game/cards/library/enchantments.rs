@@ -376,4 +376,15 @@ pub static CARDS: &[CardDef] = &[
             effect: &[Effect::Surveil(2)],
         }],
     },
+    CardDef {
+        rules_id: "60f6a159-b969-4767-802e-409f8bf286fe",
+        name: "Dogged Pursuit",
+        cost: "{3}{B}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Triggered {
+            when: Trigger::AtEndStep,
+            effect: &[Effect::EachOpponentLoses(1), Effect::GainLife(1)],
+        }],
+    },
 ];
