@@ -570,7 +570,8 @@ fn seed_target(state: &mut Game, effect: &SpellEffect) {
             | TargetKind::Permanent
             | TargetKind::NonlandPermanent
             | TargetKind::CreatureOrPlaneswalker
-            | TargetKind::NonblackCreature,
+            | TargetKind::NonblackCreature
+            | TargetKind::ArtifactOrCreature,
         ) => Some(dummy_creature(id)),
         Some(TargetKind::AttackingCreature) => {
             state.combat.attackers.push(id);
