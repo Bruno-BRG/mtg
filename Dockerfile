@@ -28,8 +28,8 @@ ENV SPRING_PROFILES_ACTIVE=prod \
 WORKDIR /app
 RUN groupadd --system --gid 10001 manaforge \
  && useradd --system --uid 10001 --gid manaforge --create-home --home-dir /home/manaforge --shell /usr/sbin/nologin manaforge \
- && mkdir -p /app/data/card-images \
- && chown -R manaforge:manaforge /app/data
+ && mkdir -p /app/data/card-images /app/forge-gui/data \
+ && chown -R manaforge:manaforge /app/data /app/forge-gui/data
 COPY --from=build /src/app.jar /app/app.jar
 COPY --from=build /src/forge/forge-gui/res /app/forge-gui/res
 USER manaforge
