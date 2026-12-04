@@ -11618,4 +11618,27 @@ pub static CARDS: &[CardDef] = &[
             ],
         }],
     ),
+    CardDef::spell(
+        "edbb5778-fa9a-4a1f-be4f-627630c3e3ca",
+        "Mirran Mettle",
+        "{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 2,
+                    toughness: 2,
+                    target: TargetKind::Creature,
+                },
+                Effect::Conditional {
+                    condition: Condition::YouControl(Filter::Artifact, 3),
+                    then: &Effect::Pump {
+                        power: 2,
+                        toughness: 2,
+                        target: TargetKind::Creature,
+                    },
+                },
+            ],
+        }],
+    ),
 ];
