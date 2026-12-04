@@ -55,13 +55,13 @@ Statuses:
 | `implemented` | Every ability implemented in the engine and behavior tests pass. | Definitions + passing tests |
 | `verified` | Independent reviewer reran tests and checked human and bot parity, faces, costs, choices, timing and edge cases. | Review + tests |
 
-Current totals (2026-12-03):
+Current totals (2026-12-04): run the checker for live numbers; at the last snapshot:
 
 ```json
 {
-  "pending": 30580,
-  "audited": 1003,
-  "implemented": 2487,
+  "pending": 30223,
+  "audited": 963,
+  "implemented": 2884,
   "verified": 0,
   "batches": 341,
   "completeBatches": 0
@@ -156,7 +156,7 @@ The Rust engine is exported from `src/game/mod.rs` through `src/lib.rs`, with ca
 
 ### First implemented card: Hill Giant Herdgorger
 
-The library now holds 2,487 executable cards, split by card type under
+The library now holds 2,884+ executable cards, split by card type under
 `src/game/cards/library/`. Hill Giant Herdgorger
 (`b69315cc-c230-4704-9d66-411f624f3e49`) was the first card implemented end to end. Its audit
 is in `database/card-rules/audits/batch-010-slice-01.md`; the ledger row is `implemented`, not

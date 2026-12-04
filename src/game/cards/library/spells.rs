@@ -1,9 +1,6 @@
 //! Instant and sorcery cards.
 
-use super::super::{
-    Ability, Additional, Amount, CardDef, DiscardScope, Effect, Filter, Keyword, Kind, LandDestination, LandFilter,
-    LibraryFilter, MillScope, TargetKind,
-};
+use super::super::{ Ability, Additional, Amount, CardDef, DiscardScope, Effect, Filter, Keyword, Kind, LandDestination, LandFilter, LibraryFilter, MillScope, TargetKind };
 
 pub static CARDS: &[CardDef] = &[
     CardDef::spell(
@@ -7039,6 +7036,254 @@ pub static CARDS: &[CardDef] = &[
                 tapped: false,
                 filter: LandFilter::Basic,
                 destination: LandDestination::Hand,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "55174ab7-9f2e-42e5-a61b-57458cfd33f3",
+        "Fade into Antiquity",
+        "{2}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Exile {
+                target: TargetKind::ArtifactOrEnchantment,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "916d8aa5-158f-46f4-babe-981a391fd88b",
+        "Ironwright's Cleansing",
+        "{2}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Exile {
+                target: TargetKind::ArtifactOrEnchantment,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "9b2161d9-ad52-45a6-9be9-e7ff09ec8f5a",
+        "Fate Forgotten",
+        "{2}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Exile {
+                target: TargetKind::ArtifactOrEnchantment,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "3d409512-50b9-4a38-91b0-19ba25227992",
+        "Wander Off",
+        "{3}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Exile {
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "6d0dea1b-43dc-4e76-aabd-f12e121a78af",
+        "Unmake",
+        "{W/B}{W/B}{W/B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Exile {
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "1819a0af-0775-431d-9637-13f8f10830f5",
+        "Utter End",
+        "{2}{W}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Exile {
+                target: TargetKind::NonlandPermanent,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "b4f38f7e-2369-48c9-9121-4b13c29ea869",
+        "Artisan's Sorrow",
+        "{3}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::ArtifactOrEnchantment,
+                },
+                Effect::Scry(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "2ab0e660-86a3-4b92-82fa-77dcb5db947d",
+        "Bake into a Pie",
+        "{2}{B}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::Creature,
+                },
+                Effect::CreateFood(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "80f334d2-d450-4a36-9b2e-ce81297b22e3",
+        "Break Asunder",
+        "{2}{G}{G}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Destroy {
+                    target: TargetKind::ArtifactOrEnchantment,
+                }],
+            },
+            Ability::Cycling { cost: "{2}" },
+        ],
+    ),
+    CardDef::spell(
+        "b4e0debd-0157-4a7f-ac84-b322a821d88e",
+        "Contract Killing",
+        "{3}{B}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::Creature,
+                },
+                Effect::CreateTreasure {
+                    count: 2,
+                    tapped: false,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "829af103-68b4-4a4b-94b4-d272b38e45cd",
+        "Crack Open",
+        "{2}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::ArtifactOrEnchantment,
+                },
+                Effect::CreateTreasure {
+                    count: 1,
+                    tapped: false,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "094c2ac3-040f-41fe-9a37-c037d90baec0",
+        "Expose to Daylight",
+        "{2}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::ArtifactOrEnchantment,
+                },
+                Effect::Scry(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "9e0034dd-396e-46af-b931-0daa25da4406",
+        "Hour of Defeat",
+        "{3}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::Creature,
+                },
+                Effect::Surveil(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "9a17cbf6-3f38-4bc6-8448-881e19cffe06",
+        "Nature's Chant",
+        "{1}{G/W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::ArtifactOrEnchantment,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "8ace095a-3ea9-4121-8ffb-5b3612b96985",
+        "Rubble Reading",
+        "{3}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::Land,
+                },
+                Effect::Scry(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "55987bab-c24f-4261-b97e-f0ad4474b0a0",
+        "Wilt",
+        "{1}{G}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Destroy {
+                    target: TargetKind::ArtifactOrEnchantment,
+                }],
+            },
+            Ability::Cycling { cost: "{2}" },
+        ],
+    ),
+    CardDef::spell(
+        "2e0861a2-1858-47af-8154-20a977c2b298",
+        "Mutagenic Growth",
+        "{G/P}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: 2,
+                toughness: 2,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "3fd2f8b3-62f3-4e52-ae17-dd0a61bc0e26",
+        "Spatial Contortion",
+        "{1}{C}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: 3,
+                toughness: -3,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "3d286cf6-3e16-4941-9326-1818b1e06d69",
+        "Dismember",
+        "{1}{B/P}{B/P}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Pump {
+                power: -5,
+                toughness: -5,
+                target: TargetKind::Creature,
             }],
         }],
     ),

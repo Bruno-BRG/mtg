@@ -1,9 +1,6 @@
 //! Creature cards, including vanilla, triggered, activated, static and mixed-ability creatures.
 
-use super::super::{
-    Ability, Amount, CardDef, Condition, DiscardScope, Effect, Filter, Keyword, Keywords, LandDestination, LandFilter,
-    LibraryFilter, ManaColor, MillScope, ProtectionFrom, SpellEffect, TargetKind, Trigger,
-};
+use super::super::{ Ability, Amount, CardDef, Condition, DiscardScope, Effect, Filter, Keyword, Keywords, LandDestination, LandFilter, LibraryFilter, ManaColor, MillScope, ProtectionFrom, SpellEffect, TargetKind, Trigger };
 use crate::game::TokenSpec;
 
 pub static CARDS: &[CardDef] = &[
@@ -25060,6 +25057,154 @@ pub static CARDS: &[CardDef] = &[
         &[Ability::Triggered {
             when: Trigger::Attacks,
             effect: &[Effect::DamageEachOpponentAndGain { amount: 1, gain: 1 }],
+        }],
+    ),
+    CardDef::creature(
+        "f088f625-9c72-4949-8e53-c2313397a197",
+        "Messenger Falcons",
+        "{2}{G/U}{W}",
+        2,
+        2,
+        &[Keyword::Flying],
+        &[Ability::Triggered {
+            when: Trigger::EntersBattlefield,
+            effect: &[Effect::Draw(1)],
+        }],
+    ),
+    CardDef::creature(
+        "2d4bacd1-b602-4bcc-9aea-1229949a7d20",
+        "Mystic Snake",
+        "{1}{G}{U}{U}",
+        2,
+        2,
+        &[Keyword::Flash],
+        &[Ability::Triggered {
+            when: Trigger::EntersBattlefield,
+            effect: &[Effect::Counter {
+                target: TargetKind::Spell,
+            }],
+        }],
+    ),
+    CardDef::creature(
+        "e72eaa0f-cbec-45a1-b390-cbbedf5a02f2",
+        "Nimana Skydancer",
+        "{2}{B}",
+        2,
+        1,
+        &[Keyword::Flying, Keyword::Flash],
+        &[Ability::Triggered {
+            when: Trigger::EntersBattlefield,
+            effect: &[Effect::Mill {
+                count: 2,
+                scope: MillScope::TargetOpponent,
+            }],
+        }],
+    ),
+    CardDef::creature(
+        "41fce1b3-0961-4672-845f-e1c6ce101c1b",
+        "Viashino Bladescout",
+        "{1}{R}{R}",
+        2,
+        1,
+        &[Keyword::Flash],
+        &[Ability::Triggered {
+            when: Trigger::EntersBattlefield,
+            effect: &[Effect::GrantKeyword {
+                keyword: Keyword::FirstStrike,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::creature(
+        "d1a1e520-1fe2-4529-8afb-c187bb80da3c",
+        "Long-Bodied Grey Dog",
+        "{3}",
+        2,
+        2,
+        &[Keyword::Flash, Keyword::Reach],
+        &[Ability::Triggered {
+            when: Trigger::EntersBattlefield,
+            effect: &[Effect::CreateTreasure { count: 1, tapped: true }],
+        }],
+    ),
+    CardDef::creature(
+        "959318c1-3f7e-4418-91ce-be529af27972",
+        "Cloistered Telepath",
+        "{1}{U}",
+        2,
+        1,
+        &[Keyword::Flash],
+        &[Ability::Triggered {
+            when: Trigger::EntersBattlefield,
+            effect: &[Effect::DrawThenDiscard { draw: 1, discard: 1 }],
+        }],
+    ),
+    CardDef::creature(
+        "10dc44c7-634f-4210-9c22-ce9e8860568b",
+        "Toucan-Puffin",
+        "{2}{W}",
+        2,
+        2,
+        &[Keyword::Flying],
+        &[Ability::Triggered {
+            when: Trigger::EntersBattlefield,
+            effect: &[Effect::Pump {
+                power: 2,
+                toughness: 0,
+                target: TargetKind::CreatureYouControl,
+            }],
+        }],
+    ),
+    CardDef::creature(
+        "21121857-85b8-4ba8-9363-beafdb1005c2",
+        "Chrome Prowler",
+        "{2}{U}",
+        3,
+        2,
+        &[Keyword::Flash],
+        &[Ability::Triggered {
+            when: Trigger::EntersBattlefield,
+            effect: &[Effect::Tap {
+                target: TargetKind::CreatureOpponentControls,
+            }],
+        }],
+    ),
+    CardDef::creature(
+        "eaf51122-fd7c-40b5-b759-65e21c28e3d6",
+        "Somnomancer",
+        "{1}{W/U}",
+        2,
+        1,
+        &[],
+        &[Ability::Triggered {
+            when: Trigger::EntersBattlefield,
+            effect: &[Effect::MayTapTarget],
+        }],
+    ),
+    CardDef::creature(
+        "5720a5b2-60ca-49f9-83e8-b801471c92ea",
+        "Blistering Dieflyn",
+        "{3}{R}",
+        0,
+        1,
+        &[Keyword::Flying],
+        &[Ability::Activated {
+            tap: false,
+            mana: "{B/R}",
+            effect: &[Effect::PumpSelf { power: 1, toughness: 0 }],
+        }],
+    ),
+    CardDef::creature(
+        "2964b501-5b7f-4225-9dd3-e7519bf34048",
+        "Loch Korrigan",
+        "{3}{B}",
+        1,
+        1,
+        &[],
+        &[Ability::Activated {
+            tap: false,
+            mana: "{U/B}",
+            effect: &[Effect::PumpSelf { power: 1, toughness: 1 }],
         }],
     ),
 ];

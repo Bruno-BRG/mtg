@@ -375,7 +375,7 @@ cannot be converted by `runtime()`, the whole game is rejected with `Unsupported
   graveyard);
 - a second test checks keyword data round-trips.
 
-The library now holds 2,487 executable cards. The first was Hill Giant Herdgorger
+The library now holds 2,884+ executable cards. The first was Hill Giant Herdgorger
 (`b69315cc-c230-4704-9d66-411f624f3e49`), whose audit is
 `database/card-rules/audits/batch-010-slice-01.md`. Its ledger row is `implemented`, not
 `verified`; the type-file additions are likewise `implemented` pending independent review.

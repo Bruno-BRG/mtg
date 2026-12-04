@@ -98,6 +98,10 @@ All engine code is in `src/game/mod.rs` unless noted; the data-side enums are in
   landfall, spell-cast (typed), combat damage, another-creature enters/dies, life gain/loss,
   artifact/enchantment entry, you draw/discard/cycle, global watchers. Trigger resolution
   supports targets and `settle_trigger_priority`.
+- **Planeswalkers** — `CardDefinition::Planeswalker { loyalty, abilities }`,
+  `Kind::Planeswalker`, `Ability::Loyalty`, `Command::ActivateLoyalty` and
+  `TriggeredEffect::Loyalty`. Loyalty abilities go on the stack, are once-per-turn, enter
+  with the printed loyalty, take damage as loyalty loss, and die at zero loyalty.
 - **Tokens** — creature, Treasure, Clue, Food, artifact tokens, token copies.
 - **Discard** — scopes, `pending_discards`, `Command::Discard`, discard-cost abilities.
 - **Bot and views** — `choose_bot_action` and `view_for` (hidden-info projection).
@@ -151,8 +155,8 @@ under `tests/`; after every data change, the generic harness is the coverage gat
 Known gaps and risks:
 - `verified` is always 0: the independent-review workflow (`verify-card.mjs`) exists but has
   not been run. Promotion to `verified` requires a reviewer name and test evidence.
-- Planeswalker loyalty abilities exist on an unmerged worker branch; merge it before adding
-  planeswalker cards. No battles, dungeons, or stickers.
+- No battles, dungeons, stickers, or planeswalker static/emblem effects. Loyalty abilities
+  are supported; planeswalker-specific triggered abilities are not modelled yet.
 - No replacement effects, copy-spell effects, extra turns/combat steps, or full layer system.
   Static bonuses are additive; type-changing and control-layer interactions are limited.
 - Creature subtypes are not modelled, so "for each Elf", "another Goblin", tribal pumps and
@@ -166,10 +170,11 @@ Known gaps and risks:
 
 Next candidate blocks, roughly by yield: remaining audited entries across the existing
 pools (dies, ETB, cast triggers, bounce, exile, discard, tokens, destroy, life loss, mill),
-then attack/upkeep triggers, sacrifice payoffs, modal spells, counter-trigger payoffs,
-for-each scaled effects, untap/shuffle/search effects, and finally planeswalkers. Each new
-pool yields tens of cards; the remaining catalog is dominated by conditions, replacement
-effects, copy/control, planeswalkers, and multi-target or modal text.
+then planeswalker cards (the engine block is merged), attack/upkeep triggers, sacrifice
+payoffs, modal spells, counter-trigger payoffs, for-each scaled effects, untap/shuffle/search
+effects. Each new pool yields tens of cards; the remaining catalog is dominated by
+conditions, replacement effects, copy/control, multi-target or modal text, and mechanics the
+engine still lacks (subtypes, cost reduction, type-changing layers).
 
 ## 7. Commands
 

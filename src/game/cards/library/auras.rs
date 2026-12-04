@@ -1,6 +1,6 @@
 //! Aura cards, including land auras that grant abilities to the enchanted land.
 
-use super::super::{Ability, CardDef, Effect, Keyword, Kind, TargetKind};
+use super::super::{ Ability, CardDef, Effect, Keyword, Kind, ProtectionFrom, TargetKind };
 
 pub static CARDS: &[CardDef] = &[
     CardDef {
@@ -890,6 +890,54 @@ pub static CARDS: &[CardDef] = &[
             pump_power: 2,
             pump_toughness: 2,
             keywords: &[Keyword::Flying, Keyword::Shroud],
+        }],
+    },
+    CardDef {
+        rules_id: "fa56b15e-d02d-4306-82a6-ced778fee90f",
+        name: "Sangrite Backlash",
+        cost: "{B/G}{R}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Aura {
+            pump_power: 3,
+            pump_toughness: -3,
+            keywords: &[],
+        }],
+    },
+    CardDef {
+        rules_id: "82e6b971-3f5b-47e7-8209-98d72ee781fc",
+        name: "Dead Weight",
+        cost: "{B}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Aura {
+            pump_power: -2,
+            pump_toughness: -2,
+            keywords: &[],
+        }],
+    },
+    CardDef {
+        rules_id: "8ac5a048-e8aa-48e8-b51b-b4e9a5b63ea6",
+        name: "Spirit Mantle",
+        cost: "{1}{W}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Aura {
+            pump_power: 1,
+            pump_toughness: 1,
+            keywords: &[Keyword::Protection(ProtectionFrom::Creatures)],
+        }],
+    },
+    CardDef {
+        rules_id: "0146a689-4817-4849-a90d-4cc64566960d",
+        name: "Tiger Claws",
+        cost: "{2}{G}",
+        kind: Kind::Enchantment,
+        keywords: &[Keyword::Flash],
+        abilities: &[Ability::Aura {
+            pump_power: 1,
+            pump_toughness: 1,
+            keywords: &[Keyword::Trample],
         }],
     },
 ];

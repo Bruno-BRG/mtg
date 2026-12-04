@@ -460,4 +460,56 @@ pub static CARDS: &[CardDef] = &[
             effect: &[Effect::DrawAndLoseLife { draw: 1, life: 1 }],
         }],
     },
+    CardDef {
+        rules_id: "3eeef24b-b937-408e-a32e-1a546d3e7b0f",
+        name: "Borrowed Time",
+        cost: "{2}{W}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Triggered {
+            when: Trigger::EntersBattlefield,
+            effect: &[Effect::ExileUntilLeaves {
+                target: TargetKind::NonlandPermanentOpponentControls,
+            }],
+        }],
+    },
+    CardDef {
+        rules_id: "39f3aab5-7b54-4b55-8114-c6f9f79c255d",
+        name: "Stormplain Detainment",
+        cost: "{2}{W}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Triggered {
+            when: Trigger::EntersBattlefield,
+            effect: &[Effect::ExileUntilLeaves {
+                target: TargetKind::NonlandPermanentOpponentControls,
+            }],
+        }],
+    },
+    CardDef {
+        rules_id: "2f5345ae-4489-4d05-b2d5-c71285254f05",
+        name: "Memory Trap",
+        cost: "{2}{W}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Triggered {
+            when: Trigger::EntersBattlefield,
+            effect: &[Effect::ExileUntilLeaves {
+                target: TargetKind::NonlandPermanentOpponentControls,
+            }],
+        }],
+    },
+    CardDef {
+        rules_id: "9a1b057b-229c-4f65-ba4e-12dd342238de",
+        name: "Web Up",
+        cost: "{2}{W}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Triggered {
+            when: Trigger::EntersBattlefield,
+            effect: &[Effect::ExileUntilLeaves {
+                target: TargetKind::NonlandPermanentOpponentControls,
+            }],
+        }],
+    },
 ];
