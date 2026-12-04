@@ -12,7 +12,7 @@ CardDef::creature("scryfall-id", "Name", "{2}{G}", 3, 3, &[Keyword::Trample], &[
 ```
 
 ### Triggered abilities (`&[Ability::Triggered { when, effect: &[ ... ] }]`)
-`when` is `Trigger::EntersBattlefield`, `Trigger::Dies`, `Trigger::Attacks`, `Trigger::Upkeep`, `Trigger::Landfall`, `Trigger::SpellCast`, or `Trigger::CombatDamage`.
+`when` is `Trigger::EntersBattlefield`, `Trigger::Dies`, `Trigger::Attacks`, `Trigger::Upkeep`, `Trigger::Landfall`, `Trigger::SpellCast`, `Trigger::CombatDamage`, or the turn-structure triggers `Trigger::AtBeginCombat`, `Trigger::AtEndStep`, `Trigger::EachUpkeep` and `Trigger::EachEndStep`.
 Effects:
 - `Effect::GainLife(N)`
 - `Effect::Draw(N)`
@@ -184,7 +184,7 @@ Supported static text (one or both, no other text unless listed below):
 - `Other creatures you control get +N/+M.` → `include_self: false`
 - `Creatures you control have <keyword>.` → `include_self: true`
 - `Other creatures you control have <keyword>.` → `include_self: false`
-An enchantment may instead (or also) have one supported `Ability::Triggered` using the triggers below, currently `EntersBattlefield`, `Upkeep`, `AnotherCreatureEnters`, `AnotherCreatureDies`, `SpellCast`, `Landfall`, and `YouGainLife`.
+An enchantment may instead (or also) have one supported `Ability::Triggered` using the triggers below, currently `EntersBattlefield`, `Upkeep`, `AnotherCreatureEnters`, `AnotherCreatureDies`, `SpellCast`, `Landfall`, `YouGainLife`, and the turn-structure triggers `AtBeginCombat`, `AtEndStep`, `EachUpkeep` and `EachEndStep`.
 
 ## Optional "you may" triggers
 
@@ -248,7 +248,8 @@ timing.
 `CreatureEntersAny`, `CreatureEntersAnyOther`, `ArtifactEnters`,
 `EnchantmentEnters`, `CreatureAttacks`, `YouAttack`, `CreatureDiesAny`, `YouDraw`,
 `CreatureSpellCast`, `InstantOrSorcerySpellCast`, `ArtifactSpellCast`,
-`EnchantmentSpellCast`, `NoncreatureSpellCast`, `MulticoloredSpellCast`.
+`EnchantmentSpellCast`, `NoncreatureSpellCast`, `MulticoloredSpellCast`,
+`AtUpkeep`, `AtBeginCombat`, `AtEndStep`, `EachUpkeep`, `EachEndStep`.
 
 `CreatureEntersAny` includes the entering creature itself; use
 `CreatureEntersAnyOther` for "Whenever another creature enters". For watcher
@@ -258,6 +259,20 @@ Common two-effect triggers are data effects: `Effect::GainLifeAndDraw { life, ca
 `Effect::AddCounterSelfAndDraw { count, cards }`,
 `Effect::DamageEachOpponentAndGain { amount, gain }`, and
 `Effect::CreateTokenAndGainLife { power, toughness, count, keywords, life }`.
+
+## Turn-structure triggers
+
+`Trigger::AtUpkeep`, `Trigger::AtBeginCombat` and `Trigger::AtEndStep` fire on the
+active player's own turn, from permanents that player controls. `Trigger::EachUpkeep`
+and `Trigger::EachEndStep` fire for every player's permanents on any player's turn.
+Use `AtUpkeep` for "At the beginning of your upkeep" (the older `Upkeep` alias maps to
+the same event) and `EachUpkeep` for "At the beginning of each upkeep".
+
+The engine has no separate combat-phase command yet: beginning-of-combat triggers are
+queued when the active player declares attackers and resolve before the attack triggers.
+End-step triggers and delayed "at the beginning of the next end step" effects resolve
+before the next turn begins. These are engine behaviors; no card needs to encode them
+beyond the trigger value.
 
 ## Rules
 - Exact ids/names/costs/P-T/colors from the catalog.

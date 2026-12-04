@@ -493,6 +493,14 @@ pub enum TriggerEvent {
     EnchantmentSpellCast,
     NoncreatureSpellCast,
     MulticoloredSpellCast,
+    /// Beginning of the active player's combat, on that player's own turn only.
+    BeginningOfCombat,
+    /// Beginning of the active player's end step, on that player's own turn only.
+    EndStep,
+    /// Every player's upkeep, on any player's turn.
+    EachUpkeep,
+    /// Every player's end step, on any player's turn.
+    EachEndStep,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -910,6 +918,17 @@ impl StackTrigger {
     }
 }
 
+/// A one-shot effect scheduled for the beginning of the next end step. Delayed effects
+/// are resolved when the active player ends their turn, after that step's triggers are
+/// put on the stack.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DelayedEffect {
+    /// Moves the object from the battlefield to its controller's hand.
+    ReturnToHandAtEndStep { object: ObjectId },
+    /// The object's controller sacrifices it.
+    SacrificeAtEndStep { object: ObjectId },
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum StackEntry {
     Spell(StackSpell),
@@ -939,6 +958,12 @@ pub struct Game {
     /// True once any player's life total has dropped to zero or below.
     #[serde(default)]
     pub finished: bool,
+    /// One-shot effects that resolve at the beginning of the next end step.
+    #[serde(default)]
+    pub delayed: Vec<DelayedEffect>,
+    /// True once the active player's beginning-of-combat window has opened this turn.
+    #[serde(default)]
+    pub combat_started: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -946,6 +971,8 @@ pub enum Phase {
     #[default]
     Main,
     Blockers,
+    /// The end step's triggers are resolving; the next turn begins once the stack empties.
+    EndStep,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -1645,6 +1672,8 @@ impl Game {
             combat: Combat::default(),
             pending_choices: Vec::new(),
             finished: false,
+            delayed: Vec::new(),
+            combat_started: false,
         }
     }
 
@@ -1711,6 +1740,8 @@ impl Game {
             combat: Combat::default(),
             pending_choices: Vec::new(),
             finished: false,
+            delayed: Vec::new(),
+            combat_started: false,
         };
         game.validate()?;
         Ok(game)
@@ -3225,6 +3256,94 @@ impl Game {
         }
     }
 
+    /// Opens the beginning of the end step. End-step triggers are put on the stack and
+    /// delayed effects are resolved; priority returns while anything is pending, and the
+    /// next turn begins at once when nothing is.
+    fn start_end_step(&mut self, events: &mut Vec<Event>) -> Result<(), GameError> {
+        let active = self.active;
+        self.queue_triggers(active, TriggerEvent::EndStep);
+        self.queue_global_watchers(0, TriggerEvent::EachEndStep);
+        let delayed = std::mem::take(&mut self.delayed);
+        for effect in delayed {
+            self.resolve_delayed_effect(effect, events);
+        }
+        if self.stack.is_empty() {
+            self.begin_next_turn(events)
+        } else {
+            self.phase = Phase::EndStep;
+            self.priority = active;
+            self.consecutive_passes = 0;
+            Ok(())
+        }
+    }
+
+    fn resolve_delayed_effect(&mut self, effect: DelayedEffect, events: &mut Vec<Event>) {
+        let object_id = match effect {
+            DelayedEffect::ReturnToHandAtEndStep { object } | DelayedEffect::SacrificeAtEndStep { object } => object,
+        };
+        for index in 0..self.players.len() {
+            let Some(position) = self.players[index]
+                .battlefield
+                .iter()
+                .position(|object| object.id == object_id)
+            else {
+                continue;
+            };
+            let object = self.players[index].battlefield.remove(position);
+            let controller = self.players[index].id;
+            match effect {
+                DelayedEffect::ReturnToHandAtEndStep { .. } => {
+                    self.players[index].hand.push(object);
+                    events.push(Event::ReturnedToHand {
+                        player: controller,
+                        object: object_id,
+                    });
+                }
+                DelayedEffect::SacrificeAtEndStep { .. } => {
+                    self.send_permanent_to_graveyard(controller, object, events);
+                }
+            }
+            break;
+        }
+    }
+
+    /// Ends the current turn and begins the next one exactly as the engine did before
+    /// trigger windows existed: refresh the board, advance the active player, then queue
+    /// the new active player's upkeep triggers.
+    fn begin_next_turn(&mut self, events: &mut Vec<Event>) -> Result<(), GameError> {
+        let active_index = self
+            .players
+            .iter()
+            .position(|p| p.id == self.active)
+            .ok_or(GameError::InvalidState)?;
+        let next_active = self.players[(active_index + 1) % self.players.len()].id;
+        self.active = next_active;
+        self.priority = next_active;
+        self.turn += 1;
+        self.consecutive_passes = 0;
+        self.combat = Combat::default();
+        self.combat_started = false;
+        self.phase = Phase::Main;
+        for player in self.players.iter_mut() {
+            player.land_played = false;
+            player.mana.clear();
+            for object in player.battlefield.iter_mut() {
+                object.tapped = false;
+                object.damage = 0;
+                object.pump_power = 0;
+                object.pump_toughness = 0;
+                object.granted = Keywords::default();
+            }
+        }
+        events.push(Event::TurnStarted {
+            player: next_active,
+            turn: self.turn,
+        });
+        self.queue_triggers(next_active, TriggerEvent::Upkeep);
+        self.queue_global_watchers(0, TriggerEvent::EachUpkeep);
+        Ok(())
+    }
+
     /// Queues the typed "whenever you cast a ... spell" triggers for a cast card.
     fn queue_spell_cast_triggers(&mut self, player: PlayerId, definition: &CardDefinition) {
         let mut events = Vec::new();
@@ -4421,6 +4540,13 @@ impl Game {
                 for _ in 0..next.combat.attackers.len() {
                     next.queue_triggers(player, TriggerEvent::CreatureAttacks);
                 }
+                // This engine has no separate combat-phase command, so declaring attackers
+                // is when combat opens. Queue these last so they resolve before the attack
+                // triggers pushed above, and open the window only once per turn.
+                if !next.combat_started {
+                    next.combat_started = true;
+                    next.queue_triggers(player, TriggerEvent::BeginningOfCombat);
+                }
                 if next.stack.is_empty() {
                     next.priority = target;
                     next.combat.handed_off = true;
@@ -4488,51 +4614,7 @@ impl Game {
                 next.consecutive_passes = 0;
             }
             Command::EndTurn => {
-                let active_index = next
-                    .players
-                    .iter()
-                    .position(|p| p.id == next.active)
-                    .ok_or(GameError::InvalidState)?;
-                let next_active = next.players[(active_index + 1) % next.players.len()].id;
-                next.active = next_active;
-                next.priority = next_active;
-                next.turn += 1;
-                next.consecutive_passes = 0;
-                next.combat = Combat::default();
-                next.phase = Phase::Main;
-                for player in next.players.iter_mut() {
-                    player.land_played = false;
-                    player.mana.clear();
-                    for object in player.battlefield.iter_mut() {
-                        object.tapped = false;
-                        object.damage = 0;
-                        object.pump_power = 0;
-                        object.pump_toughness = 0;
-                        object.granted = Keywords::default();
-                    }
-                }
-                events.push(Event::TurnStarted {
-                    player: next_active,
-                    turn: next.turn,
-                });
-                let mut upkeep = Vec::new();
-                if let Some(player) = next.players.iter().find(|player| player.id == next_active) {
-                    for object in &player.battlefield {
-                        for trigger in definition_triggers(&object.definition)
-                            .iter()
-                            .filter(|trigger| trigger.when == TriggerEvent::Upkeep)
-                        {
-                            upkeep.push((object.id, trigger.clone()));
-                        }
-                    }
-                }
-                for (source, trigger) in upkeep {
-                    next.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
-                        next_active,
-                        source,
-                        &trigger,
-                    )));
-                }
+                next.start_end_step(&mut events)?;
             }
             Command::PassPriority => {
                 events.push(Event::PriorityPassed { player });
@@ -4932,6 +5014,10 @@ impl Game {
                                 }
                             }
                             next.check_deaths(&mut events);
+                        }
+                        None if next.phase == Phase::EndStep => {
+                            events.push(Event::AllPassed);
+                            next.begin_next_turn(&mut events)?;
                         }
                         None if next.phase == Phase::Blockers && next.combat.target.is_some() => {
                             if next.combat.handed_off {

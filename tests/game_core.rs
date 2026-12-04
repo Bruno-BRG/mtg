@@ -34,6 +34,8 @@ fn game() -> Game {
         combat: Combat::default(),
         pending_choices: Vec::new(),
         finished: false,
+        delayed: Vec::new(),
+        combat_started: false,
         players: vec![
             Player {
                 id: 1,

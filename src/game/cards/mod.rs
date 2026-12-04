@@ -85,6 +85,16 @@ pub enum Trigger {
     EnchantmentSpellCast,
     NoncreatureSpellCast,
     MulticoloredSpellCast,
+    /// Beginning of your upkeep.
+    AtUpkeep,
+    /// Beginning of your combat.
+    AtBeginCombat,
+    /// Beginning of your end step.
+    AtEndStep,
+    /// Beginning of each upkeep, on any player's turn.
+    EachUpkeep,
+    /// Beginning of each end step, on any player's turn.
+    EachEndStep,
 }
 
 /// Effects the engine can resolve today. A card that needs anything else is exotic for
@@ -839,6 +849,11 @@ fn runtime_triggers(abilities: &[Ability]) -> Option<Vec<TriggeredAbility>> {
             Trigger::EnchantmentSpellCast => TriggerEvent::EnchantmentSpellCast,
             Trigger::NoncreatureSpellCast => TriggerEvent::NoncreatureSpellCast,
             Trigger::MulticoloredSpellCast => TriggerEvent::MulticoloredSpellCast,
+            Trigger::AtUpkeep => TriggerEvent::Upkeep,
+            Trigger::AtBeginCombat => TriggerEvent::BeginningOfCombat,
+            Trigger::AtEndStep => TriggerEvent::EndStep,
+            Trigger::EachUpkeep => TriggerEvent::EachUpkeep,
+            Trigger::EachEndStep => TriggerEvent::EachEndStep,
         };
         triggers.push(TriggeredAbility {
             when,

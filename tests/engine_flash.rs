@@ -50,6 +50,8 @@ fn empty_game() -> Game {
         combat: Combat::default(),
         pending_choices: Vec::new(),
         finished: false,
+        delayed: Vec::new(),
+        combat_started: false,
         players: vec![player(1), player(2)],
     }
 }
