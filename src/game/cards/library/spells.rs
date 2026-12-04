@@ -10339,4 +10339,15 @@ pub static CARDS: &[CardDef] = &[
             Ability::Cycling { cost: "{2}" },
         ],
     ),
+    CardDef::spell(
+        "c36f01a5-82bf-4fc6-9396-4410067c351b",
+        "Totally Lost",
+        "{4}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::PutOnLibraryTop {
+                target: TargetKind::NonlandPermanent,
+            }],
+        }],
+    ),
 ];
