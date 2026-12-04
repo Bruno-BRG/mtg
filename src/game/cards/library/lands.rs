@@ -55,6 +55,17 @@ pub static CARDS: &[CardDef] = &[
         ],
     },
     CardDef {
+        rules_id: "8702d6b9-bb01-4841-a76d-4a576066c772",
+        name: "Alpine Meadow",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[Ability::LandMana {
+            colors: &[ManaColor::Red, ManaColor::White],
+            enters_tapped: true,
+        }],
+    },
+    CardDef {
         rules_id: "0e9e72ef-3e34-4d19-aec0-b5e1ba84d244",
         name: "Andoria",
         cost: "",
@@ -79,6 +90,17 @@ pub static CARDS: &[CardDef] = &[
         keywords: &[],
         abilities: &[Ability::LandMana {
             colors: &[ManaColor::White, ManaColor::Blue, ManaColor::Black],
+            enters_tapped: true,
+        }],
+    },
+    CardDef {
+        rules_id: "b20e3117-f1e4-4449-ae9d-0b66abfc717d",
+        name: "Arctic Treeline",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[Ability::LandMana {
+            colors: &[ManaColor::Green, ManaColor::White],
             enters_tapped: true,
         }],
     },
@@ -451,6 +473,17 @@ pub static CARDS: &[CardDef] = &[
         }],
     },
     CardDef {
+        rules_id: "9de5fadd-4559-479f-b45d-abe792f0f6e5",
+        name: "Glacial Floodplain",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[Ability::LandMana {
+            colors: &[ManaColor::White, ManaColor::Blue],
+            enters_tapped: true,
+        }],
+    },
+    CardDef {
         rules_id: "99582781-613e-4a33-aec7-7569b4a961aa",
         name: "Gohn, Town of Ruin",
         cost: "",
@@ -551,6 +584,17 @@ pub static CARDS: &[CardDef] = &[
         ],
     },
     CardDef {
+        rules_id: "59f64a32-c364-4750-94ed-d4d71c1a3511",
+        name: "Highland Forest",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[Ability::LandMana {
+            colors: &[ManaColor::Red, ManaColor::Green],
+            enters_tapped: true,
+        }],
+    },
+    CardDef {
         rules_id: "46bb20af-a326-4a42-94d3-cb1990300e0f",
         name: "Highland Lake",
         cost: "",
@@ -558,6 +602,17 @@ pub static CARDS: &[CardDef] = &[
         keywords: &[],
         abilities: &[Ability::LandMana {
             colors: &[ManaColor::Blue, ManaColor::Red],
+            enters_tapped: true,
+        }],
+    },
+    CardDef {
+        rules_id: "8cff3ef0-4dfb-472e-aa1e-77613dd0f6d8",
+        name: "Ice Tunnel",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[Ability::LandMana {
+            colors: &[ManaColor::Blue, ManaColor::Black],
             enters_tapped: true,
         }],
     },
@@ -898,6 +953,17 @@ pub static CARDS: &[CardDef] = &[
         }],
     },
     CardDef {
+        rules_id: "da1db084-f235-4e26-8867-5f0835a0d283",
+        name: "Rimewood Falls",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[Ability::LandMana {
+            colors: &[ManaColor::Green, ManaColor::Blue],
+            enters_tapped: true,
+        }],
+    },
+    CardDef {
         rules_id: "c89e7680-9868-4fea-9aaf-6af03bfa0692",
         name: "Risa",
         cost: "",
@@ -1096,6 +1162,17 @@ pub static CARDS: &[CardDef] = &[
         }],
     },
     CardDef {
+        rules_id: "3c6e17f2-b1e4-4189-a02f-92fa4b13a1ed",
+        name: "Snowfield Sinkhole",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[Ability::LandMana {
+            colors: &[ManaColor::White, ManaColor::Black],
+            enters_tapped: true,
+        }],
+    },
+    CardDef {
         rules_id: "fe3609d8-71a2-49d9-a3fa-25e0906a1a0e",
         name: "Stark Industries",
         cost: "",
@@ -1150,6 +1227,17 @@ pub static CARDS: &[CardDef] = &[
                 effect: &[Effect::GainLife(1)],
             },
         ],
+    },
+    CardDef {
+        rules_id: "35ebe245-ebb5-493c-b9c1-56fbfda9bd66",
+        name: "Sulfurous Mire",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[Ability::LandMana {
+            colors: &[ManaColor::Black, ManaColor::Red],
+            enters_tapped: true,
+        }],
     },
     CardDef {
         rules_id: "fa447616-db24-4729-bf66-7f72aba0272d",
@@ -1299,6 +1387,17 @@ pub static CARDS: &[CardDef] = &[
         }],
     },
     CardDef {
+        rules_id: "f2392fbb-d9c4-4688-b99c-4e7614c60c12",
+        name: "Volatile Fjord",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[Ability::LandMana {
+            colors: &[ManaColor::Blue, ManaColor::Red],
+            enters_tapped: true,
+        }],
+    },
+    CardDef {
         rules_id: "fc3fe0da-8d93-4f1c-9aad-c2fdc9fe34fc",
         name: "Vulcan",
         cost: "",
@@ -1352,6 +1451,17 @@ pub static CARDS: &[CardDef] = &[
         keywords: &[],
         abilities: &[Ability::LandMana {
             colors: &[ManaColor::Red, ManaColor::Green],
+            enters_tapped: true,
+        }],
+    },
+    CardDef {
+        rules_id: "b2dd0b71-5a60-418c-82fc-f13d1b5075d0",
+        name: "Woodland Chasm",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[Ability::LandMana {
+            colors: &[ManaColor::Black, ManaColor::Green],
             enters_tapped: true,
         }],
     },
