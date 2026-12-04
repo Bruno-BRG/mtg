@@ -94,11 +94,14 @@ function allRows() {
 }
 const rows = pool === 'all' ? allRows() : JSON.parse(readFileSync(join(poolsDir, `${pool}.json`), 'utf8'));
 const contains = typeof args.contains === 'string' ? new RegExp(args.contains, 'i') : null;
+// --type=<regex> filters on the type line, e.g. --type='^(Instant|Sorcery)$'.
+const typeFilter = typeof args.type === 'string' ? new RegExp(args.type, 'i') : null;
 const open = rows.filter(
     (row) =>
         (row.status === 'pending' || row.status === 'audited') &&
         !inLibrary.has(row.scryfall_id) &&
-        (!contains || contains.test(row.oracle_text ?? '')),
+        (!contains || contains.test(row.oracle_text ?? '')) &&
+        (!typeFilter || typeFilter.test(row.type_line ?? '')),
 );
 const score = new Map(open.map((row) => [row.scryfall_id, coverage(row)]));
 if (!args.unranked) {
