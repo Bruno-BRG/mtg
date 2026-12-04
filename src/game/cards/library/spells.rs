@@ -10405,4 +10405,149 @@ pub static CARDS: &[CardDef] = &[
             }],
         }],
     ),
+    CardDef::spell(
+        "dc671707-4708-44d8-8ec8-d5332599adf9",
+        "Thundering Rebuke",
+        "{1}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 4,
+                target: TargetKind::CreatureOrPlaneswalker,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "7c105686-8b45-494a-b9ef-8aa267bb1b5a",
+        "Humble the Brute",
+        "{4}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::CreaturePowerAtLeast(4),
+                },
+                Effect::CreateClue(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "228a08f0-6664-407a-a74c-2c32badc0d37",
+        "Root Out",
+        "{2}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::ArtifactOrEnchantment,
+                },
+                Effect::CreateClue(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "8b5b719d-9527-4df1-b51f-f1827952cab4",
+        "Stand Firm",
+        "{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 1,
+                    toughness: 1,
+                    target: TargetKind::Creature,
+                },
+                Effect::Scry(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "b28dbf2c-9bfe-42be-be55-1e7fb523df36",
+        "Aim High",
+        "{1}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Untap {
+                    target: TargetKind::Creature,
+                },
+                Effect::Pump {
+                    power: 2,
+                    toughness: 2,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Reach,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "51278b56-5056-4a37-a1e8-daca45d8e360",
+        "Blood Divination",
+        "{3}{B}",
+        Kind::Sorcery,
+        &[Ability::SpellWithCosts {
+            effect: &[Effect::Draw(3)],
+            kicker: None,
+            bonus: &[],
+            additional: Some(Additional::SacrificeCreature),
+        }],
+    ),
+    CardDef::spell(
+        "22a6d05e-e566-4a85-bcf8-9d0fbea3dd14",
+        "Kindled Heroism",
+        "{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 1,
+                    toughness: 0,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::FirstStrike,
+                    target: TargetKind::Creature,
+                },
+                Effect::Scry(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "25e69fa8-7339-4bfa-8e35-9cbfe0001d8b",
+        "Shelob's Ambush",
+        "{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 1,
+                    toughness: 2,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Deathtouch,
+                    target: TargetKind::Creature,
+                },
+                Effect::CreateFood(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "33d3cc84-7cb6-4de2-9018-4695a3b1e099",
+        "Fell the Pheasant",
+        "{1}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Damage {
+                    amount: 5,
+                    target: TargetKind::FlyingCreature,
+                },
+                Effect::CreateFood(1),
+            ],
+        }],
+    ),
 ];
