@@ -27407,4 +27407,44 @@ pub static CARDS: &[CardDef] = &[
             }],
         }],
     ),
+    CardDef::creature(
+        "f0a6349a-beff-4abd-b005-86d27c1e2957",
+        "Toadstool Admirer",
+        "{G}",
+        1,
+        1,
+        &[Keyword::Ward(2)],
+        &[Ability::Activated {
+            tap: false,
+            mana: "{3}{G}",
+            effect: &[Effect::AddCounterSelf(1)],
+        }],
+    ),
+    CardDef::creature(
+        "741f5373-b51a-421a-9a74-326f0575c99b",
+        "Web-Warriors",
+        "{4}{G/W}",
+        4,
+        3,
+        &[],
+        &[Ability::Triggered {
+            when: Trigger::EntersBattlefield,
+            effect: &[Effect::AddCounterEachOther(1)],
+        }],
+    ),
+    CardDef::creature(
+        "98b959ad-8920-4b28-a954-f733bf36bde8",
+        "Curator of Mysteries",
+        "{2}{U}{U}",
+        4,
+        4,
+        &[Keyword::Flying, Keyword::Cycling],
+        &[
+            Ability::Triggered {
+                when: Trigger::YouDiscard,
+                effect: &[Effect::Scry(1)],
+            },
+            Ability::Cycling { cost: "{U}" },
+        ],
+    ),
 ];

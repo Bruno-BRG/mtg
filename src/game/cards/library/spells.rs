@@ -7675,4 +7675,123 @@ pub static CARDS: &[CardDef] = &[
             additional: Some(Additional::SacrificeCreature),
         }],
     ),
+    CardDef::spell(
+        "55d50177-736a-44d6-a2a3-f6892d7037b3",
+        "Spontaneous Combustion",
+        "{1}{B}{R}",
+        Kind::Instant,
+        &[Ability::SpellWithCosts {
+            effect: &[Effect::DamageAllCreatures(3)],
+            kicker: None,
+            bonus: &[],
+            additional: Some(Additional::SacrificeCreature),
+        }],
+    ),
+    CardDef::spell(
+        "48a90779-008e-401f-9877-be0a935d2ccd",
+        "Skulltap",
+        "{1}{B}",
+        Kind::Sorcery,
+        &[Ability::SpellWithCosts {
+            effect: &[Effect::Draw(2)],
+            kicker: None,
+            bonus: &[],
+            additional: Some(Additional::SacrificeCreature),
+        }],
+    ),
+    CardDef::spell(
+        "42ed35e9-51cd-468a-86a9-9412553cf50d",
+        "Village Rites",
+        "{B}",
+        Kind::Instant,
+        &[Ability::SpellWithCosts {
+            effect: &[Effect::Draw(2)],
+            kicker: None,
+            bonus: &[],
+            additional: Some(Additional::SacrificeCreature),
+        }],
+    ),
+    CardDef::spell(
+        "91be6a06-9c36-45a3-a591-183cb5c0f800",
+        "Vivisection",
+        "{3}{U}",
+        Kind::Sorcery,
+        &[Ability::SpellWithCosts {
+            effect: &[Effect::Draw(3)],
+            kicker: None,
+            bonus: &[],
+            additional: Some(Additional::SacrificeCreature),
+        }],
+    ),
+    CardDef::spell(
+        "1db55625-25a5-46eb-9d9c-9b3ed219359f",
+        "Altar's Reap",
+        "{1}{B}",
+        Kind::Instant,
+        &[Ability::SpellWithCosts {
+            effect: &[Effect::Draw(2)],
+            kicker: None,
+            bonus: &[],
+            additional: Some(Additional::SacrificeCreature),
+        }],
+    ),
+    CardDef::spell(
+        "ee32f8ba-3547-4913-a555-d43ee2978ba9",
+        "Wicked Reward",
+        "{1}{B}",
+        Kind::Instant,
+        &[Ability::SpellWithCosts {
+            effect: &[Effect::Pump {
+                power: 4,
+                toughness: 2,
+                target: TargetKind::Creature,
+            }],
+            kicker: None,
+            bonus: &[],
+            additional: Some(Additional::SacrificeCreature),
+        }],
+    ),
+    CardDef::spell(
+        "97cb8431-f741-4b1b-bfa7-87d828fe99fb",
+        "Fiery Conclusion",
+        "{1}{R}",
+        Kind::Instant,
+        &[Ability::SpellWithCosts {
+            effect: &[Effect::Damage {
+                amount: 5,
+                target: TargetKind::Creature,
+            }],
+            kicker: None,
+            bonus: &[],
+            additional: Some(Additional::SacrificeCreature),
+        }],
+    ),
+    CardDef::spell(
+        "6633cab9-23f9-474e-96f1-ca7c0c67691c",
+        "Late to Dinner",
+        "{3}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::ReturnFromGraveyardToBattlefield {
+                    target: TargetKind::GraveyardCreatureCard,
+                },
+                Effect::CreateFood(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "46b7f493-1b57-4b07-8510-30703282f879",
+        "Revive the Shire",
+        "{1}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::ReturnFromGraveyard {
+                    target: TargetKind::GraveyardPermanentCard,
+                },
+                Effect::CreateFood(1),
+            ],
+        }],
+    ),
 ];

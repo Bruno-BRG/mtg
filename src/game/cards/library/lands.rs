@@ -1,6 +1,6 @@
 //! Basic and nonbasic land cards.
 
-use super::super::{Ability, CardDef, Effect, Keyword, Kind, ManaColor, MillScope, Trigger};
+use super::super::{Ability, CardDef, Effect, Keyword, Kind, ManaColor, MillScope, TargetKind, Trigger};
 
 pub static CARDS: &[CardDef] = &[
     CardDef {
@@ -1570,6 +1570,26 @@ pub static CARDS: &[CardDef] = &[
                 when: Trigger::EntersBattlefield,
                 effect: &[Effect::ExileGraveyard {
                     scope: MillScope::TargetPlayer,
+                }],
+            },
+        ],
+    },
+    CardDef {
+        rules_id: "2c5c070e-91d3-4613-8a46-0323ee425027",
+        name: "Memorial to Folly",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Black],
+                enters_tapped: true,
+            },
+            Ability::SacrificeActivated {
+                tap: true,
+                mana: "{2}{B}",
+                effect: &[Effect::ReturnFromGraveyard {
+                    target: TargetKind::GraveyardCreatureCard,
                 }],
             },
         ],

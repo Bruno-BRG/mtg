@@ -1497,4 +1497,19 @@ pub static CARDS: &[CardDef] = &[
             ],
         }],
     ),
+    CardDef {
+        rules_id: "3741de51-ea92-493a-8058-e0f2000e7701",
+        name: "Springjaw Trap",
+        cost: "{1}",
+        kind: Kind::Artifact,
+        keywords: &[Keyword::Flash],
+        abilities: &[Ability::SacrificeActivated {
+            tap: true,
+            mana: "{4}",
+            effect: &[Effect::Damage {
+                amount: 3,
+                target: TargetKind::Any,
+            }],
+        }],
+    },
 ];
