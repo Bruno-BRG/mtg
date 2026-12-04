@@ -82,6 +82,10 @@ pub enum Keyword {
     CantBlock,
     /// "This creature can't be blocked."
     CantBeBlocked,
+    /// "This creature attacks each combat if able."
+    AttacksEachCombatIfAble,
+    /// "This creature can't attack."
+    CantAttack,
 }
 
 /// The qualities a protection ability names.
@@ -2195,6 +2199,8 @@ fn runtime_keywords(keywords: &[Keyword]) -> Option<Keywords> {
             Keyword::EntersTapped => Keywords::ENTERS_TAPPED,
             Keyword::CantBlock => Keywords::CANT_BLOCK,
             Keyword::CantBeBlocked => Keywords::CANT_BE_BLOCKED,
+            Keyword::AttacksEachCombatIfAble => Keywords::ATTACKS_EACH_COMBAT_IF_ABLE,
+            Keyword::CantAttack => Keywords::CANT_ATTACK,
         });
     }
     Some(set)
