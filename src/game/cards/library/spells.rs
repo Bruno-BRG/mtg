@@ -8942,4 +8942,166 @@ pub static CARDS: &[CardDef] = &[
             }],
         }],
     ),
+    CardDef::spell(
+        "b16d0422-61ea-4039-b1c1-e590ace9156e",
+        "Blaze",
+        "{X}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::DamageX {
+                target: TargetKind::Any,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "88a79f3e-ca74-467c-b0a8-22802ac5b465",
+        "Riverguard's Reflexes",
+        "{1}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 2,
+                    toughness: 2,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::FirstStrike,
+                    target: TargetKind::Creature,
+                },
+                Effect::Untap {
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "2f10e9f0-32c6-40cc-b16d-5590662cdb33",
+        "Enrage",
+        "{X}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::PumpAmount {
+                power: Amount::X,
+                toughness: Amount::Fixed(0),
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "2a39cf31-3cc2-4fe5-bb49-960c8d8b54fc",
+        "Dark Offering",
+        "{4}{B}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::NonblackCreature,
+                },
+                Effect::GainLife(3),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "5c22e911-cf40-4ed8-b075-186f2b1393db",
+        "Cruel Finality",
+        "{2}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: -2,
+                    toughness: -2,
+                    target: TargetKind::Creature,
+                },
+                Effect::Scry(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "a8b4bc34-cc8d-41d0-88ee-f40ec95cc0b8",
+        "Acrobatic Leap",
+        "{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 1,
+                    toughness: 3,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Flying,
+                    target: TargetKind::Creature,
+                },
+                Effect::Untap {
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "ec66f169-5cf9-4d7c-a5ab-c64fc4801358",
+        "Jaya's Greeting",
+        "{1}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Damage {
+                    amount: 3,
+                    target: TargetKind::Creature,
+                },
+                Effect::Scry(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "0f3044c9-865b-4869-a2c0-ed11a5841bf5",
+        "Bright Reprisal",
+        "{4}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::AttackingCreature,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "320fbc63-30c9-4905-a702-8342217b6460",
+        "Jaya's Firenado",
+        "{4}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Damage {
+                    amount: 5,
+                    target: TargetKind::CreatureOrPlaneswalker,
+                },
+                Effect::Scry(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "0e99fb27-a1e9-491f-ab2a-3ccb493168cb",
+        "Moment of Defiance",
+        "{2}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 2,
+                    toughness: 1,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Lifelink,
+                    target: TargetKind::Creature,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
 ];
