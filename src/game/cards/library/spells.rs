@@ -7794,4 +7794,57 @@ pub static CARDS: &[CardDef] = &[
             ],
         }],
     ),
+    CardDef::spell(
+        "dd037f62-7cef-4737-b575-942c5959f1ea",
+        "Altar's Light",
+        "{2}{W}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Exile {
+                target: TargetKind::ArtifactOrEnchantment,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "cca4e95e-f14e-4cfa-918a-cfb15f912293",
+        "Forsake the Worldly",
+        "{2}{W}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Exile {
+                    target: TargetKind::ArtifactOrEnchantment,
+                }],
+            },
+            Ability::Cycling { cost: "{2}" },
+        ],
+    ),
+    CardDef::spell(
+        "23a4bac2-f6cb-4712-8510-a63657c43a5c",
+        "True Love's Kiss",
+        "{2}{W}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Exile {
+                    target: TargetKind::ArtifactOrEnchantment,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "cf7c14c9-cb5a-49f0-be2c-eb3166f02510",
+        "Wipe Clean",
+        "{1}{W}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Exile {
+                    target: TargetKind::Enchantment,
+                }],
+            },
+            Ability::Cycling { cost: "{3}" },
+        ],
+    ),
 ];

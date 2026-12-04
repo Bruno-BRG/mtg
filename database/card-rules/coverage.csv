@@ -19825,7 +19825,7 @@ batch,scryfall_id,name,status
 199,1eadfff4-1e89-4ff2-a91c-d45389b80d69,"Colossal Clone Master",pending
 199,b5641730-428d-4484-866e-ec1ac669537f,"Burn the Impure",pending
 199,dfaf852c-b8a9-44d4-b2cd-3f1e071a8be9,"Tatterkite",pending
-199,23a4bac2-f6cb-4712-8510-a63657c43a5c,"True Love's Kiss",pending
+199,23a4bac2-f6cb-4712-8510-a63657c43a5c,"True Love's Kiss",implemented
 199,f31bbc89-d5ee-4813-9ebe-ac5b998b076b,"Humble Budoka",implemented
 199,4f8d5a36-cc29-47fc-bdf7-b753f3bc5197,"Luminous Wake",pending
 199,95a9e722-d7a3-4a19-afd6-6c617aaf8eda,"Imperious Mindbreaker",pending
@@ -32640,7 +32640,7 @@ batch,scryfall_id,name,status
 327,2d19a474-b008-4088-8a31-333c0b2d9d65,"Beetleback Chief",implemented
 327,74b5e00a-fef0-4711-9112-2fd067321890,"Misguided Rage",pending
 327,f2b9983e-20d4-4d12-9e2c-ec6d9a345787,"Falling Star",pending
-327,cf7c14c9-cb5a-49f0-be2c-eb3166f02510,"Wipe Clean",pending
+327,cf7c14c9-cb5a-49f0-be2c-eb3166f02510,"Wipe Clean",implemented
 327,0ed36ada-22c8-4e40-86c5-c116a0bee1c2,"Black Cat, Cunning Thief",pending
 327,bd7ecd0c-9cfb-4cf3-be62-d949b58b19a4,"Nikko-Onna",pending
 327,770d60a0-23fc-4224-873c-2e5549b3a816,"Harsh Sustenance",pending
@@ -32682,7 +32682,7 @@ batch,scryfall_id,name,status
 327,73b6ce76-0ed0-4994-ae2c-d8e51ae09920,"Cateran Brute",pending
 327,eb9963e0-a22a-4a64-aa0c-b7c67c5fee96,"One with Death",pending
 327,bf020acb-e0c6-43b4-8324-0f2ec68b73d6,"Centaur Nurturer",implemented
-327,cca4e95e-f14e-4cfa-918a-cfb15f912293,"Forsake the Worldly",pending
+327,cca4e95e-f14e-4cfa-918a-cfb15f912293,"Forsake the Worldly",implemented
 327,98527faa-9d06-4f46-b2f7-c78aedacc3a4,"Kalastria Nightwatch",implemented
 327,018ad11c-1351-4eff-94ac-3926037d7247,"Ivy Seer",pending
 327,960f45a3-f9cf-41e6-b813-f3dee620a944,"Chandra's Ignition",pending
@@ -33296,7 +33296,7 @@ batch,scryfall_id,name,status
 333,b82c20ad-0f69-4822-ae76-770832cccdf7,"Pawpatch Formation",pending
 333,7f3affc1-be42-48c7-89ff-b59550ff278c,"Kaervek, the Punisher",pending
 333,da2a4871-8bc3-4db0-9f9e-b2e96b90ebd5,"Shape Stealer",pending
-333,dd037f62-7cef-4737-b575-942c5959f1ea,"Altar's Light",pending
+333,dd037f62-7cef-4737-b575-942c5959f1ea,"Altar's Light",implemented
 333,1754b92b-d6f9-4503-af01-dee03f72a048,"Tortured Existence",pending
 333,1f721f8d-fd2f-480b-8645-4bf6ce38dde9,"Synchronized Charge",pending
 334,88e85619-3a7d-48c2-b9b0-20718c913696,"Mortify",pending
