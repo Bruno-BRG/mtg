@@ -547,6 +547,7 @@ must convert to a spell effect (`SpellEffect`).
   `Ability::KickedTriggered { when: Trigger::EntersBattlefield, effect: &[...] }` alongside the
   kicker; it fires only for the kicked cast. A kicked trigger without a kicker stays unsupported.
   Not supported yet: `Multikicker` and kicker lines with "and/or" (two kicker costs).
+- "Target artifact or creature" maps to `TargetKind::ArtifactOrCreature`.
 - "Target nonblack creature" maps to `TargetKind::NonblackCreature`. It is judged by the printed
   cost, so a creature with no black mana symbol in its cost is legal.
 - "Target attacking creature" maps to `TargetKind::AttackingCreature` (a creature in combat's

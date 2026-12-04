@@ -392,6 +392,8 @@ pub enum TargetKind {
     CreatureOrPlaneswalker,
     /// A creature that is not black, judged by its printed mana cost.
     NonblackCreature,
+    /// An artifact or a creature.
+    ArtifactOrCreature,
     FlyingCreature,
     TappedCreature,
     GraveyardCard,
@@ -3864,6 +3866,7 @@ impl Game {
                 | TargetKind::Enchantment
                 | TargetKind::Land
                 | TargetKind::ArtifactOrEnchantment
+                | TargetKind::ArtifactOrCreature
         ) {
             for player in &self.players {
                 for object in &player.battlefield {
@@ -3879,6 +3882,9 @@ impl Game {
                             object.definition,
                             CardDefinition::BasicLand { .. } | CardDefinition::Land { .. }
                         ),
+                        TargetKind::ArtifactOrCreature => {
+                            is_artifact_definition(&object.definition) || self.creature_stats(object.id).is_some()
+                        }
                         TargetKind::ArtifactOrEnchantment => {
                             is_artifact_definition(&object.definition)
                                 || matches!(
@@ -3938,6 +3944,15 @@ impl Game {
                         )
                 })
             }),
+            (TargetKind::ArtifactOrCreature, Target::Permanent(id)) => {
+                self.creature_stats(id).is_some()
+                    || self.players.iter().any(|player| {
+                        player
+                            .battlefield
+                            .iter()
+                            .any(|object| object.id == id && is_artifact_definition(&object.definition))
+                    })
+            }
             (TargetKind::ArtifactOrEnchantment, Target::Permanent(id)) => self.players.iter().any(|player| {
                 player.battlefield.iter().any(|object| {
                     object.id == id

@@ -140,6 +140,36 @@ fn only_attacking_creatures_are_offered_for_an_attacking_creature_restriction() 
 }
 
 #[test]
+fn artifacts_and_creatures_are_offered_but_not_enchantments() {
+    let artifact = CardDefinition::Artifact {
+        oracle_id: "rock".into(),
+        cost: Cost::parse("{2}").unwrap(),
+        activated: vec![],
+        triggers: vec![],
+    };
+    let enchantment = CardDefinition::Enchantment {
+        oracle_id: "ench".into(),
+        cost: Cost::parse("{1}").unwrap(),
+        static_anthem: None,
+        static_keywords: Keywords::default(),
+        static_include_self: false,
+        triggers: vec![],
+    };
+    let state = game(
+        TargetKind::ArtifactOrCreature,
+        vec![
+            permanent(10, creature()),
+            permanent(15, artifact),
+            permanent(16, enchantment),
+        ],
+        vec![],
+    );
+    assert!(offered(&state, 10));
+    assert!(offered(&state, 15));
+    assert!(!offered(&state, 16));
+}
+
+#[test]
 fn nonblack_creatures_are_offered_and_black_ones_are_not() {
     let black = CardDefinition::Creature {
         oracle_id: "black-bear".into(),
