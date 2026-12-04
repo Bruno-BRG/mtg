@@ -147,6 +147,22 @@ pub enum Effect {
     Exile {
         target: TargetKind,
     },
+    /// Flicker: exile the target permanent, then return it as a new object.
+    Flicker {
+        target: TargetKind,
+    },
+    /// Exile the target permanent until the source leaves the battlefield.
+    ExileUntilLeaves {
+        target: TargetKind,
+    },
+    /// Return one of the controller's exiled cards to their hand.
+    ReturnFromExile {
+        target: TargetKind,
+    },
+    /// Exile every card in the chosen graveyards.
+    ExileGraveyard {
+        scope: MillScope,
+    },
     Pump {
         power: i16,
         toughness: i16,
@@ -972,6 +988,8 @@ fn effect_target_kind(effect: &Effect) -> Option<TargetKind> {
         | Effect::Bounce { target }
         | Effect::Tap { target }
         | Effect::Untap { target }
+        | Effect::Flicker { target }
+        | Effect::ReturnFromExile { target }
         | Effect::GrantKeyword { target, .. } => Some(*target),
         Effect::DrawToTarget(_) | Effect::LifeToTarget { .. } => Some(TargetKind::Player),
         Effect::GainControl { target } | Effect::GainControlUntilEot { target } | Effect::CopyTarget { target } => {
@@ -1002,6 +1020,12 @@ fn effect_target_kind(effect: &Effect) -> Option<TargetKind> {
             scope: MillScope::TargetOpponent,
             ..
         } => Some(TargetKind::Opponent),
+        Effect::ExileGraveyard {
+            scope: MillScope::TargetPlayer,
+        } => Some(TargetKind::Player),
+        Effect::ExileGraveyard {
+            scope: MillScope::TargetOpponent,
+        } => Some(TargetKind::Opponent),
         _ => None,
     }
 }
@@ -1015,6 +1039,9 @@ fn runtime_spell_effect(effect: &[Effect]) -> Option<SpellEffect> {
         [Effect::DamageX { target }] => Some(SpellEffect::DamageX { target: *target }),
         [Effect::Destroy { target }] => Some(SpellEffect::Destroy { target: *target }),
         [Effect::Exile { target }] => Some(SpellEffect::Exile { target: *target }),
+        [Effect::Flicker { target }] => Some(SpellEffect::ExileThenReturn { target: *target }),
+        [Effect::ReturnFromExile { target }] => Some(SpellEffect::ReturnExileToHand { target: *target }),
+        [Effect::ExileGraveyard { scope }] => Some(SpellEffect::ExileGraveyard { scope: *scope }),
         [Effect::Draw(cards)] => Some(SpellEffect::Draw { cards: *cards }),
         [Effect::DrawX] => Some(SpellEffect::DrawX),
         [Effect::GainLife(amount)] => Some(SpellEffect::GainLife { amount: *amount }),
@@ -1257,6 +1284,11 @@ fn activated_effects(effect: &[Effect]) -> Option<Vec<ActivatedEffect>> {
                 target: *target,
             }),
             Effect::Destroy { target } => ActivatedEffect::Spell(SpellEffect::Destroy { target: *target }),
+            Effect::Flicker { target } => ActivatedEffect::Spell(SpellEffect::ExileThenReturn { target: *target }),
+            Effect::ReturnFromExile { target } => {
+                ActivatedEffect::Spell(SpellEffect::ReturnExileToHand { target: *target })
+            }
+            Effect::ExileGraveyard { scope } => ActivatedEffect::Spell(SpellEffect::ExileGraveyard { scope: *scope }),
             Effect::Bounce { target } => ActivatedEffect::Spell(SpellEffect::Bounce { target: *target }),
             Effect::Tap { target } => ActivatedEffect::Spell(SpellEffect::Tap { target: *target }),
             Effect::Untap { target } => ActivatedEffect::Spell(SpellEffect::Untap { target: *target }),
@@ -1463,6 +1495,7 @@ fn runtime_effect(effect: &[Effect]) -> Option<TriggeredEffect> {
             duration: Duration::UntilEndOfTurn,
         }),
         [Effect::CopyTarget { target }] => Some(TriggeredEffect::CopyCreatureToken { target: *target }),
+        [Effect::ExileUntilLeaves { target }] => Some(TriggeredEffect::ExileTargetUntilLeaves { target: *target }),
         [one] if effect_target_kind(one).is_some() => {
             Some(TriggeredEffect::Spell(runtime_spell_effect(std::slice::from_ref(one))?))
         }

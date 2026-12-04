@@ -19,6 +19,7 @@ fn card(id: u64, definition: CardDefinition) -> CardObject {
         owner: None,
         temporary_control: false,
         is_token: false,
+        exiled_by: None,
     }
 }
 
@@ -3036,6 +3037,7 @@ fn counter_unless_pays_counters_when_the_controller_declines() {
         owner: None,
         temporary_control: false,
         is_token: false,
+        exiled_by: None,
     };
     state.stack.push(StackEntry::Spell(app::game::StackSpell {
         controller: 2,
@@ -3107,6 +3109,7 @@ fn counter_unless_pays_lets_the_controller_pay_to_keep_the_spell() {
         owner: None,
         temporary_control: false,
         is_token: false,
+        exiled_by: None,
     };
     state.stack.push(StackEntry::Spell(app::game::StackSpell {
         controller: 2,

@@ -20,6 +20,7 @@ fn card(id: u64, definition: CardDefinition) -> CardObject {
         owner: None,
         temporary_control: false,
         is_token: false,
+        exiled_by: None,
     }
 }
 

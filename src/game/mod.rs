@@ -133,6 +133,8 @@ pub enum Target {
     Permanent(ObjectId),
     GraveyardCard(ObjectId),
     StackSpell(ObjectId),
+    /// A card in the caster's own exile zone.
+    ExileCard(ObjectId),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -163,6 +165,10 @@ pub enum TargetKind {
     Opponent,
     CreatureYouControl,
     CreatureOpponentControls,
+    /// A nonland permanent an opponent controls (O-Ring style exile).
+    NonlandPermanentOpponentControls,
+    /// A card in the caster's own exile zone.
+    ExileCard,
 }
 
 /// How long a control-change effect lasts.
@@ -192,6 +198,19 @@ pub enum SpellEffect {
     /// Moves a battlefield permanent or a graveyard card to its owner's exile.
     Exile {
         target: TargetKind,
+    },
+    /// Flicker: exiles the target permanent and returns it to the battlefield under its
+    /// owner's control as a new object, so enter triggers run again and counters reset.
+    ExileThenReturn {
+        target: TargetKind,
+    },
+    /// Returns one of the controller's exiled cards to their hand.
+    ReturnExileToHand {
+        target: TargetKind,
+    },
+    /// Exiles every card in the chosen players' graveyards.
+    ExileGraveyard {
+        scope: MillScope,
     },
     Draw {
         cards: u8,
@@ -648,6 +667,10 @@ pub enum TriggeredEffect {
     CopyCreatureToken {
         target: TargetKind,
     },
+    /// Exiles the target permanent until the source leaves the battlefield (O-Ring).
+    ExileTargetUntilLeaves {
+        target: TargetKind,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -907,6 +930,10 @@ pub struct CardObject {
     /// True for tokens, including token copies of permanents.
     #[serde(default)]
     pub is_token: bool,
+    /// Set while the card is in exile by a source's "exile until it leaves the
+    /// battlefield" effect; the card returns when that source leaves the battlefield.
+    #[serde(default)]
+    pub exiled_by: Option<ObjectId>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1384,6 +1411,7 @@ fn trigger_target_kind(effect: &TriggeredEffect) -> Option<TargetKind> {
         TriggeredEffect::DrainTarget { .. } => Some(TargetKind::Opponent),
         TriggeredEffect::MayTapTarget => Some(TargetKind::Creature),
         TriggeredEffect::GainControl { target, .. } | TriggeredEffect::CopyCreatureToken { target } => Some(*target),
+        TriggeredEffect::ExileTargetUntilLeaves { target } => Some(*target),
         _ => None,
     }
 }
@@ -1411,6 +1439,13 @@ fn has_flash(definition: &CardDefinition) -> bool {
         | CardDefinition::Enchantment { cost, .. } => cost.cast_keywords.contains(Keywords::FLASH),
         _ => false,
     }
+}
+
+fn is_land_card(definition: &CardDefinition) -> bool {
+    matches!(
+        definition,
+        CardDefinition::Land { .. } | CardDefinition::BasicLand { .. }
+    )
 }
 
 /// The continuous bonus a permanent contributes to creatures its controller controls.
@@ -1491,6 +1526,8 @@ fn spell_target_kind(effect: &SpellEffect) -> Option<TargetKind> {
         | SpellEffect::DamageX { target }
         | SpellEffect::Destroy { target }
         | SpellEffect::Exile { target }
+        | SpellEffect::ExileThenReturn { target }
+        | SpellEffect::ReturnExileToHand { target }
         | SpellEffect::Pump { target, .. }
         | SpellEffect::Bounce { target }
         | SpellEffect::Tap { target }
@@ -1508,6 +1545,12 @@ fn spell_target_kind(effect: &SpellEffect) -> Option<TargetKind> {
         SpellEffect::Mill {
             scope: MillScope::TargetOpponent,
             ..
+        } => Some(TargetKind::Opponent),
+        SpellEffect::ExileGraveyard {
+            scope: MillScope::TargetPlayer,
+        } => Some(TargetKind::Player),
+        SpellEffect::ExileGraveyard {
+            scope: MillScope::TargetOpponent,
         } => Some(TargetKind::Opponent),
         SpellEffect::AddCounter { target, .. } => Some(*target),
         SpellEffect::CantBlock { target } => Some(*target),
@@ -1642,6 +1685,7 @@ impl Game {
                 owner: None,
                 temporary_control: false,
                 is_token: false,
+                exiled_by: None,
             };
             *next += 1;
             object
@@ -1762,6 +1806,7 @@ impl Game {
                     owner: None,
                     temporary_control: false,
                     is_token: false,
+                    exiled_by: None,
                 };
                 next_object_id += 1;
                 if hand.len() < hand_size {
@@ -2441,6 +2486,14 @@ impl Game {
         if matches!(kind, TargetKind::Opponent) {
             return matches!(target, Target::Player(id) if id != caster);
         }
+        if let Target::ExileCard(id) = target {
+            return matches!(kind, TargetKind::ExileCard)
+                && self
+                    .players
+                    .iter()
+                    .find(|player| player.id == caster)
+                    .is_some_and(|player| player.exile.iter().any(|object| object.id == id));
+        }
         if let Target::GraveyardCard(id) = target {
             return self
                 .players
@@ -2469,6 +2522,25 @@ impl Game {
                         controller != caster
                     }
                 }),
+                _ => false,
+            },
+            TargetKind::NonlandPermanentOpponentControls => match target {
+                Target::Permanent(id) => self
+                    .players
+                    .iter()
+                    .enumerate()
+                    .find_map(|(index, player)| {
+                        player
+                            .battlefield
+                            .iter()
+                            .find(|object| object.id == id)
+                            .map(|object| (index, object))
+                    })
+                    .is_some_and(|(index, object)| {
+                        self.players[index].id != caster
+                            && is_permanent_card(&object.definition)
+                            && !is_land_card(&object.definition)
+                    }),
                 _ => false,
             },
             _ => self.target_is_legal(kind, target),
@@ -2556,6 +2628,29 @@ impl Game {
                 .map(|object| Target::GraveyardCard(object.id))
                 .collect();
         }
+        if matches!(kind, TargetKind::NonlandPermanentOpponentControls) {
+            let mut targets = Vec::new();
+            for player in &self.players {
+                if player.id == caster {
+                    continue;
+                }
+                for object in &player.battlefield {
+                    if is_permanent_card(&object.definition)
+                        && !is_land_card(&object.definition)
+                        && self.can_target(caster, kind, Target::Permanent(object.id))
+                    {
+                        targets.push(Target::Permanent(object.id));
+                    }
+                }
+            }
+            return targets;
+        }
+        if matches!(kind, TargetKind::ExileCard) {
+            let Some(player) = self.players.iter().find(|player| player.id == caster) else {
+                return Vec::new();
+            };
+            return player.exile.iter().map(|object| Target::ExileCard(object.id)).collect();
+        }
         self.legal_targets(kind)
             .into_iter()
             .filter(|target| self.can_target(caster, kind, *target))
@@ -2589,7 +2684,7 @@ impl Game {
                         amount,
                     });
                 }
-                None | Some(Target::GraveyardCard(_)) | Some(Target::StackSpell(_)) => {
+                None | Some(Target::GraveyardCard(_)) | Some(Target::StackSpell(_)) | Some(Target::ExileCard(_)) => {
                     return Err(GameError::InvalidState);
                 }
             },
@@ -2614,7 +2709,7 @@ impl Game {
                         amount: u16::from(x),
                     });
                 }
-                None | Some(Target::GraveyardCard(_)) | Some(Target::StackSpell(_)) => {
+                None | Some(Target::GraveyardCard(_)) | Some(Target::StackSpell(_)) | Some(Target::ExileCard(_)) => {
                     return Err(GameError::InvalidState);
                 }
             },
@@ -2641,7 +2736,8 @@ impl Game {
                         .iter()
                         .position(|object| object.id == card)
                         .ok_or(GameError::InvalidState)?;
-                    let object = self.players[index].graveyard.remove(position);
+                    let mut object = self.players[index].graveyard.remove(position);
+                    object.exiled_by = None;
                     let owner = self.players[index].id;
                     self.players[index].exile.push(object);
                     events.push(Event::Exiled {
@@ -2664,13 +2760,96 @@ impl Game {
                         .iter()
                         .position(|object| object.id == permanent)
                         .ok_or(GameError::InvalidState)?;
-                    let object = self.players[index].battlefield.remove(position);
+                    let mut object = self.players[index].battlefield.remove(position);
+                    object.exiled_by = None;
                     let controller = self.players[index].id;
                     self.players[index].exile.push(object);
                     events.push(Event::Exiled {
                         player: controller,
                         object: permanent,
                     });
+                    self.return_cards_exiled_by(permanent, events);
+                }
+            }
+            SpellEffect::ExileThenReturn { .. } => {
+                let Some(Target::Permanent(permanent)) = target else {
+                    return Err(GameError::InvalidState);
+                };
+                let Some((index, position)) = self.players.iter().enumerate().find_map(|(index, player)| {
+                    player
+                        .battlefield
+                        .iter()
+                        .position(|object| object.id == permanent)
+                        .map(|position| (index, position))
+                }) else {
+                    return Err(GameError::InvalidState);
+                };
+                let mut object = self.players[index].battlefield.remove(position);
+                object.exiled_by = None;
+                let owner = self.players[index].id;
+                events.push(Event::Exiled {
+                    player: owner,
+                    object: permanent,
+                });
+                self.return_cards_exiled_by(permanent, events);
+                self.enter_battlefield(owner, object, events)?;
+            }
+            SpellEffect::ReturnExileToHand { .. } => {
+                let Some(Target::ExileCard(card)) = target else {
+                    return Err(GameError::InvalidState);
+                };
+                let index = self
+                    .players
+                    .iter()
+                    .position(|player| player.id == controller)
+                    .ok_or(GameError::InvalidState)?;
+                let Some(position) = self.players[index].exile.iter().position(|object| object.id == card) else {
+                    return Err(GameError::InvalidState);
+                };
+                let mut object = self.players[index].exile.remove(position);
+                object.exiled_by = None;
+                object.attached_to = None;
+                self.players[index].hand.push(object);
+                events.push(Event::ReturnedToHand {
+                    player: controller,
+                    object: card,
+                });
+            }
+            SpellEffect::ExileGraveyard { scope } => {
+                let affected: Vec<usize> = match scope {
+                    MillScope::Controller => vec![
+                        self.players
+                            .iter()
+                            .position(|player| player.id == controller)
+                            .ok_or(GameError::InvalidState)?,
+                    ],
+                    MillScope::TargetPlayer | MillScope::TargetOpponent => {
+                        let Some(Target::Player(id)) = target else {
+                            return Err(GameError::InvalidState);
+                        };
+                        vec![
+                            self.players
+                                .iter()
+                                .position(|player| player.id == id)
+                                .ok_or(GameError::InvalidState)?,
+                        ]
+                    }
+                    MillScope::EachPlayer => (0..self.players.len()).collect(),
+                    MillScope::EachOpponent => (0..self.players.len())
+                        .filter(|index| self.players[*index].id != controller)
+                        .collect(),
+                };
+                for index in affected {
+                    let owner = self.players[index].id;
+                    for mut object in std::mem::take(&mut self.players[index].graveyard) {
+                        object.exiled_by = None;
+                        let id = object.id;
+                        self.players[index].exile.push(object);
+                        events.push(Event::Exiled {
+                            player: owner,
+                            object: id,
+                        });
+                    }
                 }
             }
             SpellEffect::Draw { cards } => {
@@ -2988,13 +3167,15 @@ impl Game {
                         .iter()
                         .position(|object| object.id == permanent)
                     {
-                        let object = self.players[index].battlefield.remove(position);
+                        let mut object = self.players[index].battlefield.remove(position);
+                        object.exiled_by = None;
                         let object_id = object.id;
                         self.players[index].hand.push(object);
                         events.push(Event::ReturnedToHand {
                             player: self.players[index].id,
                             object: object_id,
                         });
+                        self.return_cards_exiled_by(object_id, events);
                         break;
                     }
                 }
@@ -3546,6 +3727,7 @@ impl Game {
                 owner: Some(controller),
                 temporary_control: false,
                 is_token: true,
+                exiled_by: None,
             };
             self.next_object_id += 1;
             events.push(Event::TokenCreated {
@@ -3598,6 +3780,7 @@ impl Game {
                 owner: Some(controller),
                 temporary_control: false,
                 is_token: true,
+                exiled_by: None,
             };
             self.next_object_id += 1;
             events.push(Event::TokenCreated {
@@ -3672,6 +3855,7 @@ impl Game {
                 owner: Some(controller),
                 temporary_control: false,
                 is_token: true,
+                exiled_by: None,
             };
             self.next_object_id += 1;
             events.push(Event::TokenCreated {
@@ -3770,6 +3954,7 @@ impl Game {
             pump_toughness: 0,
             plus_one: 0,
             granted: Keywords::default(),
+            exiled_by: None,
             attached_to: None,
             owner: Some(controller),
             temporary_control: false,
@@ -3921,10 +4106,109 @@ impl Game {
         Ok(())
     }
 
+    /// Puts a card from any non-battlefield zone onto the battlefield under `controller`
+    /// as a new object, resetting temporary state and queueing its enter triggers.
+    fn enter_battlefield(
+        &mut self,
+        controller: PlayerId,
+        mut object: CardObject,
+        events: &mut Vec<Event>,
+    ) -> Result<ObjectId, GameError> {
+        let index = self
+            .players
+            .iter()
+            .position(|player| player.id == controller)
+            .ok_or(GameError::InvalidState)?;
+        object.id = self.next_object_id;
+        self.next_object_id += 1;
+        object.tapped = false;
+        object.entered_turn = self.turn;
+        object.damage = 0;
+        object.pump_power = 0;
+        object.pump_toughness = 0;
+        object.plus_one = match &object.definition {
+            CardDefinition::Creature {
+                enters_with_counters, ..
+            } => *enters_with_counters,
+            _ => 0,
+        };
+        object.granted = Keywords::default();
+        object.attached_to = None;
+        object.exiled_by = None;
+        let entered = object.id;
+        let is_creature = matches!(object.definition, CardDefinition::Creature { .. });
+        let is_enchantment = matches!(object.definition, CardDefinition::Enchantment { .. });
+        let is_aura = matches!(object.definition, CardDefinition::Aura { .. });
+        let is_artifact = matches!(
+            object.definition,
+            CardDefinition::Artifact { .. } | CardDefinition::Equipment { .. }
+        );
+        let triggers: Vec<TriggeredAbility> = definition_triggers(&object.definition)
+            .iter()
+            .filter(|trigger| trigger.when == TriggerEvent::EntersBattlefield)
+            .cloned()
+            .collect();
+        self.players[index].battlefield.push(object);
+        if is_creature {
+            events.push(Event::CreatureEntered {
+                player: controller,
+                object: entered,
+            });
+            self.queue_watchers(controller, entered, TriggerEvent::AnotherCreatureEnters);
+            self.queue_global_watchers(entered, TriggerEvent::CreatureEntersAny);
+            self.queue_global_watchers_other(entered, TriggerEvent::CreatureEntersAnyOther);
+        } else if is_enchantment {
+            events.push(Event::EnchantmentEntered {
+                player: controller,
+                object: entered,
+            });
+        } else {
+            events.push(Event::ArtifactEntered {
+                player: controller,
+                object: entered,
+            });
+        }
+        if is_artifact {
+            self.queue_triggers(controller, TriggerEvent::ArtifactEnters);
+        }
+        if is_enchantment || is_aura {
+            self.queue_triggers(controller, TriggerEvent::EnchantmentEnters);
+        }
+        for trigger in triggers {
+            self.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
+                controller, entered, &trigger,
+            )));
+        }
+        Ok(entered)
+    }
+
+    /// Returns every card exiled by `source` to the battlefield under its owner's control.
+    /// Called whenever a permanent leaves the battlefield.
+    fn return_cards_exiled_by(&mut self, source: ObjectId, events: &mut Vec<Event>) {
+        let mut returning: Vec<(PlayerId, CardObject)> = Vec::new();
+        for player in self.players.iter_mut() {
+            let owner = player.id;
+            let mut kept = Vec::with_capacity(player.exile.len());
+            for mut object in std::mem::take(&mut player.exile) {
+                if object.exiled_by == Some(source) {
+                    object.exiled_by = None;
+                    returning.push((owner, object));
+                } else {
+                    kept.push(object);
+                }
+            }
+            player.exile = kept;
+        }
+        for (owner, object) in returning {
+            let _ = self.enter_battlefield(owner, object, events);
+        }
+    }
+
     /// Moves a permanent that already left the battlefield into its controller's graveyard,
     /// queueing its dies triggers and the applicable watcher triggers.
     fn send_permanent_to_graveyard(&mut self, controller: PlayerId, object: CardObject, events: &mut Vec<Event>) {
         let source = object.id;
+        self.return_cards_exiled_by(source, events);
         let is_creature = matches!(object.definition, CardDefinition::Creature { .. });
         if is_creature {
             events.push(Event::CreatureDied {
@@ -4055,8 +4339,9 @@ impl Game {
                 }
             }
         }
-        for id in all_died_ids {
+        for &id in &all_died_ids {
             self.queue_global_watchers(id, TriggerEvent::CreatureDiesAny);
+            self.return_cards_exiled_by(id, events);
         }
         let alive_ids: std::collections::HashSet<ObjectId> = self
             .players
@@ -5316,6 +5601,30 @@ impl Game {
                                     next.grant_keyword(object, keyword)?;
                                     events.push(Event::Pumped { object });
                                     events.push(Event::KeywordGranted { object, keyword });
+                                }
+                                TriggeredEffect::ExileTargetUntilLeaves { .. } => {
+                                    let Some(Target::Permanent(permanent)) = trigger.target else {
+                                        return Err(GameError::InvalidState);
+                                    };
+                                    let Some((index, position)) =
+                                        next.players.iter().enumerate().find_map(|(index, player)| {
+                                            player
+                                                .battlefield
+                                                .iter()
+                                                .position(|object| object.id == permanent)
+                                                .map(|position| (index, position))
+                                        })
+                                    else {
+                                        return Err(GameError::InvalidState);
+                                    };
+                                    let mut object = next.players[index].battlefield.remove(position);
+                                    let owner = next.players[index].id;
+                                    object.exiled_by = Some(trigger.source);
+                                    next.players[index].exile.push(object);
+                                    events.push(Event::Exiled {
+                                        player: owner,
+                                        object: permanent,
+                                    });
                                 }
                                 TriggeredEffect::Spell(effect) => {
                                     next.apply_spell_effect(

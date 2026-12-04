@@ -347,6 +347,7 @@ fn dummy_creature_with(id: u64, power: i32, toughness: i32, keywords: Keywords, 
         owner: None,
         temporary_control: false,
         is_token: false,
+        exiled_by: None,
     }
 }
 
@@ -376,6 +377,7 @@ fn basic_land(id: u64, name: &str) -> CardObject {
         owner: None,
         temporary_control: false,
         is_token: false,
+        exiled_by: None,
     }
 }
 
@@ -399,6 +401,7 @@ fn dummy_artifact(id: u64) -> CardObject {
         owner: None,
         temporary_control: false,
         is_token: false,
+        exiled_by: None,
     }
 }
 
@@ -427,6 +430,7 @@ fn dummy_aura(id: u64, host: u64) -> CardObject {
         owner: None,
         temporary_control: false,
         is_token: false,
+        exiled_by: None,
     }
 }
 
@@ -464,6 +468,7 @@ fn seed_counter_spell(state: &mut Game, effect: &SpellEffect) {
             owner: None,
             temporary_control: false,
             is_token: false,
+            exiled_by: None,
         }
     };
     state.stack.push(StackEntry::Spell(StackSpell {
@@ -575,6 +580,7 @@ fn seed_target(state: &mut Game, effect: &SpellEffect) {
             owner: None,
             temporary_control: false,
             is_token: false,
+            exiled_by: None,
         }),
         Some(TargetKind::CreatureYouControl | TargetKind::CreatureOpponentControls) => Some(dummy_creature(id)),
         _ => None,

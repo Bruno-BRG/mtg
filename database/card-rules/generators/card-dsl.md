@@ -303,6 +303,26 @@ queued when the active player declares attackers and resolve before the attack t
 End-step triggers and delayed "at the beginning of the next end step" effects resolve
 before the next turn begins. These are engine behaviors; no card needs to encode them
 beyond the trigger value.
+## Exile interactions
+
+- `Effect::Flicker { target: TargetKind::Permanent }` → `SpellEffect::ExileThenReturn`:
+  exile the target permanent, then return it to the battlefield under its owner's control
+  as a new object. Enter triggers run again; counters, damage and attached auras reset.
+- `Effect::ExileUntilLeaves { target: TargetKind::NonlandPermanentOpponentControls }` on a
+  `Trigger::EntersBattlefield` ability → `TriggeredEffect::ExileTargetUntilLeaves`:
+  O-Ring style. The exiled card is tagged with its source and returns under its owner's
+  control when that source leaves the battlefield.
+- `Effect::ReturnFromExile { target: TargetKind::ExileCard }` →
+  `SpellEffect::ReturnExileToHand`: return one of the controller's own exiled cards to hand.
+- `Effect::ExileGraveyard { scope }` → `SpellEffect::ExileGraveyard`: exile every card in
+  the chosen graveyards. `scope` is `MillScope::{Controller, TargetPlayer, TargetOpponent,
+  EachPlayer, EachOpponent}`; `TargetPlayer`/`TargetOpponent` require a player target.
+
+Matching text:
+`Exile target creature, then return it to the battlefield under its owner's control.`,
+`When this permanent enters, exile target nonland permanent an opponent controls until this permanent leaves the battlefield.`,
+`Return target card you own from exile to your hand.`,
+`Exile target player's graveyard.` / `Exile each player's graveyard.`
 
 ## Rules
 - Exact ids/names/costs/P-T/colors from the catalog.
