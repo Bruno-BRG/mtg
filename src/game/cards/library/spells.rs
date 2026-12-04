@@ -6005,4 +6005,47 @@ pub static CARDS: &[CardDef] = &[
             }],
         }],
     ),
+    CardDef::spell(
+        "462fe190-5264-42d8-bd27-23c5aa0c641f",
+        "Deadly Visit",
+        "{3}{B}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::Creature,
+                },
+                Effect::Surveil(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "2975ce11-589a-4da8-a016-854bbaeb869c",
+        "Magma Jet",
+        "{1}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Damage {
+                    amount: 2,
+                    target: TargetKind::Any,
+                },
+                Effect::Scry(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "aadc1809-d6bb-455c-b6ce-dd11521808b6",
+        "Memory Drain",
+        "{2}{U}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Counter {
+                    target: TargetKind::Spell,
+                },
+                Effect::Scry(2),
+            ],
+        }],
+    ),
 ];

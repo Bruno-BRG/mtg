@@ -365,4 +365,15 @@ pub static CARDS: &[CardDef] = &[
             effect: &[Effect::Surveil(1)],
         }],
     },
+    CardDef {
+        rules_id: "3314d77a-039f-43e4-a457-6ceba20c0ffe",
+        name: "Sultai Ascendancy",
+        cost: "{B}{G}{U}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Triggered {
+            when: Trigger::Upkeep,
+            effect: &[Effect::Surveil(2)],
+        }],
+    },
 ];

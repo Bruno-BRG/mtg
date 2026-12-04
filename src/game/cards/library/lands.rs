@@ -1338,4 +1338,55 @@ pub static CARDS: &[CardDef] = &[
             enters_tapped: true,
         }],
     },
+    CardDef {
+        rules_id: "bf220c06-3cce-4bdd-aa58-83940c223e9c",
+        name: "Commercial District",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Red, ManaColor::Green],
+                enters_tapped: true,
+            },
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Surveil(1)],
+            },
+        ],
+    },
+    CardDef {
+        rules_id: "b598c93e-dae1-4d71-a9e4-917abf76d2d0",
+        name: "Raucous Theater",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Black, ManaColor::Red],
+                enters_tapped: true,
+            },
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Surveil(1)],
+            },
+        ],
+    },
+    CardDef {
+        rules_id: "d481d871-d1e3-439b-bfd5-5b2212f9b0c8",
+        name: "Zhalfirin Void",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Colorless],
+                enters_tapped: false,
+            },
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Scry(1)],
+            },
+        ],
+    },
 ];

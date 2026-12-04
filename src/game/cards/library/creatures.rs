@@ -23299,4 +23299,51 @@ pub static CARDS: &[CardDef] = &[
             effect: &[Effect::Surveil(1)],
         }],
     ),
+    CardDef::creature(
+        "a7f6a79c-aa2f-47d2-a929-1606a61f9341",
+        "Merfolk Coralsmith",
+        "{2}{U}",
+        2,
+        3,
+        &[],
+        &[
+            Ability::Activated {
+                tap: false,
+                mana: "{1}",
+                effect: &[Effect::PumpSelf {
+                    power: 1,
+                    toughness: -1,
+                }],
+            },
+            Ability::Triggered {
+                when: Trigger::Dies,
+                effect: &[Effect::Scry(2)],
+            },
+        ],
+    ),
+    CardDef::creature(
+        "1b635abe-ad7e-44b8-b3fe-6e365db87c29",
+        "Omenspeaker",
+        "{1}{U}",
+        1,
+        3,
+        &[],
+        &[Ability::Triggered {
+            when: Trigger::EntersBattlefield,
+            effect: &[Effect::Scry(2)],
+        }],
+    ),
+    CardDef::creature(
+        "97de7445-1790-4a6c-95ec-889c80e92701",
+        "Sigiled Starfish",
+        "{1}{U}",
+        0,
+        3,
+        &[],
+        &[Ability::Activated {
+            tap: true,
+            mana: "",
+            effect: &[Effect::Scry(1)],
+        }],
+    ),
 ];
