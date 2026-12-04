@@ -662,6 +662,10 @@ pub enum SpellEffect {
     PutOnLibraryTop {
         target: TargetKind,
     },
+    /// Puts the target permanent on the bottom of its owner's library.
+    PutOnLibraryBottom {
+        target: TargetKind,
+    },
     Tap {
         target: TargetKind,
     },
@@ -2719,6 +2723,7 @@ fn spell_target_kind(effect: &SpellEffect) -> Option<TargetKind> {
         | SpellEffect::Pump { target, .. }
         | SpellEffect::Bounce { target }
         | SpellEffect::PutOnLibraryTop { target }
+        | SpellEffect::PutOnLibraryBottom { target }
         | SpellEffect::Tap { target }
         | SpellEffect::Untap { target }
         | SpellEffect::GrantKeyword { target, .. } => Some(*target),
@@ -4854,51 +4859,8 @@ impl Game {
                     }
                 }
             }
-            SpellEffect::PutOnLibraryTop { .. } if matches!(target, Some(Target::GraveyardCard(_))) => {
-                let Some(Target::GraveyardCard(card)) = target else {
-                    return Err(GameError::InvalidState);
-                };
-                let index = self
-                    .players
-                    .iter()
-                    .position(|player| player.id == controller)
-                    .ok_or(GameError::InvalidState)?;
-                let position = self.players[index]
-                    .graveyard
-                    .iter()
-                    .position(|object| object.id == card)
-                    .ok_or(GameError::InvalidState)?;
-                let object = self.players[index].graveyard.remove(position);
-                self.players[index].library.push(object);
-                events.push(Event::PutOnLibrary {
-                    player: controller,
-                    object: card,
-                });
-            }
-            SpellEffect::PutOnLibraryTop { .. } => {
-                let Some(Target::Permanent(permanent)) = target else {
-                    return Err(GameError::InvalidState);
-                };
-                for index in 0..self.players.len() {
-                    if let Some(position) = self.players[index]
-                        .battlefield
-                        .iter()
-                        .position(|object| object.id == permanent)
-                    {
-                        let mut object = self.players[index].battlefield.remove(position);
-                        object.exiled_by = None;
-                        let object_id = object.id;
-                        // The library's top card is the last one: draws take from the end.
-                        self.players[index].library.push(object);
-                        events.push(Event::PutOnLibrary {
-                            player: self.players[index].id,
-                            object: object_id,
-                        });
-                        self.return_cards_exiled_by(object_id, events);
-                        break;
-                    }
-                }
-            }
+            SpellEffect::PutOnLibraryTop { .. } => self.put_on_library(controller, target, true, events)?,
+            SpellEffect::PutOnLibraryBottom { .. } => self.put_on_library(controller, target, false, events)?,
             SpellEffect::Tap { .. } => {
                 let Some(Target::Permanent(permanent)) = target else {
                     return Err(GameError::InvalidState);
@@ -6475,6 +6437,69 @@ impl Game {
             };
             let object = self.players[index].battlefield.remove(position);
             self.send_permanent_to_graveyard(controller, object, events);
+        }
+    }
+
+    /// Puts the target card into its owner's library, on top or on the bottom. A library's top card
+    /// is the last one, since draws take from the end. The target is a graveyard card of the
+    /// caster's, or a permanent anywhere.
+    fn put_on_library(
+        &mut self,
+        controller: PlayerId,
+        target: Option<Target>,
+        top: bool,
+        events: &mut Vec<Event>,
+    ) -> Result<(), GameError> {
+        let place = |library: &mut Vec<CardObject>, object: CardObject| {
+            if top {
+                library.push(object);
+            } else {
+                library.insert(0, object);
+            }
+        };
+        match target {
+            Some(Target::GraveyardCard(card)) => {
+                let index = self
+                    .players
+                    .iter()
+                    .position(|player| player.id == controller)
+                    .ok_or(GameError::InvalidState)?;
+                let position = self.players[index]
+                    .graveyard
+                    .iter()
+                    .position(|object| object.id == card)
+                    .ok_or(GameError::InvalidState)?;
+                let object = self.players[index].graveyard.remove(position);
+                place(&mut self.players[index].library, object);
+                events.push(Event::PutOnLibrary {
+                    player: controller,
+                    object: card,
+                });
+                Ok(())
+            }
+            Some(Target::Permanent(permanent)) => {
+                for index in 0..self.players.len() {
+                    if let Some(position) = self.players[index]
+                        .battlefield
+                        .iter()
+                        .position(|object| object.id == permanent)
+                    {
+                        let mut object = self.players[index].battlefield.remove(position);
+                        object.exiled_by = None;
+                        let object_id = object.id;
+                        let owner = self.players[index].id;
+                        place(&mut self.players[index].library, object);
+                        events.push(Event::PutOnLibrary {
+                            player: owner,
+                            object: object_id,
+                        });
+                        self.return_cards_exiled_by(object_id, events);
+                        return Ok(());
+                    }
+                }
+                Ok(())
+            }
+            _ => Err(GameError::InvalidState),
         }
     }
 

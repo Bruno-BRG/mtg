@@ -109,6 +109,42 @@ fn game() -> Game {
 }
 
 #[test]
+fn targeted_creature_goes_to_the_bottom_of_its_owners_library() {
+    let mut state = game();
+    let mut existing = creature();
+    existing.id = 30;
+    state.players[1].library.push(existing);
+    state.players[0].hand[0].definition = CardDefinition::Spell {
+        oracle_id: "put-on-bottom".into(),
+        cost: Cost::parse("{U}").unwrap(),
+        effect: SpellEffect::PutOnLibraryBottom {
+            target: TargetKind::Creature,
+        },
+    };
+
+    let (mut state, _) = state
+        .apply(
+            1,
+            Command::CastSpell {
+                card: SPELL,
+                target: Some(Target::Permanent(CREATURE)),
+                x: None,
+            },
+        )
+        .unwrap();
+    for _ in 0..4 {
+        if state.stack.is_empty() {
+            break;
+        }
+        let seat = state.priority;
+        state = state.apply(seat, Command::PassPriority).unwrap().0;
+    }
+
+    assert_eq!(state.players[1].library.first().map(|object| object.id), Some(CREATURE));
+    assert_eq!(state.players[1].library.last().map(|object| object.id), Some(30));
+}
+
+#[test]
 fn graveyard_card_goes_to_the_top_of_the_casters_library() {
     let mut state = game();
     state.players[0].hand[0].definition = CardDefinition::Spell {

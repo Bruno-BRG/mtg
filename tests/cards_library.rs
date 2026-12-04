@@ -510,6 +510,7 @@ fn effect_target_kind(effect: &SpellEffect) -> Option<TargetKind> {
         | SpellEffect::Pump { target, .. }
         | SpellEffect::Bounce { target }
         | SpellEffect::PutOnLibraryTop { target }
+        | SpellEffect::PutOnLibraryBottom { target }
         | SpellEffect::Tap { target }
         | SpellEffect::Untap { target }
         | SpellEffect::GrantKeyword { target, .. }

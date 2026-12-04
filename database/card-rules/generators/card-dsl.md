@@ -561,6 +561,9 @@ must convert to a spell effect (`SpellEffect`).
   4 damage instead") keeps its normal `Ability::SpellWithCosts { effect, kicker, bonus, .. }` and
   also lists `Ability::KickedInstead`. A kicked cast then resolves only the bonus. Without the
   marker, the bonus is added after the normal effect.
+- "Put target <kind> on the bottom of its owner's library" maps to `Effect::PutOnLibraryBottom {
+  target }`, the same as the top version but the card goes under the library. "Top or bottom" choices
+  stay unsupported.
 - "Target attacking creature" maps to `TargetKind::AttackingCreature` (a creature in combat's
   attackers). "Target creature or planeswalker" maps to `TargetKind::CreatureOrPlaneswalker`.
 - "Target creature with mana value N or less" maps to `TargetKind::CreatureManaValueAtMost(N)`
