@@ -120,6 +120,7 @@ fn cast_one(card: &app::game::cards::CardDef, runtime: CardDefinition) {
     let cost = match &runtime {
         CardDefinition::Creature { cost, .. }
         | CardDefinition::Artifact { cost, .. }
+        | CardDefinition::Vehicle { cost, .. }
         | CardDefinition::Enchantment { cost, .. } => *cost,
         _ => unreachable!(),
     };
@@ -174,6 +175,7 @@ fn cast_one(card: &app::game::cards::CardDef, runtime: CardDefinition) {
             (expected_power, expected_toughness, expected_keywords)
         ),
         (CardDefinition::Artifact { .. }, CardDefinition::Artifact { .. }) => {}
+        (CardDefinition::Vehicle { .. }, CardDefinition::Vehicle { .. }) => {}
         (CardDefinition::Enchantment { .. }, CardDefinition::Enchantment { .. }) => {}
         _ => panic!("{} landed with the wrong kind", card.name),
     }
@@ -186,7 +188,9 @@ fn cast_one(card: &app::game::cards::CardDef, runtime: CardDefinition) {
     assert!(landed.plus_one >= expected_counters, "{} counters", card.name);
 
     let activated = match &runtime {
-        CardDefinition::Creature { activated, .. } | CardDefinition::Artifact { activated, .. } => activated.clone(),
+        CardDefinition::Creature { activated, .. }
+        | CardDefinition::Artifact { activated, .. }
+        | CardDefinition::Vehicle { activated, .. } => activated.clone(),
         _ => vec![],
     };
     if activated.is_empty() {
@@ -871,6 +875,7 @@ fn every_library_card_is_playable() {
             CardDefinition::Creature { .. } | CardDefinition::Artifact { .. } | CardDefinition::Enchantment { .. } => {
                 cast_one(card, runtime)
             }
+            CardDefinition::Vehicle { .. } => cast_one(card, runtime),
             CardDefinition::Equipment { .. } => cast_equipment(card, runtime),
             CardDefinition::Spell { cost, effect, .. } => cast_spell_one(card.rules_id, *cost, *effect),
             CardDefinition::CompoundSpell { cost, effects, .. } => cast_compound(card.rules_id, *cost, effects),

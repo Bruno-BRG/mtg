@@ -111,6 +111,22 @@ CardDef::spell("scryfall-id", "Control Magic", "{3}{U}", Kind::Sorcery,
 - `Gain control of target creature until end of turn.` → `Effect::GainControlUntilEot { target: TargetKind::Creature }`. It returns to its owner during cleanup. Threaten-style riders (`Untap it.`, `It gains haste until end of turn.`) are not modelled, so a card whose full text includes them stays unsupported.
 - `Create a token that's a copy of target creature.` → `Effect::CopyTarget { target: TargetKind::Creature }`. The token copies the source's current `CardDefinition` (printed P/T, keywords and triggers) under a new object id, is marked as a token, and fires the copy's enter-the-battlefield triggers. Counters, marked damage and temporary pumps are not copied.
 - The same three effects are available to `Ability::Triggered`; the trigger asks for the target when it goes on the stack.
+## Vehicles (Crew)
+
+```rust
+CardDef::vehicle("scryfall-id", "Name", "{3}", 4, 4, &[
+    Ability::Crew { n: 2 },
+])
+```
+
+Supported text: an optional crew line exactly of the form `Crew N`, plus at most one
+supported triggered or activated ability. The Vehicle enters as an artifact (not a
+creature); `Command::Crew { vehicle, crew }` taps any number of untapped creatures you
+control (summoning sickness is irrelevant) with total power `>= N` and makes it an
+artifact creature until end of turn. A crewed Vehicle uses its own power/toughness,
+attacks and blocks, can be targeted as a creature, and dies from lethal damage; an
+uncrewed one cannot attack or block. The `crewed_until_eot` state is cleared at end of
+turn like granted keywords. Only one `Ability::Crew` is allowed.
 
 ## Modal spells ("Choose one —")
 

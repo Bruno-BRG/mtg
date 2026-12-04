@@ -30,12 +30,22 @@ pub struct CardDef {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     Land,
-    Creature { power: i32, toughness: i32 },
+    Creature {
+        power: i32,
+        toughness: i32,
+    },
     Instant,
     Sorcery,
     Enchantment,
     Artifact,
-    Planeswalker { loyalty: u8 },
+    /// A Vehicle artifact with printed power/toughness and a crew cost.
+    Vehicle {
+        power: i32,
+        toughness: i32,
+    },
+    Planeswalker {
+        loyalty: u8,
+    },
     Other,
 }
 
@@ -403,6 +413,11 @@ pub enum Ability {
     },
     /// The permanent enters the battlefield with this many +1/+1 counters.
     EntersWithCounters(u8),
+    /// Crew N: tap untapped creatures you control with total power >= N to make the
+    /// Vehicle an artifact creature until end of turn.
+    Crew {
+        n: u8,
+    },
     /// An equipment's static bonus for the equipped creature plus its equip cost.
     Equipment {
         pump_power: i16,
@@ -544,6 +559,44 @@ impl CardDef {
                     cost,
                     activated,
                     triggers: runtime_triggers(abilities)?,
+                })
+            }
+            Kind::Vehicle { power, toughness } => {
+                let cost = Cost::parse(self.cost)?;
+                let mut crew = None;
+                for ability in self.abilities {
+                    if let Ability::Crew { n } = ability {
+                        if crew.is_some() || *n == 0 {
+                            return None;
+                        }
+                        crew = Some(*n);
+                    }
+                }
+                let crew = crew?;
+                let allowed = self.abilities.iter().all(|ability| {
+                    matches!(
+                        ability,
+                        Ability::Crew { .. }
+                            | Ability::Triggered { .. }
+                            | Ability::Activated { .. }
+                            | Ability::SacrificeActivated { .. }
+                            | Ability::DiscardActivated { .. }
+                            | Ability::DiscardSacrificeActivated { .. }
+                            | Ability::SacrificeOtherActivated { .. }
+                    )
+                });
+                if !allowed {
+                    return None;
+                }
+                Some(CardDefinition::Vehicle {
+                    oracle_id: self.rules_id.to_owned(),
+                    cost,
+                    power,
+                    toughness,
+                    crew,
+                    keywords: runtime_keywords(self.keywords)?,
+                    activated: activated_abilities(self.abilities)?,
+                    triggers: runtime_triggers(self.abilities)?,
                 })
             }
             Kind::Enchantment if only_cast_keywords(self.keywords) => {
@@ -868,6 +921,24 @@ impl CardDef {
         }
     }
 
+    pub const fn vehicle(
+        rules_id: &'static str,
+        name: &'static str,
+        cost: &'static str,
+        power: i32,
+        toughness: i32,
+        abilities: &'static [Ability],
+    ) -> Self {
+        Self {
+            rules_id,
+            name,
+            cost,
+            kind: Kind::Vehicle { power, toughness },
+            keywords: &[],
+            abilities,
+        }
+    }
+
     pub const fn spell(
         rules_id: &'static str,
         name: &'static str,
@@ -1050,6 +1121,7 @@ fn spell_effects(abilities: &[Ability]) -> Option<Vec<SpellEffect>> {
             | Ability::DiscardSacrificeActivated { .. }
             | Ability::SacrificeOtherActivated { .. }
             | Ability::EntersWithCounters(_)
+            | Ability::Crew { .. }
             | Ability::Equipment { .. }
             | Ability::Cycling { .. }
             | Ability::LandCycling { .. }

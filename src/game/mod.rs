@@ -54,6 +54,21 @@ pub enum CardDefinition {
         #[serde(default)]
         triggers: Vec<TriggeredAbility>,
     },
+    /// A Vehicle artifact: printed power/toughness and a `crew` cost, but not a creature
+    /// until its crew ability is activated. It stays a creature until end of turn.
+    Vehicle {
+        oracle_id: String,
+        cost: Cost,
+        power: i32,
+        toughness: i32,
+        crew: u8,
+        #[serde(default)]
+        keywords: Keywords,
+        #[serde(default)]
+        activated: Vec<ActivatedAbility>,
+        #[serde(default)]
+        triggers: Vec<TriggeredAbility>,
+    },
     /// An artifact that attaches to a creature it controls and modifies it. Unlike an aura,
     /// it stays on the battlefield when its host leaves.
     Equipment {
@@ -779,6 +794,9 @@ impl Keywords {
     pub const CANT_BE_BLOCKED: Self = Self(1 << 15);
     /// Changes when the card may be cast; it has no combat effect.
     pub const FLASH: Self = Self(1 << 16);
+    /// Internal state flag: a Vehicle was crewed this turn and is a creature until end of
+    /// turn. It deliberately shares the end-of-turn reset with granted keywords.
+    pub const CREWED: Self = Self(1 << 17);
     pub const NONE: Self = Self(0);
     pub const PROTECTION_WHITE: Self = Self(1 << 32);
     pub const PROTECTION_BLUE: Self = Self(1 << 33);
@@ -1082,6 +1100,19 @@ pub struct CardObject {
     pub exiled_by: Option<ObjectId>,
 }
 
+impl CardObject {
+    /// Whether a Vehicle has been crewed this turn, making it an artifact creature. The
+    /// flag lives in the end-of-turn keyword set so cleanup resets it automatically.
+    pub fn crewed_until_eot(&self) -> bool {
+        self.granted.contains(Keywords::CREWED)
+    }
+
+    /// Marks a Vehicle as crewed until end of turn.
+    pub fn set_crewed_until_eot(&mut self) {
+        self.granted = self.granted.union(Keywords::CREWED);
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Player {
     pub id: PlayerId,
@@ -1294,6 +1325,12 @@ pub enum Command {
     AnswerChoice {
         accept: bool,
     },
+    /// Taps the listed creatures you control (their total power must reach the Vehicle's
+    /// crew cost) to make that Vehicle an artifact creature until end of turn.
+    Crew {
+        vehicle: ObjectId,
+        crew: Vec<ObjectId>,
+    },
     DeclareAttackers {
         attackers: Vec<ObjectId>,
         target: PlayerId,
@@ -1416,6 +1453,42 @@ pub fn choose_bot_action(view: &GameView, legal: &[Command]) -> Option<Command> 
         return Some(declare.clone());
     }
     if view.phase == Phase::Main && view.active == view.viewer && view.stack.is_empty() {
+        if let Some(player) = view.players.iter().find(|player| player.id == view.viewer) {
+            // Crew a Vehicle first when that turns it into an attacker this turn.
+            for vehicle in &player.battlefield {
+                let CardDefinition::Vehicle { crew, keywords, .. } = &vehicle.definition else {
+                    continue;
+                };
+                if vehicle.tapped
+                    || vehicle.crewed_until_eot()
+                    || keywords.contains(Keywords::DEFENDER)
+                    || vehicle.entered_turn == view.turn
+                {
+                    continue;
+                }
+                let mut chosen = Vec::new();
+                let mut total = 0_i32;
+                for creature in &player.battlefield {
+                    if total >= i32::from(*crew) {
+                        break;
+                    }
+                    let CardDefinition::Creature { power, .. } = &creature.definition else {
+                        continue;
+                    };
+                    if creature.tapped {
+                        continue;
+                    }
+                    chosen.push(creature.id);
+                    total += (*power + i32::from(creature.pump_power) + i32::from(creature.plus_one)).max(0);
+                }
+                if total >= i32::from(*crew) {
+                    return Some(Command::Crew {
+                        vehicle: vehicle.id,
+                        crew: chosen,
+                    });
+                }
+            }
+        }
         let attackers: Vec<ObjectId> = view
             .players
             .iter()
@@ -1424,13 +1497,12 @@ pub fn choose_bot_action(view: &GameView, legal: &[Command]) -> Option<Command> 
                 player
                     .battlefield
                     .iter()
-                    .filter(|card| match &card.definition {
-                        CardDefinition::Creature { keywords, .. } => {
+                    .filter(|card| {
+                        combatant_keywords(card).is_some_and(|keywords| {
                             !card.tapped
                                 && !keywords.contains(Keywords::DEFENDER)
                                 && !(card.entered_turn == view.turn && !keywords.contains(Keywords::HASTE))
-                        }
-                        _ => false,
+                        })
                     })
                     .map(|card| card.id)
                     .collect()
@@ -1529,6 +1601,11 @@ pub enum Event {
     BlockersDeclared {
         player: PlayerId,
         blocks: Vec<(ObjectId, ObjectId)>,
+    },
+    Crewed {
+        player: PlayerId,
+        vehicle: ObjectId,
+        crew: Vec<ObjectId>,
     },
     DamagedPlayer {
         player: PlayerId,
@@ -1657,6 +1734,7 @@ fn is_permanent_card(definition: &CardDefinition) -> bool {
         definition.base(),
         CardDefinition::Creature { .. }
             | CardDefinition::Artifact { .. }
+            | CardDefinition::Vehicle { .. }
             | CardDefinition::Equipment { .. }
             | CardDefinition::Aura { .. }
             | CardDefinition::Enchantment { .. }
@@ -1682,6 +1760,30 @@ fn is_land_card(definition: &CardDefinition) -> bool {
         definition,
         CardDefinition::Land { .. } | CardDefinition::BasicLand { .. }
     )
+}
+
+/// Whether a battlefield object is currently a creature. A Vehicle is one only while
+/// crewed this turn.
+fn is_creature_object(object: &CardObject) -> bool {
+    matches!(object.definition, CardDefinition::Creature { .. })
+        || (matches!(object.definition, CardDefinition::Vehicle { .. }) && object.crewed_until_eot())
+}
+
+/// Whether a card definition is an artifact for targeting and cast triggers.
+fn is_artifact_definition(definition: &CardDefinition) -> bool {
+    matches!(
+        definition,
+        CardDefinition::Artifact { .. } | CardDefinition::Equipment { .. } | CardDefinition::Vehicle { .. }
+    )
+}
+
+/// The keywords an object uses while it is a creature, or `None` when it is not one.
+fn combatant_keywords(object: &CardObject) -> Option<Keywords> {
+    match &object.definition {
+        CardDefinition::Creature { keywords, .. } => Some(keywords.union(object.granted)),
+        CardDefinition::Vehicle { keywords, .. } if object.crewed_until_eot() => Some(keywords.union(object.granted)),
+        _ => None,
+    }
 }
 
 /// The continuous bonus a permanent contributes to creatures its controller controls.
@@ -1710,6 +1812,7 @@ fn definition_triggers(definition: &CardDefinition) -> &[TriggeredAbility] {
     match definition.base() {
         CardDefinition::Creature { triggers, .. }
         | CardDefinition::Artifact { triggers, .. }
+        | CardDefinition::Vehicle { triggers, .. }
         | CardDefinition::Equipment { triggers, .. }
         | CardDefinition::Aura { triggers, .. }
         | CardDefinition::Enchantment { triggers, .. }
@@ -1724,10 +1827,7 @@ fn card_matches_target(object: &CardObject, kind: TargetKind) -> bool {
         TargetKind::GraveyardCard => true,
         TargetKind::GraveyardPermanentCard => is_permanent_card(definition),
         TargetKind::GraveyardCreatureCard => matches!(definition, CardDefinition::Creature { .. }),
-        TargetKind::GraveyardArtifactCard => matches!(
-            definition,
-            CardDefinition::Artifact { .. } | CardDefinition::Equipment { .. }
-        ),
+        TargetKind::GraveyardArtifactCard => is_artifact_definition(definition),
         TargetKind::GraveyardInstantOrSorceryCard => matches!(
             definition,
             CardDefinition::Spell { .. } | CardDefinition::ModalSpell { .. } | CardDefinition::CompoundSpell { .. }
@@ -1806,10 +1906,7 @@ fn spell_target_kind(effect: &SpellEffect) -> Option<TargetKind> {
 fn spell_definition_matches(definition: &CardDefinition, kind: TargetKind) -> bool {
     let definition = definition.base();
     let creature = matches!(definition, CardDefinition::Creature { .. });
-    let artifact = matches!(
-        definition,
-        CardDefinition::Artifact { .. } | CardDefinition::Equipment { .. }
-    );
+    let artifact = is_artifact_definition(definition);
     match kind {
         TargetKind::Spell => true,
         TargetKind::NonartifactSpell => !artifact,
@@ -1850,10 +1947,7 @@ fn library_matches(definition: &CardDefinition, filter: LibraryFilter) -> bool {
     match filter {
         LibraryFilter::Any => true,
         LibraryFilter::Creature => matches!(definition, CardDefinition::Creature { .. }),
-        LibraryFilter::Artifact => matches!(
-            definition,
-            CardDefinition::Artifact { .. } | CardDefinition::Equipment { .. }
-        ),
+        LibraryFilter::Artifact => is_artifact_definition(definition),
         LibraryFilter::Enchantment => matches!(
             definition,
             CardDefinition::Aura { .. } | CardDefinition::Enchantment { .. }
@@ -2251,7 +2345,7 @@ impl Game {
                 }
                 _ => {}
             }
-            let sick = matches!(object.definition, CardDefinition::Creature { .. }) && object.entered_turn == self.turn;
+            let sick = is_creature_object(object) && object.entered_turn == self.turn;
             for (index, ability) in self.activated_abilities_for(object).iter().enumerate() {
                 let Ok(ability_index) = u8::try_from(index) else {
                     continue;
@@ -2283,9 +2377,7 @@ impl Game {
                     let ids: Vec<ObjectId> = p
                         .battlefield
                         .iter()
-                        .filter(|candidate| {
-                            candidate.id != object.id && matches!(candidate.definition, CardDefinition::Creature { .. })
-                        })
+                        .filter(|candidate| candidate.id != object.id && is_creature_object(candidate))
                         .map(|candidate| candidate.id)
                         .collect();
                     if ids.is_empty() {
@@ -2442,6 +2534,39 @@ impl Game {
         if self.phase == Phase::Blockers && self.combat.target == Some(player) {
             actions.push(Command::DeclareBlockers { blocks: vec![] });
         }
+        if self.stack.is_empty() {
+            // Crew is a special action usable whenever the player has priority with an
+            // empty stack, which is also how a defender crews a Vehicle to block.
+            for vehicle in &p.battlefield {
+                let CardDefinition::Vehicle { crew, .. } = &vehicle.definition else {
+                    continue;
+                };
+                if vehicle.crewed_until_eot() {
+                    continue;
+                }
+                let mut chosen = Vec::new();
+                let mut total = 0_i32;
+                for candidate in &p.battlefield {
+                    if total >= i32::from(*crew) {
+                        break;
+                    }
+                    if candidate.id == vehicle.id || candidate.tapped {
+                        continue;
+                    }
+                    let Some((_, power, _, _, _)) = self.creature_stats(candidate.id) else {
+                        continue;
+                    };
+                    chosen.push(candidate.id);
+                    total += power.max(0);
+                }
+                if total >= i32::from(*crew) {
+                    actions.push(Command::Crew {
+                        vehicle: vehicle.id,
+                        crew: chosen,
+                    });
+                }
+            }
+        }
         if player == self.active && self.stack.is_empty() && self.phase == Phase::Main {
             if let Some(target) = self.players.iter().find(|p| p.id != player) {
                 actions.push(Command::DeclareAttackers {
@@ -2456,6 +2581,7 @@ impl Game {
                     }
                     CardDefinition::Creature { cost, .. }
                     | CardDefinition::Artifact { cost, .. }
+                    | CardDefinition::Vehicle { cost, .. }
                     | CardDefinition::Equipment { cost, .. }
                     | CardDefinition::Enchantment { cost, .. } => {
                         if cost.x == 0 && cost.is_affordable(&p.mana) {
@@ -2601,6 +2727,7 @@ impl Game {
         let mut abilities = match object.definition.base() {
             CardDefinition::Creature { activated, .. }
             | CardDefinition::Artifact { activated, .. }
+            | CardDefinition::Vehicle { activated, .. }
             | CardDefinition::Equipment { activated, .. }
             | CardDefinition::Aura { activated, .. } => activated.clone(),
             _ => Vec::new(),
@@ -2625,7 +2752,7 @@ impl Game {
         if matches!(kind, TargetKind::Any | TargetKind::Creature) {
             for player in &self.players {
                 for object in &player.battlefield {
-                    if matches!(object.definition, CardDefinition::Creature { .. }) {
+                    if self.creature_stats(object.id).is_some() {
                         targets.push(Target::Permanent(object.id));
                     }
                 }
@@ -2664,9 +2791,7 @@ impl Game {
                 for object in &player.battlefield {
                     let eligible = match kind {
                         TargetKind::Permanent => true,
-                        TargetKind::Artifact => {
-                            matches!(object.definition, CardDefinition::Artifact { .. })
-                        }
+                        TargetKind::Artifact => is_artifact_definition(&object.definition),
                         TargetKind::Enchantment => matches!(
                             object.definition,
                             CardDefinition::Aura { .. } | CardDefinition::Enchantment { .. }
@@ -2675,12 +2800,13 @@ impl Game {
                             object.definition,
                             CardDefinition::BasicLand { .. } | CardDefinition::Land { .. }
                         ),
-                        TargetKind::ArtifactOrEnchantment => matches!(
-                            object.definition,
-                            CardDefinition::Artifact { .. }
-                                | CardDefinition::Aura { .. }
-                                | CardDefinition::Enchantment { .. }
-                        ),
+                        TargetKind::ArtifactOrEnchantment => {
+                            is_artifact_definition(&object.definition)
+                                || matches!(
+                                    object.definition,
+                                    CardDefinition::Aura { .. } | CardDefinition::Enchantment { .. }
+                                )
+                        }
                         _ => false,
                     };
                     if eligible {
@@ -2706,7 +2832,7 @@ impl Game {
                 player
                     .battlefield
                     .iter()
-                    .any(|object| object.id == id && matches!(object.definition, CardDefinition::Artifact { .. }))
+                    .any(|object| object.id == id && is_artifact_definition(&object.definition))
             }),
             (TargetKind::Enchantment, Target::Permanent(id)) => self.players.iter().any(|player| {
                 player.battlefield.iter().any(|object| {
@@ -2729,12 +2855,11 @@ impl Game {
             (TargetKind::ArtifactOrEnchantment, Target::Permanent(id)) => self.players.iter().any(|player| {
                 player.battlefield.iter().any(|object| {
                     object.id == id
-                        && matches!(
-                            object.definition,
-                            CardDefinition::Artifact { .. }
-                                | CardDefinition::Aura { .. }
-                                | CardDefinition::Enchantment { .. }
-                        )
+                        && (is_artifact_definition(&object.definition)
+                            || matches!(
+                                object.definition,
+                                CardDefinition::Aura { .. } | CardDefinition::Enchantment { .. }
+                            ))
                 })
             }),
             (TargetKind::CreaturePowerAtLeast(minimum), Target::Permanent(id)) => self
@@ -2743,11 +2868,13 @@ impl Game {
             (TargetKind::FlyingCreature, Target::Permanent(id)) => self
                 .creature_stats(id)
                 .is_some_and(|(_, _, _, keywords, _)| keywords.contains(Keywords::FLYING)),
-            (TargetKind::TappedCreature, Target::Permanent(id)) => self.players.iter().any(|player| {
-                player.battlefield.iter().any(|object| {
-                    object.id == id && object.tapped && matches!(object.definition, CardDefinition::Creature { .. })
-                })
-            }),
+            (TargetKind::TappedCreature, Target::Permanent(id)) => {
+                self.creature_stats(id).is_some()
+                    && self
+                        .players
+                        .iter()
+                        .any(|player| player.battlefield.iter().any(|object| object.id == id && object.tapped))
+            }
             _ => false,
         }
     }
@@ -2853,7 +2980,7 @@ impl Game {
                     continue;
                 }
                 for object in &player.battlefield {
-                    if matches!(object.definition, CardDefinition::Creature { .. })
+                    if self.creature_stats(object.id).is_some()
                         && self.can_target(caster, source, kind, Target::Permanent(object.id))
                     {
                         targets.push(Target::Permanent(object.id));
@@ -3479,7 +3606,7 @@ impl Game {
                     .players
                     .iter()
                     .flat_map(|player| player.battlefield.iter())
-                    .filter(|object| matches!(object.definition, CardDefinition::Creature { .. }))
+                    .filter(|object| is_creature_object(object))
                     .map(|object| object.id)
                     .collect();
                 for id in ids {
@@ -3516,7 +3643,7 @@ impl Game {
                         continue;
                     }
                     for object in player.battlefield.iter_mut() {
-                        if matches!(object.definition, CardDefinition::Creature { .. }) {
+                        if is_creature_object(object) {
                             object.pump_power += power;
                             object.pump_toughness += toughness;
                         }
@@ -3639,19 +3766,31 @@ impl Game {
     }
 
     /// A creature's controller, effective power and toughness, keywords, and marked damage.
+    /// A crewed Vehicle is a creature until end of turn, so it uses the same path.
     fn creature_stats(&self, id: ObjectId) -> Option<(usize, i32, i32, Keywords, u16)> {
         for (index, player) in self.players.iter().enumerate() {
-            if let Some(object) = player.battlefield.iter().find(|card| card.id == id)
-                && let CardDefinition::Creature {
+            let Some(object) = player.battlefield.iter().find(|card| card.id == id) else {
+                continue;
+            };
+            let (base_power, base_toughness, base_keywords) = match &object.definition {
+                CardDefinition::Creature {
                     power,
                     toughness,
                     keywords,
                     ..
-                } = object.definition.base()
+                } => (*power, *toughness, *keywords),
+                CardDefinition::Vehicle {
+                    power,
+                    toughness,
+                    keywords,
+                    ..
+                } if object.crewed_until_eot() => (*power, *toughness, *keywords),
+                _ => continue,
+            };
             {
                 let mut bonus_power = 0;
                 let mut bonus_toughness = 0;
-                let mut effective_keywords = keywords.union(object.granted);
+                let mut effective_keywords = base_keywords.union(object.granted);
                 for source in player.battlefield.iter() {
                     let Some((source_anthem, source_keywords, include_self)) = static_bonus(&source.definition) else {
                         continue;
@@ -3696,8 +3835,8 @@ impl Game {
                 }
                 return Some((
                     index,
-                    *power + i32::from(object.pump_power) + i32::from(object.plus_one) + bonus_power,
-                    *toughness + i32::from(object.pump_toughness) + i32::from(object.plus_one) + bonus_toughness,
+                    base_power + i32::from(object.pump_power) + i32::from(object.plus_one) + bonus_power,
+                    base_toughness + i32::from(object.pump_toughness) + i32::from(object.plus_one) + bonus_toughness,
                     effective_keywords,
                     object.damage,
                 ));
@@ -4067,7 +4206,7 @@ impl Game {
         let mut events = Vec::new();
         match definition {
             CardDefinition::Creature { .. } => events.push(TriggerEvent::CreatureSpellCast),
-            CardDefinition::Artifact { .. } | CardDefinition::Equipment { .. } => {
+            CardDefinition::Artifact { .. } | CardDefinition::Vehicle { .. } | CardDefinition::Equipment { .. } => {
                 events.push(TriggerEvent::ArtifactSpellCast)
             }
             CardDefinition::Aura { .. } | CardDefinition::Enchantment { .. } => {
@@ -4084,6 +4223,7 @@ impl Game {
         let cost = match definition {
             CardDefinition::Creature { cost, .. }
             | CardDefinition::Artifact { cost, .. }
+            | CardDefinition::Vehicle { cost, .. }
             | CardDefinition::Equipment { cost, .. }
             | CardDefinition::Aura { cost, .. }
             | CardDefinition::Enchantment { cost, .. }
@@ -4302,8 +4442,13 @@ impl Game {
         for player in self.players.iter_mut() {
             if let Some(object) = player.battlefield.iter_mut().find(|card| card.id == id) {
                 object.damage = object.damage.saturating_add(amount);
-                if deathtouch && let CardDefinition::Creature { toughness, .. } = &object.definition {
-                    object.damage = object.damage.max(u16::try_from(*toughness).unwrap_or(0));
+                let deathtouch_toughness = match &object.definition {
+                    CardDefinition::Creature { toughness, .. } => Some(*toughness),
+                    CardDefinition::Vehicle { toughness, .. } if object.crewed_until_eot() => Some(*toughness),
+                    _ => None,
+                };
+                if deathtouch && let Some(toughness) = deathtouch_toughness {
+                    object.damage = object.damage.max(u16::try_from(toughness).unwrap_or(0));
                 }
                 return true;
             }
@@ -4493,10 +4638,7 @@ impl Game {
         let is_creature = matches!(object.definition, CardDefinition::Creature { .. });
         let is_enchantment = matches!(object.definition, CardDefinition::Enchantment { .. });
         let is_aura = matches!(object.definition, CardDefinition::Aura { .. });
-        let is_artifact = matches!(
-            object.definition,
-            CardDefinition::Artifact { .. } | CardDefinition::Equipment { .. }
-        );
+        let is_artifact = is_artifact_definition(&object.definition);
         let triggers: Vec<TriggeredAbility> = definition_triggers(&object.definition)
             .iter()
             .filter(|trigger| trigger.when == TriggerEvent::EntersBattlefield)
@@ -4641,7 +4783,7 @@ impl Game {
     fn send_permanent_to_graveyard(&mut self, controller: PlayerId, object: CardObject, events: &mut Vec<Event>) {
         let source = object.id;
         self.return_cards_exiled_by(source, events);
-        let is_creature = matches!(object.definition, CardDefinition::Creature { .. });
+        let is_creature = is_creature_object(&object);
         if is_creature {
             events.push(Event::CreatureDied {
                 player: controller,
@@ -4723,6 +4865,17 @@ impl Game {
                     CardDefinition::Creature {
                         toughness, keywords, ..
                     } => {
+                        let effective = effective_toughness
+                            .iter()
+                            .find(|(id, _)| *id == object.id)
+                            .map(|(_, toughness)| *toughness)
+                            .unwrap_or(*toughness);
+                        object.damage >= u16::try_from(effective).unwrap_or(0)
+                            && !keywords.union(object.granted).contains(Keywords::INDESTRUCTIBLE)
+                    }
+                    CardDefinition::Vehicle {
+                        toughness, keywords, ..
+                    } if object.crewed_until_eot() => {
                         let effective = effective_toughness
                             .iter()
                             .find(|(id, _)| *id == object.id)
@@ -4940,7 +5093,7 @@ impl Game {
         let legal = self.legal_actions(player)?;
         let declaration = matches!(
             command,
-            Command::DeclareAttackers { .. } | Command::DeclareBlockers { .. }
+            Command::DeclareAttackers { .. } | Command::DeclareBlockers { .. } | Command::Crew { .. }
         );
         if !declaration && !legal.contains(&command) {
             let card_id = match command {
@@ -5035,6 +5188,7 @@ impl Game {
                 let cost = match object.definition.base() {
                     CardDefinition::Creature { cost, .. }
                     | CardDefinition::Artifact { cost, .. }
+                    | CardDefinition::Vehicle { cost, .. }
                     | CardDefinition::Spell { cost, .. }
                     | CardDefinition::CompoundSpell { cost, .. }
                     | CardDefinition::Equipment { cost, .. }
@@ -5290,10 +5444,8 @@ impl Game {
                     .cloned()
                     .ok_or(GameError::IllegalAction)?;
                 let source = SourceInfo::from_definition(&next.players[index].battlefield[position].definition);
-                let sick = matches!(
-                    next.players[index].battlefield[position].definition,
-                    CardDefinition::Creature { .. }
-                ) && next.players[index].battlefield[position].entered_turn == next.turn;
+                let sick = is_creature_object(&next.players[index].battlefield[position])
+                    && next.players[index].battlefield[position].entered_turn == next.turn;
                 if ability.tap {
                     if next.players[index].battlefield[position].tapped || sick {
                         return Err(GameError::IllegalAction);
@@ -5335,9 +5487,11 @@ impl Game {
                     if other == permanent {
                         return Err(GameError::IllegalAction);
                     }
-                    let Some(position) = next.players[index].battlefield.iter().position(|object| {
-                        object.id == other && matches!(object.definition, CardDefinition::Creature { .. })
-                    }) else {
+                    let Some(position) = next.players[index]
+                        .battlefield
+                        .iter()
+                        .position(|object| object.id == other && is_creature_object(object))
+                    else {
                         return Err(GameError::IllegalAction);
                     };
                     let object = next.players[index].battlefield.remove(position);
@@ -5460,9 +5614,11 @@ impl Game {
                             let Some(Target::Permanent(host)) = target else {
                                 return Err(GameError::IllegalAction);
                             };
-                            if !next.players[index].battlefield.iter().any(|object| {
-                                object.id == host && matches!(object.definition, CardDefinition::Creature { .. })
-                            }) {
+                            if !next.players[index]
+                                .battlefield
+                                .iter()
+                                .any(|object| object.id == host && is_creature_object(object))
+                            {
                                 return Err(GameError::IllegalAction);
                             }
                             for player in next.players.iter_mut() {
@@ -5524,6 +5680,61 @@ impl Game {
                 next.priority = player;
                 next.consecutive_passes = 0;
             }
+            Command::Crew { vehicle, crew } => {
+                if !self.stack.is_empty() {
+                    return Err(GameError::IllegalAction);
+                }
+                let vehicle_position = next.players[index]
+                    .battlefield
+                    .iter()
+                    .position(|object| object.id == vehicle)
+                    .ok_or(GameError::IllegalAction)?;
+                let required = match &next.players[index].battlefield[vehicle_position].definition {
+                    CardDefinition::Vehicle { crew, .. } => *crew,
+                    _ => return Err(GameError::IllegalAction),
+                };
+                if next.players[index].battlefield[vehicle_position].crewed_until_eot() {
+                    return Err(GameError::IllegalAction);
+                }
+                if crew.is_empty() {
+                    return Err(GameError::IllegalAction);
+                }
+                let mut seen = std::collections::HashSet::new();
+                let mut total_power = 0_i32;
+                for id in &crew {
+                    if *id == vehicle || !seen.insert(*id) {
+                        return Err(GameError::IllegalAction);
+                    }
+                    let Some(candidate) = next.players[index].battlefield.iter().find(|object| object.id == *id) else {
+                        return Err(GameError::IllegalAction);
+                    };
+                    if candidate.tapped {
+                        return Err(GameError::IllegalAction);
+                    }
+                    let Some((owner, power, _, _, _)) = next.creature_stats(*id) else {
+                        return Err(GameError::IllegalAction);
+                    };
+                    if owner != index {
+                        return Err(GameError::IllegalAction);
+                    }
+                    total_power += power.max(0);
+                }
+                if total_power < i32::from(required) {
+                    return Err(GameError::IllegalAction);
+                }
+                for id in &crew {
+                    if let Some(object) = next.players[index]
+                        .battlefield
+                        .iter_mut()
+                        .find(|object| object.id == *id)
+                    {
+                        object.tapped = true;
+                    }
+                }
+                next.players[index].battlefield[vehicle_position].set_crewed_until_eot();
+                events.push(Event::Crewed { player, vehicle, crew });
+                next.consecutive_passes = 0;
+            }
             Command::DeclareAttackers { attackers, target } => {
                 if self.phase != Phase::Main || player != self.active || !self.stack.is_empty() || target == player {
                     return Err(GameError::IllegalAction);
@@ -5541,10 +5752,9 @@ impl Game {
                         .iter()
                         .find(|c| c.id == *id)
                         .ok_or(GameError::IllegalAction)?;
-                    let CardDefinition::Creature { keywords, .. } = object.definition else {
+                    let Some(keywords) = combatant_keywords(object) else {
                         return Err(GameError::IllegalAction);
                     };
-                    let keywords = keywords.union(object.granted);
                     let sick = object.entered_turn == next.turn && !keywords.contains(Keywords::HASTE);
                     if object.tapped || sick || keywords.contains(Keywords::DEFENDER) {
                         return Err(GameError::IllegalAction);
@@ -5556,10 +5766,10 @@ impl Game {
                         .iter_mut()
                         .find(|c| c.id == *id)
                         .ok_or(GameError::IllegalAction)?;
-                    let CardDefinition::Creature { keywords, .. } = &object.definition else {
+                    let Some(keywords) = combatant_keywords(object) else {
                         return Err(GameError::IllegalAction);
                     };
-                    if !keywords.union(object.granted).contains(Keywords::VIGILANCE) {
+                    if !keywords.contains(Keywords::VIGILANCE) {
                         object.tapped = true;
                     }
                 }
@@ -5625,13 +5835,7 @@ impl Game {
                         .iter()
                         .find(|c| c.id == *blocker_id)
                         .ok_or(GameError::IllegalAction)?;
-                    let CardDefinition::Creature {
-                        keywords: blocker_keywords,
-                        ..
-                    } = blocker.definition
-                    else {
-                        return Err(GameError::IllegalAction);
-                    };
+                    let blocker_keywords = combatant_keywords(blocker).ok_or(GameError::IllegalAction)?;
                     if blocker.tapped {
                         return Err(GameError::IllegalAction);
                     }
@@ -5744,10 +5948,7 @@ impl Game {
                                 let is_creature = matches!(object.definition, CardDefinition::Creature { .. });
                                 let is_enchantment = matches!(object.definition, CardDefinition::Enchantment { .. });
                                 let is_aura = matches!(object.definition, CardDefinition::Aura { .. });
-                                let is_artifact = matches!(
-                                    object.definition,
-                                    CardDefinition::Artifact { .. } | CardDefinition::Equipment { .. }
-                                );
+                                let is_artifact = is_artifact_definition(&object.definition);
                                 next.players[controller].battlefield.push(object);
                                 if let Some(host) = aura_host {
                                     events.push(Event::AuraEntered {
@@ -6006,9 +6207,7 @@ impl Game {
                                         .position(|player| player.id == trigger.controller)
                                         .ok_or(GameError::InvalidState)?;
                                     for object in next.players[index].battlefield.iter_mut() {
-                                        if object.id != trigger.source
-                                            && matches!(object.definition, CardDefinition::Creature { .. })
-                                        {
+                                        if object.id != trigger.source && is_creature_object(object) {
                                             object.plus_one = object.plus_one.saturating_add(count);
                                             events.push(Event::CounterAdded {
                                                 object: object.id,
