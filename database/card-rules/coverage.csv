@@ -2696,7 +2696,7 @@ batch,scryfall_id,name,status
 27,f060ea2b-717a-47ae-a4d6-b0594e838459,"Mage-Ring Network",pending
 27,f6882d51-1db2-4b08-8873-cb6f2d96b260,"Altar of Mogis",pending
 27,d6bb956d-0df6-4910-9320-55f2c5674d98,"Razaketh, the Foulblooded",pending
-27,5326d251-bb91-4653-b1fa-44f14c4e0b88,"Sovereign's Bite",pending
+27,5326d251-bb91-4653-b1fa-44f14c4e0b88,"Sovereign's Bite",implemented
 27,4f55dae2-e6b4-4498-8abd-86d9717691f4,"Tree of Redemption",pending
 27,a00a7180-49bd-4ead-852a-67b6b5e4b933,"Nezumi Graverobber // Nighteyes the Desecrator",pending
 28,7813cd70-bb60-4953-a35d-9876f5230c42,"Neglected Heirloom // Ashmouth Blade",pending
@@ -5275,7 +5275,7 @@ batch,scryfall_id,name,status
 53,ad8f033f-2626-44f0-b549-f0b2777731c3,"Undercity Scrounger",pending
 53,447c8c98-ac0e-4a12-a99e-f75d82b7a51f,"Gerrard Capashen",pending
 53,24e72db3-a8d9-4553-92fe-ba6e40c4f62e,"Energize",pending
-53,e92c0cf0-df4a-4e50-8396-53713f925b53,"Beneath the Sands",pending
+53,e92c0cf0-df4a-4e50-8396-53713f925b53,"Beneath the Sands",implemented
 53,8d5cf3a1-2228-4143-b07d-de082380b5e7,"Two-Headed Hellkite",implemented
 53,197411bf-3307-4056-a7d4-31db0d4b8f9a,"Firemantle Mage",pending
 53,e6ad93ba-dd05-4a29-ac36-2b9b4474309a,"Mandatory Friendship Shackles",pending
@@ -5696,7 +5696,7 @@ batch,scryfall_id,name,status
 57,ab7c80d3-3e0c-4510-9ed0-bb9fe39d838f,"Sparring Regimen",pending
 57,fe3b32dc-f7e6-455c-b9d1-c7f8d6259179,"Farm // Market",pending
 57,2f585f52-7b07-4453-b543-9654d314aa36,"Court of Cunning",pending
-57,e666ad2c-eced-4d62-8533-bb6a1e76d122,"Fill with Fright",pending
+57,e666ad2c-eced-4d62-8533-bb6a1e76d122,"Fill with Fright",implemented
 57,c79a8938-aae6-42ff-888c-2783e11a8d4f,"Rhox Faithmender",pending
 57,88bf1a67-61f7-4f03-b677-a874b64c989e,"Narnam Cobra",implemented
 58,16a58bb1-4c4d-41f2-9c69-d3c3a8a8ab09,"Bringer of the Red Dawn",pending
@@ -5924,7 +5924,7 @@ batch,scryfall_id,name,status
 60,1678d911-1456-4631-a2f4-d7de4906644b,"Rapid Decay",pending
 60,4112fadb-da03-441a-beeb-1dc90425e3f3,"Assaultron Dominator",pending
 60,92b8fe7c-fe36-4f6d-9c7f-85286b745865,"Arc Blade",pending
-60,74868f21-b8a2-4aa0-9431-3f2171bde9c3,"Hithlain Knots",pending
+60,74868f21-b8a2-4aa0-9431-3f2171bde9c3,"Hithlain Knots",implemented
 60,6a5af4e9-a2b6-43c7-8ff4-e761fbf693a7,"Pyromania",pending
 60,fae2c7f1-67fd-4258-9dae-1fd7712d64dd,"Forbidden Peach Orchard",pending
 60,2bc1b462-4e3c-47cc-87c5-f6e29dd70c01,"Kavu Runner",pending
@@ -8364,7 +8364,7 @@ batch,scryfall_id,name,status
 84,6a261c7d-38a4-4000-97b2-76e7ab9989c5,"Desolate Mire",pending
 84,08c0cdbe-ca74-4edc-96ea-6db8eefe99d8,"Razorclaw Bear",pending
 84,e11bf79b-a951-4d0c-acdf-d8ba5290a648,"Farrelite Priest",pending
-84,dcb0ec62-6d6f-4d10-bc2d-37f25495f884,"Bloodcurdling Scream",pending
+84,dcb0ec62-6d6f-4d10-bc2d-37f25495f884,"Bloodcurdling Scream",implemented
 84,1c46caa8-efc0-4b72-b122-61e5d86a5b86,"Pack Hunt",pending
 84,cc857755-62e6-4d29-95f5-82f5d4bde522,"King of the Oathbreakers",pending
 84,7df435cb-3aeb-490a-8fca-91f3b6936965,"Ketria Crystal",pending
@@ -8531,7 +8531,7 @@ batch,scryfall_id,name,status
 86,64300b71-050f-47a3-83be-f24480bdc01d,"Nomad Stadium",pending
 86,4fa2d7f2-05b3-468f-9f2c-a61b46bad88e,"Mizzix's Mastery",pending
 86,61bd69ea-1e9e-46b0-b1a1-ed7fdbe3deb6,"Turntimber Symbiosis // Turntimber, Serpentine Wood",pending
-86,90ef6b1c-2a86-415f-a5e3-c4b4f73a4de0,"Howl from Beyond",pending
+86,90ef6b1c-2a86-415f-a5e3-c4b4f73a4de0,"Howl from Beyond",implemented
 86,ef3e09a4-93d0-4ed7-bbee-82108672d5f8,"Built to Last",pending
 86,92c19351-0592-4269-90f4-2475d5529400,"Collation Trimatrix",pending
 86,5be17ab1-a94d-4ba5-9468-a1df345a1eda,"Ambassador Oak",implemented
@@ -8729,7 +8729,7 @@ batch,scryfall_id,name,status
 88,b836b0a9-c38b-423a-bf22-c9041acf1952,"Courage in Crisis",pending
 88,3ec0f146-e732-4524-b8f2-4220367fb528,"Event Horizon",pending
 88,e09bef24-a186-4697-bd33-446fe6e25376,"Everythingamajig",pending
-88,2d8b53ca-272f-44ba-a3aa-13ec0844ada9,"Second Thoughts",pending
+88,2d8b53ca-272f-44ba-a3aa-13ec0844ada9,"Second Thoughts",implemented
 88,8a4c04a4-e68b-4d3d-89c8-29cdaaac36b2,"Unholy Officiant",implemented
 88,ba3ff3dc-08d6-4ee1-9dcd-38bc95c8b227,"Familiar Beeble Mascot",pending
 88,9eb16918-6363-4849-8d74-e26822a0ddf7,"Crash Through",pending
@@ -9312,7 +9312,7 @@ batch,scryfall_id,name,status
 94,69cb108d-0ab0-46a4-b4f2-a86988b820d3,"Nomad Outpost",implemented
 94,7ef37cb3-d803-47d7-8a01-9c803aa2eadc,"Hengegate Pathway // Mistgate Pathway",pending
 94,eed8f00b-0d77-48d4-a7b8-979a8ebc2210,"Sandsteppe War Riders",pending
-94,d7e2c5a4-cf92-46bd-9033-8036436488cb,"Ray of Revelation",pending
+94,d7e2c5a4-cf92-46bd-9033-8036436488cb,"Ray of Revelation",implemented
 94,fcd356b3-29a9-4526-93a0-33375f65744b,"Kitesail Skirmisher",pending
 94,ded79afb-2a65-49e8-81c3-757e5d4c2203,"Consecrate Land",pending
 94,3140320d-b932-441f-bff3-9bdf4419b88a,"Invasion of Kamigawa // Rooftop Saboteurs",pending

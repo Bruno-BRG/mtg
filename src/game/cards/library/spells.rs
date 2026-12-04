@@ -11033,4 +11033,114 @@ pub static CARDS: &[CardDef] = &[
             ],
         }],
     ),
+    CardDef::spell(
+        "5326d251-bb91-4653-b1fa-44f14c4e0b88",
+        "Sovereign's Bite",
+        "{1}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::LifeToTarget { amount: 3, gain: false }, Effect::GainLife(3)],
+        }],
+    ),
+    CardDef::spell(
+        "e666ad2c-eced-4d62-8533-bb6a1e76d122",
+        "Fill with Fright",
+        "{3}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Discard {
+                    count: 2,
+                    scope: DiscardScope::TargetPlayer,
+                },
+                Effect::Scry(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "74868f21-b8a2-4aa0-9431-3f2171bde9c3",
+        "Hithlain Knots",
+        "{1}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Tap {
+                    target: TargetKind::Creature,
+                },
+                Effect::Scry(1),
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "2d8b53ca-272f-44ba-a3aa-13ec0844ada9",
+        "Second Thoughts",
+        "{4}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Exile {
+                    target: TargetKind::AttackingCreature,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "dcb0ec62-6d6f-4d10-bc2d-37f25495f884",
+        "Bloodcurdling Scream",
+        "{X}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::PumpAmount {
+                power: Amount::X,
+                toughness: Amount::Fixed(0),
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "90ef6b1c-2a86-415f-a5e3-c4b4f73a4de0",
+        "Howl from Beyond",
+        "{X}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::PumpAmount {
+                power: Amount::X,
+                toughness: Amount::Fixed(0),
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "e92c0cf0-df4a-4e50-8396-53713f925b53",
+        "Beneath the Sands",
+        "{2}{G}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::SearchLand {
+                    count: 1,
+                    tapped: true,
+                    filter: LandFilter::Basic,
+                    destination: LandDestination::Battlefield,
+                }],
+            },
+            Ability::Cycling { cost: "{2}" },
+        ],
+    ),
+    CardDef::spell(
+        "d7e2c5a4-cf92-46bd-9033-8036436488cb",
+        "Ray of Revelation",
+        "{1}{W}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Destroy {
+                    target: TargetKind::Enchantment,
+                }],
+            },
+            Ability::Flashback { cost: "{G}" },
+        ],
+    ),
 ];
