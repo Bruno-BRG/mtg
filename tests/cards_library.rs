@@ -921,6 +921,114 @@ fn cast_aura(rules_id: &str, runtime: &CardDefinition) {
     }
 }
 
+fn cast_planeswalker(card: &app::game::cards::CardDef, runtime: &CardDefinition) {
+    let CardDefinition::Planeswalker {
+        cost,
+        loyalty,
+        abilities,
+        ..
+    } = runtime
+    else {
+        unreachable!()
+    };
+    let mut state = game_with(card.rules_id);
+    state.players[0].mana = mana_for(*cost);
+    let action = state
+        .legal_actions(1)
+        .unwrap()
+        .into_iter()
+        .find(|command| matches!(command, Command::CastSpell { card: 1, .. }))
+        .expect("the planeswalker must be castable");
+    let (state, _) = state.apply(1, action).unwrap();
+    let mut state = resolve_stack(state);
+    let walker = state.players[0]
+        .battlefield
+        .iter()
+        .find(|object| matches!(object.definition, CardDefinition::Planeswalker { .. }))
+        .expect("the planeswalker entered the battlefield");
+    assert_eq!(
+        walker.plus_one, *loyalty,
+        "{} entered with the wrong loyalty",
+        card.name
+    );
+    let walker_id = walker.id;
+    for (index, ability) in abilities.iter().enumerate() {
+        if !state.players[0].battlefield.iter().any(|object| object.id == walker_id) {
+            break;
+        }
+        if let Some(object) = state.players[0]
+            .battlefield
+            .iter_mut()
+            .find(|object| object.id == walker_id)
+        {
+            let needed = u8::try_from((-i16::from(ability.cost)).max(0)).unwrap_or(0);
+            object.plus_one = object.plus_one.max(needed);
+            object.tapped = false;
+        }
+        if let Some(kind) = ability.target {
+            seed_target_kind(&mut state, kind);
+        }
+        let action = state
+            .legal_actions(1)
+            .unwrap()
+            .into_iter()
+            .find(|command| {
+                matches!(
+                    command,
+                    Command::ActivateLoyalty { object, ability_index, .. }
+                        if *object == walker_id && usize::from(*ability_index) == index
+                )
+            })
+            .unwrap_or_else(|| panic!("{} loyalty ability {index} is not activatable", card.name));
+        let (next, events) = state.apply(1, action).unwrap();
+        assert!(
+            !events.is_empty(),
+            "{} loyalty ability {index} produced no event",
+            card.name
+        );
+        state = resolve_stack(next);
+    }
+}
+
+/// Gives a loyalty ability with a target something legal to point at.
+fn seed_target_kind(state: &mut Game, kind: TargetKind) {
+    let id = free_id(state, 40);
+    let (object, controlled) = match kind {
+        TargetKind::Creature
+        | TargetKind::Permanent
+        | TargetKind::Any
+        | TargetKind::CreatureOpponentControls
+        | TargetKind::CreaturePowerAtLeast(_)
+        | TargetKind::FlyingCreature
+        | TargetKind::TappedCreature => {
+            let object = match kind {
+                TargetKind::CreaturePowerAtLeast(minimum) => {
+                    dummy_creature_with(id, i32::from(minimum).max(2), 10, Keywords::default(), false)
+                }
+                TargetKind::FlyingCreature => dummy_creature_with(id, 2, 2, Keywords::FLYING, false),
+                TargetKind::TappedCreature => dummy_creature_with(id, 2, 2, Keywords::default(), true),
+                _ => dummy_creature(id),
+            };
+            (object, false)
+        }
+        TargetKind::CreatureYouControl => (dummy_creature(id), true),
+        TargetKind::Artifact | TargetKind::ArtifactOrEnchantment => (dummy_artifact(id), false),
+        TargetKind::Enchantment => {
+            let host = free_id(state, id + 1);
+            state.players[1].battlefield.push(dummy_creature(host));
+            (dummy_aura(id, host), false)
+        }
+        TargetKind::Land => (basic_land(id, "Forest"), false),
+        _ => return,
+    };
+    if controlled {
+        state.players[0].battlefield.push(object);
+    } else {
+        state.players[1].battlefield.push(object);
+    }
+    state.next_object_id = state.next_object_id.max(id + 2).max(100);
+}
+
 #[test]
 fn every_library_card_is_playable() {
     let mut count = 0;
@@ -950,6 +1058,7 @@ fn every_library_card_is_playable() {
                 CardDefinition::Aura { .. } => cast_aura(card.rules_id, inner),
                 _ => {}
             },
+            CardDefinition::Planeswalker { .. } => cast_planeswalker(card, &runtime),
             CardDefinition::Unsupported { .. } => panic!("{} is unsupported", card.name),
         }
         count += 1;

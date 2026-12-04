@@ -153,6 +153,15 @@ pub enum CardDefinition {
         cost: Cost,
         kind: CyclingKind,
     },
+    /// A planeswalker permanent. Loyalty abilities go on the stack when activated; damage
+    /// removes loyalty and a planeswalker with no loyalty left is put into the graveyard.
+    Planeswalker {
+        oracle_id: String,
+        cost: Cost,
+        loyalty: u8,
+        #[serde(default)]
+        abilities: Vec<LoyaltyAbility>,
+    },
     Unsupported {
         oracle_id: String,
     },
@@ -620,6 +629,18 @@ pub struct ActivatedAbility {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LoyaltyAbility {
+    /// Positive adds loyalty counters, negative removes them. The ability may not be
+    /// activated when the cost would take the planeswalker below zero loyalty.
+    pub cost: i8,
+    pub effects: Vec<ActivatedEffect>,
+    /// The target the ability needs, derived from its effects. `None` for a targetless
+    /// ability such as "draw a card".
+    #[serde(default)]
+    pub target: Option<TargetKind>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ActivatedEffect {
     AddMana {
         amount: u8,
@@ -952,6 +973,11 @@ pub enum TriggeredEffect {
         keywords: Keywords,
         include_self: bool,
         condition: Option<Condition>,
+    },
+    /// Resolves a planeswalker ability already paid for at activation. The effects are
+    /// read from the source planeswalker's definition, since only the index is carried.
+    Loyalty {
+        ability: u8,
     },
 }
 
@@ -1848,6 +1874,14 @@ pub enum Command {
         #[serde(default)]
         x: Option<u8>,
     },
+    /// Activates a loyalty ability of a planeswalker you control. The ability is put on
+    /// the stack and resolves after every player passes.
+    ActivateLoyalty {
+        object: ObjectId,
+        ability_index: u8,
+        #[serde(default)]
+        target: Option<Target>,
+    },
     /// Chooses the target of a triggered ability that is waiting on top of the stack.
     TargetTrigger {
         trigger: usize,
@@ -2090,6 +2124,11 @@ pub fn choose_bot_action(view: &GameView, legal: &[Command]) -> Option<Command> 
                 .then(|| legal.iter().find(|action| matches!(action, Command::TapLand { .. })))
                 .flatten()
         })
+        .or_else(|| {
+            legal
+                .iter()
+                .find(|action| matches!(action, Command::ActivateLoyalty { .. }))
+        })
         .or_else(|| legal.iter().find(|action| matches!(action, Command::PassPriority)))
         .cloned()
 }
@@ -2120,6 +2159,10 @@ pub enum Event {
         object: ObjectId,
     },
     EnchantmentEntered {
+        player: PlayerId,
+        object: ObjectId,
+    },
+    PlaneswalkerEntered {
         player: PlayerId,
         object: ObjectId,
     },
@@ -2247,6 +2290,11 @@ pub enum Event {
         object: ObjectId,
         count: u8,
     },
+    /// A planeswalker's loyalty changed; `loyalty` is the new value.
+    LoyaltyChanged {
+        object: ObjectId,
+        loyalty: u8,
+    },
     AllPassed,
     ControlChanged {
         player: PlayerId,
@@ -2284,6 +2332,7 @@ fn is_permanent_card(definition: &CardDefinition) -> bool {
             | CardDefinition::Equipment { .. }
             | CardDefinition::Aura { .. }
             | CardDefinition::Enchantment { .. }
+            | CardDefinition::Planeswalker { .. }
             | CardDefinition::Land { .. }
             | CardDefinition::BasicLand { .. }
     )
@@ -3028,6 +3077,45 @@ impl Game {
                 }
             }
         }
+        if player == self.active && self.phase == Phase::Main && self.stack.is_empty() {
+            // A planeswalker may activate one loyalty ability per turn. `tapped` doubles as
+            // the once-per-turn marker for planeswalkers and is cleared at turn start.
+            for object in &p.battlefield {
+                let CardDefinition::Planeswalker { abilities, .. } = &object.definition else {
+                    continue;
+                };
+                if object.tapped {
+                    continue;
+                }
+                let loyalty = i16::from(object.plus_one);
+                for (index, ability) in abilities.iter().enumerate() {
+                    let Ok(ability_index) = u8::try_from(index) else {
+                        continue;
+                    };
+                    if loyalty + i16::from(ability.cost) < 0 {
+                        continue;
+                    }
+                    match ability.target {
+                        None => actions.push(Command::ActivateLoyalty {
+                            object: object.id,
+                            ability_index,
+                            target: None,
+                        }),
+                        Some(kind) => {
+                            for target in
+                                self.legal_targets_for(player, SourceInfo::from_definition(&object.definition), kind)
+                            {
+                                actions.push(Command::ActivateLoyalty {
+                                    object: object.id,
+                                    ability_index,
+                                    target: Some(target),
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+        }
         if self.stack.iter().any(|entry| matches!(entry, StackEntry::Spell(_))) {
             for card in &p.hand {
                 if let CardDefinition::ModalSpell { cost, modes, .. } = &card.definition {
@@ -3188,7 +3276,8 @@ impl Game {
                     | CardDefinition::Artifact { cost, .. }
                     | CardDefinition::Vehicle { cost, .. }
                     | CardDefinition::Equipment { cost, .. }
-                    | CardDefinition::Enchantment { cost, .. } => {
+                    | CardDefinition::Enchantment { cost, .. }
+                    | CardDefinition::Planeswalker { cost, .. } => {
                         if cost.x == 0 && cost.is_affordable_with_x_and_life(&p.mana, 0, p.life) {
                             actions.push(Command::CastSpell {
                                 card: card.id,
@@ -3453,6 +3542,16 @@ impl Game {
                 }
             }
         }
+        // "Any target" also reaches planeswalkers; damage removes their loyalty.
+        if matches!(kind, TargetKind::Any) {
+            for player in &self.players {
+                for object in &player.battlefield {
+                    if matches!(object.definition, CardDefinition::Planeswalker { .. }) {
+                        targets.push(Target::Permanent(object.id));
+                    }
+                }
+            }
+        }
         if matches!(
             kind,
             TargetKind::CreaturePowerAtLeast(_) | TargetKind::FlyingCreature | TargetKind::TappedCreature
@@ -3520,7 +3619,8 @@ impl Game {
             (TargetKind::Any | TargetKind::Player, Target::Player(id)) => {
                 self.players.iter().any(|player| player.id == id)
             }
-            (TargetKind::Any | TargetKind::Creature, Target::Permanent(id)) => self.creature_stats(id).is_some(),
+            (TargetKind::Any, Target::Permanent(id)) => self.creature_stats(id).is_some() || self.is_planeswalker(id),
+            (TargetKind::Creature, Target::Permanent(id)) => self.creature_stats(id).is_some(),
             (TargetKind::Permanent, Target::Permanent(id)) => self
                 .players
                 .iter()
@@ -3870,7 +3970,12 @@ impl Game {
                     self.queue_life_loss_watchers(player);
                 }
                 Some(Target::Permanent(permanent)) => {
-                    if self.damage_creature(permanent, amount, false, source) {
+                    if let Some(loyalty) = self.reduce_loyalty(permanent, amount) {
+                        events.push(Event::LoyaltyChanged {
+                            object: permanent,
+                            loyalty,
+                        });
+                    } else if self.damage_creature(permanent, amount, false, source) {
                         events.push(Event::DamagedCreature {
                             object: permanent,
                             amount,
@@ -4620,6 +4725,31 @@ impl Game {
         None
     }
 
+    fn is_planeswalker(&self, id: ObjectId) -> bool {
+        self.players.iter().any(|player| {
+            player
+                .battlefield
+                .iter()
+                .any(|object| object.id == id && matches!(object.definition, CardDefinition::Planeswalker { .. }))
+        })
+    }
+
+    /// Subtracts damage from a planeswalker's loyalty. Returns `None` when the target is
+    /// not a planeswalker, letting the caller fall back to creature damage.
+    fn reduce_loyalty(&mut self, id: ObjectId, amount: u16) -> Option<u8> {
+        let damage = u8::try_from(amount).unwrap_or(u8::MAX);
+        for player in self.players.iter_mut() {
+            if let Some(object) = player.battlefield.iter_mut().find(|object| object.id == id) {
+                if !matches!(object.definition, CardDefinition::Planeswalker { .. }) {
+                    return None;
+                }
+                object.plus_one = object.plus_one.saturating_sub(damage);
+                return Some(object.plus_one);
+            }
+        }
+        None
+    }
+
     fn count_controlled(&self, controller: PlayerId, filter: Filter, exclude: Option<ObjectId>) -> u16 {
         let count = self
             .players
@@ -4640,6 +4770,27 @@ impl Game {
             .filter(|object| filter.matches(&object.definition, object.tapped))
             .count();
         count_as_amount(count)
+    }
+
+    /// State-based action: a planeswalker with no loyalty left goes to the graveyard.
+    fn check_planeswalker_loyalty(&mut self, events: &mut Vec<Event>) {
+        for index in 0..self.players.len() {
+            let controller = self.players[index].id;
+            let mut alive = Vec::new();
+            for object in std::mem::take(&mut self.players[index].battlefield) {
+                let dies = matches!(object.definition, CardDefinition::Planeswalker { .. }) && object.plus_one == 0;
+                if dies {
+                    events.push(Event::PermanentDestroyed {
+                        player: controller,
+                        object: object.id,
+                    });
+                    self.players[index].graveyard.push(object);
+                } else {
+                    alive.push(object);
+                }
+            }
+            self.players[index].battlefield = alive;
+        }
     }
 
     /// A creature's controller, effective power and toughness, keywords, and marked damage.
@@ -4757,6 +4908,161 @@ impl Game {
             }
         }
         Err(GameError::IllegalAction)
+    }
+
+    /// Applies the effects of an activated or loyalty ability. `chosen_mana` is the color
+    /// chosen for an "add one mana of any color" effect.
+    fn resolve_activated_effects(
+        &mut self,
+        player: PlayerId,
+        source: ObjectId,
+        target: Option<Target>,
+        chosen_mana: Option<ManaColor>,
+        effects: &[ActivatedEffect],
+        events: &mut Vec<Event>,
+    ) -> Result<(), GameError> {
+        let index = self
+            .players
+            .iter()
+            .position(|seat| seat.id == player)
+            .ok_or(GameError::InvalidState)?;
+        for effect in effects {
+            match effect {
+                ActivatedEffect::AddMana { amount, kind } => {
+                    let color = match kind {
+                        ManaKind::Fixed(color) => *color,
+                        ManaKind::AnyColor => match chosen_mana {
+                            Some(color) if color != ManaColor::Colorless => color,
+                            _ => return Err(GameError::IllegalAction),
+                        },
+                    };
+                    for _ in 0..*amount {
+                        self.players[index].mana.push(color);
+                    }
+                    events.push(Event::ManaAdded { player, color });
+                }
+                ActivatedEffect::LoseLife { amount } => {
+                    self.players[index].life -= i32::from(*amount);
+                    events.push(Event::LifeLost {
+                        player,
+                        amount: *amount,
+                    });
+                }
+                ActivatedEffect::GainLife { amount } => {
+                    self.gain_life(player, *amount, events);
+                }
+                ActivatedEffect::GainLifeAndDraw { life, cards } => {
+                    self.gain_life(player, *life, events);
+                    self.draw_for(player, *cards, events);
+                }
+                ActivatedEffect::Drain { loss, gain } => {
+                    for seat in self.players.iter_mut() {
+                        if seat.id != player {
+                            seat.life -= i32::from(*loss);
+                            events.push(Event::LifeLost {
+                                player: seat.id,
+                                amount: *loss,
+                            });
+                        }
+                    }
+                    self.gain_life(player, *gain, events);
+                }
+                ActivatedEffect::Draw { cards } => {
+                    self.draw_for(player, *cards, events);
+                }
+                ActivatedEffect::CreateToken(spec) => {
+                    let created = self.create_tokens(player, *spec)?;
+                    events.extend(created);
+                }
+                ActivatedEffect::CreateTreasure { count, tapped } => {
+                    let created = self.create_treasures(player, *count, *tapped)?;
+                    events.extend(created);
+                }
+                ActivatedEffect::CreateArtifactToken { kind, count } => {
+                    let created = self.create_artifact_tokens(player, *kind, *count)?;
+                    events.extend(created);
+                }
+                ActivatedEffect::PumpSelf { power, toughness } => {
+                    self.pump_permanent(source, *power, *toughness)?;
+                    events.push(Event::Pumped { object: source });
+                }
+                ActivatedEffect::PumpTarget { power, toughness } => {
+                    let Some(Target::Permanent(object)) = target else {
+                        return Err(GameError::IllegalAction);
+                    };
+                    self.pump_permanent(object, *power, *toughness)?;
+                    events.push(Event::Pumped { object });
+                }
+                ActivatedEffect::GrantSelf { keyword } => {
+                    self.grant_keyword(source, *keyword)?;
+                    events.push(Event::KeywordGranted {
+                        object: source,
+                        keyword: *keyword,
+                    });
+                }
+                ActivatedEffect::GrantTarget { keyword } => {
+                    let Some(Target::Permanent(object)) = target else {
+                        return Err(GameError::IllegalAction);
+                    };
+                    self.grant_keyword(object, *keyword)?;
+                    events.push(Event::KeywordGranted {
+                        object,
+                        keyword: *keyword,
+                    });
+                }
+                ActivatedEffect::AddCounterSelf { count } => {
+                    for seat in self.players.iter_mut() {
+                        if let Some(object) = seat.battlefield.iter_mut().find(|object| object.id == source) {
+                            object.plus_one = object.plus_one.saturating_add(*count);
+                            break;
+                        }
+                    }
+                    events.push(Event::CounterAdded {
+                        object: source,
+                        count: *count,
+                    });
+                }
+                ActivatedEffect::UntapSelf => {
+                    for seat in self.players.iter_mut() {
+                        if let Some(object) = seat.battlefield.iter_mut().find(|object| object.id == source) {
+                            object.tapped = false;
+                            break;
+                        }
+                    }
+                    events.push(Event::Untapped { object: source });
+                }
+                ActivatedEffect::AttachSelf => {
+                    let Some(Target::Permanent(host)) = target else {
+                        return Err(GameError::IllegalAction);
+                    };
+                    if !self.players[index]
+                        .battlefield
+                        .iter()
+                        .any(|object| object.id == host && matches!(object.definition, CardDefinition::Creature { .. }))
+                    {
+                        return Err(GameError::IllegalAction);
+                    }
+                    for seat in self.players.iter_mut() {
+                        if let Some(object) = seat.battlefield.iter_mut().find(|object| object.id == source) {
+                            object.attached_to = Some(host);
+                            break;
+                        }
+                    }
+                    events.push(Event::Attached { object: source, host });
+                }
+                ActivatedEffect::Spell(spell) => {
+                    self.apply_spell_effect(
+                        player,
+                        SourceInfo::default().with_object(source),
+                        target,
+                        (*spell).clone(),
+                        0,
+                        events,
+                    )?;
+                }
+            }
+        }
+        Ok(())
     }
 
     /// Gives priority to the controller of a trigger that still needs a target, removing
@@ -5740,6 +6046,7 @@ impl Game {
     }
 
     fn check_deaths(&mut self, events: &mut Vec<Event>) {
+        self.check_planeswalker_loyalty(events);
         let effective_toughness: Vec<(ObjectId, i32)> = self
             .players
             .iter()
@@ -6083,6 +6390,7 @@ impl Game {
                     | CardDefinition::CompoundSpell { cost, .. }
                     | CardDefinition::Equipment { cost, .. }
                     | CardDefinition::Enchantment { cost, .. }
+                    | CardDefinition::Planeswalker { cost, .. }
                     | CardDefinition::Aura { cost, .. } => *cost,
                     _ => return Err(GameError::IllegalAction),
                 };
@@ -6659,6 +6967,54 @@ impl Game {
                 }
                 next.consecutive_passes = 0;
             }
+            Command::ActivateLoyalty {
+                object,
+                ability_index,
+                target,
+            } => {
+                if player != self.active || self.phase != Phase::Main || !self.stack.is_empty() {
+                    return Err(GameError::IllegalAction);
+                }
+                let position = next.players[index]
+                    .battlefield
+                    .iter()
+                    .position(|candidate| candidate.id == object)
+                    .ok_or(GameError::IllegalAction)?;
+                if next.players[index].battlefield[position].tapped {
+                    return Err(GameError::IllegalAction);
+                }
+                let (cost, kind) = match &next.players[index].battlefield[position].definition {
+                    CardDefinition::Planeswalker { abilities, .. } => {
+                        let ability = abilities
+                            .get(usize::from(ability_index))
+                            .ok_or(GameError::IllegalAction)?;
+                        (ability.cost, ability.target)
+                    }
+                    _ => return Err(GameError::IllegalAction),
+                };
+                match (kind, target) {
+                    (None, None) => {}
+                    (Some(kind), Some(target))
+                        if self.can_target(player, self.source_info_for_permanent(object), kind, target) => {}
+                    _ => return Err(GameError::IllegalAction),
+                }
+                let current = i16::from(next.players[index].battlefield[position].plus_one);
+                let updated = current + i16::from(cost);
+                if !(0..=i16::from(u8::MAX)).contains(&updated) {
+                    return Err(GameError::IllegalAction);
+                }
+                let loyalty = u8::try_from(updated).map_err(|_| GameError::IllegalAction)?;
+                next.players[index].battlefield[position].plus_one = loyalty;
+                next.players[index].battlefield[position].tapped = true;
+                events.push(Event::LoyaltyChanged { object, loyalty });
+                next.stack.push(StackEntry::Trigger(StackTrigger {
+                    controller: player,
+                    source: object,
+                    effect: TriggeredEffect::Loyalty { ability: ability_index },
+                    target,
+                }));
+                next.consecutive_passes = 0;
+            }
             Command::Cycle { card } => {
                 let pos = next.players[index]
                     .hand
@@ -6957,6 +7313,7 @@ impl Game {
                                     CardDefinition::Creature {
                                         enters_with_counters, ..
                                     } => *enters_with_counters,
+                                    CardDefinition::Planeswalker { loyalty, .. } => *loyalty,
                                     _ => 0,
                                 };
                                 let entered = object.id;
@@ -6973,6 +7330,7 @@ impl Game {
                                 let is_creature = matches!(object.definition, CardDefinition::Creature { .. });
                                 let is_enchantment = matches!(object.definition, CardDefinition::Enchantment { .. });
                                 let is_aura = matches!(object.definition, CardDefinition::Aura { .. });
+                                let is_planeswalker = matches!(object.definition, CardDefinition::Planeswalker { .. });
                                 let is_artifact = is_artifact_definition(&object.definition);
                                 next.players[controller].battlefield.push(object);
                                 if let Some(host) = aura_host {
@@ -6988,6 +7346,11 @@ impl Game {
                                     });
                                 } else if is_enchantment {
                                     events.push(Event::EnchantmentEntered {
+                                        player: spell.controller,
+                                        object: entered,
+                                    });
+                                } else if is_planeswalker {
+                                    events.push(Event::PlaneswalkerEntered {
                                         player: spell.controller,
                                         object: entered,
                                     });
@@ -7371,6 +7734,29 @@ impl Game {
                                         player: owner,
                                         object: permanent,
                                     });
+                                }
+                                TriggeredEffect::Loyalty { ability } => {
+                                    let effects = next
+                                        .players
+                                        .iter()
+                                        .flat_map(|seat| seat.battlefield.iter())
+                                        .find(|object| object.id == trigger.source)
+                                        .and_then(|object| match &object.definition {
+                                            CardDefinition::Planeswalker { abilities, .. } => {
+                                                abilities.get(usize::from(ability)).map(|entry| entry.effects.clone())
+                                            }
+                                            _ => None,
+                                        });
+                                    if let Some(effects) = effects {
+                                        next.resolve_activated_effects(
+                                            trigger.controller,
+                                            trigger.source,
+                                            trigger.target,
+                                            None,
+                                            &effects,
+                                            &mut events,
+                                        )?;
+                                    }
                                 }
                                 TriggeredEffect::Spell(effect) => {
                                     next.apply_spell_effect(

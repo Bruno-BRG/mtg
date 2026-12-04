@@ -249,6 +249,36 @@ Supported static text (one or both, no other text unless listed below):
 - `Other creatures you control have <keyword>.` → `include_self: false`
 An enchantment may instead (or also) have one supported `Ability::Triggered` using the triggers below, currently `EntersBattlefield`, `Upkeep`, `AnotherCreatureEnters`, `AnotherCreatureDies`, `SpellCast`, `Landfall`, `YouGainLife`, and the turn-structure triggers `AtBeginCombat`, `AtEndStep`, `EachUpkeep` and `EachEndStep`.
 
+## Planeswalkers
+
+```rust
+CardDef::planeswalker("scryfall-id", "Name", "{2}{U}", 3, &[
+    Ability::Loyalty {
+        cost: 1,
+        effect: &[Effect::Draw(1)],
+    },
+    Ability::Loyalty {
+        cost: -2,
+        effect: &[Effect::Damage { amount: 3, target: TargetKind::Any }],
+    },
+])
+```
+
+`Kind::Planeswalker { loyalty }` carries the printed starting loyalty (the third argument
+of `CardDef::planeswalker`). Each `Ability::Loyalty { cost, effect }` is one loyalty
+ability: `cost` is the printed symbol as an `i8` (`+1` → `1`, `-2` → `-2`, `0` → `0`) and
+`effect` uses the same `Effect` list as an activated ability. The target (if any) is derived
+from the effects, so `Effect::Damage { target: TargetKind::Any }` reaches creatures, players
+and planeswalkers.
+
+A loyalty ability may be activated only on its controller's main phase with an empty stack,
+and only once per planeswalker per turn. A negative cost is rejected when it would take
+loyalty below zero. The permanent enters with its printed loyalty, damage from an "any
+target" source removes that much loyalty, and a planeswalker with zero loyalty is put into
+the graveyard. Loyalty abilities still resolve from the stack if the source leaves the
+battlefield; the effects are re-read from the source's definition at resolution, so a
+planeswalker destroyed in response leaves a resolving ability with no effect.
+
 ## Optional "you may" triggers
 
 ```rust

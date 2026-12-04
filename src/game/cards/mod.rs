@@ -10,7 +10,8 @@ pub mod library;
 use super::{
     ActivatedAbility, ActivatedEffect, AdditionalCost, Amount, ArtifactTokenKind, AuraTarget, CardDefinition,
     Condition, Cost, CyclingKind, DiscardScope, Duration, Filter, Keywords, LandDestination, LandFilter, LibraryFilter,
-    ManaColor, ManaKind, MillScope, SpellEffect, TargetKind, TriggerEvent, TriggeredAbility, TriggeredEffect,
+    LoyaltyAbility, ManaColor, ManaKind, MillScope, SpellEffect, TargetKind, TriggerEvent, TriggeredAbility,
+    TriggeredEffect,
 };
 
 /// The data behind one card. `rules_id` starts as the printing's Scryfall id until a
@@ -492,6 +493,12 @@ pub enum Ability {
         include_self: bool,
         condition: Option<Condition>,
     },
+    /// One loyalty ability of a planeswalker: a positive or negative loyalty cost and its
+    /// effects. The target (if any) is derived from the effects.
+    Loyalty {
+        cost: i8,
+        effect: &'static [Effect],
+    },
 }
 
 impl CardDef {
@@ -951,6 +958,38 @@ impl CardDef {
                     triggers: runtime_triggers(abilities)?,
                 })
             }
+            Kind::Planeswalker { loyalty } => {
+                let cost = Cost::parse(self.cost)?;
+                if !self.keywords.is_empty() || self.abilities.is_empty() {
+                    return None;
+                }
+                let mut abilities = Vec::with_capacity(self.abilities.len());
+                for ability in self.abilities {
+                    let Ability::Loyalty { cost, effect } = ability else {
+                        return None;
+                    };
+                    let effects = activated_effects(effect)?;
+                    let target = super::activated_target_kind(&ActivatedAbility {
+                        tap: false,
+                        sacrifice: false,
+                        discard: false,
+                        sacrifice_other: false,
+                        mana: None,
+                        effects: effects.clone(),
+                    });
+                    abilities.push(LoyaltyAbility {
+                        cost: *cost,
+                        effects,
+                        target,
+                    });
+                }
+                Some(CardDefinition::Planeswalker {
+                    oracle_id: self.rules_id.to_owned(),
+                    cost,
+                    loyalty,
+                    abilities,
+                })
+            }
             _ => None,
         }
     }
@@ -1031,6 +1070,23 @@ impl CardDef {
             name,
             cost,
             kind,
+            keywords: &[],
+            abilities,
+        }
+    }
+
+    pub const fn planeswalker(
+        rules_id: &'static str,
+        name: &'static str,
+        cost: &'static str,
+        loyalty: u8,
+        abilities: &'static [Ability],
+    ) -> Self {
+        Self {
+            rules_id,
+            name,
+            cost,
+            kind: Kind::Planeswalker { loyalty },
             keywords: &[],
             abilities,
         }
@@ -1295,6 +1351,7 @@ fn spell_effects(abilities: &[Ability]) -> Option<Vec<SpellEffect>> {
             | Ability::Cycling { .. }
             | Ability::LandCycling { .. }
             | Ability::SpellWithCosts { .. }
+            | Ability::Loyalty { .. }
             | Ability::Modal { .. } => return None,
         }
     }
