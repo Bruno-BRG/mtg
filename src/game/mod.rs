@@ -162,6 +162,11 @@ pub enum CardDefinition {
         inner: Box<CardDefinition>,
         cost: Cost,
     },
+    /// A creature or artifact that enters with X +1/+1 counters, where X is the value paid
+    /// for its `{X}` cost.
+    XCounters {
+        inner: Box<CardDefinition>,
+    },
     /// A planeswalker permanent. Loyalty abilities go on the stack when activated; damage
     /// removes loyalty and a planeswalker with no loyalty left is put into the graveyard.
     Planeswalker {
@@ -190,7 +195,9 @@ impl CardDefinition {
     /// what a card *is* (type, cost, triggers, static effects) must look through it.
     pub fn base(&self) -> &CardDefinition {
         match self {
-            CardDefinition::Cycling { inner, .. } | CardDefinition::Flashback { inner, .. } => inner.base(),
+            CardDefinition::Cycling { inner, .. }
+            | CardDefinition::Flashback { inner, .. }
+            | CardDefinition::XCounters { inner } => inner.base(),
             other => other,
         }
     }
@@ -211,6 +218,28 @@ impl CardDefinition {
             CardDefinition::Cycling { inner, .. } => inner.flashback(),
             _ => None,
         }
+    }
+
+    /// Whether the card enters with X +1/+1 counters, X being the value paid for its `{X}`.
+    pub fn enters_with_x_counters(&self) -> bool {
+        match self {
+            CardDefinition::XCounters { .. } => true,
+            CardDefinition::Cycling { inner, .. } | CardDefinition::Flashback { inner, .. } => {
+                inner.enters_with_x_counters()
+            }
+            _ => false,
+        }
+    }
+}
+
+/// The +1/+1 counters, or loyalty, a permanent's printing says it enters with.
+fn printed_counters(definition: &CardDefinition) -> u8 {
+    match definition {
+        CardDefinition::Creature {
+            enters_with_counters, ..
+        } => *enters_with_counters,
+        CardDefinition::Planeswalker { loyalty, .. } => *loyalty,
+        _ => 0,
     }
 }
 
@@ -3320,12 +3349,26 @@ impl Game {
                     | CardDefinition::Equipment { cost, .. }
                     | CardDefinition::Enchantment { cost, .. }
                     | CardDefinition::Planeswalker { cost, .. } => {
-                        if cost.x == 0 && cost.is_affordable_with_x_and_life(&p.mana, 0, p.life) {
-                            actions.push(Command::CastSpell {
-                                card: card.id,
-                                target: None,
-                                x: None,
-                            });
+                        if cost.x == 0 {
+                            if cost.is_affordable_with_x_and_life(&p.mana, 0, p.life) {
+                                actions.push(Command::CastSpell {
+                                    card: card.id,
+                                    target: None,
+                                    x: None,
+                                });
+                            }
+                        } else if cost.is_affordable_with_x_and_life(&p.mana, 0, p.life) {
+                            let mut max_x = 0_u8;
+                            while max_x < u8::MAX && cost.is_affordable_with_x_and_life(&p.mana, max_x + 1, p.life) {
+                                max_x += 1;
+                            }
+                            for x in 0..=max_x {
+                                actions.push(Command::CastSpell {
+                                    card: card.id,
+                                    target: None,
+                                    x: Some(x),
+                                });
+                            }
                         }
                     }
                     CardDefinition::Aura {
@@ -3783,7 +3826,7 @@ impl Game {
         if let Target::StackSpell(id) = target {
             return self.stack.iter().any(|entry| {
                 matches!(entry, StackEntry::Spell(spell) if spell.card.id == id
-                    && spell_definition_matches(&spell.card.definition, kind))
+                    && spell_definition_matches(spell.card.definition.base(), kind))
             });
         }
         let type_ok = match kind {
@@ -3884,7 +3927,7 @@ impl Game {
                 .stack
                 .iter()
                 .filter_map(|entry| match entry {
-                    StackEntry::Spell(spell) if spell_definition_matches(&spell.card.definition, kind) => {
+                    StackEntry::Spell(spell) if spell_definition_matches(spell.card.definition.base(), kind) => {
                         Some(Target::StackSpell(spell.card.id))
                     }
                     _ => None,
@@ -6560,10 +6603,16 @@ impl Game {
                 if !pay_costs_for(&mut next.players[index], player, &[cost], x, 0, &mut events) {
                     return Err(GameError::IllegalAction);
                 }
-                let cast_definition = object.definition.base().clone();
-                // Cycling only functions in hand; the stack and battlefield hold the card's
-                // normal definition.
-                object.definition = cast_definition.clone();
+                let x_counters = object.definition.enters_with_x_counters();
+                let cast_base = object.definition.base().clone();
+                // The stack holds the normal definition, except that a flashback card keeps its
+                // wrapper so it still has flashback once it is in the graveyard. An X creature's
+                // X is recorded as its counters now, because the X wrapper does not survive the cast.
+                object.definition = match &object.definition {
+                    CardDefinition::Flashback { .. } => object.definition.clone(),
+                    _ => cast_base.clone(),
+                };
+                object.plus_one = if x_counters { x } else { 0 };
                 object.id = next.next_object_id;
                 next.next_object_id += 1;
                 let spell_object = object.id;
@@ -6580,7 +6629,7 @@ impl Game {
                     flashback: false,
                 }));
                 next.queue_triggers(player, TriggerEvent::SpellCast);
-                next.queue_spell_cast_triggers(player, &cast_definition);
+                next.queue_spell_cast_triggers(player, &cast_base);
                 next.queue_ward_trigger(player, spell_object, target);
                 next.consecutive_passes = 0;
             }
@@ -7388,7 +7437,7 @@ impl Game {
                     }
                     match resolved {
                         Some(StackEntry::Spell(spell)) => {
-                            let spell_effects = match &spell.card.definition {
+                            let spell_effects = match spell.card.definition.base() {
                                 CardDefinition::Spell { effect, .. } => Some(vec![effect.clone()]),
                                 CardDefinition::SpellWithCosts { effect, bonus, .. } => {
                                     let mut effects = vec![effect.clone()];
@@ -7407,7 +7456,7 @@ impl Game {
                                 _ => None,
                             };
                             if let Some(effects) = spell_effects {
-                                let spell_source = SourceInfo::from_definition(&spell.card.definition);
+                                let spell_source = SourceInfo::from_definition(spell.card.definition.base());
                                 for effect in effects {
                                     next.apply_spell_effect(
                                         spell.controller,
@@ -7439,13 +7488,7 @@ impl Game {
                                 next.next_object_id += 1;
                                 object.tapped = false;
                                 object.entered_turn = next.turn;
-                                object.plus_one = match &object.definition {
-                                    CardDefinition::Creature {
-                                        enters_with_counters, ..
-                                    } => *enters_with_counters,
-                                    CardDefinition::Planeswalker { loyalty, .. } => *loyalty,
-                                    _ => 0,
-                                };
+                                object.plus_one = object.plus_one.saturating_add(printed_counters(&object.definition));
                                 let entered = object.id;
                                 let aura_host = match (&object.definition, spell.target) {
                                     (CardDefinition::Aura { .. }, Some(Target::Permanent(host))) => Some(host),

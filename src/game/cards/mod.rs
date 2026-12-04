@@ -457,6 +457,9 @@ pub enum Ability {
     },
     /// The permanent enters the battlefield with this many +1/+1 counters.
     EntersWithCounters(u8),
+    /// The permanent enters the battlefield with X +1/+1 counters, where X is the value paid
+    /// for its `{X}` cost.
+    EntersWithXCounters,
     /// Crew N: tap untapped creatures you control with total power >= N to make the
     /// Vehicle an artifact creature until end of turn.
     Crew {
@@ -517,6 +520,12 @@ impl CardDef {
         let (abilities, cycling) = split_cycling(self.abilities)?;
         let (abilities, flashback) = split_flashback(&abilities)?;
         let mut base = self.runtime_base(&abilities)?;
+        if abilities
+            .iter()
+            .any(|ability| matches!(ability, Ability::EntersWithXCounters))
+        {
+            base = CardDefinition::XCounters { inner: Box::new(base) };
+        }
         if let Some(cost) = flashback {
             base = CardDefinition::Flashback {
                 inner: Box::new(base),
@@ -550,6 +559,7 @@ impl CardDef {
                             | Ability::Static { .. }
                             | Ability::StaticBonus { .. }
                             | Ability::EntersWithCounters(_)
+                            | Ability::EntersWithXCounters
                     )
                 });
                 if !allowed {
@@ -1386,6 +1396,7 @@ fn spell_effects(abilities: &[Ability]) -> Option<Vec<SpellEffect>> {
             | Ability::DiscardSacrificeActivated { .. }
             | Ability::SacrificeOtherActivated { .. }
             | Ability::EntersWithCounters(_)
+            | Ability::EntersWithXCounters
             | Ability::Crew { .. }
             | Ability::Equipment { .. }
             | Ability::Cycling { .. }

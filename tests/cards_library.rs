@@ -714,6 +714,33 @@ fn cast_spell_with_costs(rules_id: &str, cost: Cost, runtime: &CardDefinition) {
     );
 }
 
+/// Casts an `{X}` creature with X = 2 and checks that it enters with two +1/+1 counters.
+fn cast_x_counters(card: &app::game::cards::CardDef, runtime: CardDefinition) {
+    let CardDefinition::Creature { cost, .. } = runtime.base() else {
+        unreachable!()
+    };
+    let mut state = game_with(card.rules_id);
+    state.players[0].mana = mana_for(*cost);
+    state.players[0]
+        .mana
+        .extend([ManaColor::Colorless, ManaColor::Colorless]);
+    let (state, _) = state
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: None,
+                x: Some(2),
+            },
+        )
+        .unwrap();
+    let state = resolve_stack(state);
+    let [creature] = state.players[0].battlefield.as_slice() else {
+        panic!("the X creature must land on the battlefield");
+    };
+    assert_eq!(creature.plus_one, 2);
+}
+
 fn cast_spell_one(rules_id: &str, cost: Cost, effect: SpellEffect) {
     let mut state = game_with(rules_id);
     state.players[0].mana = mana_for(cost);
@@ -1100,6 +1127,7 @@ fn play_library_card(card: &app::game::cards::CardDef) {
             }
             _ => {}
         },
+        CardDefinition::XCounters { inner } => cast_x_counters(card, inner.as_ref().clone()),
         CardDefinition::Planeswalker { .. } => cast_planeswalker(card, &runtime),
         CardDefinition::Unsupported { .. } => panic!("{} is unsupported", card.name),
     }

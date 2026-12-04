@@ -537,6 +537,9 @@ must convert to a spell effect (`SpellEffect`).
   cost, with targets chosen as usual, and it is exiled instead of going to the graveyard
   whether it resolves or is countered. Only single-effect or compound spells qualify. A
   creature or artifact with flashback stays unsupported.
+- A creature with `{X}` in its cost is castable with any X the player can pay, and
+  `Ability::EntersWithXCounters` makes it enter with X +1/+1 counters. Without that ability it
+  still enters with no counters. The ability belongs on creatures only.
 - `Treasure` / `Food` creation text already maps to `Effect::CreateTreasure` and
   `Effect::CreateFood` (see the token entries above).
 
