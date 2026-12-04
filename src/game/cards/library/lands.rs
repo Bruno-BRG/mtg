@@ -1,6 +1,6 @@
 //! Basic and nonbasic land cards.
 
-use super::super::{Ability, CardDef, Effect, Keyword, Kind, ManaColor, Trigger};
+use super::super::{Ability, CardDef, Effect, Keyword, Kind, ManaColor, MillScope, Trigger};
 
 pub static CARDS: &[CardDef] = &[
     CardDef {
@@ -1524,6 +1524,53 @@ pub static CARDS: &[CardDef] = &[
             Ability::Triggered {
                 when: Trigger::EntersBattlefield,
                 effect: &[Effect::Scry(1)],
+            },
+        ],
+    },
+    CardDef {
+        rules_id: "5879b2da-c783-4f87-b4ec-d13eefda30a7",
+        name: "Canyon Slough",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[Keyword::Cycling],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Black, ManaColor::Red],
+                enters_tapped: true,
+            },
+            Ability::Cycling { cost: "{2}" },
+        ],
+    },
+    CardDef {
+        rules_id: "3a9ef172-58c3-4854-a3d5-cd467d38b1ba",
+        name: "Fetid Pools",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[Keyword::Cycling],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Blue, ManaColor::Black],
+                enters_tapped: true,
+            },
+            Ability::Cycling { cost: "{2}" },
+        ],
+    },
+    CardDef {
+        rules_id: "55b5b094-9d2d-4d96-b90c-78fecdae725a",
+        name: "Bojuka Bog",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Black],
+                enters_tapped: true,
+            },
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::ExileGraveyard {
+                    scope: MillScope::TargetPlayer,
+                }],
             },
         ],
     },

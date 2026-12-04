@@ -96,7 +96,10 @@ fn resolve_stack(mut state: Game) -> Game {
 
 fn land_one(rules_id: &str) {
     let state = game_with(rules_id);
-    let (mut state, _) = state.apply(1, Command::PlayLand { card: 1 }).unwrap();
+    let (state, _) = state.apply(1, Command::PlayLand { card: 1 }).unwrap();
+    // Resolve the land's own entry trigger (some require a target, which the priority
+    // player must choose before mana abilities are offered again).
+    let mut state = resolve_stack(state);
     assert!(
         matches!(
             state.players[0].battlefield[0].definition,
@@ -496,6 +499,7 @@ fn effect_target_kind(effect: &SpellEffect) -> Option<TargetKind> {
         | SpellEffect::GrantKeyword { target, .. }
         | SpellEffect::ReturnGraveyardToHand { target }
         | SpellEffect::ReturnGraveyardToBattlefield { target }
+        | SpellEffect::Exile { target }
         | SpellEffect::ExileThenReturn { target }
         | SpellEffect::AddCounter { target, .. }
         | SpellEffect::CantBlock { target }
@@ -544,7 +548,7 @@ fn seed_target(state: &mut Game, effect: &SpellEffect) {
         )
     );
     let seeded = match kind {
-        Some(TargetKind::Creature | TargetKind::Permanent) => Some(dummy_creature(id)),
+        Some(TargetKind::Creature | TargetKind::Permanent | TargetKind::NonlandPermanent) => Some(dummy_creature(id)),
         Some(TargetKind::Artifact | TargetKind::ArtifactOrEnchantment) => Some(dummy_artifact(id)),
         Some(TargetKind::Enchantment) => {
             let host = free_id(state, id + 1);

@@ -210,6 +210,8 @@ pub enum TargetKind {
     Creature,
     Player,
     Permanent,
+    /// A battlefield permanent that is not a land.
+    NonlandPermanent,
     Artifact,
     Enchantment,
     Land,
@@ -3473,6 +3475,7 @@ impl Game {
         if matches!(
             kind,
             TargetKind::Permanent
+                | TargetKind::NonlandPermanent
                 | TargetKind::Artifact
                 | TargetKind::Enchantment
                 | TargetKind::Land
@@ -3482,6 +3485,7 @@ impl Game {
                 for object in &player.battlefield {
                     let eligible = match kind {
                         TargetKind::Permanent => true,
+                        TargetKind::NonlandPermanent => !is_land_card(&object.definition),
                         TargetKind::Artifact => is_artifact_definition(&object.definition),
                         TargetKind::Enchantment => matches!(
                             object.definition,
@@ -3519,6 +3523,12 @@ impl Game {
                 .players
                 .iter()
                 .any(|player| player.battlefield.iter().any(|object| object.id == id)),
+            (TargetKind::NonlandPermanent, Target::Permanent(id)) => self.players.iter().any(|player| {
+                player
+                    .battlefield
+                    .iter()
+                    .any(|object| object.id == id && !is_land_card(&object.definition))
+            }),
             (TargetKind::Artifact, Target::Permanent(id)) => self.players.iter().any(|player| {
                 player
                     .battlefield

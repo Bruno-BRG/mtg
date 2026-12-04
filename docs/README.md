@@ -49,21 +49,23 @@ SQLite: storage/app/database.sqlite
 | Path | Owner of state | Where the rules live | Status |
 | --- | --- | --- | --- |
 | Legacy tabletop | Browser (`game_tables.state_json`) | TypeScript: `resources/js/lib/mtgRules.ts`, `resources/js/lib/cardRules/`, `resources/js/lib/botEngine.ts` | Working but heuristic; do not add new rules here |
-| Authoritative mode | Server (`authoritative_games.state_json`) | Rust: `src/game/mod.rs` + `src/game/cards/` | Experimental; card-type library, 2,487 cards implemented |
+| Authoritative mode | Server (`authoritative_games.state_json`) | Rust: `src/game/mod.rs` + `src/game/cards/` | Experimental; card-type library, 2,800+ cards implemented (live ledger) |
 
 New rules work belongs in the authoritative path. The legacy tabletop remains useful as
 the play UI and as a source of mechanics prototypes, but its rules are not trusted state.
 
-## Current status (2026-12-03 snapshot)
+## Current status (2026-12-04 snapshot)
 
-See [HANDOFF.md](HANDOFF.md) for the live state and the continuation plan. At the time of
-writing: 2,616 `implemented`, 996 `audited`, 30,458 `pending`, 0 `verified`, 0 complete
+See [HANDOFF.md](HANDOFF.md) for the live state and the continuation plan. The ledger holds
+roughly 2,800 `implemented`, 970 `audited`, 30,300 `pending`, 0 `verified` and 0 complete
 batches; the generic harness and all engine tests pass.
 
 - Catalog: 34,070 printings in the local `cards` table / `database/card-rules/coverage.csv`.
-- Authoritative engine: a data-driven card core covering mana and lands, combat keywords,
-  auras, equipment, modal and compound spells, counterspells, triggers with target
-  selection, counters, tokens (creature/Treasure/Clue/Food), discard and optional choices.
+- Authoritative engine: a data-driven card core covering mana and lands, combat keywords
+  (including protection and ward), vehicles and crew, cycling, auras, equipment, modal and
+  compound spells, hybrid/phyrexian/kicker/additional costs, X spells, dynamic amounts and
+  conditions, counterspells, triggers with target selection, counters, tokens, discard,
+  exile, scry/surveil/mill/tutors, optional choices and conditional static bonuses.
   Schema version 4, 20 life per seat, Main/Blockers phases and basic combat. Anything the
   engine cannot execute is `Unsupported` and fails closed. The full mechanic list lives in
   [HANDOFF.md](HANDOFF.md).

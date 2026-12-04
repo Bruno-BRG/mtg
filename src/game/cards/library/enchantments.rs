@@ -398,4 +398,43 @@ pub static CARDS: &[CardDef] = &[
             effect: &[Effect::GainLifeAndDraw { life: 1, cards: 1 }],
         }],
     },
+    CardDef {
+        rules_id: "197743cd-249c-42ba-ac8d-027c088f8418",
+        name: "Hieromancer's Cage",
+        cost: "{3}{W}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Triggered {
+            when: Trigger::EntersBattlefield,
+            effect: &[Effect::ExileUntilLeaves {
+                target: TargetKind::NonlandPermanentOpponentControls,
+            }],
+        }],
+    },
+    CardDef {
+        rules_id: "d53c7e49-745d-48ba-bc50-240472a4f039",
+        name: "Banishing Light",
+        cost: "{2}{W}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Triggered {
+            when: Trigger::EntersBattlefield,
+            effect: &[Effect::ExileUntilLeaves {
+                target: TargetKind::NonlandPermanentOpponentControls,
+            }],
+        }],
+    },
+    CardDef {
+        rules_id: "ce41e348-44c2-47f8-8e7d-da2e4d16d648",
+        name: "Stasis Snare",
+        cost: "{1}{W}{W}",
+        kind: Kind::Enchantment,
+        keywords: &[Keyword::Flash],
+        abilities: &[Ability::Triggered {
+            when: Trigger::EntersBattlefield,
+            effect: &[Effect::ExileUntilLeaves {
+                target: TargetKind::CreatureOpponentControls,
+            }],
+        }],
+    },
 ];

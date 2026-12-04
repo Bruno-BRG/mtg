@@ -2423,6 +2423,72 @@ fn bounce_and_tap_move_and_tap_the_targeted_permanent() {
 }
 
 #[test]
+fn nonland_permanent_targets_exclude_lands_but_include_creatures() {
+    let mut start = game();
+    start.players[0].hand.clear();
+    start.players[0].hand.push(card(
+        1,
+        CardDefinition::Spell {
+            oracle_id: "bounce-nonland".into(),
+            cost: Cost::generic(0),
+            effect: SpellEffect::Bounce {
+                target: TargetKind::NonlandPermanent,
+            },
+        },
+    ));
+    start.players[1]
+        .battlefield
+        .push(combatant(20, 2, 2, Keywords::default()));
+    start.players[1].battlefield.push(card(
+        21,
+        CardDefinition::BasicLand {
+            oracle_id: "island".into(),
+            name: "Island".into(),
+            mana: ManaColor::Blue,
+        },
+    ));
+    start.next_object_id = 100;
+
+    let actions = start.legal_actions(1).unwrap();
+    assert!(actions.contains(&Command::CastSpell {
+        card: 1,
+        target: Some(Target::Permanent(20)),
+        x: None,
+    }));
+    assert!(!actions.contains(&Command::CastSpell {
+        card: 1,
+        target: Some(Target::Permanent(21)),
+        x: None,
+    }));
+    assert_eq!(
+        start.apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: Some(Target::Permanent(21)),
+                x: None,
+            },
+        ),
+        Err(GameError::IllegalAction)
+    );
+
+    let (state, _) = start
+        .apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: Some(Target::Permanent(20)),
+                x: None,
+            },
+        )
+        .unwrap();
+    let state = resolve_all(state);
+    assert!(state.players[1].battlefield.iter().all(|object| object.id != 20));
+    assert!(state.players[1].hand.iter().any(|object| object.id == 20));
+    assert!(state.players[1].battlefield.iter().any(|object| object.id == 21));
+}
+
+#[test]
 fn player_targeted_spells_draw_and_change_life() {
     let mut start = game();
     start.players[0].hand.clear();

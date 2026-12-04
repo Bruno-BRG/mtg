@@ -1,8 +1,8 @@
 //! Instant and sorcery cards.
 
 use super::super::{
-    Ability, CardDef, DiscardScope, Effect, Keyword, Kind, LandDestination, LandFilter, LibraryFilter, MillScope,
-    TargetKind,
+    Ability, Amount, CardDef, DiscardScope, Effect, Keyword, Kind, LandDestination, LandFilter, LibraryFilter,
+    MillScope, TargetKind,
 };
 
 pub static CARDS: &[CardDef] = &[
@@ -6216,6 +6216,319 @@ pub static CARDS: &[CardDef] = &[
         Kind::Instant,
         &[Ability::Spell {
             effect: &[Effect::DrawThenDiscard { draw: 4, discard: 2 }],
+        }],
+    ),
+    CardDef::spell(
+        "501599d6-1072-4124-b05d-01f96de153f3",
+        "Hard Evidence",
+        "{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::CreateToken {
+                    power: 0,
+                    toughness: 3,
+                    count: 1,
+                    keywords: &[],
+                },
+                Effect::CreateClue(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "821c4ab5-eb75-445a-bbec-e50af54dba7a",
+        "Get the Point",
+        "{3}{B}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::Creature,
+                },
+                Effect::Scry(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "2c309b0d-94b4-405e-be6c-18b407323e51",
+        "He's Dead, Jim",
+        "{3}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::Creature,
+                },
+                Effect::Surveil(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "99fefa37-c876-4039-8cc4-4b2138181a1d",
+        "Tel-Jilad Justice",
+        "{1}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::Artifact,
+                },
+                Effect::Scry(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "7c35f4d5-2337-4ea0-a571-5a73e2d0d54a",
+        "Compelling Argument",
+        "{1}{U}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Mill {
+                    count: 5,
+                    scope: MillScope::TargetPlayer,
+                }],
+            },
+            Ability::Cycling { cost: "{U}" },
+        ],
+    ),
+    CardDef::spell(
+        "c54a2256-673d-4d93-9e1d-7790bf254881",
+        "Glimpse the Unthinkable",
+        "{U}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Mill {
+                count: 10,
+                scope: MillScope::TargetPlayer,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "037d6277-1fc3-41a4-ade6-7cca10535b0f",
+        "Mind Sculpt",
+        "{1}{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Mill {
+                count: 7,
+                scope: MillScope::TargetOpponent,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "edb8dc2a-ddce-48fa-b57e-0e57c87c6671",
+        "Space-Time Anomaly",
+        "{2}{W}{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::MillAmount {
+                count: Amount::YourLife,
+                scope: MillScope::TargetPlayer,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "74f92174-f38f-4623-a5f7-f5be7f7dcc9d",
+        "Acrobatic Maneuver",
+        "{2}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Flicker {
+                    target: TargetKind::CreatureYouControl,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "71fde21d-ce4e-41b7-97d5-c982f90b84a0",
+        "Caustic Rain",
+        "{2}{B}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Exile {
+                target: TargetKind::Land,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "d1dd0e10-2ad7-467f-8d4b-c70b95bf2e9c",
+        "Erase",
+        "{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Exile {
+                target: TargetKind::Enchantment,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "8e5b8580-9198-4735-83c1-289400c1d814",
+        "Final Death",
+        "{4}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Exile {
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "8f202f6b-710f-4376-a49c-e5f135b26eaf",
+        "Final Reward",
+        "{4}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Exile {
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "7bd4fc26-8351-4371-948b-f43346c3e771",
+        "Revoke Existence",
+        "{1}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Exile {
+                target: TargetKind::ArtifactOrEnchantment,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "6e47edb2-e43d-479f-a911-e72b67a06c3b",
+        "Scour from Existence",
+        "{7}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Exile {
+                target: TargetKind::Permanent,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "1ae9d2f3-7a9f-433a-aa1f-14337ae6f9d4",
+        "Banishing Betrayal",
+        "{1}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Bounce {
+                    target: TargetKind::NonlandPermanent,
+                },
+                Effect::Surveil(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "63420437-76a9-40cf-aedc-0ca1e73fcc0b",
+        "Depths of Desire",
+        "{2}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Bounce {
+                    target: TargetKind::Creature,
+                },
+                Effect::CreateTreasure {
+                    count: 1,
+                    tapped: false,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "2ff7c89c-41dc-4ac3-bbce-38ab86f435ea",
+        "Disperse",
+        "{1}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Bounce {
+                target: TargetKind::NonlandPermanent,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "049955c6-63f5-4f80-8c60-34c890f3c71a",
+        "Leave in the Dust",
+        "{3}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Bounce {
+                    target: TargetKind::NonlandPermanent,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "120f0fb0-4831-4759-b58c-05c4be90a4af",
+        "Select for Inspection",
+        "{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Bounce {
+                    target: TargetKind::TappedCreature,
+                },
+                Effect::Scry(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "9c99b239-50d2-4393-80ec-94dbfaa6ae70",
+        "Unexplained Disappearance",
+        "{1}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Bounce {
+                    target: TargetKind::Creature,
+                },
+                Effect::Surveil(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "8a458474-d721-46d7-b487-6a47dc063cfd",
+        "Unauthorized Exit",
+        "{1}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Bounce {
+                    target: TargetKind::NonlandPermanent,
+                },
+                Effect::Surveil(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "94efe426-0fb2-4a24-9b50-914e48105b57",
+        "Void Snare",
+        "{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Bounce {
+                target: TargetKind::NonlandPermanent,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "c55c60dc-40ed-4a36-9daa-702f79ffe818",
+        "Voyage's End",
+        "{1}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Bounce {
+                    target: TargetKind::Creature,
+                },
+                Effect::Scry(1),
+            ],
         }],
     ),
 ];

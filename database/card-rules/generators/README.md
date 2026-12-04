@@ -12,6 +12,7 @@ All commands run from the repository root.
 | `pool.mjs` | Classify pending/audited printings by the engine primitives they need and write per-class JSON pools for sharding. |
 | `promote-duplicates.mjs` | Promote pending/audited printings whose rules identity already has an implemented sibling **and** whose id the library knows. |
 | `verify-card.mjs` | Print a review packet and, with reviewer and evidence, promote `implemented -> verified`. |
+| `merge-library.mjs` | Merge two card-library files by rules id: keep the target's entries, append the source's new ones. Use it to integrate parallel worker batches instead of resolving append conflicts by hand. |
 | `mark-implemented.mjs` | Legacy bulk promotion for every id already in `src/game/cards/library/*.rs`. |
 | `lib.mjs` | Shared ledger/catalog/library helpers (no CLI). |
 

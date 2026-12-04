@@ -970,4 +970,163 @@ pub static CARDS: &[CardDef] = &[
             },
         ],
     ),
+    CardDef::artifact(
+        "00d594df-c51b-4936-9af1-536dab1792ae",
+        "Cogworker's Puzzleknot",
+        "{2}",
+        &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::CreateToken {
+                    power: 1,
+                    toughness: 1,
+                    count: 1,
+                    keywords: &[],
+                }],
+            },
+            Ability::SacrificeActivated {
+                tap: false,
+                mana: "{1}{W}",
+                effect: &[Effect::CreateToken {
+                    power: 1,
+                    toughness: 1,
+                    count: 1,
+                    keywords: &[],
+                }],
+            },
+        ],
+    ),
+    CardDef::artifact(
+        "8321857e-7977-46dd-8357-d732312e5261",
+        "Tinker's Tote",
+        "{2}{W}",
+        &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::CreateToken {
+                    power: 1,
+                    toughness: 1,
+                    count: 2,
+                    keywords: &[],
+                }],
+            },
+            Ability::SacrificeActivated {
+                tap: false,
+                mana: "{W}",
+                effect: &[Effect::GainLife(3)],
+            },
+        ],
+    ),
+    CardDef::artifact(
+        "6ee3b883-e9f5-426f-a2ea-96fe9ff3aba9",
+        "Hot Dog Cart",
+        "{3}",
+        &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::CreateFood(1)],
+            },
+            Ability::Activated {
+                tap: true,
+                mana: "",
+                effect: &[Effect::AddMana { amount: 1, color: None }],
+            },
+        ],
+    ),
+    CardDef::artifact(
+        "f3b09956-cc34-4472-8b9f-ae355522bd5a",
+        "Ark of Blight",
+        "{2}",
+        &[Ability::SacrificeActivated {
+            tap: true,
+            mana: "{3}",
+            effect: &[Effect::Destroy {
+                target: TargetKind::Land,
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "ebecd3d1-15ed-4501-89af-4718a212332d",
+        "Dispeller's Capsule",
+        "{W}",
+        &[Ability::SacrificeActivated {
+            tap: true,
+            mana: "{2}{W}",
+            effect: &[Effect::Destroy {
+                target: TargetKind::ArtifactOrEnchantment,
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "ce254758-c928-4b43-a952-13fac1845668",
+        "Giant's Boulder",
+        "{1}",
+        &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Scry(2)],
+            },
+            Ability::Activated {
+                tap: true,
+                mana: "{1}",
+                effect: &[Effect::AddMana { amount: 1, color: None }],
+            },
+            Ability::SacrificeActivated {
+                tap: true,
+                mana: "{7}",
+                effect: &[Effect::Destroy {
+                    target: TargetKind::Permanent,
+                }],
+            },
+        ],
+    ),
+    CardDef {
+        rules_id: "55ab3f99-9541-4100-818c-5d9e916791e4",
+        name: "Goblin Firebomb",
+        cost: "{1}",
+        kind: Kind::Artifact,
+        keywords: &[Keyword::Flash],
+        abilities: &[Ability::SacrificeActivated {
+            tap: true,
+            mana: "{7}",
+            effect: &[Effect::Destroy {
+                target: TargetKind::Permanent,
+            }],
+        }],
+    },
+    CardDef::artifact(
+        "94eba26e-7c9e-46f3-ad13-aa684f3365cb",
+        "Unstable Obelisk",
+        "{3}",
+        &[
+            Ability::Activated {
+                tap: true,
+                mana: "",
+                effect: &[Effect::AddMana {
+                    amount: 1,
+                    color: Some(ManaColor::Colorless),
+                }],
+            },
+            Ability::SacrificeActivated {
+                tap: true,
+                mana: "{7}",
+                effect: &[Effect::Destroy {
+                    target: TargetKind::Permanent,
+                }],
+            },
+        ],
+    ),
+    CardDef::artifact(
+        "76be1ca8-b68e-436d-86b6-2a2a07da1be9",
+        "Tower of Murmurs",
+        "{4}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{8}",
+            effect: &[Effect::Mill {
+                count: 8,
+                scope: MillScope::TargetPlayer,
+            }],
+        }],
+    ),
 ];
