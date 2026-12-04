@@ -24,6 +24,14 @@ Yields per 20-candidate worker slice are low even for built primitives (about 0 
 leave-trigger wave returned 6 cards from 100 candidates. Most candidates need a second
 unmodelled mechanic (evoke, convoke, champion, ward on non-creatures, multi-target).
 
+Ranked-pool waves (`pick-batch.mjs --pool=all --type='^(Instant|Sorcery)$' --slice=k`) gave the
+bulk of recent progress: waves 23 and 24 added about 90 cards. Yield falls with depth: waves 26
+and 28 (slices 13 to 20) added 0 to 4 cards per wave. The expressible instants and sorceries
+near the top are used up, so the next gains need the engine primitives listed in this file. The
+most common skip reasons in those reports: modal "choose one" with an unsupported mode, "any
+number of targets", "toughness N or greater" target filters, afterlife, rebound, retrace,
+convoke, cipher, madness, mayhem, and "put on top of library".
+
 Correction: multi-effect spells are not an engine gap. `CompoundSpell` already exists, and waves
 after 21 used it with ordinary target kinds. An earlier single-effect rule for workers excluded
 most candidates for no engine reason. Only `Ability::UpToOneTarget` is still single-effect.
