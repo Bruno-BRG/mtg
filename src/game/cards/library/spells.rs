@@ -8732,4 +8732,53 @@ pub static CARDS: &[CardDef] = &[
             }],
         }],
     ),
+    CardDef::spell(
+        "62842fb4-8bd3-4d80-b4f9-5bc3c5cebd3a",
+        "Grapple with Death",
+        "{1}{B}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::ArtifactOrCreature,
+                },
+                Effect::GainLife(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "ad7b423a-bfd1-47aa-bd2c-64a169b96924",
+        "Invoke the Winds",
+        "{1}{U}{U}{U}{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::GainControl {
+                    target: TargetKind::ArtifactOrCreature,
+                },
+                Effect::Untap {
+                    target: TargetKind::ArtifactOrCreature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "3765610d-a0c1-4de9-a81b-ffa3eb06454b",
+        "Loran's Escape",
+        "{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::GrantKeyword {
+                    keyword: Keyword::Hexproof,
+                    target: TargetKind::ArtifactOrCreature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Indestructible,
+                    target: TargetKind::ArtifactOrCreature,
+                },
+                Effect::Scry(1),
+            ],
+        }],
+    ),
 ];
