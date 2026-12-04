@@ -11655,4 +11655,91 @@ pub static CARDS: &[CardDef] = &[
             ],
         }],
     ),
+    CardDef::spell(
+        "5180c85c-6add-4066-83c4-27fb1fd4de16",
+        "Auspicious Arrival",
+        "{1}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 2,
+                    toughness: 2,
+                    target: TargetKind::Creature,
+                },
+                Effect::CreateClue(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "48b92629-4196-4943-91fd-8c8d5f3fcaef",
+        "On the Job",
+        "{2}{W}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::PumpAll {
+                    power: 2,
+                    toughness: 1,
+                    controller_only: true,
+                },
+                Effect::CreateClue(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "5cb4a0bc-196a-466b-a704-377f5c7eb5b7",
+        "Survive the Night",
+        "{2}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 1,
+                    toughness: 0,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Indestructible,
+                    target: TargetKind::Creature,
+                },
+                Effect::CreateClue(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "eb485579-49c4-4834-9fba-a8ae2dde86e9",
+        "Grim Bounty",
+        "{2}{B}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::CreatureOrPlaneswalker,
+                },
+                Effect::CreateTreasure {
+                    count: 1,
+                    tapped: false,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "29d5fd00-c616-4079-a91e-4da0bcaf9120",
+        "Improvised Weaponry",
+        "{2}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Damage {
+                    amount: 2,
+                    target: TargetKind::Any,
+                },
+                Effect::CreateTreasure {
+                    count: 1,
+                    tapped: false,
+                },
+            ],
+        }],
+    ),
 ];

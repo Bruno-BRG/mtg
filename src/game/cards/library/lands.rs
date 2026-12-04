@@ -1594,4 +1594,156 @@ pub static CARDS: &[CardDef] = &[
             },
         ],
     },
+    CardDef {
+        rules_id: "a340af37-c0a7-4f26-974b-95397b5c32f7",
+        name: "Remote Isle",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[Keyword::Cycling],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Blue],
+                enters_tapped: true,
+            },
+            Ability::Cycling { cost: "{2}" },
+        ],
+    },
+    CardDef {
+        rules_id: "380eb7fd-bc79-4cad-9c2b-9b2b10761a72",
+        name: "Barren Moor",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[Keyword::Cycling],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Black],
+                enters_tapped: true,
+            },
+            Ability::Cycling { cost: "{B}" },
+        ],
+    },
+    CardDef {
+        rules_id: "def316dd-0fed-4595-9c8d-23a0123d8d20",
+        name: "Forgotten Cave",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[Keyword::Cycling],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Red],
+                enters_tapped: true,
+            },
+            Ability::Cycling { cost: "{R}" },
+        ],
+    },
+    CardDef {
+        rules_id: "c41073e8-01cc-4d19-acb5-caaf2861bc6a",
+        name: "Slippery Karst",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[Keyword::Cycling],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Green],
+                enters_tapped: true,
+            },
+            Ability::Cycling { cost: "{2}" },
+        ],
+    },
+    CardDef {
+        rules_id: "51fda0ad-4495-4d1c-8de6-ade0b62f4d8a",
+        name: "Scattered Groves",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[Keyword::Cycling],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Green, ManaColor::White],
+                enters_tapped: true,
+            },
+            Ability::Cycling { cost: "{2}" },
+        ],
+    },
+    CardDef {
+        rules_id: "f94855f6-9aa8-4635-a1c1-8713f9d7aa13",
+        name: "Irrigated Farmland",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[Keyword::Cycling],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::White, ManaColor::Blue],
+                enters_tapped: true,
+            },
+            Ability::Cycling { cost: "{2}" },
+        ],
+    },
+    CardDef {
+        rules_id: "2b5801fb-2026-4f25-98bc-ebb2f99684b9",
+        name: "Undercity Sewers",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Blue, ManaColor::Black],
+                enters_tapped: true,
+            },
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Surveil(1)],
+            },
+        ],
+    },
+    CardDef {
+        rules_id: "69c1b656-1d67-499c-bf0f-417682a86c7d",
+        name: "Shadowy Backstreet",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::White, ManaColor::Black],
+                enters_tapped: true,
+            },
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Surveil(1)],
+            },
+        ],
+    },
+    CardDef {
+        rules_id: "f6ca59cd-8779-4a84-a54b-e863b79c61f0",
+        name: "Underground Mortuary",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Black, ManaColor::Green],
+                enters_tapped: true,
+            },
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Surveil(1)],
+            },
+        ],
+    },
+    CardDef {
+        rules_id: "72c6d541-e2cb-4d6e-acac-90a8f53b7006",
+        name: "Elegant Parlor",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Red, ManaColor::White],
+                enters_tapped: true,
+            },
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Surveil(1)],
+            },
+        ],
+    },
 ];

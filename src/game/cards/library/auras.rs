@@ -1099,4 +1099,19 @@ pub static CARDS: &[CardDef] = &[
             keywords: &[Keyword::Menace],
         }],
     },
+    CardDef {
+        rules_id: "aa1beb5d-0ef2-4013-932b-5e4a5d0af559",
+        name: "Sicken",
+        cost: "{B}",
+        kind: Kind::Enchantment,
+        keywords: &[Keyword::Cycling],
+        abilities: &[
+            Ability::Aura {
+                pump_power: -1,
+                pump_toughness: -1,
+                keywords: &[],
+            },
+            Ability::Cycling { cost: "{2}" },
+        ],
+    },
 ];

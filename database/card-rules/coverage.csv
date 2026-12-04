@@ -1286,7 +1286,7 @@ batch,scryfall_id,name,status
 13,da55a961-9eb7-4b9b-9be3-d4a0a5b76efb,"Ogre Jailbreaker",pending
 13,2e6e3232-8bb8-4504-9597-dfdfc6d634bd,"Volatile Stormdrake",pending
 13,8bf2b2fb-d521-42ea-a6de-f80054b8a4a6,"Outrage Shaman",pending
-13,2b5801fb-2026-4f25-98bc-ebb2f99684b9,"Undercity Sewers",pending
+13,2b5801fb-2026-4f25-98bc-ebb2f99684b9,"Undercity Sewers",implemented
 13,0dfec692-66c8-4c90-8afa-095654011c3d,"Illuna, Apex of Wishes",pending
 13,b9a21809-84cb-45f4-8314-80055983450d,"Wreck Hunter",pending
 13,67a105f8-0c01-4c09-a3bf-8c912b6dc741,"Psychic Rebuttal",pending
@@ -2314,7 +2314,7 @@ batch,scryfall_id,name,status
 24,e8c73e58-e906-4c67-9f84-b20456629cb0,"Wall of Wonder",pending
 24,19b1dfd9-b717-4c23-b8e5-a6ec835b278a,"Geistblast",pending
 24,5bd498cc-a609-4457-9325-6888d59ca36f,"Wrenn and Six",pending
-24,f29dee50-ea7e-4a54-bc91-99928a8405e3,"A.I.M. Synthoids",pending
+24,f29dee50-ea7e-4a54-bc91-99928a8405e3,"A.I.M. Synthoids",implemented
 24,cd9b9be6-0143-467c-8a2a-937ecafe0473,"Echo, Perceptive Prodigy",pending
 24,09656d96-c366-49ec-b687-cad903de1385,"Weathered Wayfarer",pending
 24,74004b11-53dc-475c-8d29-cf52403456cf,"Hold for Questioning",pending
@@ -4540,7 +4540,7 @@ batch,scryfall_id,name,status
 46,60473300-0bdc-4e89-87d9-28c8d7b4d83d,"Defeat",pending
 46,38f741bf-13ee-4384-98ab-27833ebb9f6d,"Chain of Vapor",pending
 46,4beca2e7-9c6d-493b-b15f-69e483a8dfff,"Bogslither's Embrace",pending
-46,69c1b656-1d67-499c-bf0f-417682a86c7d,"Shadowy Backstreet",pending
+46,69c1b656-1d67-499c-bf0f-417682a86c7d,"Shadowy Backstreet",implemented
 46,4dc5f62c-2d29-4a94-8501-13dc6a93c5a1,"Graveyard Marshal",pending
 46,74e5dcec-ef1d-4461-bb23-61d98ff082dd,"Avacyn, Angel of Hope",pending
 46,01ceca57-65f4-4f99-bd14-9fe5f86c1f62,"Joraga Invocation",pending
@@ -4933,7 +4933,7 @@ batch,scryfall_id,name,status
 50,aedea953-b5f1-4ec7-bd9f-b7827f9d40fe,"King Crab",pending
 50,3b2273cc-feeb-42ee-8d4f-eae2c670fcf0,"Minotaurs",pending
 50,e83a74c4-026e-4419-9dde-3b044ef507a0,"Plated Seastrider",implemented
-50,9060b7b5-3ef1-443e-8f8a-450cc42c43a6,"Naga Oracle",pending
+50,9060b7b5-3ef1-443e-8f8a-450cc42c43a6,"Naga Oracle",implemented
 50,29c91aad-bf33-448e-b122-65940fb2e33b,"The Seedcore",pending
 50,75961d36-acf6-425f-9698-0bf52af74f31,"Emeritus of Ideation // Ancestral Recall",pending
 50,9d70707b-2e25-40b1-80a8-9a5492bca7e2,"Cruel Administrator",pending
@@ -4943,7 +4943,7 @@ batch,scryfall_id,name,status
 50,3eedd979-783d-4721-92de-965b77c20576,"Meria, Scholar of Antiquity",pending
 50,51332c31-41df-4379-aa63-6a734a4df618,"Rending Flame",pending
 50,19610e6d-61bf-4c79-bfb2-e855eb944d11,"Loxodon Lifechanter",pending
-50,a340af37-c0a7-4f26-974b-95397b5c32f7,"Remote Isle",pending
+50,a340af37-c0a7-4f26-974b-95397b5c32f7,"Remote Isle",implemented
 50,752537c6-ee47-46c5-a6c7-cbf16e3a1dcf,"Numbing Jellyfish",pending
 50,902d03cd-2df7-4f87-ab99-fd52f0df6339,"Soul Stair Expedition",pending
 50,de1a9f98-bbfc-4ae7-b919-a5f652825138,"Oteclán",pending
@@ -6189,7 +6189,7 @@ batch,scryfall_id,name,status
 62,421674ee-4b85-4942-b166-952598165826,"Strixhaven Stadium",pending
 62,9db2e3a9-b90d-44cd-a2bd-eeb7dbe255b0,"Slagstorm",pending
 62,b5243fc3-176b-44a3-9f1a-ab069a08757a,"Cantivore",pending
-62,521d1016-6f80-49a2-a76b-59e86d3fae3e,"Whisper Agent",pending
+62,521d1016-6f80-49a2-a76b-59e86d3fae3e,"Whisper Agent",implemented
 62,13dd9d2c-f1d3-4dbf-8101-e4fab9f42e40,"Dalek Intensive Care",pending
 62,f7de3d27-f3e0-4aea-a737-6577de1bd1c5,"Bone Picker",pending
 62,8b817b17-27cf-4f6b-baf2-4c4dbb3e71d1,"Experimental Augury",pending
@@ -6233,7 +6233,7 @@ batch,scryfall_id,name,status
 63,6572aafe-18ed-4182-92e9-25f003f5fe3d,"Swordsman, Sharp Scoundrel",pending
 63,ee181d58-fed1-4f6d-96a3-4bf057ddd36e,"Settle the Score",pending
 63,b590d028-ea6a-4550-b5e2-ba328a81bbc0,"Inherited Envelope",pending
-63,c750f7d7-25b8-433f-b3a8-0d842b99276f,"Macetail Hystrodon",pending
+63,c750f7d7-25b8-433f-b3a8-0d842b99276f,"Macetail Hystrodon",implemented
 63,63e806ee-3c32-48bf-97a1-160a74765e76,"Pol Jamaar, Illusionist",pending
 63,2d2cf2ae-9152-41c4-9dc4-a19da5812869,"Convenient Target",pending
 63,9da83b07-4978-4af7-be51-8aa8f35ec0bb,"Beatrix, Loyal General",pending
@@ -6567,7 +6567,7 @@ batch,scryfall_id,name,status
 66,d3505174-b157-4baa-8e59-8dff774f70d5,"Golden-Tail Disciple",implemented
 66,c655f9e8-ff99-48d0-83a9-ea6a853f17c6,"Hopeful Initiate",pending
 66,9a8eb7e6-0c0b-42d0-aa90-2d3d29bc15aa,"Omega, Heartless Evolution",pending
-66,9e5bfcf5-6e5c-47fe-af6c-6b18938261c6,"Sterling Hound",pending
+66,9e5bfcf5-6e5c-47fe-af6c-6b18938261c6,"Sterling Hound",implemented
 66,8fdb30c1-0551-48b7-8bcb-d7e0dbb6690a,"Marvo, Deep Operative",pending
 66,c66293df-a50e-4c64-9482-a2af68288d76,"Flameblast Dragon",pending
 66,857fef2e-df1f-4ec6-a262-f6fa52389cf9,"Agents of HYDRA",implemented
@@ -6681,7 +6681,7 @@ batch,scryfall_id,name,status
 67,c7f2c2d5-e052-49e8-b5de-712858c2ea78,"Y'shtola, Night's Blessed",pending
 67,b56ad225-1249-4e94-898c-ca21b132e62d,"Argent Dais",pending
 67,56955e63-db6f-4f1d-b3c4-dd268c902653,"Blood Baron of Vizkopa",pending
-67,380eb7fd-bc79-4cad-9c2b-9b2b10761a72,"Barren Moor",pending
+67,380eb7fd-bc79-4cad-9c2b-9b2b10761a72,"Barren Moor",implemented
 67,08d7c90a-b999-4e0b-87df-7355d6c36fb1,"Firewing Phoenix",pending
 67,214ef641-b08c-42d0-94a5-3054fa7fcebc,"Iridescent Hornbeetle",pending
 67,f62d999c-c81e-4bea-aefd-0d12251dcdd1,"Rite of Consumption",pending
@@ -7596,7 +7596,7 @@ batch,scryfall_id,name,status
 76,24589f4d-c530-4f6a-b2d0-450ef70fca71,"Hoshi Sato, Exolinguist",pending
 76,57a194b3-2899-4dee-977a-c77df0b94dfe,"Seat of the Synod",pending
 76,a9d4639a-b634-469e-a848-35e3a3dfd47e,"Dazzling Lights",implemented
-76,def316dd-0fed-4595-9c8d-23a0123d8d20,"Forgotten Cave",pending
+76,def316dd-0fed-4595-9c8d-23a0123d8d20,"Forgotten Cave",implemented
 76,86c9838e-aa72-49fc-bae2-f880bcbc9313,"Trusty Machete",implemented
 76,a38387c9-cee0-4ec1-800a-877d6a7edc2d,"Sphinx of Jwar Isle",pending
 77,17bfb8c5-9105-41e4-a58f-9c9eee32b18a,"Thran Power Suit",pending
@@ -8044,7 +8044,7 @@ batch,scryfall_id,name,status
 81,09eb69b5-b8e2-48c6-8c27-cb0108df8dad,"Spark Trooper",pending
 81,7165f1d8-7b31-4a81-aab4-c6cd4ff2e67d,"Lure of Prey",pending
 81,3f440fa1-5387-41d6-a80f-5b19dbb21514,"Rise of the Witch-king",pending
-81,51fda0ad-4495-4d1c-8de6-ade0b62f4d8a,"Scattered Groves",pending
+81,51fda0ad-4495-4d1c-8de6-ade0b62f4d8a,"Scattered Groves",implemented
 81,8a14524b-e690-4f77-b43e-416d5ec3cbb9,"Spined Fluke",pending
 81,13cfe45f-0b1f-489b-a0a6-679668589726,"Somber Hoverguard",pending
 81,a9843f26-83ed-4517-8ad6-0e288833d140,"Nyxathid",pending
@@ -8558,7 +8558,7 @@ batch,scryfall_id,name,status
 86,7e092a0d-c031-4a76-86c1-7f83878a06e8,"War Falcon",pending
 86,e64bfe16-7362-4982-9136-1f4e0d335441,"Auntie's Sentence",pending
 86,730d8c28-1e58-4b8e-89e9-445d154d2e83,"Academic Ascent",pending
-86,f94855f6-9aa8-4635-a1c1-8713f9d7aa13,"Irrigated Farmland",pending
+86,f94855f6-9aa8-4635-a1c1-8713f9d7aa13,"Irrigated Farmland",implemented
 86,1d1e00e3-7f3c-4a49-859b-398283c38e61,"Dora Milaje Elite",pending
 86,95a96eb1-f87c-4b1d-82c7-f239bcbc62b8,"Aria of Flame",pending
 86,be2cf51a-11c6-4d52-85f9-9518133ba201,"Fire of Orthanc",pending
@@ -10880,7 +10880,7 @@ batch,scryfall_id,name,status
 109,bc52bf91-a8fc-43de-9e28-3b40cd08445a,"Wild Beastmaster",pending
 109,73baefef-bf64-4d3b-b792-8800038f820f,"The Good Gamers",pending
 109,55412d31-fba2-46fd-b1a1-d47fb41c4b8d,"Wibbly-wobbly, Timey-wimey",pending
-109,aa1beb5d-0ef2-4013-932b-5e4a5d0af559,"Sicken",pending
+109,aa1beb5d-0ef2-4013-932b-5e4a5d0af559,"Sicken",implemented
 109,80e1d85a-18e5-4c6a-85fd-a009bd8fda38,"Goblin Kaboomist",pending
 109,4dd3a8e3-9a90-44f4-996c-57242d3c47a5,"Chandler",pending
 109,26bcff57-428e-4f30-a153-a778fbfc437d,"Watery Grasp",pending
@@ -11355,7 +11355,7 @@ batch,scryfall_id,name,status
 114,16691f25-8d6f-4edd-84ad-3209e8a74cf3,"Thornling",pending
 114,868256bb-d4e2-42eb-a43a-360148aec06f,"Stalwart Shield-Bearers",pending
 114,d94c15b7-6c8f-45a6-8734-975e3e3b790c,"Ivy, Gleeful Spellthief",pending
-114,212a807f-d5d0-4787-b390-3351783a1ae4,"Darkwatch Elves",pending
+114,212a807f-d5d0-4787-b390-3351783a1ae4,"Darkwatch Elves",implemented
 114,e8372167-383f-4302-a8ea-b6bf495c870c,"Katara, Bending Prodigy",pending
 114,08fe7e9c-7c3b-435f-bc0d-e380e6b852c0,"Knickknack Ouphe",pending
 114,4cb722d9-1998-4912-a6f2-4ffa8d21311a,"Dwarven Sea Clan",pending
@@ -11433,7 +11433,7 @@ batch,scryfall_id,name,status
 115,240830be-53f8-4f46-a0fb-6ecc439d1349,"Renowned Weaver",pending
 115,992a9202-c094-4624-9f7c-fc395dc918ea,"Grakk the Pacifist",pending
 115,65914d61-cf9f-4966-a073-aa538cb8deef,"Tarkir Omenpath",pending
-115,4275a8dd-f777-4160-b773-9a868e743218,"Ridge Rannet",pending
+115,4275a8dd-f777-4160-b773-9a868e743218,"Ridge Rannet",implemented
 115,7a26bde3-8392-4476-b347-f223d52554a6,"Crash",pending
 115,89c47667-1ae3-464b-9c5f-732a08a53707,"Far Out",pending
 115,cf44910a-4e24-4e36-a58e-ae7f463db368,"Naru Meha, Master Wizard",pending
@@ -11754,7 +11754,7 @@ batch,scryfall_id,name,status
 118,7aa0e762-0fec-4f6b-b3d7-ad8295bf557d,"Returned Pastcaller",pending
 118,71ccc444-54c8-4f7c-a425-82bc3eea1eb0,"Bird Admirer // Wing Shredder",pending
 118,faeeb2f8-0aa1-4f3e-848d-f4233996055b,"Mystifying Maze",pending
-118,c41073e8-01cc-4d19-acb5-caaf2861bc6a,"Slippery Karst",pending
+118,c41073e8-01cc-4d19-acb5-caaf2861bc6a,"Slippery Karst",implemented
 118,b5a96286-0dda-4761-a1c5-241288c36275,"Into the Night",pending
 118,bb4124b9-5169-471e-b805-ceeffeec9184,"Pious Kitsune",pending
 118,9c6d0f64-b8e1-41bc-ab86-bd6783daf72a,"Molten Tributary",implemented
@@ -16534,7 +16534,7 @@ batch,scryfall_id,name,status
 166,1e5530fc-0291-4a17-b048-c5d24e6f51d8,"Aetherize",pending
 166,2ca822a3-4793-4cbc-a2f3-f43985e7ce8f,"Lightning Mare",pending
 166,c39f6916-e89d-4185-84b9-c6c02e348ad8,"Boros Elite",pending
-166,49b7a950-bf79-46fa-8b29-b7856b38e0fd,"Shifting Wall",pending
+166,49b7a950-bf79-46fa-8b29-b7856b38e0fd,"Shifting Wall",implemented
 166,f46a7158-5807-4750-a1f3-853aabb56b99,"Alien Invasion",pending
 166,0669a2bb-11c7-45d8-9299-09246ff4e72c,"Loot Dispute",pending
 166,9c8579f3-6125-4f22-b1c2-b7a0cfc50eed,"Eclipsed Elf",pending
@@ -16743,7 +16743,7 @@ batch,scryfall_id,name,status
 168,695c6c58-0301-4c79-a1a2-75b130ad7527,"Right of Vengeance",pending
 168,01188af8-e827-4225-9675-6dc429a522bb,"Mordor",pending
 168,85835473-b9b6-4f4a-bb93-fef93d5ec57b,"Push // Pull",pending
-168,25ed97f2-b47e-49b7-9b1a-694c4bbeca3b,"Wary Watchdog",pending
+168,25ed97f2-b47e-49b7-9b1a-694c4bbeca3b,"Wary Watchdog",implemented
 168,016bf660-16c3-41b7-a988-211921c21eb8,"Carnival Elephant Meteor",pending
 168,478d236c-9778-435a-ac21-bd0017a17d5b,"Haunt the Network",pending
 168,15927163-f203-4d45-b78f-70eafb941bfd,"Become the Pilot",pending
@@ -17041,7 +17041,7 @@ batch,scryfall_id,name,status
 171,71f7f788-2795-46a7-82ae-270f1e9415ca,"Ephara's Warden",pending
 171,56c735c0-9346-431b-869f-3accfa193016,"Astral Arena",pending
 171,ea7b5052-b343-466d-879e-2a211657ef0a,"Ravening Warg",pending
-171,eb485579-49c4-4834-9fba-a8ae2dde86e9,"Grim Bounty",pending
+171,eb485579-49c4-4834-9fba-a8ae2dde86e9,"Grim Bounty",implemented
 171,83fb87d8-d6f6-4cb0-aca1-49e6fcb181b1,"Curious Altisaur",pending
 171,b88a762d-19ed-451d-a3a9-b3e7eea40f67,"Johann, Apprentice Sorcerer",pending
 171,8d10db7e-e680-496a-8845-3bdfb176a989,"Spear of the General",pending
@@ -17487,7 +17487,7 @@ batch,scryfall_id,name,status
 175,a39d6484-6530-4237-84b9-68ab8a056e7c,"Smoldering Stagecoach",pending
 175,e744b593-13fe-4967-b492-ac02f5815e57,"Geothermal Crevice",pending
 175,4f9a8e87-3b8b-4dbf-9c1e-0a3290a33a0b,"Rising Miasma",pending
-175,f6ca59cd-8779-4a84-a54b-e863b79c61f0,"Underground Mortuary",pending
+175,f6ca59cd-8779-4a84-a54b-e863b79c61f0,"Underground Mortuary",implemented
 175,6a658bbd-8d64-460b-87ae-ec8054204794,"Moonlit Scavengers",pending
 175,e56146bf-5db0-4bef-83bb-efa5ebec6684,"Whippoorwill",pending
 175,3a67d7ae-3117-433f-ad82-44a4f015fecf,"Aven Windreader",pending
@@ -18574,7 +18574,7 @@ batch,scryfall_id,name,status
 186,1dcd904c-fac6-490d-a9dd-ccdf39cbe597,"Vastwood Surge",pending
 186,966166ce-4bd4-4cfb-9b9b-b4f0dbe52502,"Fa'adiyah Seer",pending
 186,a588b610-86bb-4a18-b54e-a12f7d7d15c8,"Angelic Destiny",pending
-186,aeff3db7-81ac-4c51-9954-bc1dbcb8c4e3,"Wreckage Wickerfolk",pending
+186,aeff3db7-81ac-4c51-9954-bc1dbcb8c4e3,"Wreckage Wickerfolk",implemented
 186,294fed54-63a7-40f2-a924-c07b3554adb2,"Keeper of the Crown // Coronation of the Wilds",pending
 186,a8e8faaf-a266-47f9-8c64-40feb3524820,"Sky Deck",pending
 186,95b5fc08-5c50-4ec9-9788-54f95c4ce916,"Author of Shadows",pending
@@ -21094,7 +21094,7 @@ batch,scryfall_id,name,status
 211,de53d083-251e-42a4-9e2e-c2978c80615b,"Karona, False God",pending
 211,ea141e39-8124-4d72-a154-eb76e71be1dc,"Karmic Justice",pending
 211,1f952d8d-c089-432c-822a-8ef1e605ae38,"Gravestone Strider",pending
-211,72c6d541-e2cb-4d6e-acac-90a8f53b7006,"Elegant Parlor",pending
+211,72c6d541-e2cb-4d6e-acac-90a8f53b7006,"Elegant Parlor",implemented
 211,58baa977-16c1-4983-8343-dbd65e98ddb7,"Ashnod's Harvester",pending
 211,035438b1-f794-41e5-9e2b-bc5136766cd5,"Springjack Pasture",pending
 211,8b45dc40-6827-46a7-a9b7-802be698d053,"Kianne, Dean of Substance // Imbraham, Dean of Theory",pending
@@ -23662,7 +23662,7 @@ batch,scryfall_id,name,status
 237,ccacc197-7c22-444d-8e6e-950dca63eb2c,"Minds Aglow",pending
 237,5a6facfa-d73c-4f10-a3b7-d2653823423d,"Ajani, Adversary of Tyrants",pending
 237,a6b3b131-704a-4586-84f8-db465cd4a277,"Snowmelt Stag",pending
-237,5180c85c-6add-4066-83c4-27fb1fd4de16,"Auspicious Arrival",pending
+237,5180c85c-6add-4066-83c4-27fb1fd4de16,"Auspicious Arrival",implemented
 237,c17ac7c1-6d53-40b4-921f-4e23e4026041,"Loxodon Mender",pending
 237,ed2fe361-2885-4fc9-a10f-960cc1ac0fbf,"Angelic Purge",pending
 237,8acdb147-2339-4c55-b4f6-6a79679f2040,"Woodvine Elemental",pending
@@ -30291,7 +30291,7 @@ batch,scryfall_id,name,status
 303,69c68c95-b788-43b1-9f22-1b22c5a00b25,"Deep-Cavern Bat",pending
 303,026e7167-d665-43d0-a51e-8df2d68cdb5e,"Cecil, Dark Knight // Cecil, Redeemed Paladin",pending
 303,59d40511-c9ff-466c-8eb9-cc7afc5c2eab,"Traumatic Revelation",pending
-303,48b92629-4196-4943-91fd-8c8d5f3fcaef,"On the Job",pending
+303,48b92629-4196-4943-91fd-8c8d5f3fcaef,"On the Job",implemented
 303,8d4ba710-eddb-40ca-b2fe-0e4e778aab9c,"Dog Umbra",pending
 303,9d46aca2-4714-4d2c-9466-5f1c043b8726,"Confusion in the Ranks",pending
 303,24c7e179-c016-4db8-ad8b-aa5629152b5c,"Pah-Wraith",pending
@@ -30927,7 +30927,7 @@ batch,scryfall_id,name,status
 310,5d89b377-80d2-42a0-b84e-a455a72ed9fe,"Lead-Belly Chimera",pending
 310,2cfd4494-346c-4cbc-8072-e267254cefcc,"Tidus, Yuna's Guardian",pending
 310,11a00a88-de0e-4012-9ad8-ccb187dff7df,"Expedition Healer",pending
-310,5cb4a0bc-196a-466b-a704-377f5c7eb5b7,"Survive the Night",pending
+310,5cb4a0bc-196a-466b-a704-377f5c7eb5b7,"Survive the Night",implemented
 310,f46a9329-7b91-441d-8653-50c1152c9120,"Kellan, Planar Trailblazer",pending
 310,86c02ab1-0fb2-4cb0-a871-bfad406726fc,"Shepherding Spirits",pending
 310,19f56096-f692-4719-af38-6a4955f2b65c,"Redress Fate",pending
@@ -30984,7 +30984,7 @@ batch,scryfall_id,name,status
 310,d4c36e32-59e8-4e3d-903e-a264211f2a82,"Fire Snake",implemented
 310,35b13b82-0650-48f2-9e42-3610b43e2e10,"Soul of Emancipation",pending
 310,ef9e227e-c581-479c-a962-2f191352b07f,"Quintessential Katana",pending
-310,8256376f-011f-4cc8-9be4-47f5121ca75e,"Savvy Profiteer",pending
+310,8256376f-011f-4cc8-9be4-47f5121ca75e,"Savvy Profiteer",implemented
 310,61094858-b8a8-425f-9c96-fac4fc6ecae8,"Tariff",pending
 310,a736df42-18e9-4259-b0b8-54d21143e72e,"Glacian, Powerstone Engineer",pending
 310,d5389643-4cc0-4a17-bc2d-7f9b76d30f9f,"Nightscape Battlemage",pending
@@ -33253,7 +33253,7 @@ batch,scryfall_id,name,status
 333,a7009fd8-1d80-41bb-a1b0-fea9c909c63d,"Crackdown",pending
 333,af6ae567-c77a-416a-b609-4df3d0dd2e18,"Ninja's Kunai",pending
 333,7b81cb30-e9f8-41f3-a10b-26e0ba2503aa,"Victorious Destruction",pending
-333,29d5fd00-c616-4079-a91e-4da0bcaf9120,"Improvised Weaponry",pending
+333,29d5fd00-c616-4079-a91e-4da0bcaf9120,"Improvised Weaponry",implemented
 333,e65e8d13-10b1-4d0b-813f-c45058560e5c,"Sole Performer",pending
 333,a49a85c8-3516-4dda-b16b-bf1bf890becb,"Border Patrol",implemented
 333,bc10d648-4053-460f-bc52-9c20477bf6de,"Gigantoad",pending
