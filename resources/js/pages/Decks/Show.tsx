@@ -32,7 +32,7 @@ import { DEFAULT_SUGGESTION_PREFERENCES } from '../../components/DeckTuningGoals
 import { deckStrategyCoverage } from '../../lib/bracketGoal';
 import { ColorIdentityPips, ManaCost, ManaPip } from '../../components/ManaSymbols';
 import { SleeveBack } from '../../components/SleeveBack';
-import { BracketBadge, BracketSummaryCard, DeckAnalyticsPanel } from '../../components/DeckAnalyticsPanel';
+import { BracketSummaryCard, DeckAnalyticsPanel } from '../../components/DeckAnalyticsPanel';
 import { analyzeDeck, type DeckRole } from '../../lib/deckAnalytics';
 import { FINISH_OPTIONS, PLAYMAT_OPTIONS, SLEEVE_OPTIONS } from '../../lib/cosmetics';
 import { ApiError, api, errorMessage } from '../../lib/api';
@@ -383,6 +383,13 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
             .catch((failure: unknown) => showToast(errorMessage(failure, 'The table could not be created.')));
     };
 
+    const deleteDeck = () => {
+        if (!window.confirm(`Delete "${deck.name}" and all of its cards? This cannot be undone.`)) return;
+        api.del(`/api/decks/${deck.id}`)
+            .then(() => navigate('/decks'))
+            .catch((failure: unknown) => showToast(errorMessage(failure, 'The deck could not be deleted.')));
+    };
+
     const saveCosmetics = (e: React.FormEvent) => {
         e.preventDefault();
         const { name, format, description, sleeve_style, playmat_style, is_public } = cosmeticsForm.data;
@@ -487,6 +494,16 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                         >
                             <Palette className="h-4 w-4" strokeWidth={1.75} />
                             Sleeves &amp; playmat
+                        </button>
+                    )}
+                    {canEdit && (
+                        <button
+                            type="button"
+                            onClick={deleteDeck}
+                            className="inline-flex items-center gap-2 rounded-full border border-[#ef4444]/40 bg-[#ef4444]/10 px-4 py-2 text-sm font-medium text-[#f87171] transition-colors hover:bg-[#ef4444]/20"
+                        >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Delete deck
                         </button>
                     )}
                     <button
