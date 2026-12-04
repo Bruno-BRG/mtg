@@ -11742,4 +11742,171 @@ pub static CARDS: &[CardDef] = &[
             ],
         }],
     ),
+    CardDef::spell(
+        "1754a8db-060e-470f-94c0-37f12d82978a",
+        "Reckless Charge",
+        "{R}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[
+                    Effect::Pump {
+                        power: 3,
+                        toughness: 0,
+                        target: TargetKind::Creature,
+                    },
+                    Effect::GrantKeyword {
+                        keyword: Keyword::Haste,
+                        target: TargetKind::Creature,
+                    },
+                ],
+            },
+            Ability::Flashback { cost: "{2}{R}" },
+        ],
+    ),
+    CardDef::spell(
+        "a4e1ecf4-bf72-4ae9-9993-9b9a6ca80da7",
+        "Sylvan Might",
+        "{1}{G}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[
+                    Effect::Pump {
+                        power: 2,
+                        toughness: 2,
+                        target: TargetKind::Creature,
+                    },
+                    Effect::GrantKeyword {
+                        keyword: Keyword::Trample,
+                        target: TargetKind::Creature,
+                    },
+                ],
+            },
+            Ability::Flashback { cost: "{2}{G}{G}" },
+        ],
+    ),
+    CardDef::spell(
+        "04217c17-7c29-4b02-b9b6-bfa1df50d4bc",
+        "Dematerialize",
+        "{3}{U}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Bounce {
+                    target: TargetKind::Permanent,
+                }],
+            },
+            Ability::Flashback { cost: "{5}{U}{U}" },
+        ],
+    ),
+    CardDef::spell(
+        "7023aa24-ef49-4973-8978-7d0d3af719d3",
+        "Unburial Rites",
+        "{4}{B}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::ReturnFromGraveyardToBattlefield {
+                    target: TargetKind::GraveyardCreatureCard,
+                }],
+            },
+            Ability::Flashback { cost: "{3}{W}" },
+        ],
+    ),
+    CardDef::spell(
+        "a9fa20df-b8d5-4de7-a2fa-6ced4bfcf979",
+        "Dream Twist",
+        "{U}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Mill {
+                    count: 3,
+                    scope: MillScope::TargetPlayer,
+                }],
+            },
+            Ability::Flashback { cost: "{1}{U}" },
+        ],
+    ),
+    CardDef::spell(
+        "892cd7b7-58d0-4bc4-a904-4b64fadd7f3c",
+        "Call of the Herd",
+        "{2}{G}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::CreateToken {
+                    power: 3,
+                    toughness: 3,
+                    count: 1,
+                    keywords: &[],
+                }],
+            },
+            Ability::Flashback { cost: "{3}{G}" },
+        ],
+    ),
+    CardDef::spell(
+        "1b12e978-4deb-4ccc-8ae6-462bc4598c90",
+        "Shadowbeast Sighting",
+        "{3}{G}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::CreateToken {
+                    power: 4,
+                    toughness: 4,
+                    count: 1,
+                    keywords: &[],
+                }],
+            },
+            Ability::Flashback { cost: "{6}{G}" },
+        ],
+    ),
+    CardDef::spell(
+        "1a110be3-93ec-40ef-94a6-e4c43f1ce211",
+        "Constricting Tendrils",
+        "{U}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Pump {
+                    power: -3,
+                    toughness: 0,
+                    target: TargetKind::Creature,
+                }],
+            },
+            Ability::Cycling { cost: "{2}" },
+        ],
+    ),
+    CardDef::spell(
+        "6eb0d9a2-f9bb-4d8e-a1ca-896c42f8ad56",
+        "Raking Claws",
+        "{1}{R}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[Effect::GrantKeyword {
+                    keyword: Keyword::DoubleStrike,
+                    target: TargetKind::Creature,
+                }],
+            },
+            Ability::Cycling { cost: "{2}" },
+        ],
+    ),
+    CardDef::spell(
+        "22844a75-7064-4108-921f-6a590aa2e71c",
+        "Spark Spray",
+        "{R}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Damage {
+                    amount: 1,
+                    target: TargetKind::Any,
+                }],
+            },
+            Ability::Cycling { cost: "{R}" },
+        ],
+    ),
 ];

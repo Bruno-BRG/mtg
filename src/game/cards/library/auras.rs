@@ -1114,4 +1114,19 @@ pub static CARDS: &[CardDef] = &[
             Ability::Cycling { cost: "{2}" },
         ],
     },
+    CardDef {
+        rules_id: "d3c205ba-cafb-4afc-83fe-09fff38130d7",
+        name: "Improvised Armor",
+        cost: "{3}{W}",
+        kind: Kind::Enchantment,
+        keywords: &[Keyword::Cycling],
+        abilities: &[
+            Ability::Aura {
+                pump_power: 2,
+                pump_toughness: 5,
+                keywords: &[],
+            },
+            Ability::Cycling { cost: "{3}" },
+        ],
+    },
 ];

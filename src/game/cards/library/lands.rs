@@ -1746,4 +1746,142 @@ pub static CARDS: &[CardDef] = &[
             },
         ],
     },
+    CardDef {
+        rules_id: "23190d7e-5165-49bd-b307-bf81877d228d",
+        name: "Sinister Hideout",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Blue, ManaColor::Black],
+                enters_tapped: true,
+            },
+            Ability::Activated {
+                tap: true,
+                mana: "{4}",
+                effect: &[Effect::Surveil(1)],
+            },
+        ],
+    },
+    CardDef {
+        rules_id: "2752f21c-f535-4772-a8b3-e97e1339e9c9",
+        name: "University Campus",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::White, ManaColor::Blue],
+                enters_tapped: true,
+            },
+            Ability::Activated {
+                tap: true,
+                mana: "{4}",
+                effect: &[Effect::Surveil(1)],
+            },
+        ],
+    },
+    CardDef {
+        rules_id: "3dc7a4c3-c356-4fba-bea0-e8788da3eb57",
+        name: "Fields of Strife",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Red, ManaColor::White],
+                enters_tapped: true,
+            },
+            Ability::Activated {
+                tap: true,
+                mana: "{2}{R}{W}",
+                effect: &[Effect::Surveil(1)],
+            },
+        ],
+    },
+    CardDef {
+        rules_id: "aed490b7-471c-48ae-bfe0-d07721e26ef8",
+        name: "Umbral Expanse",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[Keyword::Cycling],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::White, ManaColor::Black],
+                enters_tapped: true,
+            },
+            Ability::Cycling { cost: "{2}" },
+        ],
+    },
+    CardDef {
+        rules_id: "a249b1f4-2b22-4b67-a207-e0c4ae95d2e1",
+        name: "Ketria Triome",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[Keyword::Cycling],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Green, ManaColor::Blue, ManaColor::Red],
+                enters_tapped: true,
+            },
+            Ability::Cycling { cost: "{3}" },
+        ],
+    },
+    CardDef {
+        rules_id: "bb724bec-3509-4f5f-84c0-b1b54063d06f",
+        name: "Polluted Mire",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[Keyword::Cycling],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Black],
+                enters_tapped: true,
+            },
+            Ability::Cycling { cost: "{2}" },
+        ],
+    },
+    CardDef {
+        rules_id: "55776293-fde5-481e-a069-31721866a7d7",
+        name: "Blasted Landscape",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[Keyword::Cycling],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Colorless],
+                enters_tapped: false,
+            },
+            Ability::Cycling { cost: "{2}" },
+        ],
+    },
+    CardDef {
+        rules_id: "f71c87db-54ea-4611-8692-096d9714d854",
+        name: "Festering Thicket",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[Keyword::Cycling],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Black, ManaColor::Green],
+                enters_tapped: true,
+            },
+            Ability::Cycling { cost: "{2}" },
+        ],
+    },
+    CardDef {
+        rules_id: "cbf82db0-26b9-4b32-832b-18710d1010b3",
+        name: "Smoldering Crater",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[Keyword::Cycling],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Red],
+                enters_tapped: true,
+            },
+            Ability::Cycling { cost: "{2}" },
+        ],
+    },
 ];

@@ -1629,4 +1629,32 @@ pub static CARDS: &[CardDef] = &[
         keywords: &[Keyword::Trample, Keyword::Haste],
         abilities: &[Ability::Crew { n: 2 }],
     },
+    CardDef {
+        rules_id: "402666f8-c9cc-4e8f-abaa-6c38be90cdd2",
+        name: "Hulldrifter",
+        cost: "{3}{U}{U}",
+        kind: Kind::Vehicle { power: 3, toughness: 2 },
+        keywords: &[Keyword::Flying],
+        abilities: &[
+            Ability::Crew { n: 3 },
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Draw(2)],
+            },
+        ],
+    },
+    CardDef {
+        rules_id: "dba729d8-fd5e-4183-806a-0997f443a58f",
+        name: "Untethered Express",
+        cost: "{4}",
+        kind: Kind::Vehicle { power: 4, toughness: 4 },
+        keywords: &[Keyword::Trample],
+        abilities: &[
+            Ability::Crew { n: 1 },
+            Ability::Triggered {
+                when: Trigger::Attacks,
+                effect: &[Effect::AddCounterSelf(1)],
+            },
+        ],
+    },
 ];
