@@ -573,6 +573,7 @@ fn seed_target(state: &mut Game, effect: &SpellEffect) {
             Some(dummy_aura(id, host))
         }
         Some(TargetKind::Land) => Some(basic_land(id, "Forest")),
+        Some(TargetKind::CreatureManaValueAtMost(_)) => Some(dummy_creature(id)),
         Some(TargetKind::CreaturePowerAtLeast(minimum)) => Some(dummy_creature_with(
             id,
             i32::from(minimum).max(2),
@@ -1027,6 +1028,7 @@ fn seed_target_kind(state: &mut Game, kind: TargetKind) {
         | TargetKind::Any
         | TargetKind::CreatureOpponentControls
         | TargetKind::CreaturePowerAtLeast(_)
+        | TargetKind::CreatureManaValueAtMost(_)
         | TargetKind::FlyingCreature
         | TargetKind::TappedCreature => {
             let object = match kind {

@@ -8568,4 +8568,29 @@ pub static CARDS: &[CardDef] = &[
             additional: None,
         }],
     ),
+    CardDef::spell(
+        "2e4f2148-d398-4f3d-9c59-81c87b6a4588",
+        "Death in the Family",
+        "{1}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Exile {
+                target: TargetKind::CreatureManaValueAtMost(3),
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "312fb6e4-1eb1-4fbb-b7a4-125829a6e96a",
+        "Easy Prey",
+        "{1}{B}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Destroy {
+                    target: TargetKind::CreatureManaValueAtMost(2),
+                }],
+            },
+            Ability::Cycling { cost: "{2}" },
+        ],
+    ),
 ];

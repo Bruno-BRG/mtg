@@ -24328,7 +24328,7 @@ batch,scryfall_id,name,status
 244,f51d8822-1d4d-417c-a281-8b011b978de2,"Oracle of the Alpha",pending
 244,c069ff32-6759-48a2-8674-4f729c91dcd0,"Mystic Archaeologist",implemented
 244,cd7727a7-0cdf-4fd5-82b4-e6587c10ca80,"Cabal Executioner",pending
-244,312fb6e4-1eb1-4fbb-b7a4-125829a6e96a,"Easy Prey",pending
+244,312fb6e4-1eb1-4fbb-b7a4-125829a6e96a,"Easy Prey",implemented
 244,2fe1ebf9-8378-444b-870a-5be12aa1f5fa,"Undercity Troll",pending
 244,d8b1b493-2dec-4816-a427-4813a00ca3e9,"Blade of the Sixth Pride",implemented
 244,984c0bdb-e9e2-435e-aa68-2dbad52c3dbd,"Confessor",pending
@@ -32613,7 +32613,7 @@ batch,scryfall_id,name,status
 327,354f15b3-d1b5-4758-a94a-28b03a7c7455,"The Keeper of Favorite Cards",pending
 327,94ca493e-f09b-4b11-bb47-0562dfc203ca,"Hand of the Praetors",pending
 327,5ed1fb50-b7c3-43e9-a0ef-a33135a12300,"Northern Paladin",pending
-327,2e4f2148-d398-4f3d-9c59-81c87b6a4588,"Death in the Family",pending
+327,2e4f2148-d398-4f3d-9c59-81c87b6a4588,"Death in the Family",implemented
 327,d2e042a9-0321-4092-8512-ee1d93f3a5f4,"Monitor Monitor",pending
 327,2c216ff3-26e1-43bc-beb5-65fc7fd1b6db,"Grave Peril",pending
 327,600b315b-58f8-4b1b-b210-f09e3e5e3b27,"Floodgate",pending
