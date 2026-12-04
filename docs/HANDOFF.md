@@ -31,6 +31,12 @@ the wrapper must skip only the targeted effect when its target is absent, and it
 `CompoundSpell`. Read the wave-16 reports before reattempting.
 `pick-batch.mjs` takes `--type='^(Instant|Sorcery)$'` to filter by type line.
 
+Sagas are built (`Ability::Chapter`, `TriggerEvent::Chapter`; chapter I on entry, later chapters
+at the controller's turn start, sacrifice after the last chapter; lore counter in `plus_one`),
+covered by `tests/engine_saga.rs`. Waves 17 returned 0 cards: the plain saga chapters need
+read-ahead, monarch, dynamic amounts, optional or restricted targets, and token copies. Those
+are the next blockers, and they are the same ones that block the up-to-one-target spells.
+
 - `cargo test` passes (83 engine tests plus the mechanic suites: protection, cycling,
   vehicles, amounts, costs, flash, scry, planeswalkers when merged), `cargo clippy
   --all-targets -- -D warnings` is clean, and `cargo fmt --check` is clean.
