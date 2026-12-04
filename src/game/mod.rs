@@ -175,6 +175,10 @@ pub enum SpellEffect {
     Destroy {
         target: TargetKind,
     },
+    /// Moves a battlefield permanent or a graveyard card to its owner's exile.
+    Exile {
+        target: TargetKind,
+    },
     Draw {
         cards: u8,
     },
@@ -816,6 +820,9 @@ pub struct Player {
     pub battlefield: Vec<CardObject>,
     #[serde(default)]
     pub graveyard: Vec<CardObject>,
+    /// Cards exiled face up; public information like the graveyard.
+    #[serde(default)]
+    pub exile: Vec<CardObject>,
     pub mana: Vec<ManaColor>,
     pub land_played: bool,
     /// Cards this player still owes to discard effects before play can continue.
@@ -912,6 +919,7 @@ pub struct PlayerView {
     pub library_count: usize,
     pub battlefield: Vec<CardObject>,
     pub graveyard: Vec<CardObject>,
+    pub exile: Vec<CardObject>,
     pub mana: Vec<ManaColor>,
     pub land_played: bool,
 }
@@ -1139,6 +1147,10 @@ pub enum Event {
         player: PlayerId,
         object: ObjectId,
     },
+    Exiled {
+        player: PlayerId,
+        object: ObjectId,
+    },
     LandSearched {
         player: PlayerId,
         object: ObjectId,
@@ -1297,10 +1309,24 @@ fn card_matches_target(object: &CardObject, kind: TargetKind) -> bool {
     }
 }
 
+fn is_graveyard_target_kind(kind: TargetKind) -> bool {
+    matches!(
+        kind,
+        TargetKind::GraveyardCard
+            | TargetKind::GraveyardPermanentCard
+            | TargetKind::GraveyardCreatureCard
+            | TargetKind::GraveyardArtifactCard
+            | TargetKind::GraveyardInstantOrSorceryCard
+            | TargetKind::GraveyardEnchantmentCard
+            | TargetKind::GraveyardCreatureOrEnchantmentCard
+    )
+}
+
 fn spell_target_kind(effect: &SpellEffect) -> Option<TargetKind> {
     match effect {
         SpellEffect::Damage { target, .. }
         | SpellEffect::Destroy { target }
+        | SpellEffect::Exile { target }
         | SpellEffect::Pump { target, .. }
         | SpellEffect::Bounce { target }
         | SpellEffect::Tap { target }
@@ -1505,6 +1531,7 @@ impl Game {
                     library: library_one,
                     battlefield: vec![],
                     graveyard: vec![],
+                    exile: vec![],
                     mana: vec![],
                     land_played: false,
                     pending_discards: 0,
@@ -1516,6 +1543,7 @@ impl Game {
                     library: library_two,
                     battlefield: vec![],
                     graveyard: vec![],
+                    exile: vec![],
                     mana: vec![],
                     land_played: false,
                     pending_discards: 0,
@@ -1576,6 +1604,7 @@ impl Game {
                 library,
                 battlefield: vec![],
                 graveyard: vec![],
+                exile: vec![],
                 mana: vec![],
                 land_played: false,
                 pending_discards: 0,
@@ -1666,6 +1695,7 @@ impl Game {
                     library_count: p.library.len(),
                     battlefield: p.battlefield.clone(),
                     graveyard: p.graveyard.clone(),
+                    exile: p.exile.clone(),
                     mana: p.mana.clone(),
                     land_played: p.land_played,
                 })
@@ -2253,16 +2283,7 @@ impl Game {
                 })
                 .collect();
         }
-        if matches!(
-            kind,
-            TargetKind::GraveyardCard
-                | TargetKind::GraveyardPermanentCard
-                | TargetKind::GraveyardCreatureCard
-                | TargetKind::GraveyardArtifactCard
-                | TargetKind::GraveyardInstantOrSorceryCard
-                | TargetKind::GraveyardEnchantmentCard
-                | TargetKind::GraveyardCreatureOrEnchantmentCard
-        ) {
+        if is_graveyard_target_kind(kind) {
             let Some(player) = self.players.iter().find(|player| player.id == caster) else {
                 return Vec::new();
             };
@@ -2313,6 +2334,55 @@ impl Game {
                     return Err(GameError::InvalidState);
                 };
                 self.destroy_permanent(permanent, events);
+            }
+            SpellEffect::Exile { target: kind } => {
+                if is_graveyard_target_kind(kind) {
+                    let Some(Target::GraveyardCard(card)) = target else {
+                        return Err(GameError::InvalidState);
+                    };
+                    let Some(index) = self
+                        .players
+                        .iter()
+                        .position(|player| player.graveyard.iter().any(|object| object.id == card))
+                    else {
+                        return Err(GameError::InvalidState);
+                    };
+                    let position = self.players[index]
+                        .graveyard
+                        .iter()
+                        .position(|object| object.id == card)
+                        .ok_or(GameError::InvalidState)?;
+                    let object = self.players[index].graveyard.remove(position);
+                    let owner = self.players[index].id;
+                    self.players[index].exile.push(object);
+                    events.push(Event::Exiled {
+                        player: owner,
+                        object: card,
+                    });
+                } else {
+                    let Some(Target::Permanent(permanent)) = target else {
+                        return Err(GameError::InvalidState);
+                    };
+                    let Some(index) = self
+                        .players
+                        .iter()
+                        .position(|player| player.battlefield.iter().any(|object| object.id == permanent))
+                    else {
+                        return Err(GameError::InvalidState);
+                    };
+                    let position = self.players[index]
+                        .battlefield
+                        .iter()
+                        .position(|object| object.id == permanent)
+                        .ok_or(GameError::InvalidState)?;
+                    let object = self.players[index].battlefield.remove(position);
+                    let controller = self.players[index].id;
+                    self.players[index].exile.push(object);
+                    events.push(Event::Exiled {
+                        player: controller,
+                        object: permanent,
+                    });
+                }
             }
             SpellEffect::Draw { cards } => {
                 self.draw_for(controller, cards, events);

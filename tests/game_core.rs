@@ -39,6 +39,7 @@ fn game() -> Game {
                 id: 1,
                 life: 20,
                 graveyard: vec![],
+                exile: vec![],
                 hand: vec![
                     card(
                         1,
@@ -81,6 +82,7 @@ fn game() -> Game {
                 id: 2,
                 life: 20,
                 graveyard: vec![],
+                exile: vec![],
                 hand: vec![],
                 library: vec![],
                 battlefield: vec![],
@@ -2917,6 +2919,196 @@ fn reanimation_returns_a_creature_card_with_a_new_identity() {
     assert_ne!(returned.id, 60);
     assert_eq!(returned.entered_turn, state.turn);
     assert!(state.players[0].hand.iter().any(|object| object.id == 61));
+}
+
+#[test]
+fn exile_moves_a_battlefield_creature_to_exile_and_orphans_its_auras() {
+    let mut start = game();
+    start.players[0].hand.clear();
+    start.players[0].hand.push(card(
+        1,
+        CardDefinition::Spell {
+            oracle_id: "exile-creature".into(),
+            cost: Cost::generic(0),
+            effect: SpellEffect::Exile {
+                target: TargetKind::Creature,
+            },
+        },
+    ));
+    start.players[1]
+        .battlefield
+        .push(combatant(20, 2, 2, Keywords::default()));
+    let mut aura = card(
+        30,
+        CardDefinition::Aura {
+            oracle_id: "shackle".into(),
+            cost: Cost::generic(0),
+            pump_power: 0,
+            pump_toughness: 0,
+            keywords: Keywords::default(),
+            target: AuraTarget::Creature,
+            triggers: vec![],
+            grant: None,
+            activated: vec![],
+        },
+    );
+    aura.attached_to = Some(20);
+    start.players[1].battlefield.push(aura);
+    start.next_object_id = 100;
+
+    let action = start
+        .legal_actions(1)
+        .unwrap()
+        .into_iter()
+        .find(|command| {
+            matches!(
+                command,
+                Command::CastSpell {
+                    card: 1,
+                    target: Some(Target::Permanent(20))
+                }
+            )
+        })
+        .expect("the exile spell must target the creature");
+    let (state, _) = start.apply(1, action).unwrap();
+    let (state, _) = state.apply(1, Command::PassPriority).unwrap();
+    let (state, events) = state.apply(2, Command::PassPriority).unwrap();
+
+    assert!(state.stack.is_empty());
+    assert!(events.contains(&Event::Exiled { player: 2, object: 20 }));
+    assert!(state.players[1].battlefield.is_empty());
+    assert!(!state.players[1].graveyard.iter().any(|object| object.id == 20));
+    assert_eq!(state.players[1].exile.len(), 1);
+    assert_eq!(state.players[1].exile[0].id, 20);
+    // The aura's host left, so the existing cleanup moves it to the graveyard.
+    assert!(events.contains(&Event::AuraDestroyed { player: 2, object: 30 }));
+    assert!(state.players[1].graveyard.iter().any(|object| object.id == 30));
+}
+
+#[test]
+fn exile_moves_a_graveyard_card_to_its_owners_exile() {
+    let mut start = game();
+    start.players[0].hand.clear();
+    start.players[0].hand.push(card(
+        1,
+        CardDefinition::Spell {
+            oracle_id: "exile-graveyard".into(),
+            cost: Cost::generic(0),
+            effect: SpellEffect::Exile {
+                target: TargetKind::GraveyardCreatureCard,
+            },
+        },
+    ));
+    start.players[0]
+        .graveyard
+        .push(combatant(20, 2, 2, Keywords::default()));
+    start.next_object_id = 100;
+
+    let action = start
+        .legal_actions(1)
+        .unwrap()
+        .into_iter()
+        .find(|command| {
+            matches!(
+                command,
+                Command::CastSpell {
+                    card: 1,
+                    target: Some(Target::GraveyardCard(20))
+                }
+            )
+        })
+        .expect("the exile spell must target the graveyard card");
+    let (state, _) = start.apply(1, action).unwrap();
+    let (state, _) = state.apply(1, Command::PassPriority).unwrap();
+    let (state, events) = state.apply(2, Command::PassPriority).unwrap();
+
+    assert!(events.contains(&Event::Exiled { player: 1, object: 20 }));
+    assert!(!state.players[0].graveyard.iter().any(|object| object.id == 20));
+    assert_eq!(state.players[0].exile.len(), 1);
+    assert_eq!(state.players[0].exile[0].id, 20);
+}
+
+#[test]
+fn player_view_exposes_every_players_exile() {
+    let mut state = game();
+    state.players[0].exile.push(combatant(20, 2, 2, Keywords::default()));
+    state.players[1].exile.push(combatant(21, 1, 1, Keywords::default()));
+
+    let view = state.view_for(2).unwrap();
+    assert_eq!(view.players[0].exile.len(), 1);
+    assert_eq!(view.players[0].exile[0].id, 20);
+    assert_eq!(view.players[1].exile.len(), 1);
+    assert_eq!(view.players[1].exile[0].id, 21);
+}
+
+#[test]
+fn illegal_exile_targeting_does_not_mutate_state() {
+    let mut start = game();
+    start.players[0].hand.clear();
+    start.players[0].hand.push(card(
+        1,
+        CardDefinition::Spell {
+            oracle_id: "exile-creature".into(),
+            cost: Cost::generic(0),
+            effect: SpellEffect::Exile {
+                target: TargetKind::Creature,
+            },
+        },
+    ));
+    start.players[0].hand.push(card(
+        2,
+        CardDefinition::Spell {
+            oracle_id: "exile-graveyard".into(),
+            cost: Cost::generic(0),
+            effect: SpellEffect::Exile {
+                target: TargetKind::GraveyardCard,
+            },
+        },
+    ));
+    start.players[1]
+        .battlefield
+        .push(combatant(20, 2, 2, Keywords::default()));
+    start.players[0]
+        .graveyard
+        .push(combatant(21, 1, 1, Keywords::default()));
+    start.next_object_id = 100;
+    let before = start.clone();
+
+    assert_eq!(
+        start.apply(1, Command::CastSpell { card: 1, target: None }),
+        Err(GameError::IllegalAction)
+    );
+    assert_eq!(
+        start.apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: Some(Target::GraveyardCard(21))
+            }
+        ),
+        Err(GameError::IllegalAction)
+    );
+    assert_eq!(
+        start.apply(
+            1,
+            Command::CastSpell {
+                card: 2,
+                target: Some(Target::Permanent(20))
+            }
+        ),
+        Err(GameError::IllegalAction)
+    );
+    assert_eq!(
+        start.apply(
+            1,
+            Command::CastSpell {
+                card: 1,
+                target: Some(Target::Permanent(999))
+            }
+        ),
+        Err(GameError::IllegalAction)
+    );
+    assert_eq!(start, before);
 }
 
 #[test]

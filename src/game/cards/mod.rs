@@ -125,6 +125,9 @@ pub enum Effect {
     Destroy {
         target: TargetKind,
     },
+    Exile {
+        target: TargetKind,
+    },
     Pump {
         power: i16,
         toughness: i16,
@@ -967,6 +970,7 @@ fn runtime_spell_effect(effect: &[Effect]) -> Option<SpellEffect> {
             target: *target,
         }),
         [Effect::Destroy { target }] => Some(SpellEffect::Destroy { target: *target }),
+        [Effect::Exile { target }] => Some(SpellEffect::Exile { target: *target }),
         [Effect::Draw(cards)] => Some(SpellEffect::Draw { cards: *cards }),
         [Effect::GainLife(amount)] => Some(SpellEffect::GainLife { amount: *amount }),
         [

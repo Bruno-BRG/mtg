@@ -210,8 +210,10 @@ Known gaps and risks:
   not modelled.
 - Decking out is not a loss condition: `finished` only tracks a player's life reaching
   `<= 0`, so drawing from an empty library still clamps instead of ending the game.
-- No exile zone, planeswalkers, Vehicles/Crew, protection, ward, flash timing, hybrid/X/
-  phyrexian costs, kicker, scry, or draw-mill beyond the new mill primitive.
+- A basic `Exile` effect moves a battlefield permanent or a graveyard card to its owner's
+  public exile zone; nothing returns cards from exile yet. No planeswalkers, Vehicles/Crew,
+  protection, ward, flash timing, hybrid/X/phyrexian costs, kicker, or Scry/Surveil N
+  beyond the 1-card forms.
 - Optional "may" is limited to the supported spell effects, draw, basic-land search and
   tap-target; loot ordering and sacrifice-as-cost choices are not modelled as a choice of
   effect.
