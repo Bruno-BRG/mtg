@@ -41,6 +41,18 @@ pub static CARDS: &[CardDef] = &[
         }],
     },
     CardDef {
+        rules_id: "24bb97c6-d2ff-459f-986e-73e30534d865",
+        name: "Boon of Emrakul",
+        cost: "{2}{B}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Aura {
+            pump_power: 3,
+            pump_toughness: -3,
+            keywords: &[],
+        }],
+    },
+    CardDef {
         rules_id: "e920a75f-7dec-4815-a358-e174401da83b",
         name: "Candlelight Vigil",
         cost: "{3}{W}",
@@ -77,6 +89,18 @@ pub static CARDS: &[CardDef] = &[
         abilities: &[Ability::LandAura {
             effect: &[Effect::LifeToTarget { amount: 3, gain: false }],
             enters: &[],
+        }],
+    },
+    CardDef {
+        rules_id: "6e604b2e-f257-465d-9342-6eb55b2334c5",
+        name: "Chant of the Skifsang",
+        cost: "{2}{U}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Aura {
+            pump_power: -13,
+            pump_toughness: 0,
+            keywords: &[],
         }],
     },
     CardDef {
@@ -140,6 +164,18 @@ pub static CARDS: &[CardDef] = &[
                 target: TargetKind::Creature,
             }],
             enters: &[],
+        }],
+    },
+    CardDef {
+        rules_id: "d0670653-d4fe-4fac-b769-d19ca4698c97",
+        name: "Defensive Stance",
+        cost: "{U}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Aura {
+            pump_power: -1,
+            pump_toughness: 1,
+            keywords: &[],
         }],
     },
     CardDef {
@@ -220,6 +256,18 @@ pub static CARDS: &[CardDef] = &[
             pump_power: 0,
             pump_toughness: 0,
             keywords: &[Keyword::Flying],
+        }],
+    },
+    CardDef {
+        rules_id: "f9ca9c16-5720-4531-88ea-48b48d189479",
+        name: "Frenzied Rage",
+        cost: "{1}{R}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Aura {
+            pump_power: 2,
+            pump_toughness: 1,
+            keywords: &[Keyword::Menace],
         }],
     },
     CardDef {
@@ -341,6 +389,18 @@ pub static CARDS: &[CardDef] = &[
         }],
     },
     CardDef {
+        rules_id: "606b1148-4aa6-4d78-bedd-e31573282921",
+        name: "Immolation",
+        cost: "{R}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Aura {
+            pump_power: 2,
+            pump_toughness: -2,
+            keywords: &[],
+        }],
+    },
+    CardDef {
         rules_id: "402eea7c-2afe-4e93-9773-3e0424cabfdd",
         name: "Lance",
         cost: "{W}",
@@ -389,6 +449,18 @@ pub static CARDS: &[CardDef] = &[
         }],
     },
     CardDef {
+        rules_id: "e944e39b-5268-47c0-8b09-2e666315e209",
+        name: "Marked by Honor",
+        cost: "{3}{W}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Aura {
+            pump_power: 2,
+            pump_toughness: 2,
+            keywords: &[Keyword::Vigilance],
+        }],
+    },
+    CardDef {
         rules_id: "93d7f033-217f-4fb3-a57b-e32291257ec8",
         name: "Messenger's Speed",
         cost: "{R}",
@@ -414,6 +486,18 @@ pub static CARDS: &[CardDef] = &[
             mana: "{B}",
             effect: &[Effect::PumpSelf { power: 1, toughness: 1 }],
             enters: &[],
+        }],
+    },
+    CardDef {
+        rules_id: "0ae0c536-612d-4916-a8da-5aaaf14218b1",
+        name: "Mire's Grasp",
+        cost: "{1}{B}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Aura {
+            pump_power: -3,
+            pump_toughness: -3,
+            keywords: &[],
         }],
     },
     CardDef {
@@ -574,6 +658,18 @@ pub static CARDS: &[CardDef] = &[
         }],
     },
     CardDef {
+        rules_id: "7050735c-b232-47a6-a342-01795bfd0d46",
+        name: "Sensory Deprivation",
+        cost: "{U}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Aura {
+            pump_power: -3,
+            pump_toughness: 0,
+            keywords: &[],
+        }],
+    },
+    CardDef {
         rules_id: "afecf5a8-3c9e-48e0-8818-e2e3183e958c",
         name: "Sheltered Aerie",
         cost: "{2}{G}",
@@ -637,6 +733,18 @@ pub static CARDS: &[CardDef] = &[
         }],
     },
     CardDef {
+        rules_id: "655c26af-2b73-48fd-b7e3-ba217c9853d3",
+        name: "Twisted Experiment",
+        cost: "{1}{B}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Aura {
+            pump_power: 3,
+            pump_toughness: -1,
+            keywords: &[],
+        }],
+    },
+    CardDef {
         rules_id: "393fc419-a6ce-447d-9994-744cf41f9a27",
         name: "Unbridled Growth",
         cost: "{G}",
@@ -686,6 +794,18 @@ pub static CARDS: &[CardDef] = &[
                 target: TargetKind::Creature,
             }],
             enters: &[],
+        }],
+    },
+    CardDef {
+        rules_id: "91173ce1-62a9-4d0e-8b2a-9bc33858c4fc",
+        name: "Web",
+        cost: "{G}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Aura {
+            pump_power: 0,
+            pump_toughness: 2,
+            keywords: &[Keyword::Reach],
         }],
     },
     CardDef {
