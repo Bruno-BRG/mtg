@@ -29865,4 +29865,18 @@ pub static CARDS: &[CardDef] = &[
         &[Keyword::Flash, Keyword::EntersTapped],
         &[],
     ),
+    CardDef::creature(
+        "afa8d83f-8586-4127-8b55-9715e9547488",
+        "Thistledown Players",
+        "{2}{W}",
+        3,
+        3,
+        &[],
+        &[Ability::Triggered {
+            when: Trigger::Attacks,
+            effect: &[Effect::Untap {
+                target: TargetKind::NonlandPermanent,
+            }],
+        }],
+    ),
 ];

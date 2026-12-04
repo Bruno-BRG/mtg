@@ -12179,4 +12179,40 @@ pub static CARDS: &[CardDef] = &[
             ],
         }],
     ),
+    CardDef::spell(
+        "99a1a75b-20cf-4db9-a244-cc54411446c4",
+        "Feed the Serpent",
+        "{2}{B}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Exile {
+                target: TargetKind::CreatureOrPlaneswalker,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "a0fae55a-6edd-42ea-b909-ccc39a64a0ed",
+        "Eat to Extinction",
+        "{3}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Exile {
+                    target: TargetKind::CreatureOrPlaneswalker,
+                },
+                Effect::Surveil(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "a77058d9-d2b5-424a-bfe2-070b754051cb",
+        "Shattering Blow",
+        "{1}{R/W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Exile {
+                target: TargetKind::Artifact,
+            }],
+        }],
+    ),
 ];

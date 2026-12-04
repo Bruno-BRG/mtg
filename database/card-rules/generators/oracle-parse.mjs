@@ -162,6 +162,30 @@ export function effectsOf(sentence) {
     if ((m = sentence.match(/^creatures you control get ([+-]?\d+)\/([+-]?\d+) until end of turn$/i))) {
         return [`Effect::PumpAll { power: ${Number(m[1])}, toughness: ${Number(m[2])}, controller_only: true }`];
     }
+    if ((m = sentence.match(/^return (target [a-z ]+) to its owner's hand$/i)) && TARGETS.has(m[1].toLowerCase())) {
+        return [`Effect::Bounce { target: ${TARGETS.get(m[1].toLowerCase())} }`];
+    }
+    if ((m = sentence.match(/^exile (target [a-z ]+)$/i)) && TARGETS.has(m[1].toLowerCase())) {
+        return [`Effect::Exile { target: ${TARGETS.get(m[1].toLowerCase())} }`];
+    }
+    if ((m = sentence.match(/^tap (target [a-z ]+)$/i)) && TARGETS.has(m[1].toLowerCase())) {
+        return [`Effect::Tap { target: ${TARGETS.get(m[1].toLowerCase())} }`];
+    }
+    if ((m = sentence.match(/^untap (target [a-z ]+)$/i)) && TARGETS.has(m[1].toLowerCase())) {
+        return [`Effect::Untap { target: ${TARGETS.get(m[1].toLowerCase())} }`];
+    }
+    if ((m = sentence.match(/^target player mills (\S+) cards?$/i)) && numberOf(m[1]) !== null) {
+        return [`Effect::Mill { count: ${numberOf(m[1])}, scope: MillScope::TargetPlayer }`];
+    }
+    if ((m = sentence.match(/^mill (\S+) cards?$/i)) && numberOf(m[1]) !== null) {
+        return [`Effect::Mill { count: ${numberOf(m[1])}, scope: MillScope::Controller }`];
+    }
+    if ((m = sentence.match(/^create (\S+) (\d+)\/(\d+) ((?:[a-z]+ )*?)creature tokens? with (.+)$/i)) && numberOf(m[1]) !== null) {
+        const keywords = keywordsOf(m[5]);
+        if (keywords) {
+            return [`Effect::CreateToken { power: ${m[2]}, toughness: ${m[3]}, count: ${numberOf(m[1])}, keywords: &[${keywords.join(', ')}] }`];
+        }
+    }
     if ((m = sentence.match(/^gain control of target creature$/i))) return [`Effect::GainControl { target: TargetKind::Creature }`];
     if ((m = sentence.match(/^gain control of target creature until end of turn$/i))) return [`Effect::GainControlUntilEot { target: TargetKind::Creature }`];
     if ((m = sentence.match(/^each opponent loses (\S+) life$/i)) && numberOf(m[1]) !== null) return [`Effect::EachOpponentLoses(${numberOf(m[1])})`];
@@ -502,6 +526,9 @@ export function openRows() {
         '0930f71c-c3c8-4bdd-8468-6a61349cc8ca', // Marble Diamond
         '5a561484-438b-4ce9-911e-97078ac5b0fa', // Fire Diamond
         'ace686ad-9e3f-41b3-b8eb-d1b6d45eb4e1', // Worn Powerstone
+        '2dcafdac-a293-4adc-a540-3b3f469cf6f3', // Watcher of the Wayside
+        '042b0148-5821-4105-9cda-a0e405eb8bee', // Archon of Justice
+        'da13b352-47a4-4c38-9893-e6f2b2fa2ac5', // Deal Gone Bad
     ]);
     return rows.filter((row) => {
         if (RUNTIME_REJECTED.has(row.scryfall_id)) return false;

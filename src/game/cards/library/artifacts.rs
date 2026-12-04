@@ -1921,4 +1921,23 @@ pub static CARDS: &[CardDef] = &[
             Ability::Crew { n: 1 },
         ],
     },
+    CardDef {
+        rules_id: "89ce2385-e33d-47b3-96c8-5a4672d9df7c",
+        name: "Broadcast Rambler",
+        cost: "{4}{W}",
+        kind: Kind::Vehicle { power: 5, toughness: 4 },
+        keywords: &[],
+        abilities: &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::CreateToken {
+                    power: 1,
+                    toughness: 1,
+                    count: 1,
+                    keywords: &[Keyword::Flying],
+                }],
+            },
+            Ability::Crew { n: 1 },
+        ],
+    },
 ];

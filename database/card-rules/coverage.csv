@@ -4557,7 +4557,7 @@ batch,scryfall_id,name,status
 46,4b4c120e-abe9-4f11-a7e4-bc3f723da4b2,"Sneering Shadewriter",implemented
 46,4321f9e4-bddb-4d4f-b82d-fe1150b425e3,"Smashing",pending
 46,fa0e443a-c479-40ab-9702-8beca3e5ab95,"Radiant Solar",pending
-46,89ce2385-e33d-47b3-96c8-5a4672d9df7c,"Broadcast Rambler",pending
+46,89ce2385-e33d-47b3-96c8-5a4672d9df7c,"Broadcast Rambler",implemented
 46,4a9555fe-fa1d-4af9-90a4-c3f91e0edd9b,"Ninth Bridge Patrol",pending
 46,9235ef13-a363-4cab-b69d-39093a621a5c,"Bazaar Trader",pending
 46,967a08cd-72b3-4b3f-9f23-15697704acb3,"Rust Elemental",pending
@@ -14891,7 +14891,7 @@ batch,scryfall_id,name,status
 149,2fb38f5b-a2c2-4b06-8c9c-9615475a43e7,"Iron Verdict",pending
 149,6c7cfb9c-58e4-4f4a-9a2c-ba5a7ba34f03,"Silumgar's Command",pending
 149,bd0f0415-43af-4f5d-8999-853c5d42780d,"Dwarven Mauler",pending
-149,afa8d83f-8586-4127-8b55-9715e9547488,"Thistledown Players",pending
+149,afa8d83f-8586-4127-8b55-9715e9547488,"Thistledown Players",implemented
 149,3e76be46-cf81-4fef-bc5b-f87666cb0413,"Harrow",pending
 149,5aeaa757-e3b0-4606-a689-e8a20a686c3a,"Hysterical Blindness",pending
 149,245e008c-e073-443f-9592-6f628c0026ec,"Aang, the Last Airbender",pending
@@ -22967,7 +22967,7 @@ batch,scryfall_id,name,status
 230,1af85ada-7d0c-4b0c-bbff-d294318d3d9f,"Armored Griffin",implemented
 230,a108b0e4-1b43-4659-9e91-facb0bd57ebb,"Insatiable Avarice",pending
 230,aa6c3c8a-aa35-46b3-8769-27b4244457b0,"Jhoira of the Ghitu",pending
-230,99a1a75b-20cf-4db9-a244-cc54411446c4,"Feed the Serpent",pending
+230,99a1a75b-20cf-4db9-a244-cc54411446c4,"Feed the Serpent",implemented
 230,f3a9eac0-cc71-48ae-bb60-ae26160f2000,"Vikya, Scorching Stalwart",pending
 230,833a8604-92d5-443b-9bc0-bd91c973ef07,"Mind Rot",implemented
 230,9a2b2de2-7427-42df-b6ad-b159a0f6a13a,"Reviving Dose",implemented
@@ -25350,7 +25350,7 @@ batch,scryfall_id,name,status
 254,555778df-8ed9-4eb3-859b-4246d9e05ee5,"Firemind's Foresight",pending
 254,3480efc4-1078-4c63-a94c-d00a7507f6b1,"Silkenfist Fighter",pending
 254,3fda8b66-fdf1-43e9-9d65-60b991348aac,"Oceanus Dragon",pending
-254,a0fae55a-6edd-42ea-b909-ccc39a64a0ed,"Eat to Extinction",pending
+254,a0fae55a-6edd-42ea-b909-ccc39a64a0ed,"Eat to Extinction",implemented
 254,002f647a-25f8-461b-8617-52674f5d577c,"Second Breakfast",pending
 254,db1e79b7-931d-49bf-8c2c-d42c55a93c74,"Trial of Ambition",pending
 254,b458a3a2-b047-4edb-a621-87aee8be3a3c,"The Fallen Apart",pending
@@ -29257,7 +29257,7 @@ batch,scryfall_id,name,status
 293,7c3676fe-b687-4b6b-b2df-3ce443edbc6b,"Reflective Gate",pending
 293,da62e9a8-d1aa-4fea-abb7-50c10d40fa6a,"Oath of Jace",pending
 293,325f228e-46ff-43e2-bc1d-c2d2df443c51,"Laboratory Brute",implemented
-293,a77058d9-d2b5-424a-bfe2-070b754051cb,"Shattering Blow",pending
+293,a77058d9-d2b5-424a-bfe2-070b754051cb,"Shattering Blow",implemented
 293,df797e0d-8ae2-4fdb-a33d-4ba7852b0172,"Flooded Grove",pending
 293,12fadf25-0995-440d-a3e6-7964ed86cff6,"Liquify",pending
 293,df62efbb-2313-4667-82e6-3b474d998ef5,"Innocence Kami",pending
