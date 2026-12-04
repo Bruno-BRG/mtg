@@ -124,7 +124,7 @@ export const ManaPoolBar: React.FC<ManaPoolBarProps> = ({ manaPool, onAdjust, on
     const totalMana = MANA_COLORS.reduce((sum, c) => sum + (manaPool[c] || 0), 0);
 
     return (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-surface-1 px-3.5 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-surface-1 px-3 py-2">
             <div className="flex items-center gap-2">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Mana Pool</span>
                 <span

@@ -18,6 +18,9 @@ interface TableCardProps {
     playable?: boolean;
     className?: string;
     title?: string;
+    /** Engine card id and the zone it sits in, so the table can animate it between updates. */
+    cardId?: number;
+    zone?: string;
     /** Enables drag; called with the drop zone id under the pointer when released. */
     onDrop?: (zone: string) => void;
     onClick?: () => void;
@@ -53,6 +56,8 @@ export function TableCard({
     playable = false,
     className = '',
     title,
+    cardId,
+    zone,
     onDrop,
     onClick,
     onDoubleClick,
@@ -164,6 +169,8 @@ export function TableCard({
             }}
             className={`table-card ${className}`}
             style={{ width, ['--w' as string]: `${width}px` }}
+            data-card-id={cardId}
+            data-zone={zone}
             data-tapped={tapped ? '' : undefined}
             data-playable={playable ? '' : undefined}
             onPointerDown={handlePointerDown}

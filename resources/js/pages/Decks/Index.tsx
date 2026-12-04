@@ -99,7 +99,7 @@ function PowerLine({ power }: { power: DeckPower }) {
                 {ROMAN[power.bracket - 1]} · {power.label}
             </span>
             {power.game_changers > 0 && (
-                <span className="chip border-arcane/40 text-arcane" title="Game Changers in this deck">
+                <span className="chip border-gold/40 text-gold-soft" title="Game Changers in this deck">
                     GC {power.game_changers}
                 </span>
             )}
@@ -216,7 +216,9 @@ export default function DecksIndex() {
                 <div>
                     <h1 className="page-title">{tab === 'mine' ? 'My decks' : 'Community'}</h1>
                     <p className="mt-1 text-sm text-ink-faint">
-                        {tab === 'mine' ? `${myDecks.length} decks` : 'Decks shared by other players'}
+                        {tab === 'mine'
+                            ? `${myDecks.length} ${myDecks.length === 1 ? 'deck' : 'decks'}`
+                            : 'Decks shared by other players'}
                     </p>
                 </div>
 
@@ -225,23 +227,20 @@ export default function DecksIndex() {
                         <button
                             type="button"
                             onClick={() => setShowCreate(true)}
-                            className="arcane-btn-blue rounded-full px-4 py-2 text-sm font-medium"
+                            className="btn-secondary rounded px-4 py-2 text-sm font-medium"
                         >
                             New deck
                         </button>
                         <button
                             type="button"
                             onClick={() => setShowImport(true)}
-                            className="arcane-btn-gold glow-primary rounded-full px-4 py-2 text-sm font-semibold"
+                            className="btn-primary rounded px-4 py-2 text-sm font-semibold"
                         >
                             Import deck
                         </button>
                     </div>
                 ) : (
-                    <Link
-                        to="/register"
-                        className="arcane-btn-gold glow-primary rounded-full px-4 py-2 text-sm font-semibold"
-                    >
+                    <Link to="/register" className="btn-primary rounded px-4 py-2 text-sm font-semibold">
                         Create account to import decks
                     </Link>
                 )}
@@ -522,7 +521,7 @@ export default function DecksIndex() {
                             <button
                                 type="submit"
                                 disabled={importForm.processing}
-                                className="arcane-btn-gold w-full rounded-md py-2.5 text-sm font-semibold"
+                                className="btn-primary w-full rounded-md py-2.5 text-sm font-semibold"
                             >
                                 {importForm.processing ? 'Importing…' : 'Import Deck'}
                             </button>
@@ -584,7 +583,7 @@ export default function DecksIndex() {
                             <button
                                 type="submit"
                                 disabled={createForm.processing}
-                                className="arcane-btn-gold w-full rounded-md py-2.5 text-sm font-semibold"
+                                className="btn-primary w-full rounded-md py-2.5 text-sm font-semibold"
                             >
                                 {createForm.processing ? 'Creating…' : 'Create deck'}
                             </button>

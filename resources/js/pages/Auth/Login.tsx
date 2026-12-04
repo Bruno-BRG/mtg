@@ -71,7 +71,7 @@ export default function Login() {
                         <button
                             type="submit"
                             disabled={form.processing}
-                            className="arcane-btn-gold w-full rounded-md px-4 py-2.5 text-sm font-semibold"
+                            className="btn-primary w-full rounded-md px-4 py-2.5 text-sm font-semibold"
                         >
                             {form.processing ? 'Signing in…' : 'Sign in'}
                         </button>

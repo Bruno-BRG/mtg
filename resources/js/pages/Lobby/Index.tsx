@@ -4,11 +4,12 @@ import { Bot, Play, Plus, Search, X } from 'lucide-react';
 import { AppLayout } from '../../layouts/AppLayout';
 import { ColorIdentityPips } from '../../components/ManaSymbols';
 import { api, errorMessage } from '../../lib/api';
-import { getAvatar } from '../../lib/cosmetics';
+import { AvatarMark } from '../../components/AvatarMark';
 import { cardArtUrl } from '../../lib/cardArt';
 import { useSession } from '../../lib/session';
 import { useForm } from '../../lib/useForm';
 import { useApi, usePageTitle } from '../../lib/useApi';
+import { seatFilled } from '../../types/match';
 import type { Deck, DeckSummary, GameTable } from '../../types/mtg';
 
 interface Seat {
@@ -26,9 +27,12 @@ const FORMATS = ['any', 'commander', 'standard', 'modern', 'pauper', 'casual'] a
 const inputClass =
     'w-full rounded-md border border-line bg-void px-3 py-2.5 text-sm text-ink placeholder:text-ink-faint focus:border-gold focus:outline-none';
 
+/** Only the seats that hold a person or the bot are shown; the rest are open. */
 function summarize(table: GameTable): TableSummary {
-    const seats = (table.seats ?? []).map((seat) => ({ name: seat.owner_name, isBot: seat.is_bot }));
-    return { table, seats: seats.slice(0, table.max_players) };
+    const seats = (table.seats ?? [])
+        .filter(seatFilled)
+        .map((seat) => ({ name: seat.is_bot ? 'Forge bot' : (seat.owner_name ?? 'Player'), isBot: seat.is_bot }));
+    return { table, seats };
 }
 
 export default function LobbyIndex() {
@@ -48,6 +52,7 @@ export default function LobbyIndex() {
     const hostForm = useForm({
         name: 'Casual Commander Table',
         format: 'commander',
+        players: '2',
         deck_id: '',
     });
 
@@ -60,7 +65,11 @@ export default function LobbyIndex() {
         e.preventDefault();
         const playerDeckId = hostForm.data.deck_id ? Number(hostForm.data.deck_id) : null;
         void hostForm.post<{ table: GameTable }>('/api/tables', {
-            body: { name: hostForm.data.name, format: hostForm.data.format },
+            body: {
+                name: hostForm.data.name,
+                format: hostForm.data.format,
+                max_players: Number(hostForm.data.players),
+            },
             onSuccess: ({ table }) => {
                 setShowHostModal(false);
                 navigate(`/tables/${table.code}`, { state: { playerDeckId } });
@@ -107,7 +116,7 @@ export default function LobbyIndex() {
                     <button
                         type="button"
                         onClick={() => launchQuickPlaytest()}
-                        className="arcane-btn-blue inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium"
+                        className="btn-secondary inline-flex items-center gap-2 rounded px-4 py-2 text-sm font-medium"
                     >
                         <Play className="h-3.5 w-3.5" strokeWidth={1.75} />
                         Play solo
@@ -115,7 +124,7 @@ export default function LobbyIndex() {
                     <button
                         type="button"
                         onClick={openHostModal}
-                        className="arcane-btn-gold glow-primary inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold"
+                        className="btn-primary inline-flex items-center gap-2 rounded px-4 py-2 text-sm font-semibold"
                     >
                         <Plus className="h-4 w-4" strokeWidth={2} />
                         Host a table
@@ -196,7 +205,7 @@ export default function LobbyIndex() {
                                 <button
                                     type="button"
                                     onClick={() => launchQuickPlaytest(featuredDeck)}
-                                    className="arcane-btn-gold rounded-full px-4 py-1.5 text-sm font-semibold"
+                                    className="btn-primary rounded px-4 py-1.5 text-sm font-semibold"
                                 >
                                     Playtest
                                 </button>
@@ -216,10 +225,7 @@ export default function LobbyIndex() {
                         <p className="text-sm text-ink-muted">
                             Import a list from Moxfield or Archidekt and play it here.
                         </p>
-                        <Link
-                            to="/decks"
-                            className="arcane-btn-gold self-start rounded-full px-4 py-1.5 text-sm font-semibold"
-                        >
+                        <Link to="/decks" className="btn-primary self-start rounded px-4 py-1.5 text-sm font-semibold">
                             Import a deck
                         </Link>
                     </div>
@@ -236,7 +242,7 @@ export default function LobbyIndex() {
                     <button
                         type="button"
                         onClick={() => launchQuickPlaytest()}
-                        className="arcane-btn-blue self-start rounded-full px-4 py-1.5 text-sm font-medium"
+                        className="btn-secondary self-start rounded px-4 py-1.5 text-sm font-medium"
                     >
                         Start solo
                     </button>
@@ -276,7 +282,7 @@ export default function LobbyIndex() {
                                                 className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-surface-1 bg-surface-3 text-xs"
                                                 style={{ boxShadow: 'inset 0 0 0 1.5px #52525b' }}
                                             >
-                                                {getAvatar().glyph}
+                                                <AvatarMark className="h-3.5 w-3.5" />
                                             </span>
                                         ))}
                                         {Array.from({ length: openSeats }).map((_, idx) => (
@@ -312,9 +318,9 @@ export default function LobbyIndex() {
                                     <span className="font-mono text-xs text-ink-faint">{table.code}</span>
                                     <Link
                                         to={`/tables/${table.code}`}
-                                        className="arcane-btn-blue rounded-full px-4 py-1.5 text-[13px] font-medium group-hover:border-gold/60"
+                                        className="btn-secondary rounded px-4 py-1.5 text-[13px] font-medium group-hover:border-gold/60"
                                     >
-                                        {openSeats > 0 ? `Join · ${openSeats} open` : 'Open table'}
+                                        Open table
                                     </Link>
                                 </div>
                             </div>
@@ -343,7 +349,7 @@ export default function LobbyIndex() {
 
                         <h2 className="section-title text-base">Host a table</h2>
                         <p className="mt-1 text-sm text-ink-muted">
-                            Your table plays against the Forge bot. Pick the deck in the setup screen.
+                            Friends join with an invite link. Empty seats can be filled with the Forge bot.
                         </p>
 
                         <form onSubmit={handleHostTable} className="mt-6 space-y-4">
@@ -370,6 +376,19 @@ export default function LobbyIndex() {
                                     <option value="modern">Modern (20 life)</option>
                                     <option value="pauper">Pauper (20 life)</option>
                                     <option value="casual">Casual (20 life)</option>
+                                </select>
+                            </label>
+
+                            <label className="block">
+                                <span className="mb-1.5 block text-sm font-medium text-ink-muted">Seats</span>
+                                <select
+                                    value={hostForm.data.players}
+                                    onChange={(e) => hostForm.setData('players', e.target.value)}
+                                    className={inputClass}
+                                >
+                                    <option value="2">2 players</option>
+                                    <option value="3">3 players</option>
+                                    <option value="4">4 players</option>
                                 </select>
                             </label>
 
@@ -414,7 +433,7 @@ export default function LobbyIndex() {
                                 <button
                                     type="submit"
                                     disabled={hostForm.processing}
-                                    className="arcane-btn-gold rounded-full px-5 py-2 text-sm font-semibold"
+                                    className="btn-primary rounded px-5 py-2 text-sm font-semibold"
                                 >
                                     {hostForm.processing ? 'Creating…' : 'Create table'}
                                 </button>

@@ -118,12 +118,16 @@ export interface GameTable {
     updated_at: string;
 }
 
-/** GET /api/tables/{code}. Seats are present once decks are picked; the host is compared with the session user. */
+/**
+ * GET /api/tables/{code}. Every seat of the table is listed, filled or not. The invite token is sent to the
+ * host only, so it is absent for everyone else.
+ */
 export interface TableState {
     table: GameTable;
     host_user_id: number | null;
     seats: Seat[];
     match_status: string | null;
+    invite_token?: string | null;
 }
 
 export type CardArtMode = 'full' | 'framed';

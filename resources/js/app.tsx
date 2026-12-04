@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Route, Routes } from 'react-router';
 
 import { readCardMotion, setCardMotion } from './lib/cardMotion';
+import { registerServiceWorker } from './lib/pwa';
 import { RequireUser, SessionProvider } from './lib/session';
 import Login from './pages/Auth/Login';
 import Register from './pages/Auth/Register';
@@ -17,6 +18,7 @@ import TablesShow from './pages/Tables/Show';
 import Welcome from './pages/Welcome';
 
 setCardMotion(readCardMotion());
+registerServiceWorker();
 
 const root = document.getElementById('root');
 if (!root) throw new Error('The #root element is missing from index.html.');

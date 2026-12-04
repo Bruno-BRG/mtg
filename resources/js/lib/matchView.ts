@@ -2,9 +2,6 @@ import type { ManaPool } from '../components/tabletop/ManaPoolBar';
 import type { CardView, OptionView, PromptView, StackItem } from '../types/match';
 import type { Card } from '../types/mtg';
 
-/** The browser always plays seat 0; the API derives it from the session. */
-export const MY_SEAT = 0;
-
 /** A Card with only the fields the table can know from the engine. Text fields stay empty. */
 export function makeCard(fields: Pick<Card, 'name' | 'scryfall_id'> & Partial<Card>): Card {
     return {

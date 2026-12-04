@@ -1,0 +1,65 @@
+// ManaForge offline shell. It keeps the app shell and the hashed build assets on the device.
+// API calls, including the live match stream, never pass through this worker.
+const CACHE = 'manaforge-shell-v1';
+const PRECACHE = [
+    '/',
+    '/manifest.webmanifest',
+    '/favicon.ico',
+    '/icons/icon-192.png',
+    '/icons/icon-512.png',
+    '/icons/icon-maskable-512.png',
+    '/icons/apple-touch-icon.png',
+];
+
+self.addEventListener('install', (event) => {
+    event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)));
+});
+
+self.addEventListener('activate', (event) => {
+    event.waitUntil(
+        caches
+            .keys()
+            .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+            .then(() => self.clients.claim()),
+    );
+});
+
+self.addEventListener('fetch', (event) => {
+    const { request } = event;
+    if (request.method !== 'GET') return;
+
+    const url = new URL(request.url);
+    if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
+
+    if (request.mode === 'navigate') {
+        event.respondWith(networkThenShell(request));
+        return;
+    }
+
+    if (url.pathname.startsWith('/assets/') || PRECACHE.includes(url.pathname)) {
+        event.respondWith(cacheFirst(request));
+    }
+});
+
+// Pages come from the network so a new deploy is seen at once; the cached shell answers when offline.
+async function networkThenShell(request) {
+    const cache = await caches.open(CACHE);
+    try {
+        const response = await fetch(request);
+        if (response.ok) cache.put('/', response.clone());
+        return response;
+    } catch {
+        return (await cache.match('/')) ?? Response.error();
+    }
+}
+
+// Built assets carry content hashes in their names, so a cached copy never goes stale.
+async function cacheFirst(request) {
+    const cache = await caches.open(CACHE);
+    const cached = await cache.match(request);
+    if (cached) return cached;
+
+    const response = await fetch(request);
+    if (response.ok) cache.put(request, response.clone());
+    return response;
+}

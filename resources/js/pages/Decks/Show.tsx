@@ -15,7 +15,7 @@ import {
     Play,
     Plus,
     Search,
-    Sparkles,
+    CircleDashed,
     Swords,
     Target,
     Trash2,
@@ -35,6 +35,7 @@ import { SleeveBack } from '../../components/SleeveBack';
 import { BracketSummaryCard, DeckAnalyticsPanel } from '../../components/DeckAnalyticsPanel';
 import { analyzeDeck, type DeckRole } from '../../lib/deckAnalytics';
 import { FINISH_OPTIONS, PLAYMAT_OPTIONS, SLEEVE_OPTIONS } from '../../lib/cosmetics';
+import { playmatStyle } from '../../lib/cosmeticArt';
 import { ApiError, api, errorMessage } from '../../lib/api';
 import { catalogImageUrl } from '../../lib/cardArt';
 import { useSession } from '../../lib/session';
@@ -92,7 +93,7 @@ const LIST_GROUP_ORDER = [
 const TYPE_ICONS: Record<string, LucideIcon> = {
     Commander: Crown,
     Creatures: Swords,
-    Planeswalkers: Sparkles,
+    Planeswalkers: CircleDashed,
     Instants: Zap,
     Sorceries: FlaskConical,
     Artifacts: Cog,
@@ -462,7 +463,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                             Bracket {analytics.bracketRoman} · {analytics.bracketLabel}
                         </a>
                         {analytics.gameChangers.length > 0 && (
-                            <span className="chip border-arcane/40 text-arcane">
+                            <span className="chip border-gold/40 text-gold-soft">
                                 GC {analytics.gameChangers.length}
                             </span>
                         )}
@@ -516,7 +517,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                     </button>
                     <a
                         href="#bracket-goal"
-                        className="arcane-btn-gold glow-primary inline-flex items-center gap-2 rounded-full px-5 py-2 text-sm font-semibold"
+                        className="btn-primary inline-flex items-center gap-2 rounded px-5 py-2 text-sm font-semibold"
                     >
                         <Target className="h-4 w-4" strokeWidth={2} />
                         Tune deck
@@ -576,7 +577,8 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                             cosmeticsForm.data.playmat_style === m.id
                                                 ? 'border-gold ring-1 ring-gold'
                                                 : 'border-line hover:border-line-strong'
-                                        } ${m.surfaceClass}`}
+                                        }`}
+                                        style={playmatStyle(m.id)}
                                     >
                                         <span className="text-xs font-medium text-ink">{m.name}</span>
                                     </button>
@@ -648,9 +650,9 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                 {coverage.map(({ name }, i) => (
                                     <span
                                         key={name}
-                                        className="inline-flex items-center gap-1.5 rounded-full border border-arcane/35 bg-arcane/10 px-2.5 py-1 text-xs text-ink"
+                                        className="inline-flex items-center gap-1.5 rounded-full border border-gold/35 bg-gold/10 px-2.5 py-1 text-xs text-ink"
                                     >
-                                        <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-arcane">
+                                        <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-gold-soft">
                                             {i === 0 ? 'Primary' : 'Secondary'}
                                         </span>
                                         {name}
@@ -834,7 +836,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                 <button
                                     type="submit"
                                     disabled={searching}
-                                    className="arcane-btn-gold rounded-full px-5 py-2.5 text-sm font-semibold disabled:opacity-50"
+                                    className="btn-primary rounded px-5 py-2.5 text-sm font-semibold disabled:opacity-50"
                                 >
                                     {searching ? 'Searching…' : 'Find'}
                                 </button>

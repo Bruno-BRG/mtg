@@ -97,6 +97,8 @@ export interface PromptView {
 
 export interface MatchView {
     match_id: string;
+    /** The seat this view belongs to: its hand, its prompt and its opponents are relative to it. */
+    seat: number;
     revision: number;
     turn: number;
     phase: string;
@@ -111,11 +113,20 @@ export interface MatchView {
     prompt: PromptView | null;
 }
 
-/** One side of a table. Seat 0 is the host's browser player; seat 1 is the Forge bot. */
+/**
+ * One seat of a table. It holds a person (user_id and owner_name set), the Forge bot (is_bot), or nothing.
+ * Seat 0 belongs to the host. A table has two to four seats.
+ */
 export interface Seat {
-    seat: 0 | 1;
-    deck_id: number;
-    deck_name: string;
-    owner_name: string;
+    seat: number;
+    user_id: number | null;
+    deck_id: number | null;
+    deck_name: string | null;
+    owner_name: string | null;
     is_bot: boolean;
+}
+
+/** A seat is filled when a person or the bot holds it. A match needs every seat filled and given a deck. */
+export function seatFilled(seat: Seat): boolean {
+    return seat.user_id !== null || seat.is_bot;
 }

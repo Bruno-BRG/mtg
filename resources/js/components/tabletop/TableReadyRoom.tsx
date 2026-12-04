@@ -1,12 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
-import { ArrowLeft, Bot, Swords, UserRound } from 'lucide-react';
+import { ArrowLeft, Bot, Copy, RefreshCw, Swords, UserPlus, UserRound } from 'lucide-react';
 import { api, ApiError, errorMessage } from '../../lib/api';
 import { analyzeDeck } from '../../lib/deckAnalytics';
-import { useSession } from '../../lib/session';
 import { useApi } from '../../lib/useApi';
-import type { MatchView, Seat } from '../../types/match';
-import type { Deck, DeckDetail, DeckSummary, GameTable } from '../../types/mtg';
+import { seatFilled, type MatchView, type Seat } from '../../types/match';
+import type { DeckDetail, DeckSummary, GameTable } from '../../types/mtg';
 import { ColorIdentityPips, ManaPip } from '../ManaSymbols';
 import { ProxyCard } from '../ProxyCard';
 import { TiltCard } from '../TiltCard';
@@ -26,53 +25,141 @@ function startProblem(failure: unknown): StartProblem {
     return { kind: 'message', text: errorMessage(failure, 'The match could not be started.') };
 }
 
+interface DeckOption {
+    id: number;
+    name: string;
+}
+
+/** The deck choices for a seat, including the seat's own deck when it is not one of the choices (a public deck). */
+function optionsFor(choices: DeckOption[], seat: Seat): DeckOption[] {
+    if (seat.deck_id === null || choices.some((deck) => deck.id === seat.deck_id)) return choices;
+    return [{ id: seat.deck_id, name: seat.deck_name ?? `Deck ${seat.deck_id}` }, ...choices];
+}
+
 interface TableReadyRoomProps {
     table: GameTable;
     seats: Seat[];
-    isHost: boolean;
-    /** Deck handed over from the lobby or deck page; wins over whatever the table already holds. */
+    hostUserId: number | null;
+    /** The invite token. The API sends it to the host only. */
+    inviteToken: string | null;
+    viewerId: number | null;
+    /** Set when an invite link could not seat the viewer. */
+    joinError: string | null;
+    /** Deck handed over from the lobby or deck page; it becomes the default deck of the viewer's seat. */
     initialPlayerDeckId: number | null;
+    /** Reloads the table after a seat, deck or invite change. */
+    onChanged: () => void;
     onStarted: (match: MatchView) => void;
 }
 
-/** Before the match starts: pick decks (host only), then PUT the decks and POST start. */
-export function TableReadyRoom({ table, seats, isHost, initialPlayerDeckId, onStarted }: TableReadyRoomProps) {
-    const { user } = useSession();
-    const decks = useApi<{ decks: DeckSummary[] }>(isHost ? '/api/decks' : null);
-    const seatFor = (seat: 0 | 1) => seats.find((entry) => entry.seat === seat);
-
-    const [pickedPlayerDeckId, setPickedPlayerDeckId] = useState<number | null>(
-        initialPlayerDeckId ?? seatFor(0)?.deck_id ?? null,
-    );
-    const [pickedBotDeckId, setPickedBotDeckId] = useState<number | null>(seatFor(1)?.deck_id ?? null);
-    const [starting, setStarting] = useState(false);
-    const [problem, setProblem] = useState<StartProblem | null>(null);
-
-    const handedOver = useApi<DeckDetail>(
-        isHost && initialPlayerDeckId !== null ? `/api/decks/${initialPlayerDeckId}` : null,
-    );
-    const ownDecks: Deck[] = decks.data?.decks.map((entry) => entry.deck) ?? [];
-    // A public deck from another player is playable but is not in the host's own list, so offer it too.
-    const handedOverDeck = handedOver.data?.deck;
-    const deckChoices: Deck[] =
-        handedOverDeck && !ownDecks.some((deck) => deck.id === handedOverDeck.id)
-            ? [handedOverDeck, ...ownDecks]
-            : ownDecks;
-    const playerDeckId = pickedPlayerDeckId ?? deckChoices[0]?.id ?? null;
-    const botDeckId = pickedBotDeckId ?? playerDeckId;
-    const analysis = useApi<DeckDetail>(isHost && playerDeckId !== null ? `/api/decks/${playerDeckId}` : null);
-
-    const deckName = (deckId: number | null, seat: 0 | 1) =>
-        deckChoices.find((deck) => deck.id === deckId)?.name ?? seatFor(seat)?.deck_name ?? 'No deck picked';
-
+/**
+ * Before the match starts. The host fills the seats with friends (through invite links) or the Forge bot,
+ * every seat chooses its deck, and the host starts the match once every seat is filled and has a deck.
+ */
+export function TableReadyRoom({
+    table,
+    seats,
+    hostUserId,
+    inviteToken,
+    viewerId,
+    joinError,
+    initialPlayerDeckId,
+    onChanged,
+    onStarted,
+}: TableReadyRoomProps) {
+    const isHost = viewerId !== null && viewerId === hostUserId;
+    const viewerSeat = seats.find((seat) => viewerId !== null && seat.user_id === viewerId) ?? null;
+    const viewerSeatNumber = viewerSeat?.seat ?? null;
     const tablePath = `/api/tables/${encodeURIComponent(table.code)}`;
 
+    const ownDecks = useApi<{ decks: DeckSummary[] }>(viewerSeat !== null ? '/api/decks' : null);
+    const publicDecks = useApi<{ decks: DeckSummary[] }>(viewerSeat !== null ? '/api/decks?scope=public' : null);
+    const handedOver = useApi<DeckDetail>(initialPlayerDeckId !== null ? `/api/decks/${initialPlayerDeckId}` : null);
+    // A seat can use its occupant's own deck, any public deck, or the deck handed over from the lobby.
+    const offered = new Map<number, DeckOption>();
+    const handedOverDeck = handedOver.data?.deck;
+    if (handedOverDeck) offered.set(handedOverDeck.id, { id: handedOverDeck.id, name: handedOverDeck.name });
+    for (const entry of ownDecks.data?.decks ?? []) {
+        offered.set(entry.deck.id, { id: entry.deck.id, name: entry.deck.name });
+    }
+    for (const entry of publicDecks.data?.decks ?? []) {
+        // Other players' decks are offered only in this table's format; a match refuses a deck that breaks its own format.
+        if (entry.deck.format === table.format && !offered.has(entry.deck.id)) {
+            offered.set(entry.deck.id, { id: entry.deck.id, name: `${entry.deck.name} · ${entry.owner_name}` });
+        }
+    }
+    const choices: DeckOption[] = [...offered.values()];
+    // Only the viewer's own decks are chosen for them automatically; other decks are picked on purpose.
+    const ownDeckId = ownDecks.data?.decks[0]?.deck.id ?? null;
+    const defaultDeckId = initialPlayerDeckId ?? ownDeckId;
+
+    const analysisDeckId = viewerSeat?.deck_id ?? null;
+    const analysis = useApi<DeckDetail>(analysisDeckId !== null ? `/api/decks/${analysisDeckId}` : null);
+
+    const [busy, setBusy] = useState(false);
+    const [starting, setStarting] = useState(false);
+    const [problem, setProblem] = useState<StartProblem | null>(null);
+    const [copied, setCopied] = useState(false);
+    const defaulted = useRef(new Set<string>());
+
+    async function run(action: () => Promise<unknown>, fallback: string) {
+        setBusy(true);
+        setProblem(null);
+        try {
+            await action();
+            onChanged();
+        } catch (failure) {
+            setProblem({ kind: 'message', text: errorMessage(failure, fallback) });
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    function chooseDeck(seat: number, deckId: number) {
+        return run(
+            () => api.put(`${tablePath}/seats/${seat}/deck`, { deck_id: deckId }),
+            'That deck could not be chosen for this seat.',
+        );
+    }
+
+    // A filled seat that has no deck yet gets the default deck once: the viewer's own seat, and the bots the host fills.
+    useEffect(() => {
+        if (defaultDeckId === null) return;
+        for (const seat of seats) {
+            const mine = viewerSeatNumber === seat.seat;
+            if (seat.deck_id !== null || !(mine || (isHost && seat.is_bot))) continue;
+            const key = `${seat.seat}:${seat.user_id ?? 'bot'}`;
+            if (defaulted.current.has(key)) continue;
+            defaulted.current.add(key);
+            void chooseDeck(seat.seat, defaultDeckId);
+        }
+    }, [seats, defaultDeckId, viewerSeatNumber, isHost]);
+
+    const inviteUrl = inviteToken
+        ? `${window.location.origin}/tables/${table.code}?invite=${encodeURIComponent(inviteToken)}`
+        : null;
+
+    async function copyInvite() {
+        if (!inviteUrl) return;
+        try {
+            await navigator.clipboard.writeText(inviteUrl);
+            setCopied(true);
+        } catch {
+            setProblem({
+                kind: 'message',
+                text: 'The browser would not copy the link. Select it and copy it by hand.',
+            });
+        }
+    }
+
+    const filled = seats.filter(seatFilled).length;
+    const ready = seats.length > 0 && seats.every((seat) => seatFilled(seat) && seat.deck_id !== null);
+    const canStart = isHost && ready && !starting;
+
     async function startMatch() {
-        if (playerDeckId === null || botDeckId === null) return;
         setStarting(true);
         setProblem(null);
         try {
-            await api.put(`${tablePath}/decks`, { player_deck_id: playerDeckId, bot_deck_id: botDeckId });
             const body = await api.post<{ match: MatchView }>(`${tablePath}/start`);
             onStarted(body.match);
         } catch (failure) {
@@ -82,7 +169,11 @@ export function TableReadyRoom({ table, seats, isHost, initialPlayerDeckId, onSt
         }
     }
 
-    const canStart = isHost && playerDeckId !== null && botDeckId !== null && !starting;
+    const subtitle = isHost
+        ? 'Fill every seat with a friend or a bot, pick the decks, then ready up.'
+        : viewerSeat
+          ? 'Pick your deck. The host starts the match once every seat is ready.'
+          : 'Ask the host for an invite link to take an open seat.';
 
     return (
         <div className="ready-room text-ink">
@@ -93,107 +184,223 @@ export function TableReadyRoom({ table, seats, isHost, initialPlayerDeckId, onSt
                 <span className="text-sm capitalize text-ink-muted">{table.format}</span>
             </header>
             <main className="ready-main">
-                <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
-                    <div>
-                        <h1 className="font-display text-4xl leading-tight">{table.name}</h1>
-                        <p className="mt-1 text-sm text-ink-muted">
-                            {isHost
-                                ? 'Pick your decks, then ready up to draw your opening hand.'
-                                : 'Waiting for the host to start the match.'}
-                        </p>
-                        <p className="mt-1 font-mono text-[11px] text-ink-faint">Code: {table.code}</p>
-                    </div>
-                    {isHost && (
-                        <div className="flex flex-wrap items-end gap-3">
-                            <DeckSelect
-                                label="Your deck"
-                                value={playerDeckId}
-                                decks={deckChoices}
-                                onChange={setPickedPlayerDeckId}
-                            />
-                            <DeckSelect
-                                label="Bot deck"
-                                value={botDeckId}
-                                decks={deckChoices}
-                                onChange={setPickedBotDeckId}
-                            />
-                        </div>
-                    )}
+                <div className="mb-5">
+                    <h1 className="font-display text-4xl leading-tight">{table.name}</h1>
+                    <p className="mt-1 text-sm text-ink-muted">{subtitle}</p>
+                    <p className="mt-1 font-mono text-[11px] text-ink-faint">Code: {table.code}</p>
                 </div>
+
+                {joinError && (
+                    <p
+                        role="alert"
+                        className="mb-4 rounded-md border border-danger-deep/60 bg-[#1f1014] px-4 py-3 text-xs text-ink"
+                    >
+                        {joinError}
+                    </p>
+                )}
+
+                {isHost && inviteUrl && (
+                    <section
+                        aria-label="Invite link"
+                        className="mb-5 flex flex-wrap items-center gap-3 rounded-md border border-line bg-surface-1 px-4 py-3"
+                    >
+                        <div className="min-w-0 flex-1">
+                            <p className="text-sm font-semibold text-ink">Invite a friend</p>
+                            <p className="text-xs text-ink-muted">Whoever opens this link takes the first open seat.</p>
+                        </div>
+                        <input
+                            readOnly
+                            value={inviteUrl}
+                            onFocus={(event) => event.currentTarget.select()}
+                            aria-label="Invite link address"
+                            className="min-w-[14rem] flex-[2] rounded border border-line bg-void px-2.5 py-1.5 font-mono text-xs text-ink"
+                        />
+                        <div className="flex gap-2">
+                            <SeatButton onClick={() => void copyInvite()}>
+                                <Copy className="h-3 w-3" /> {copied ? 'Copied' : 'Copy link'}
+                            </SeatButton>
+                            <SeatButton
+                                disabled={busy}
+                                onClick={() => {
+                                    setCopied(false);
+                                    void run(
+                                        () => api.post(`${tablePath}/invite`),
+                                        'The invite link could not be made.',
+                                    );
+                                }}
+                            >
+                                <RefreshCw className="h-3 w-3" /> New link
+                            </SeatButton>
+                        </div>
+                    </section>
+                )}
+
                 <ul className="ready-seats" aria-label="Table seats">
-                    <li>
-                        <UserRound size={16} className="text-gold" />
-                        <div>
-                            <strong>{user?.name ?? 'You'}</strong>
-                            <small>{deckName(playerDeckId, 0)}</small>
-                        </div>
-                    </li>
-                    <li>
-                        <Bot size={16} className="text-ink-faint" />
-                        <div>
-                            <strong>Forge bot</strong>
-                            <small>{deckName(botDeckId, 1)}</small>
-                        </div>
-                    </li>
+                    {seats.map((seat) => {
+                        const mine = viewerSeatNumber === seat.seat;
+                        const person = seat.user_id !== null;
+                        const open = !seatFilled(seat);
+                        const canPick = mine || (isHost && seat.is_bot);
+                        const title = seat.is_bot
+                            ? 'Forge bot'
+                            : person
+                              ? mine
+                                  ? 'You'
+                                  : (seat.owner_name ?? 'Player')
+                              : 'Open seat';
+                        const icon = seat.is_bot ? (
+                            <Bot size={16} className="text-ink-faint" />
+                        ) : open ? (
+                            <UserPlus size={16} className="text-ink-faint" />
+                        ) : (
+                            <UserRound size={16} className="text-gold" />
+                        );
+                        return (
+                            <li key={seat.seat} className={open ? 'flex-wrap opacity-75' : 'flex-wrap'}>
+                                {icon}
+                                <div className="min-w-0 flex-1">
+                                    <strong className="block truncate">{title}</strong>
+                                    {!canPick && (
+                                        <small>
+                                            {open ? 'Waiting for a player' : (seat.deck_name ?? 'No deck yet')}
+                                        </small>
+                                    )}
+                                </div>
+                                <div className="flex w-full flex-wrap items-center justify-end gap-1.5">
+                                    {canPick && (
+                                        <DeckSelect
+                                            label={`Deck for ${title}`}
+                                            value={seat.deck_id}
+                                            options={optionsFor(choices, seat)}
+                                            disabled={busy}
+                                            onChange={(deckId) => void chooseDeck(seat.seat, deckId)}
+                                        />
+                                    )}
+                                    {isHost && open && (
+                                        <SeatButton
+                                            disabled={busy}
+                                            onClick={() =>
+                                                void run(
+                                                    () => api.post(`${tablePath}/seats/${seat.seat}/bot`),
+                                                    'The seat could not be filled.',
+                                                )
+                                            }
+                                        >
+                                            Fill with bot
+                                        </SeatButton>
+                                    )}
+                                    {isHost && !open && !mine && seat.seat !== 0 && (
+                                        <SeatButton
+                                            disabled={busy}
+                                            onClick={() =>
+                                                void run(
+                                                    () => api.del(`${tablePath}/seats/${seat.seat}`),
+                                                    'The seat could not be emptied.',
+                                                )
+                                            }
+                                        >
+                                            Remove
+                                        </SeatButton>
+                                    )}
+                                    {mine && seat.seat !== 0 && (
+                                        <SeatButton
+                                            disabled={busy}
+                                            onClick={() =>
+                                                void run(
+                                                    () => api.del(`${tablePath}/seats/${seat.seat}`),
+                                                    'You could not leave this seat.',
+                                                )
+                                            }
+                                        >
+                                            Leave seat
+                                        </SeatButton>
+                                    )}
+                                </div>
+                            </li>
+                        );
+                    })}
                 </ul>
+
                 <section className="ready-deck" aria-label="Your deck analysis">
                     {analysis.data ? (
                         <DeckAnalysis detail={analysis.data} format={table.format} />
                     ) : (
-                        <p className="text-sm text-ink-muted">
-                            {!isHost
-                                ? 'The host chooses the decks for this table.'
-                                : deckChoices.length === 0 && decks.data
-                                  ? 'Build a deck before starting a match.'
-                                  : 'Pick a deck to see its analysis.'}
+                        <p className="p-5 text-sm text-ink-muted">
+                            {analysis.error
+                                ? 'This deck could not be loaded.'
+                                : analysisDeckId !== null
+                                  ? 'Loading the deck…'
+                                  : viewerSeat
+                                    ? 'Pick a deck for your seat to see its analysis.'
+                                    : 'Take a seat with an invite link to see a deck here.'}
                         </p>
                     )}
                 </section>
                 {problem && <StartNotice problem={problem} />}
             </main>
             <footer className="ready-footer">
-                <span className="text-sm text-ink-muted">{isHost ? 'Solo practice against the Forge bot' : ''}</span>
-                <button
-                    type="button"
-                    onClick={() => void startMatch()}
-                    disabled={!canStart}
-                    className="arcane-btn-gold inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold disabled:opacity-40"
-                >
-                    <Swords size={16} /> {starting ? 'Starting…' : 'Ready up'}
-                </button>
+                <span className="text-sm text-ink-muted">
+                    {filled} of {seats.length} seats filled
+                    {isHost && !ready ? ' · every seat needs a player or a bot, and a deck' : ''}
+                </span>
+                {isHost ? (
+                    <button
+                        type="button"
+                        onClick={() => void startMatch()}
+                        disabled={!canStart}
+                        className="btn-primary inline-flex items-center gap-2 rounded px-5 py-2.5 text-sm font-semibold disabled:opacity-40"
+                    >
+                        <Swords size={16} /> {starting ? 'Starting…' : 'Ready up'}
+                    </button>
+                ) : (
+                    <span className="text-sm text-ink-muted">Waiting for the host</span>
+                )}
             </footer>
         </div>
+    );
+}
+
+function SeatButton({ children, disabled, onClick }: { children: ReactNode; disabled?: boolean; onClick: () => void }) {
+    return (
+        <button
+            type="button"
+            disabled={disabled}
+            onClick={onClick}
+            className="inline-flex items-center gap-1 rounded border border-line-strong bg-surface-2 px-2.5 py-1 text-xs font-semibold text-ink hover:bg-surface-3 disabled:opacity-40"
+        >
+            {children}
+        </button>
     );
 }
 
 function DeckSelect({
     label,
     value,
-    decks,
+    options,
+    disabled,
     onChange,
 }: {
     label: string;
     value: number | null;
-    decks: Deck[];
+    options: DeckOption[];
+    disabled: boolean;
     onChange: (deckId: number) => void;
 }) {
     return (
-        <label className="flex flex-col gap-1 text-[11px] uppercase tracking-[0.12em] text-ink-faint">
-            {label}
-            <select
-                value={value ?? ''}
-                onChange={(event) => onChange(Number(event.target.value))}
-                disabled={decks.length === 0}
-                className="min-w-[200px] rounded border border-line bg-void px-2.5 py-1.5 text-sm normal-case tracking-normal text-ink focus:border-gold focus:outline-none"
-            >
-                {decks.length === 0 && <option value="">No decks yet</option>}
-                {decks.map((deck) => (
-                    <option key={deck.id} value={deck.id}>
-                        {deck.name}
-                    </option>
-                ))}
-            </select>
-        </label>
+        <select
+            aria-label={label}
+            value={value ?? ''}
+            disabled={disabled || options.length === 0}
+            onChange={(event) => onChange(Number(event.target.value))}
+            className="max-w-[200px] rounded border border-line bg-void px-2 py-1 text-xs text-ink focus:border-gold focus:outline-none"
+        >
+            {value === null && <option value="">Choose a deck</option>}
+            {options.map((deck) => (
+                <option key={deck.id} value={deck.id}>
+                    {deck.name}
+                </option>
+            ))}
+        </select>
     );
 }
 

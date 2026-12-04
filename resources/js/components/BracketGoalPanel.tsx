@@ -271,7 +271,7 @@ export function BracketGoalPanel({ deck, cards, analytics, canEdit, preferences,
                 type="button"
                 disabled={sameAsNow || loading}
                 onClick={buildPlan}
-                className="arcane-btn-gold mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40"
+                className="btn-primary mt-3 inline-flex w-full items-center justify-center gap-2 rounded py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40"
             >
                 {loading && <Loader2 className="h-4 w-4 animate-spin" />}
                 {sameAsNow ? 'Already there' : loading ? 'Finding swaps…' : 'Suggest swaps'}
@@ -343,7 +343,7 @@ export function BracketGoalPanel({ deck, cards, analytics, canEdit, preferences,
                                                         </span>
                                                         {o.synergy > 0 && (
                                                             <span
-                                                                className="shrink-0 rounded-full bg-arcane/15 px-1.5 py-0.5 text-[11px] text-arcane"
+                                                                className="shrink-0 rounded-full bg-gold/15 px-1.5 py-0.5 text-[11px] text-gold-soft"
                                                                 title="Synergy with what this deck already does"
                                                             >
                                                                 +{o.synergy}

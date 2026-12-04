@@ -129,7 +129,7 @@ export default function CardsIndex() {
                         className="w-full rounded-md border border-line bg-void py-2.5 pl-10 pr-4 text-sm text-ink placeholder:text-ink-faint focus:border-gold focus:outline-none"
                     />
                 </div>
-                <button type="submit" className="arcane-btn-gold rounded-md px-5 py-2.5 text-sm font-semibold">
+                <button type="submit" className="btn-primary rounded-md px-5 py-2.5 text-sm font-semibold">
                     Search
                 </button>
             </form>

@@ -5,6 +5,8 @@ import { useForm } from '../../lib/useForm';
 import { usePageTitle } from '../../lib/useApi';
 import { AppLayout } from '../../layouts/AppLayout';
 import { SleeveBack } from '../../components/SleeveBack';
+import { AvatarMark } from '../../components/AvatarMark';
+import { playmatStyle } from '../../lib/cosmeticArt';
 import {
     AVATAR_COLORS,
     AVATAR_OPTIONS,
@@ -72,7 +74,8 @@ function ProfileForm({ user }: { user: User }) {
 
                         {/* Playmat + Profile + Sleeve Live Showcase */}
                         <div
-                            className={`relative overflow-hidden rounded-md border border-line p-5 ${selectedPlaymat.surfaceClass}`}
+                            className="relative overflow-hidden rounded-md border border-line p-5"
+                            style={playmatStyle(selectedPlaymat.id)}
                         >
                             <div className="flex items-center gap-3.5">
                                 <div
@@ -82,7 +85,7 @@ function ProfileForm({ user }: { user: User }) {
                                         boxShadow: `inset 0 0 0 2px ${form.data.avatar_color}`,
                                     }}
                                 >
-                                    {selectedAvatar.glyph}
+                                    <AvatarMark id={selectedAvatar.id} className="h-7 w-7" />
                                 </div>
                                 <div>
                                     <h2 className="text-lg font-semibold text-ink">
@@ -158,7 +161,7 @@ function ProfileForm({ user }: { user: User }) {
                                                 : 'border border-line bg-void hover:bg-surface-2'
                                         }`}
                                     >
-                                        {opt.glyph}
+                                        <AvatarMark id={opt.id} className="h-5 w-5" />
                                     </button>
                                 ))}
                             </div>
@@ -301,11 +304,11 @@ function ProfileForm({ user }: { user: User }) {
                                         key={mat.id}
                                         type="button"
                                         onClick={() => form.setData('default_playmat', mat.id)}
-                                        className={`relative overflow-hidden rounded-md border p-4 text-left transition ${
+                                        className={`relative flex min-h-32 flex-col justify-end overflow-hidden rounded-md border p-4 text-left transition ${
                                             active ? 'border-gold' : 'border-line hover:border-line-strong'
-                                        } ${mat.surfaceClass}`}
+                                        }`}
+                                        style={playmatStyle(mat.id)}
                                     >
-                                        <div className="h-14 rounded border border-dashed border-line bg-void" />
                                         <p className="mt-3 text-sm font-semibold text-ink">{mat.name}</p>
                                         <p className="text-xs text-ink-muted">{mat.subtitle}</p>
                                         {active && (

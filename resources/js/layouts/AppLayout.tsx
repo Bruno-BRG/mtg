@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { LogOut } from 'lucide-react';
+import { AvatarMark } from '../components/AvatarMark';
 import { getAvatar } from '../lib/cosmetics';
 import { errorMessage } from '../lib/api';
 import { useSession } from '../lib/session';
@@ -45,12 +46,12 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fullWidth = fals
             )}
 
             <header className="sticky top-0 z-40 border-b border-line/70 bg-void/80 backdrop-blur-md">
-                <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-8 px-4 sm:px-8">
+                <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-3 px-3 sm:gap-8 sm:px-8">
                     <Link to="/" className="flex items-center gap-2.5">
                         <span className="flex h-6 w-6 items-center justify-center" aria-hidden="true">
                             <span className="h-3 w-3 rotate-45 border-[1.5px] border-gold" />
                         </span>
-                        <span className="font-display text-[17px] font-semibold uppercase tracking-[0.18em] text-ink">
+                        <span className="hidden font-display text-[17px] font-semibold uppercase tracking-[0.18em] text-ink sm:inline">
                             ManaForge
                         </span>
                     </Link>
@@ -60,7 +61,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fullWidth = fals
                             <Link
                                 key={item.href}
                                 to={item.href}
-                                className={`relative flex h-full items-center px-3 text-sm font-medium transition-colors ${
+                                className={`relative flex h-full items-center px-2 text-[13px] font-medium transition-colors sm:px-3 sm:text-sm ${
                                     item.active ? 'text-ink' : 'text-ink-muted hover:text-ink'
                                 }`}
                             >
@@ -72,18 +73,18 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fullWidth = fals
                         ))}
                     </nav>
 
-                    <div className="ml-auto flex items-center gap-2">
+                    <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
                         {user ? (
                             <>
                                 <Link
                                     to="/profile"
-                                    className="flex items-center gap-2.5 rounded-full border border-line bg-surface-1/80 py-1 pl-1 pr-3.5 transition-colors hover:border-line-strong"
+                                    className="flex items-center gap-2.5 rounded-full border border-line bg-surface-1/80 py-1 pl-1 pr-1 transition-colors hover:border-line-strong sm:pr-3.5"
                                 >
                                     <span
                                         className="flex h-7 w-7 items-center justify-center rounded-full bg-surface-3 text-sm"
                                         style={{ boxShadow: `inset 0 0 0 1.5px ${user.avatar_color}` }}
                                     >
-                                        {avatar.glyph}
+                                        <AvatarMark id={avatar.id} className="h-4 w-4" />
                                     </span>
                                     <span className="hidden leading-tight sm:block">
                                         <span className="block text-[13px] font-medium text-ink">{user.name}</span>
@@ -108,10 +109,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fullWidth = fals
                                 >
                                     Sign in
                                 </Link>
-                                <Link
-                                    to="/register"
-                                    className="arcane-btn-gold rounded-full px-4 py-1.5 text-sm font-semibold"
-                                >
+                                <Link to="/register" className="btn-primary rounded px-4 py-1.5 text-sm font-semibold">
                                     Create account
                                 </Link>
                             </>

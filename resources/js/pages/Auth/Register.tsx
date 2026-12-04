@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, useNavigate } from 'react-router';
 import { AppLayout } from '../../layouts/AppLayout';
 import { api } from '../../lib/api';
+import { AvatarMark } from '../../components/AvatarMark';
 import { AVATAR_COLORS, AVATAR_OPTIONS } from '../../lib/cosmetics';
 import { useSession } from '../../lib/session';
 import { useForm } from '../../lib/useForm';
@@ -9,7 +10,7 @@ import { usePageTitle } from '../../lib/useApi';
 import type { User } from '../../types/mtg';
 
 const DEFAULT_AVATAR_ICON = 'dragon';
-const DEFAULT_AVATAR_COLOR = '#7c3aed';
+const DEFAULT_AVATAR_COLOR = '#d9b26a';
 
 export default function Register() {
     usePageTitle('Create an account — ManaForge');
@@ -72,7 +73,7 @@ export default function Register() {
                                                 : 'border border-line bg-void hover:bg-surface-1'
                                         }`}
                                     >
-                                        {opt.glyph}
+                                        <AvatarMark id={opt.id} className="h-5 w-5" />
                                     </button>
                                 ))}
                             </div>
@@ -157,7 +158,7 @@ export default function Register() {
                         <button
                             type="submit"
                             disabled={form.processing}
-                            className="arcane-btn-gold w-full rounded-md px-4 py-2.5 text-sm font-semibold"
+                            className="btn-primary w-full rounded-md px-4 py-2.5 text-sm font-semibold"
                         >
                             {form.processing ? 'Creating account…' : 'Create account'}
                         </button>
