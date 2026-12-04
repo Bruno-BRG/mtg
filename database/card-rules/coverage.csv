@@ -4263,7 +4263,7 @@ batch,scryfall_id,name,status
 43,3895f0ce-ef97-4188-8b86-d0cc7067aacd,"Rotting Rats",pending
 43,15148b4e-19e2-4e39-8e6f-1dc94ea03463,"Pyroclastic Elemental",implemented
 43,4662c681-fcc9-4fc8-a598-b068208132fd,"Reckless Pangolin",implemented
-43,0eda1aff-c1f4-4171-a800-605396cc8168,"Toxin Analysis",pending
+43,0eda1aff-c1f4-4171-a800-605396cc8168,"Toxin Analysis",implemented
 43,f2c6c70f-da30-4585-b40c-a7c6d1c9a8d2,"Segovian Sword",pending
 43,fb245a12-4cbd-4291-af67-f3677ca822dc,"Ninja of the Deep Hours",pending
 43,89b61123-b10f-4bcf-b5f9-1f302f9b22d1,"Szarel, Genesis Shepherd",pending
@@ -4488,7 +4488,7 @@ batch,scryfall_id,name,status
 45,8daccbbb-6600-4467-810f-277f01a11771,"Vampire Nocturnus",pending
 45,ee0dc663-4bfb-46d4-af79-d0143c799487,"Oasis Gardener",implemented
 45,edb5f0cc-c826-4e7b-882c-63f6e51fa932,"Halo Forager",pending
-45,0cfd18a5-e06a-4cb5-b78e-de18ec641321,"Feed the Cauldron",pending
+45,0cfd18a5-e06a-4cb5-b78e-de18ec641321,"Feed the Cauldron",implemented
 45,57ea0ba2-3ccf-4313-ad1d-161272c48851,"Dalakos, Crafter of Wonders",pending
 45,e5fad4c2-7db2-4ed2-8b86-e386311512e7,"Wake the Reflections",pending
 45,f65af09b-656f-4d81-b95d-b4f902e56bb7,"Mesa Lynx",pending

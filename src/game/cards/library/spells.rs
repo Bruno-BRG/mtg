@@ -11552,4 +11552,40 @@ pub static CARDS: &[CardDef] = &[
             Ability::Cycling { cost: "{R}" },
         ],
     ),
+    CardDef::spell(
+        "0eda1aff-c1f4-4171-a800-605396cc8168",
+        "Toxin Analysis",
+        "{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::GrantKeyword {
+                    keyword: Keyword::Deathtouch,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Lifelink,
+                    target: TargetKind::Creature,
+                },
+                Effect::CreateClue(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "0cfd18a5-e06a-4cb5-b78e-de18ec641321",
+        "Feed the Cauldron",
+        "{2}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::CreatureManaValueAtMost(3),
+                },
+                Effect::Conditional {
+                    condition: Condition::ItIsYourTurn,
+                    then: &Effect::CreateFood(1),
+                },
+            ],
+        }],
+    ),
 ];
