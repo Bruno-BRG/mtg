@@ -6646,6 +6646,21 @@ pub static CARDS: &[CardDef] = &[
         }],
     ),
     CardDef::creature(
+        "a24c9c98-9eff-4f4b-93ca-9281d61e6835",
+        "Fire-Omen Crane",
+        "{3}{R}{R}",
+        3,
+        3,
+        &[Keyword::Flying],
+        &[Ability::Triggered {
+            when: Trigger::Attacks,
+            effect: &[Effect::Damage {
+                amount: 1,
+                target: TargetKind::CreatureOpponentControls,
+            }],
+        }],
+    ),
+    CardDef::creature(
         "a312f0cf-225a-4f3d-b9a7-c47dd03b25c3",
         "Firefly",
         "{3}{R}",
@@ -17682,6 +17697,21 @@ pub static CARDS: &[CardDef] = &[
         &[Ability::Triggered {
             when: Trigger::EntersBattlefield,
             effect: &[Effect::Draw(1)],
+        }],
+    ),
+    CardDef::creature(
+        "5535d14a-7126-4a94-96a0-e17ad5c72070",
+        "Spiteful Bully",
+        "{1}{B}",
+        3,
+        3,
+        &[],
+        &[Ability::Triggered {
+            when: Trigger::Upkeep,
+            effect: &[Effect::Damage {
+                amount: 3,
+                target: TargetKind::CreatureYouControl,
+            }],
         }],
     ),
     CardDef::creature(

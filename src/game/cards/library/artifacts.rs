@@ -1,7 +1,7 @@
 //! Artifact cards other than equipment.
 
 use super::super::{
-    Ability, CardDef, Effect, Keyword, LandDestination, LandFilter, ManaColor, MillScope, TargetKind, Trigger,
+    Ability, CardDef, Effect, Keyword, Kind, LandDestination, LandFilter, ManaColor, MillScope, TargetKind, Trigger,
 };
 
 pub static CARDS: &[CardDef] = &[
@@ -125,6 +125,28 @@ pub static CARDS: &[CardDef] = &[
                 target: TargetKind::Any,
             }],
         }],
+    ),
+    CardDef::artifact(
+        "7a1c11ca-c81b-451e-a767-68865827e06d",
+        "Fireforger's Puzzleknot",
+        "{2}",
+        &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Damage {
+                    amount: 1,
+                    target: TargetKind::Any,
+                }],
+            },
+            Ability::SacrificeActivated {
+                tap: false,
+                mana: "{2}{R}",
+                effect: &[Effect::Damage {
+                    amount: 1,
+                    target: TargetKind::Any,
+                }],
+            },
+        ],
     ),
     CardDef::artifact(
         "5cfa31c9-5a11-4366-9063-056a659f3d0d",
@@ -312,6 +334,25 @@ pub static CARDS: &[CardDef] = &[
         }],
     ),
     CardDef::artifact(
+        "33eb2032-50af-4fd6-bdc7-7cae2211956c",
+        "Meteorite",
+        "{5}",
+        &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Damage {
+                    amount: 2,
+                    target: TargetKind::Any,
+                }],
+            },
+            Ability::Activated {
+                tap: true,
+                mana: "",
+                effect: &[Effect::AddMana { amount: 1, color: None }],
+            },
+        ],
+    ),
+    CardDef::artifact(
         "c2051fd0-99cf-4e11-a625-8294e6767e5b",
         "Millstone",
         "{2}",
@@ -429,6 +470,23 @@ pub static CARDS: &[CardDef] = &[
             }],
         }],
     ),
+    CardDef {
+        rules_id: "06d47a3b-dc66-48d8-981b-dde0ccc34ad5",
+        name: "Runaway Boulder",
+        cost: "{6}",
+        kind: Kind::Artifact,
+        keywords: &[Keyword::Flash, Keyword::Cycling],
+        abilities: &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Damage {
+                    amount: 6,
+                    target: TargetKind::CreatureOpponentControls,
+                }],
+            },
+            Ability::Cycling { cost: "{2}" },
+        ],
+    },
     CardDef::artifact(
         "b05fde97-ab24-40c9-a1db-8844c3e62fc3",
         "Sacred Armory",

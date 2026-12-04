@@ -1276,6 +1276,15 @@ pub static CARDS: &[CardDef] = &[
         }],
     ),
     CardDef::spell(
+        "588ad2bf-405d-4c36-b485-e415c22f2703",
+        "Desert Sandstorm",
+        "{2}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::DamageAllCreatures(1)],
+        }],
+    ),
+    CardDef::spell(
         "38b6ac26-651f-4557-a993-7a65c5ddf35f",
         "Desert Twister",
         "{4}{G}{G}",
@@ -2716,6 +2725,23 @@ pub static CARDS: &[CardDef] = &[
         }],
     ),
     CardDef::spell(
+        "4ab1601c-634c-4f21-8926-ba3cb92008c1",
+        "Keep Out",
+        "{1}{W}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::Damage {
+                    amount: 4,
+                    target: TargetKind::TappedCreature,
+                }],
+                &[Effect::Destroy {
+                    target: TargetKind::Enchantment,
+                }],
+            ],
+        }],
+    ),
+    CardDef::spell(
         "af158462-91e3-4ad7-b435-95d4eb32fe0a",
         "Kindled Fury",
         "{R}",
@@ -3718,6 +3744,15 @@ pub static CARDS: &[CardDef] = &[
                 toughness: -5,
                 target: TargetKind::Creature,
             }],
+        }],
+    ),
+    CardDef::spell(
+        "4391b0af-2f26-4a45-9e2a-5bd8e9838107",
+        "Pyroclasm",
+        "{1}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::DamageAllCreatures(2)],
         }],
     ),
     CardDef::spell(
@@ -5244,6 +5279,23 @@ pub static CARDS: &[CardDef] = &[
         }],
     ),
     CardDef::spell(
+        "80fbf729-00c0-4237-8294-c857f96364d3",
+        "Tangletrap",
+        "{1}{G}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::Damage {
+                    amount: 5,
+                    target: TargetKind::FlyingCreature,
+                }],
+                &[Effect::Destroy {
+                    target: TargetKind::Artifact,
+                }],
+            ],
+        }],
+    ),
+    CardDef::spell(
         "06ee017c-25ae-4668-8cfe-ae3b55e851aa",
         "Tar Snare",
         "{2}{B}",
@@ -5253,6 +5305,18 @@ pub static CARDS: &[CardDef] = &[
                 power: -3,
                 toughness: -2,
                 target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "5841e5dd-2a4a-42b9-a04f-d7c5c4840d74",
+        "Tarfire",
+        "{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 2,
+                target: TargetKind::Any,
             }],
         }],
     ),
