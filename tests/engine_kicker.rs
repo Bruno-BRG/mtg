@@ -1,12 +1,16 @@
 //! Kicker on creatures: a kicked creature is cast for its cost plus its kicker, and enters with
-//! the counters the kicker adds. An unkicked cast enters without them.
+//! the counters the kicker adds. Its kicked triggers fire only for a kicked cast.
 
-use app::game::{CardDefinition, CardObject, Combat, Command, Cost, Game, Keywords, ManaColor, Phase, Player};
+use app::game::{
+    CardDefinition, CardObject, Combat, Command, Cost, Game, Keywords, ManaColor, Phase, Player, TriggerEvent,
+    TriggeredAbility, TriggeredEffect,
+};
 
 const CARD: u64 = 1;
 
-/// A 0/0 creature costing {G} with kicker {1}{G} that adds two +1/+1 counters when kicked.
-fn kicker_creature() -> CardDefinition {
+/// A 0/0 creature costing {G} with kicker {1}{G}. Kicked, it enters with `counters` +1/+1
+/// counters and runs `kicked_triggers`.
+fn kicker_creature(counters: u8, kicked_triggers: Vec<TriggeredAbility>) -> CardDefinition {
     CardDefinition::Kicker {
         inner: Box::new(CardDefinition::Creature {
             oracle_id: "kicker-creature".into(),
@@ -22,14 +26,23 @@ fn kicker_creature() -> CardDefinition {
             enters_with_counters: 0,
         }),
         cost: Cost::parse("{1}{G}").unwrap(),
-        counters: 2,
+        counters,
+        kicked_triggers,
     }
 }
 
-fn game_with_creature_in_hand(mana: Vec<ManaColor>) -> Game {
+/// Kicked: "When this creature enters, if it was kicked, you gain 3 life."
+fn gain_life_when_kicked() -> Vec<TriggeredAbility> {
+    vec![TriggeredAbility {
+        when: TriggerEvent::EntersBattlefield,
+        effect: TriggeredEffect::GainLife { amount: 3 },
+    }]
+}
+
+fn game_with_creature_in_hand(definition: CardDefinition, mana: Vec<ManaColor>) -> Game {
     let hand_card = CardObject {
         id: CARD,
-        definition: kicker_creature(),
+        definition,
         tapped: false,
         entered_turn: 0,
         damage: 0,
@@ -88,9 +101,9 @@ fn game_with_creature_in_hand(mana: Vec<ManaColor>) -> Game {
     }
 }
 
-/// Passes priority until the stack is empty, so the creature spell resolves.
+/// Passes priority until the stack is empty, so the creature spell and its triggers resolve.
 fn resolve(mut state: Game) -> Game {
-    for _ in 0..4 {
+    for _ in 0..6 {
         if state.stack.is_empty() {
             break;
         }
@@ -100,10 +113,14 @@ fn resolve(mut state: Game) -> Game {
     state
 }
 
+/// Mana for {G} plus the kicker {1}{G}.
+fn kicked_mana() -> Vec<ManaColor> {
+    vec![ManaColor::Green, ManaColor::Green, ManaColor::Colorless]
+}
+
 #[test]
 fn kicked_creature_enters_with_the_counters_its_kicker_adds() {
-    // {G} for the creature, then {1}{G} for the kicker.
-    let state = game_with_creature_in_hand(vec![ManaColor::Green, ManaColor::Green, ManaColor::Colorless]);
+    let state = game_with_creature_in_hand(kicker_creature(2, vec![]), kicked_mana());
     let (state, _) = state.apply(1, Command::CastKicked { card: CARD }).unwrap();
     let state = resolve(state);
 
@@ -113,7 +130,7 @@ fn kicked_creature_enters_with_the_counters_its_kicker_adds() {
 
 #[test]
 fn unkicked_creature_enters_without_kicker_counters() {
-    let state = game_with_creature_in_hand(vec![ManaColor::Green]);
+    let state = game_with_creature_in_hand(kicker_creature(2, vec![]), vec![ManaColor::Green]);
     let (state, _) = state
         .apply(
             1,
@@ -132,7 +149,7 @@ fn unkicked_creature_enters_without_kicker_counters() {
 
 #[test]
 fn kicked_cast_is_offered_only_when_the_kicker_is_affordable_too() {
-    let short = game_with_creature_in_hand(vec![ManaColor::Green]);
+    let short = game_with_creature_in_hand(kicker_creature(2, vec![]), vec![ManaColor::Green]);
     assert!(
         !short
             .legal_actions(1)
@@ -140,11 +157,33 @@ fn kicked_cast_is_offered_only_when_the_kicker_is_affordable_too() {
             .contains(&Command::CastKicked { card: CARD })
     );
 
-    let enough = game_with_creature_in_hand(vec![ManaColor::Green, ManaColor::Green, ManaColor::Colorless]);
+    let enough = game_with_creature_in_hand(kicker_creature(2, vec![]), kicked_mana());
     assert!(
         enough
             .legal_actions(1)
             .unwrap()
             .contains(&Command::CastKicked { card: CARD })
     );
+}
+
+#[test]
+fn kicked_trigger_fires_only_when_the_creature_was_kicked() {
+    let state = game_with_creature_in_hand(kicker_creature(0, gain_life_when_kicked()), kicked_mana());
+    let (state, _) = state.apply(1, Command::CastKicked { card: CARD }).unwrap();
+    let state = resolve(state);
+    assert_eq!(state.players[0].life, 23);
+
+    let state = game_with_creature_in_hand(kicker_creature(0, gain_life_when_kicked()), vec![ManaColor::Green]);
+    let (state, _) = state
+        .apply(
+            1,
+            Command::CastSpell {
+                card: CARD,
+                target: None,
+                x: None,
+            },
+        )
+        .unwrap();
+    let state = resolve(state);
+    assert_eq!(state.players[0].life, 20);
 }

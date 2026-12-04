@@ -173,6 +173,8 @@ pub enum CardDefinition {
         inner: Box<CardDefinition>,
         cost: Cost,
         counters: u8,
+        /// Enter triggers that apply only to a kicked cast.
+        kicked_triggers: Vec<TriggeredAbility>,
     },
     /// A planeswalker permanent. Loyalty abilities go on the stack when activated; damage
     /// removes loyalty and a planeswalker with no loyalty left is put into the graveyard.
@@ -233,6 +235,14 @@ impl CardDefinition {
         match self {
             CardDefinition::Kicker { cost, counters, .. } => Some((*cost, *counters)),
             _ => None,
+        }
+    }
+
+    /// The enter triggers that apply only to a kicked cast.
+    pub fn kicked_triggers(&self) -> &[TriggeredAbility] {
+        match self {
+            CardDefinition::Kicker { kicked_triggers, .. } => kicked_triggers,
+            _ => &[],
         }
     }
 
@@ -6587,8 +6597,9 @@ impl Game {
                 if !pay_costs_for(&mut next.players[index], player, &[cost, kicker], 0, 0, &mut events) {
                     return Err(GameError::IllegalAction);
                 }
+                // The kicker wrapper stays on the stack so the kicked triggers can be queued when
+                // the creature enters; resolution strips it before the creature reaches the battlefield.
                 let cast_base = object.definition.base().clone();
-                object.definition = cast_base.clone();
                 object.plus_one = counters;
                 object.id = next.next_object_id;
                 next.next_object_id += 1;
@@ -6601,7 +6612,7 @@ impl Game {
                     controller: player,
                     card: object,
                     target: None,
-                    mode: None,
+                    mode: Some(1),
                     x: 0,
                     flashback: false,
                 }));
@@ -7552,6 +7563,12 @@ impl Game {
                                     .position(|p| p.id == spell.controller)
                                     .ok_or(GameError::InvalidState)?;
                                 let mut object = spell.card;
+                                let kicked_triggers = if spell.mode == Some(1) {
+                                    object.definition.kicked_triggers().to_vec()
+                                } else {
+                                    Vec::new()
+                                };
+                                object.definition = object.definition.base().clone();
                                 object.id = next.next_object_id;
                                 next.next_object_id += 1;
                                 object.tapped = false;
@@ -7567,6 +7584,7 @@ impl Game {
                                     .iter()
                                     .filter(|trigger| trigger.when == TriggerEvent::EntersBattlefield)
                                     .cloned()
+                                    .chain(kicked_triggers)
                                     .collect();
                                 let is_creature = matches!(object.definition, CardDefinition::Creature { .. });
                                 let is_enchantment = matches!(object.definition, CardDefinition::Enchantment { .. });

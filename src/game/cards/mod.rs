@@ -493,6 +493,12 @@ pub enum Ability {
         cost: &'static str,
         counters: u8,
     },
+    /// A trigger that applies only when the creature was kicked when cast, for example "When
+    /// this creature enters, if it was kicked, ...". Only enter triggers are supported.
+    KickedTriggered {
+        when: Trigger,
+        effect: &'static [Effect],
+    },
     /// A triggered ability with an intervening-if condition, checked when it would be put
     /// on the stack and again when it resolves.
     TriggeredIf {
@@ -526,6 +532,8 @@ impl CardDef {
         let (abilities, cycling) = split_cycling(self.abilities)?;
         let (abilities, flashback) = split_flashback(&abilities)?;
         let (abilities, kicker) = split_kicker(&abilities)?;
+        let (abilities, kicked) = split_kicked_triggers(&abilities);
+        let kicked_triggers = runtime_triggers(&kicked)?;
         let mut base = self.runtime_base(&abilities)?;
         if abilities
             .iter()
@@ -538,7 +546,10 @@ impl CardDef {
                 inner: Box::new(base),
                 cost,
                 counters,
+                kicked_triggers,
             };
+        } else if !kicked_triggers.is_empty() {
+            return None;
         }
         if let Some(cost) = flashback {
             base = CardDefinition::Flashback {
@@ -1158,6 +1169,20 @@ fn split_flashback(abilities: &[Ability]) -> Option<(Vec<Ability>, Option<Cost>)
     Some((rest, flashback))
 }
 
+/// Separates kicked triggers from a creature's other abilities. A kicked trigger is returned
+/// as an ordinary trigger, to be stored with the kicker.
+fn split_kicked_triggers(abilities: &[Ability]) -> (Vec<Ability>, Vec<Ability>) {
+    let mut rest = Vec::with_capacity(abilities.len());
+    let mut kicked = Vec::new();
+    for ability in abilities {
+        match ability {
+            Ability::KickedTriggered { when, effect } => kicked.push(Ability::Triggered { when: *when, effect }),
+            other => rest.push(*other),
+        }
+    }
+    (rest, kicked)
+}
+
 /// A creature's abilities without its kicker, and the kicker cost with its counters.
 type KickerSplit = (Vec<Ability>, Option<(Cost, u8)>);
 
@@ -1433,6 +1458,7 @@ fn spell_effects(abilities: &[Ability]) -> Option<Vec<SpellEffect>> {
             | Ability::EntersWithCounters(_)
             | Ability::EntersWithXCounters
             | Ability::Kicker { .. }
+            | Ability::KickedTriggered { .. }
             | Ability::Crew { .. }
             | Ability::Equipment { .. }
             | Ability::Cycling { .. }
