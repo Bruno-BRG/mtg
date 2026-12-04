@@ -493,6 +493,15 @@ pub static CARDS: &[CardDef] = &[
         }],
     ),
     CardDef::creature(
+        "37f9be6b-ae6e-4708-9749-83bebd351102",
+        "Ambush Viper",
+        "{1}{G}",
+        2,
+        1,
+        &[Keyword::Flash, Keyword::Deathtouch],
+        &[],
+    ),
+    CardDef::creature(
         "fd169064-9c7b-40bd-8be0-a89fcb28ae2f",
         "Amphin Cutthroat",
         "{3}{U}",
@@ -1024,6 +1033,15 @@ pub static CARDS: &[CardDef] = &[
         3,
         2,
         &[Keyword::Flying, Keyword::Hexproof],
+        &[],
+    ),
+    CardDef::creature(
+        "9b7a6ab5-8a8f-492c-8484-3089354ce8cf",
+        "Ashcoat Bear",
+        "{1}{G}",
+        2,
+        2,
+        &[Keyword::Flash],
         &[],
     ),
     CardDef::creature(
@@ -1769,6 +1787,15 @@ pub static CARDS: &[CardDef] = &[
         }],
     ),
     CardDef::creature(
+        "d0ae60d0-20d3-452c-9953-e229567c06f5",
+        "Benalish Knight",
+        "{2}{W}",
+        2,
+        2,
+        &[Keyword::Flash, Keyword::FirstStrike],
+        &[],
+    ),
+    CardDef::creature(
         "fc395215-a2ec-49e1-9b1b-f8fcfe73e361",
         "Benalish Marshal",
         "{W}{W}{W}",
@@ -2366,6 +2393,15 @@ pub static CARDS: &[CardDef] = &[
             mana: "",
             effect: &[Effect::GainLife(3)],
         }],
+    ),
+    CardDef::creature(
+        "74e22ed6-9d39-4feb-8c64-64cdd8313816",
+        "Bounding Wolf",
+        "{2}{G}",
+        3,
+        2,
+        &[Keyword::Flash, Keyword::Reach],
+        &[],
     ),
     CardDef::creature(
         "74148e2e-ac21-414a-9b6c-410988d7fdd0",
@@ -9249,6 +9285,22 @@ pub static CARDS: &[CardDef] = &[
         &[],
     ),
     CardDef::creature(
+        "3a84c3f8-0030-4653-880e-b2d19272f5fa",
+        "Humbling Elder",
+        "{U}",
+        1,
+        2,
+        &[Keyword::Flash],
+        &[Ability::Triggered {
+            when: Trigger::EntersBattlefield,
+            effect: &[Effect::Pump {
+                power: -2,
+                toughness: 0,
+                target: TargetKind::CreatureOpponentControls,
+            }],
+        }],
+    ),
+    CardDef::creature(
         "21982dc7-4f79-4251-8382-95cd1f627e0f",
         "Humongulus",
         "{4}{U}",
@@ -14139,6 +14191,21 @@ pub static CARDS: &[CardDef] = &[
         &[],
     ),
     CardDef::creature(
+        "f71320ed-2f30-49ce-bcb0-19aebba3f0e8",
+        "Plumecreed Escort",
+        "{1}{U}",
+        2,
+        1,
+        &[Keyword::Flash, Keyword::Flying],
+        &[Ability::Triggered {
+            when: Trigger::EntersBattlefield,
+            effect: &[Effect::GrantKeyword {
+                keyword: Keyword::Hexproof,
+                target: TargetKind::CreatureYouControl,
+            }],
+        }],
+    ),
+    CardDef::creature(
         "5bb2552f-8370-4931-83e1-93706d51413a",
         "Plundering Pirate",
         "{2}{R}",
@@ -14673,6 +14740,15 @@ pub static CARDS: &[CardDef] = &[
         2,
         2,
         &[Keyword::Haste],
+        &[],
+    ),
+    CardDef::creature(
+        "27573679-e9e5-4bfc-b5d5-85d4648b01b6",
+        "Raging Kavu",
+        "{1}{R}{G}",
+        3,
+        1,
+        &[Keyword::Flash, Keyword::Haste],
         &[],
     ),
     CardDef::creature(
@@ -15325,6 +15401,15 @@ pub static CARDS: &[CardDef] = &[
             when: Trigger::Dies,
             effect: &[Effect::Draw(1)],
         }],
+    ),
+    CardDef::creature(
+        "cc4ba296-950c-4e39-ab5e-06be07e4a190",
+        "Riptide Turtle",
+        "{1}{U}",
+        0,
+        5,
+        &[Keyword::Flash, Keyword::Defender],
+        &[],
     ),
     CardDef::creature(
         "a0b6c136-2bbe-48c1-ac53-2a8221b96936",
@@ -21463,6 +21548,15 @@ pub static CARDS: &[CardDef] = &[
             when: Trigger::Landfall,
             effect: &[Effect::PumpSelf { power: 2, toughness: 2 }],
         }],
+    ),
+    CardDef::creature(
+        "400862ac-f229-4f73-949c-779f6bfa868b",
+        "Winged Coatl",
+        "{1}{G}{U}",
+        1,
+        1,
+        &[Keyword::Flash, Keyword::Flying, Keyword::Deathtouch],
+        &[],
     ),
     CardDef::creature(
         "348955a0-e988-48d7-a6a0-a8045fcffd25",

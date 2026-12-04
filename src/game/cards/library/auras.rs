@@ -184,6 +184,18 @@ pub static CARDS: &[CardDef] = &[
         }],
     },
     CardDef {
+        rules_id: "17ecd9ff-8c30-4e17-8cff-dd40d653c4af",
+        name: "Flaming Sword",
+        cost: "{1}{R}",
+        kind: Kind::Enchantment,
+        keywords: &[Keyword::Flash],
+        abilities: &[Ability::Aura {
+            pump_power: 1,
+            pump_toughness: 0,
+            keywords: &[Keyword::FirstStrike],
+        }],
+    },
+    CardDef {
         rules_id: "15316953-dcb2-4428-b90a-c90d3d4c45f3",
         name: "Flight",
         cost: "{U}",
