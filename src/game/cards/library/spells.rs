@@ -11520,4 +11520,22 @@ pub static CARDS: &[CardDef] = &[
             ],
         }],
     ),
+    CardDef::spell(
+        "1762732b-5423-40d4-a17e-4f814e27849b",
+        "Supreme Will",
+        "{2}{U}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::CounterUnlessPays {
+                    amount: 3,
+                    target: TargetKind::Spell,
+                }],
+                &[Effect::Dig {
+                    count: 4,
+                    filter: DigFilter::Any,
+                }],
+            ],
+        }],
+    ),
 ];
