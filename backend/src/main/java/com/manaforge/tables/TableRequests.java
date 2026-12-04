@@ -27,4 +27,7 @@ public final class TableRequests {
     public record JoinTableRequest(@NotBlank @Size(max = 64) String inviteToken) {}
 
     public record SeatDeckRequest(@NotNull Long deckId) {}
+
+    /** The difficulty's API key: beginner, casual, standard, advanced or expert. */
+    public record SetBotLevelRequest(@NotBlank @Size(max = 16) String aiLevel) {}
 }

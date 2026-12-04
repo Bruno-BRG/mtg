@@ -65,11 +65,14 @@ Deck legality (`legality: { legal, problems }`, in `DeckSummary` and `DeckDetail
 | POST | `/api/tables/{code}/join` | `{ invite_token }` | `200` with the table detail. The caller takes the first open seat. `403` for an unknown token; `409` when the caller already has a seat, the table is full, or a match is open. |
 | POST | `/api/tables/{code}/invite` | — | `200` with the table detail and a new `invite_token`. The old link stops working. (host only) |
 | PUT | `/api/tables/{code}/seats/{seat}/deck` | `{ deck_id }` | `200 { table, seats }`. The person in the seat chooses it; the host chooses a bot seat's deck. The deck must be the caller's own or public (`403` otherwise). `409` while a match is open. |
-| POST | `/api/tables/{code}/seats/{seat}/bot` | — | `200 { table, seats }`. The host gives an open seat to the Forge bot. `409` when a person holds it. (host only) |
+| POST | `/api/tables/{code}/seats/{seat}/bot` | — | `200 { table, seats }`. The host gives an open seat to the Forge bot at the `standard` level. `409` when a person holds it. (host only) |
+| PUT | `/api/tables/{code}/seats/{seat}/ai-level` | `{ ai_level }` | `200 { table, seats }`. The host sets how hard the bot in a seat plays: `beginner`, `casual`, `standard`, `advanced` or `expert`. `422` for any other value. `409` for a seat that is not a bot and while a match is open. `403` unless the caller is the host. |
 | DELETE | `/api/tables/{code}/seats/{seat}` | — | `200 { table, seats }`. The host empties any seat but seat 0; a person may leave their own seat. `409` for seat 0 and while a match is open. |
 | POST | `/api/tables/{code}/start` | — | `201 { match: MatchView }` (host only). `422` unless every seat holds a person or the bot and has a deck, and the decks are all Commander or all without one. |
 
-A table has two to four seats; seat 0 is the host's. `Seat` is `{ seat, user_id, deck_id, deck_name, owner_name, is_bot }`. An open seat has `user_id`, `deck_id` and `deck_name` set to `null`, and `is_bot: false`. A bot seat has `is_bot: true` and `owner_name: "Forge bot"`.
+A table has two to four seats; seat 0 is the host's. `Seat` is `{ seat, user_id, deck_id, deck_name, owner_name, is_bot, ai_level }`. An open seat has `user_id`, `deck_id` and `deck_name` set to `null`, `is_bot: false` and `ai_level: null`. A bot seat has `is_bot: true`, `owner_name: "Forge bot"` and an `ai_level` key. A person's seat has `ai_level: null`.
+
+The difficulty levels are Forge's own AI profiles: `beginner` is Reckless, `casual` is Cautious, `standard` is Default, `advanced` is Hard and `expert` is Hardest. The level is copied into the match when it starts, so changing it does not touch a running match. Matches stored before levels existed keep Forge's built-in defaults, and they replay unchanged.
 `start` answers 422 with `unresolved` when a card has no Forge rules object, before any engine work happens. It also answers 422, with the problems in `message`, when a deck is not legal in its own format.
 
 ## Match (Forge)

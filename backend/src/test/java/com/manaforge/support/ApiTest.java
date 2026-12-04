@@ -141,6 +141,15 @@ public abstract class ApiTest {
                 expected);
     }
 
+    /** The host sets how hard the bot in a seat plays, by API key. */
+    protected JsonNode setBotLevel(MockHttpSession host, String code, int seat, String level, int expected)
+            throws Exception {
+        return call(
+                send(put("/api/tables/{code}/seats/{seat}/ai-level", code, seat), Map.of("ai_level", level)),
+                host,
+                expected);
+    }
+
     protected JsonNode fillWithBot(MockHttpSession host, String code, int seat, int expected) throws Exception {
         return call(csrfPost("/api/tables/{code}/seats/{seat}/bot", code, seat), host, expected);
     }

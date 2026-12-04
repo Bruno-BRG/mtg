@@ -113,9 +113,12 @@ export interface MatchView {
     prompt: PromptView | null;
 }
 
+/** How hard a bot plays. Each level is one of the AI profiles Forge ships. */
+export type AiLevel = 'beginner' | 'casual' | 'standard' | 'advanced' | 'expert';
+
 /**
  * One seat of a table. It holds a person (user_id and owner_name set), the Forge bot (is_bot), or nothing.
- * Seat 0 belongs to the host. A table has two to four seats.
+ * Seat 0 belongs to the host. A table has two to four seats. ai_level is set for a bot seat only.
  */
 export interface Seat {
     seat: number;
@@ -124,6 +127,7 @@ export interface Seat {
     deck_name: string | null;
     owner_name: string | null;
     is_bot: boolean;
+    ai_level: AiLevel | null;
 }
 
 /** A seat is filled when a person or the bot holds it. A match needs every seat filled and given a deck. */

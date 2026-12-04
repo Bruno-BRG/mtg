@@ -6,6 +6,7 @@ import com.manaforge.decks.DeckCardRow;
 import com.manaforge.decks.DeckFormats;
 import com.manaforge.decks.DeckRecord;
 import com.manaforge.decks.DeckRepository;
+import com.manaforge.engine.api.AiLevel;
 import com.manaforge.engine.api.EngineCatalog;
 import com.manaforge.engine.api.EngineExceptions.EngineUnavailable;
 import com.manaforge.engine.api.EngineExceptions.UnsupportedDeck;
@@ -133,7 +134,7 @@ public class MatchService {
         var seats = new ArrayList<SeatSpec>();
         var taken = new HashMap<String, Integer>();
         for (SeatRow row : rows) {
-            seats.add(new SeatSpec(seatName(row, taken), !row.bot(), deckSpec(row.deckId())));
+            seats.add(new SeatSpec(seatName(row, taken), !row.bot(), deckSpec(row.deckId()), aiLevel(row)));
         }
         checkPlayable(seats.stream().map(SeatSpec::deck).toList());
         for (SeatRow row : rows) {
@@ -157,6 +158,11 @@ public class MatchService {
         String base = row.bot() ? Seat.BOT_NAME : row.userName() == null ? UNNAMED_PLAYER : row.userName();
         int count = taken.merge(base, 1, Integer::sum);
         return count == 1 ? base : base + " " + count;
+    }
+
+    /** The level a bot seat plays at. A seat with no level keeps the engine's built-in defaults. */
+    private static AiLevel aiLevel(SeatRow row) {
+        return row.bot() ? AiLevel.fromKey(row.aiLevel()).orElse(null) : null;
     }
 
     private void checkPlayable(List<DeckSpec> specs) {

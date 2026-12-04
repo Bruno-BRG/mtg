@@ -382,13 +382,25 @@ final class MatchRuntime {
             RegisteredPlayer registered = commander ? RegisteredPlayer.forCommander(deck) : new RegisteredPlayer(deck);
             players.add(registered.setPlayer(spec.human()
                     ? new HumanController.Seat(spec.name(), this, seat)
-                    : new LobbyPlayerAi(spec.name(), null)));
+                    : bot(spec)));
         }
         var rules = new GameRules(commander ? GameType.Commander : GameType.Constructed);
         if (commander) {
             rules.setAppliedVariants(Set.of(GameType.Commander));
         }
         return new Match(rules, players, "ManaForge " + matchId);
+    }
+
+    /**
+     * A Forge bot for one seat. A level selects one of the AI profiles Forge ships. A seat without a level keeps
+     * Forge's built-in defaults, which is how matches stored before levels existed replay unchanged.
+     */
+    static LobbyPlayerAi bot(SeatSpec spec) {
+        var ai = new LobbyPlayerAi(spec.name(), null);
+        if (spec.aiLevel() != null) {
+            ai.setAiProfile(spec.aiLevel().profile());
+        }
+        return ai;
     }
 
     private void finish() {

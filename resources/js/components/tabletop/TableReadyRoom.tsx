@@ -4,7 +4,7 @@ import { ArrowLeft, Bot, Copy, RefreshCw, Swords, UserPlus, UserRound } from 'lu
 import { api, ApiError, errorMessage } from '../../lib/api';
 import { analyzeDeck } from '../../lib/deckAnalytics';
 import { useApi } from '../../lib/useApi';
-import { seatFilled, type MatchView, type Seat } from '../../types/match';
+import { seatFilled, type AiLevel, type MatchView, type Seat } from '../../types/match';
 import type { DeckDetail, DeckSummary, GameTable, LastMatch } from '../../types/mtg';
 import { ColorIdentityPips, ManaPip } from '../ManaSymbols';
 import { ProxyCard } from '../ProxyCard';
@@ -12,6 +12,13 @@ import { TiltCard } from '../TiltCard';
 
 const CURVE_LABELS = ['0', '1', '2', '3', '4', '5', '6', '7+'];
 const MANA_TYPES = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green', C: 'Colorless' } as const;
+const AI_LEVELS: { key: AiLevel; label: string }[] = [
+    { key: 'beginner', label: 'Beginner' },
+    { key: 'casual', label: 'Casual' },
+    { key: 'standard', label: 'Standard' },
+    { key: 'advanced', label: 'Advanced' },
+    { key: 'expert', label: 'Expert' },
+];
 
 type StartProblem = { kind: 'unresolved'; cards: string[] } | { kind: 'engine' } | { kind: 'message'; text: string };
 
@@ -34,6 +41,17 @@ interface DeckOption {
 function optionsFor(choices: DeckOption[], seat: Seat): DeckOption[] {
     if (seat.deck_id === null || choices.some((deck) => deck.id === seat.deck_id)) return choices;
     return [{ id: seat.deck_id, name: seat.deck_name ?? `Deck ${seat.deck_id}` }, ...choices];
+}
+
+function levelLabel(key: AiLevel): string {
+    return AI_LEVELS.find((level) => level.key === key)?.label ?? key;
+}
+
+/** What a seat without a picker says about itself: a bot's difficulty and deck, or a person's deck. */
+function seatNote(seat: Seat): string {
+    const deck = seat.deck_name ?? 'No deck yet';
+    if (!seat.is_bot || seat.ai_level === null) return deck;
+    return `${levelLabel(seat.ai_level)} · ${deck}`;
 }
 
 /** The line under the table's name that says how its last match ended. */
@@ -272,11 +290,7 @@ export function TableReadyRoom({
                                 {icon}
                                 <div className="min-w-0 flex-1">
                                     <strong className="block truncate">{title}</strong>
-                                    {!canPick && (
-                                        <small>
-                                            {open ? 'Waiting for a player' : (seat.deck_name ?? 'No deck yet')}
-                                        </small>
-                                    )}
+                                    {!canPick && <small>{open ? 'Waiting for a player' : seatNote(seat)}</small>}
                                 </div>
                                 <div className="flex w-full flex-wrap items-center justify-end gap-1.5">
                                     {canPick && (
@@ -286,6 +300,22 @@ export function TableReadyRoom({
                                             options={optionsFor(choices, seat)}
                                             disabled={busy}
                                             onChange={(deckId) => void chooseDeck(seat.seat, deckId)}
+                                        />
+                                    )}
+                                    {isHost && seat.is_bot && (
+                                        <LevelSelect
+                                            label={`Difficulty for ${title}`}
+                                            value={seat.ai_level ?? 'standard'}
+                                            disabled={busy}
+                                            onChange={(level) =>
+                                                void run(
+                                                    () =>
+                                                        api.put(`${tablePath}/seats/${seat.seat}/ai-level`, {
+                                                            ai_level: level,
+                                                        }),
+                                                    'The difficulty could not be changed.',
+                                                )
+                                            }
                                         />
                                     )}
                                     {isHost && open && (
@@ -410,6 +440,35 @@ function DeckSelect({
             {options.map((deck) => (
                 <option key={deck.id} value={deck.id}>
                     {deck.name}
+                </option>
+            ))}
+        </select>
+    );
+}
+
+function LevelSelect({
+    label,
+    value,
+    disabled,
+    onChange,
+}: {
+    label: string;
+    value: AiLevel;
+    disabled: boolean;
+    onChange: (level: AiLevel) => void;
+}) {
+    return (
+        <select
+            aria-label={label}
+            title="Higher levels think longer on each of their turns."
+            value={value}
+            disabled={disabled}
+            onChange={(event) => onChange(event.target.value as AiLevel)}
+            className="max-w-[200px] rounded border border-line bg-void px-2 py-1 text-xs text-ink focus:border-gold focus:outline-none"
+        >
+            {AI_LEVELS.map((level) => (
+                <option key={level.key} value={level.key}>
+                    {level.label}
                 </option>
             ))}
         </select>

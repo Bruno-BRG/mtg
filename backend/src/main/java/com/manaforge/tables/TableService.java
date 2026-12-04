@@ -3,6 +3,7 @@ package com.manaforge.tables;
 import com.manaforge.auth.AuthPrincipal;
 import com.manaforge.decks.DeckRecord;
 import com.manaforge.decks.DeckRepository;
+import com.manaforge.engine.api.AiLevel;
 import com.manaforge.engine.api.EngineTypes.MatchRecord;
 import com.manaforge.engine.api.MatchJournal;
 import com.manaforge.tables.TableRepository.SeatRow;
@@ -149,6 +150,21 @@ public class TableService {
         if (!row.bot()) {
             tables.makeBot(table.id(), seat);
         }
+        return seatsResponse(table);
+    }
+
+    /** The host sets how hard the bot in a seat plays. The next match takes the level it has when it starts. */
+    @Transactional
+    public SeatsResponse setBotLevel(AuthPrincipal principal, String code, int seat, String aiLevel) {
+        GameTable table = hostedTable(principal, code);
+        AiLevel level = AiLevel.fromKey(aiLevel)
+                .orElseThrow(() -> ApiException.invalid("ai_level", "Choose a difficulty the app offers."));
+        tables.lock(table.id());
+        requireNoOpenMatch(code, "Bot difficulty cannot change while a match is running.");
+        if (!seatRow(table, seat).bot()) {
+            throw ApiException.conflict("Only a bot seat has a difficulty.");
+        }
+        tables.setBotLevel(table.id(), seat, level.key());
         return seatsResponse(table);
     }
 

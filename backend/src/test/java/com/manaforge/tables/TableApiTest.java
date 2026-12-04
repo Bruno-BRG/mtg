@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.manaforge.engine.api.AiLevel;
 import com.manaforge.engine.api.EngineExceptions.StaleChoice;
 import com.manaforge.engine.api.EngineTypes.SeatSpec;
 import com.manaforge.engine.api.MatchJournal;
@@ -347,6 +348,64 @@ class TableApiTest extends ApiTest {
         String body = async.getResponse().getContentAsString();
 
         assertThat(body).contains("event:match").contains("\"finished\":true");
+    }
+
+    @Test
+    void aBotSeatPlaysAtTheDifficultyTheHostChoosesAndAPersonsSeatHasNone() throws Exception {
+        MockHttpSession host = register("Host");
+        String card = unique("Swamp");
+        insertCard(card);
+        long deck = importDeck(host, "Black", card);
+        String code = createTable(host, "Levels");
+        setSeatDeck(host, code, 0, deck, 200);
+        JsonNode filled = fillWithBot(host, code, 1, 200);
+        setSeatDeck(host, code, 1, deck, 200);
+
+        assertThat(filled.at("/seats/1/ai_level").asText()).isEqualTo("standard");
+        JsonNode changed = setBotLevel(host, code, 1, "expert", 200);
+        assertThat(changed.at("/seats/1/ai_level").asText()).isEqualTo("expert");
+        assertThat(changed.at("/seats/0/ai_level").isNull()).isTrue();
+
+        startMatch(host, code, 201);
+        List<SeatSpec> started = engine.started.get(0).seats();
+        assertThat(started.get(0).aiLevel()).isNull();
+        assertThat(started.get(1).aiLevel()).isEqualTo(AiLevel.EXPERT);
+    }
+
+    @Test
+    void theDifficultyIsOneOfTheLevelsTheAppOffers() throws Exception {
+        MockHttpSession host = register("Host");
+        String code = createTable(host, "Unknown level");
+        fillWithBot(host, code, 1, 200);
+
+        setBotLevel(host, code, 1, "professional", 422);
+        setBotLevel(host, code, 1, "EXPERT", 422);
+    }
+
+    @Test
+    void aPersonsSeatHasNoDifficultyAndNoDifficultyChangesDuringAMatch() throws Exception {
+        MockHttpSession host = register("Host");
+        String card = unique("Plains");
+        insertCard(card);
+        long deck = importDeck(host, "White", card);
+        String code = createTable(host, "Busy");
+        setSeatDeck(host, code, 0, deck, 200);
+        fillWithBot(host, code, 1, 200);
+        setSeatDeck(host, code, 1, deck, 200);
+
+        setBotLevel(host, code, 0, "expert", 409);
+        startMatch(host, code, 201);
+        setBotLevel(host, code, 1, "expert", 409);
+    }
+
+    @Test
+    void onlyTheHostChoosesABotsDifficulty() throws Exception {
+        MockHttpSession host = register("Host");
+        MockHttpSession other = register("Other");
+        String code = createTable(host, "Hosted");
+        fillWithBot(host, code, 1, 200);
+
+        setBotLevel(other, code, 1, "expert", 403);
     }
 
     private String token(MockHttpSession host, String code) throws Exception {

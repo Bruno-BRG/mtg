@@ -46,8 +46,15 @@ public final class EngineTypes {
 
     /**
      * One seat at the table: a person (human) or a Forge bot, with the deck it plays and the name the table shows.
+     * aiLevel is set for a bot seat. It is null for a person, and for matches stored before levels existed, which keep
+     * Forge's built-in defaults so that replaying them makes the same decisions.
      */
-    public record SeatSpec(String name, boolean human, DeckSpec deck) {}
+    public record SeatSpec(String name, boolean human, DeckSpec deck, AiLevel aiLevel) {
+
+        public SeatSpec(String name, boolean human, DeckSpec deck) {
+            this(name, human, deck, null);
+        }
+    }
 
     /**
      * Everything needed to recreate a match deterministically: the RNG seed and every seat, in seat order.

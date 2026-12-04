@@ -5,6 +5,7 @@ import com.manaforge.engine.api.EngineTypes.MatchView;
 import com.manaforge.tables.TableRequests.CreateTableRequest;
 import com.manaforge.tables.TableRequests.JoinTableRequest;
 import com.manaforge.tables.TableRequests.SeatDeckRequest;
+import com.manaforge.tables.TableRequests.SetBotLevelRequest;
 import com.manaforge.tables.TableRequests.UpdateTableRequest;
 import com.manaforge.tables.TableViews.MatchEnvelope;
 import com.manaforge.tables.TableViews.SeatsResponse;
@@ -99,6 +100,16 @@ class TableController {
             @PathVariable("code") String code,
             @PathVariable("seat") int seat) {
         return tables.clearSeat(principal, code, seat);
+    }
+
+    /** The host sets how hard the Forge bot in a seat plays. */
+    @PutMapping("/{code}/seats/{seat}/ai-level")
+    SeatsResponse aiLevel(
+            @AuthenticationPrincipal AuthPrincipal principal,
+            @PathVariable("code") String code,
+            @PathVariable("seat") int seat,
+            @Valid @RequestBody SetBotLevelRequest in) {
+        return tables.setBotLevel(principal, code, seat, in.aiLevel());
     }
 
     @PostMapping("/{code}/start")
