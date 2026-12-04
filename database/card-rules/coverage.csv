@@ -19943,7 +19943,7 @@ batch,scryfall_id,name,status
 200,cf036489-ef9e-40ee-a1bb-24ee37c554f1,"Spectral Steel",pending
 200,05f5b473-edad-43a9-b4e7-b6d3fc877cf2,"Hubris",pending
 200,ef2d8db7-3f86-4d87-97ca-368444dc7f16,"Engineered Explosives",pending
-200,4defdead-19fa-4535-9f71-8808388b0332,"Reap the Seagraf",pending
+200,4defdead-19fa-4535-9f71-8808388b0332,"Reap the Seagraf",implemented
 200,9e646af0-1a7a-4e2c-83ba-78e748737846,"Laser Screwdriver",pending
 200,e2dec477-5764-4c0c-bb10-42d64ad2103e,"Cartel Aristocrat",pending
 200,424eb4c7-647e-4168-9471-f299e8e77f5f,"Blot Out",pending
@@ -19999,7 +19999,7 @@ batch,scryfall_id,name,status
 200,5826d347-9160-4471-af6f-ae6712048301,"Nettling Nuisance",pending
 200,c4aeb45b-13ed-43ad-a366-7be10dec6222,"Spicy Oatmeal Pizza",pending
 200,4f6eb966-67af-4b18-8899-4a99a5179aa3,"Coming In Hot",pending
-201,e52464ee-df8b-41ec-af93-4b0eb004383e,"Dig Site Inventory",pending
+201,e52464ee-df8b-41ec-af93-4b0eb004383e,"Dig Site Inventory",implemented
 201,2d308c11-cc8d-4fa6-bbe1-357b164733ad,"Sensor Splicer",pending
 201,e7e4d8f7-874d-4b2a-ad23-afab479784ea,"Jor Kadeen, First Goldwarden",pending
 201,b51e84d7-bf9f-454f-bdcd-a2458b1b5b33,"Behemoth's Herald",pending
@@ -21769,7 +21769,7 @@ batch,scryfall_id,name,status
 218,7a451985-37e1-44d8-839b-dc1e88df5c96,"The Dawning Archaic",pending
 218,3d2f5e21-dd27-4ebe-b093-f0c04a2418cb,"Eerie Soultender",pending
 218,92879924-7e74-4811-9c1b-e9e176ecf9bc,"Cryptic Command",pending
-218,619c620d-1920-40d1-98d4-df5607f84d26,"Momentary Blink",pending
+218,619c620d-1920-40d1-98d4-df5607f84d26,"Momentary Blink",implemented
 218,cd438d51-a778-4b38-8b4b-a6a9cd9b4b22,"Tournament Grounds",pending
 218,52e99505-17dc-4051-99f6-e23559fc6c95,"Return to the Sewers",pending
 218,6881946c-5036-4d9f-926f-932c9a592aff,"Rope",pending

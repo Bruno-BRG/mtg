@@ -8291,4 +8291,56 @@ pub static CARDS: &[CardDef] = &[
             Ability::Flashback { cost: "{6}{G}{G}" },
         ],
     ),
+    CardDef::spell(
+        "4defdead-19fa-4535-9f71-8808388b0332",
+        "Reap the Seagraf",
+        "{2}{B}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::CreateToken {
+                    power: 2,
+                    toughness: 2,
+                    count: 1,
+                    keywords: &[],
+                }],
+            },
+            Ability::Flashback { cost: "{4}{U}" },
+        ],
+    ),
+    CardDef::spell(
+        "e52464ee-df8b-41ec-af93-4b0eb004383e",
+        "Dig Site Inventory",
+        "{W}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[
+                    Effect::AddCounter {
+                        count: 1,
+                        target: TargetKind::CreatureYouControl,
+                    },
+                    Effect::GrantKeyword {
+                        keyword: Keyword::Vigilance,
+                        target: TargetKind::CreatureYouControl,
+                    },
+                ],
+            },
+            Ability::Flashback { cost: "{W}" },
+        ],
+    ),
+    CardDef::spell(
+        "619c620d-1920-40d1-98d4-df5607f84d26",
+        "Momentary Blink",
+        "{1}{W}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Flicker {
+                    target: TargetKind::CreatureYouControl,
+                }],
+            },
+            Ability::Flashback { cost: "{3}{U}" },
+        ],
+    ),
 ];
