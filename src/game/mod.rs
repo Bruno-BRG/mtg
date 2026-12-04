@@ -381,6 +381,10 @@ pub enum TargetKind {
     CreaturePowerAtLeast(u16),
     /// A creature whose mana value is at most this number.
     CreatureManaValueAtMost(u8),
+    /// A creature that is attacking.
+    AttackingCreature,
+    /// A creature or a planeswalker.
+    CreatureOrPlaneswalker,
     FlyingCreature,
     TappedCreature,
     GraveyardCard,
@@ -3800,6 +3804,20 @@ impl Game {
                 }
             }
         }
+        if matches!(kind, TargetKind::AttackingCreature | TargetKind::CreatureOrPlaneswalker) {
+            for player in &self.players {
+                for object in &player.battlefield {
+                    let is_creature = self.creature_stats(object.id).is_some();
+                    let eligible = match kind {
+                        TargetKind::AttackingCreature => is_creature && self.combat.attackers.contains(&object.id),
+                        _ => is_creature || matches!(object.definition.base(), CardDefinition::Planeswalker { .. }),
+                    };
+                    if eligible {
+                        targets.push(Target::Permanent(object.id));
+                    }
+                }
+            }
+        }
         if matches!(
             kind,
             TargetKind::CreaturePowerAtLeast(_)
@@ -3919,6 +3937,19 @@ impl Game {
                             ))
                 })
             }),
+            (TargetKind::AttackingCreature, Target::Permanent(id)) => {
+                self.creature_stats(id).is_some() && self.combat.attackers.contains(&id)
+            }
+            (TargetKind::CreatureOrPlaneswalker, Target::Permanent(id)) => {
+                self.creature_stats(id).is_some()
+                    || self
+                        .players
+                        .iter()
+                        .flat_map(|player| player.battlefield.iter())
+                        .any(|object| {
+                            object.id == id && matches!(object.definition.base(), CardDefinition::Planeswalker { .. })
+                        })
+            }
             (TargetKind::CreatureManaValueAtMost(maximum), Target::Permanent(id)) => {
                 self.creature_stats(id).is_some()
                     && self

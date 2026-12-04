@@ -547,6 +547,8 @@ must convert to a spell effect (`SpellEffect`).
   `Ability::KickedTriggered { when: Trigger::EntersBattlefield, effect: &[...] }` alongside the
   kicker; it fires only for the kicked cast. A kicked trigger without a kicker stays unsupported.
   Not supported yet: `Multikicker` and kicker lines with "and/or" (two kicker costs).
+- "Target attacking creature" maps to `TargetKind::AttackingCreature` (a creature in combat's
+  attackers). "Target creature or planeswalker" maps to `TargetKind::CreatureOrPlaneswalker`.
 - "Target creature with mana value N or less" maps to `TargetKind::CreatureManaValueAtMost(N)`
   in the spell's effect. The mana value is the printed cost with X counted as 0.
 - A saga's chapter "I — <effect>", "II — <effect>", and so on maps to one
