@@ -28400,4 +28400,17 @@ pub static CARDS: &[CardDef] = &[
             },
         ],
     ),
+    CardDef::creature(
+        "62acde0e-791d-4259-83bc-3690e498f3b0",
+        "Starfleet Security",
+        "{R}",
+        1,
+        1,
+        &[Keyword::Haste],
+        &[Ability::TriggeredIf {
+            when: Trigger::Dies,
+            condition: Condition::ItIsYourTurn,
+            effect: &[Effect::CreateClue(1)],
+        }],
+    ),
 ];

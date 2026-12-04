@@ -168,6 +168,7 @@ fn cast_one(card: &app::game::cards::CardDef, runtime: CardDefinition) {
         .find(|object| match &object.definition {
             CardDefinition::Creature { oracle_id, .. }
             | CardDefinition::Artifact { oracle_id, .. }
+            | CardDefinition::Vehicle { oracle_id, .. }
             | CardDefinition::Enchantment { oracle_id, .. } => oracle_id.as_str() == card.rules_id,
             _ => false,
         })
