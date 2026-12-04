@@ -19473,7 +19473,7 @@ batch,scryfall_id,name,status
 195,e548befc-4cd4-46be-951f-045452261cda,"Central Elevator // Promising Stairs",pending
 195,2bbd37b1-49cb-4295-9a1f-fb85368a8f12,"Radha, Heart of Keld",pending
 195,8700eb8d-1cc0-45ff-b769-c875ee6500ea,"Fear of the Dark",pending
-195,e0dd378c-5050-48c9-9a16-6d91afa62d21,"Raze the Effigy",pending
+195,e0dd378c-5050-48c9-9a16-6d91afa62d21,"Raze the Effigy",implemented
 195,5d977da2-4024-4c7b-b557-e89564f8d465,"Balshan Beguiler",pending
 195,ba98a4bd-e217-4dba-aee9-315b4f843cdf,"Reckless Endeavor",pending
 195,514c5e77-9ecc-41c9-b104-76343601fafb,"Misery's Shadow",pending
@@ -20331,7 +20331,7 @@ batch,scryfall_id,name,status
 204,1b1af9be-7f5e-48e9-a6e7-9261e199812e,"Yavimaya Iconoclast",pending
 204,34a27142-cf45-4164-9e10-373e5c8bf7c6,"Death Baron",pending
 204,36848fb0-4070-40cf-b24a-2e8f47c5ebc3,"Embolden",pending
-204,673a67b2-fbb0-4be4-9edd-93946a583f23,"Flick a Coin",pending
+204,673a67b2-fbb0-4be4-9edd-93946a583f23,"Flick a Coin",implemented
 204,2e261489-8dde-4594-8868-69f432f03d03,"Betor, Ancestor's Voice",pending
 204,fc9c9158-faed-42ae-9f6b-71dee49ff79f,"Vine Dryad",pending
 204,c539d952-5c3d-4351-b682-db966348f862,"Behold the Power of Destruction",pending
@@ -20550,7 +20550,7 @@ batch,scryfall_id,name,status
 206,48d3c44d-1a2f-4e2a-8d5a-592719cb92f4,"Capricious Efreet",pending
 206,40b006f9-a287-4e64-915f-ca71712b8d27,"Gor Muldrak, Amphinologist",pending
 206,e6c5546f-2429-4099-a9bd-eda3f52779b7,"Rolling Spoil",pending
-206,9feaa623-3422-4997-af7b-f75074af5fa1,"Blindblast",pending
+206,9feaa623-3422-4997-af7b-f75074af5fa1,"Blindblast",implemented
 206,f81e3110-857c-4074-9c55-7e87c22051c9,"Arvinox, the Mind Flail",pending
 206,d5178a1b-588b-4414-a370-ac6eed51187a,"The Shire",pending
 206,4e4023c8-8e7f-42b9-99e5-87e80fc3d6c8,"Open the Omenpaths",pending

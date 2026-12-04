@@ -10008,4 +10008,59 @@ pub static CARDS: &[CardDef] = &[
             ],
         }],
     ),
+    CardDef::spell(
+        "9feaa623-3422-4997-af7b-f75074af5fa1",
+        "Blindblast",
+        "{2}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Damage {
+                    amount: 1,
+                    target: TargetKind::Creature,
+                },
+                Effect::CantBlock {
+                    target: TargetKind::Creature,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "673a67b2-fbb0-4be4-9edd-93946a583f23",
+        "Flick a Coin",
+        "{2}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Damage {
+                    amount: 1,
+                    target: TargetKind::Any,
+                },
+                Effect::CreateTreasure {
+                    count: 1,
+                    tapped: false,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "e0dd378c-5050-48c9-9a16-6d91afa62d21",
+        "Raze the Effigy",
+        "{R}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::Destroy {
+                    target: TargetKind::Artifact,
+                }],
+                &[Effect::Pump {
+                    power: 2,
+                    toughness: 2,
+                    target: TargetKind::AttackingCreature,
+                }],
+            ],
+        }],
+    ),
 ];
