@@ -53,7 +53,7 @@ export interface Deck {
     updated_at: string;
 }
 
-/** Whether a deck follows the official rules of its own format. Null while the card database is loading. */
+/** Whether a deck follows the official rules of its own format. Null while the card database loads for a format with rules. */
 export interface DeckLegality {
     legal: boolean;
     problems: string[];

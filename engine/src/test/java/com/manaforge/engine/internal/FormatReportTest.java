@@ -79,7 +79,7 @@ class FormatReportTest {
         FormatReport report = resolver.formatReport("modern", main(card("Mountain", 40)));
 
         assertThat(report.cardProblems()).isEmpty();
-        assertThat(report.deckProblem()).isNotNull();
+        assertThat(report.deckProblems()).containsExactly("This deck should have at least 60 cards.");
         assertThat(report.legal()).isFalse();
     }
 
@@ -88,7 +88,7 @@ class FormatReportTest {
         FormatReport report = resolver.formatReport("modern", main(card("Mountain", 60), card("No Such Card", 10)));
 
         assertThat(report.cardProblems()).isEmpty();
-        assertThat(report.deckProblem()).isNull();
+        assertThat(report.deckProblems()).isEmpty();
     }
 
     @Test
@@ -122,7 +122,16 @@ class FormatReportTest {
                 commanderDeck(card("Zurgo Helmsmasher", 1), card("Forest", 98)));
 
         assertThat(report.cardProblems()).isEmpty();
-        assertThat(report.deckProblem()).isNotNull();
+        assertThat(report.deckProblems()).containsExactly("This deck should have at least 99 cards.");
+    }
+
+    @Test
+    void aCommanderDeckWithoutACommanderAndTooFewCardsReportsBothProblems() {
+        FormatReport report = resolver.formatReport("commander", main(card("Forest", 40)));
+
+        assertThat(report.deckProblems()).containsExactly(
+                "This deck doesn't have a commander.",
+                "This deck should have at least 99 cards.");
     }
 
     @Test
@@ -131,7 +140,7 @@ class FormatReportTest {
                 commanderDeck(card("Zurgo Helmsmasher", 1), card("Grizzly Bears", 1), card("Forest", 98)));
 
         assertThat(report.cardProblems()).isEmpty();
-        assertThat(report.deckProblem()).isNotNull();
+        assertThat(report.deckProblems()).isNotEmpty();
     }
 
     @Test

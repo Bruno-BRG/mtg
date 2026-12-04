@@ -133,12 +133,26 @@ class DeckApiTest extends ApiTest {
         String card = unique("Counterspell");
         insertCard(card);
         long deck = importDeck(owner, "Rules", card);
-        catalog.deckProblem = "should have at least 99 cards";
+        catalog.deckProblems.add("This deck should have at least 99 cards.");
 
         JsonNode detail = call(get("/api/decks/{id}", deck), owner, 200);
 
         assertThat(detail.at("/legality/legal").asBoolean()).isFalse();
-        assertThat(detail.at("/legality/problems/0").asText()).isEqualTo("should have at least 99 cards");
+        assertThat(detail.at("/legality/problems/0").asText()).isEqualTo("This deck should have at least 99 cards.");
+    }
+
+    @Test
+    void aDeckInAFormatItDoesNotKnowIsReportedAsNotChecked() throws Exception {
+        MockHttpSession owner = register("Owner");
+        String card = unique("Counterspell");
+        insertCard(card);
+        long deck = importDeck(owner, "Legacy", card);
+        jdbc.sql("UPDATE decks SET format = 'constructed' WHERE id = :id").param("id", deck).update();
+
+        JsonNode detail = call(get("/api/decks/{id}", deck), owner, 200);
+
+        assertThat(detail.at("/legality/legal").asBoolean()).isFalse();
+        assertThat(detail.at("/legality/problems/0").asText()).contains("'constructed'");
     }
 
     private static List<Long> ids(JsonNode decks) {

@@ -13,14 +13,14 @@ import java.util.Set;
 
 /**
  * Stands in for Forge's card database. Names added to missing have no rules object. Problems added to
- * cardProblems or set as deckProblem are reported for every non-casual format. Format rules themselves
+ * cardProblems or deckProblems are reported for every non-casual format. Format rules themselves
  * are tested against the real Forge data in the engine module.
  */
 public class FakeEngineCatalog implements EngineCatalog {
 
     public final Set<String> missing = new HashSet<>();
     public final List<String> cardProblems = new ArrayList<>();
-    public String deckProblem;
+    public final List<String> deckProblems = new ArrayList<>();
     public boolean ready = true;
 
     @Override
@@ -48,15 +48,15 @@ public class FakeEngineCatalog implements EngineCatalog {
             throw new EngineUnavailable("The card database is still loading.");
         }
         if ("casual".equals(format)) {
-            return new FormatReport(format, List.of(), null);
+            return new FormatReport(format, List.of(), List.of());
         }
-        return new FormatReport(format, List.copyOf(cardProblems), deckProblem);
+        return new FormatReport(format, List.copyOf(cardProblems), List.copyOf(deckProblems));
     }
 
     public void reset() {
         missing.clear();
         cardProblems.clear();
-        deckProblem = null;
+        deckProblems.clear();
         ready = true;
     }
 }

@@ -576,6 +576,11 @@ export default function DecksIndex() {
                                     <option value="casual">Casual</option>
                                 </select>
                             </div>
+                            {Object.values(createForm.errors)[0] && (
+                                <p role="alert" className="text-sm text-danger">
+                                    {Object.values(createForm.errors)[0]}
+                                </p>
+                            )}
                             <button
                                 type="submit"
                                 disabled={createForm.processing}

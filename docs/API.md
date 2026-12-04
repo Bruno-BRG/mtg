@@ -52,7 +52,7 @@ The React app is the one in `resources/js`; the shapes below match `resources/js
 Deck `zone` is `mainboard`, `commander`, `sideboard`, or `maybeboard`. The engine reads `mainboard` and `commander` only.
 Deck power (`DeckPower`) is computed on the backend from the same rules as the old `deck_power.rs`.
 
-Deck legality (`legality: { legal, problems }`, in `DeckSummary` and `DeckDetail`) says whether a deck follows the official rules of its own format; `null` while the card database loads. The formats are `commander`, `standard`, `pioneer`, `modern`, `pauper` and `casual`. `casual` has no rules. The others use Forge's copy limits (basic lands excepted) and card pools, and Forge's size, sideboard, commander and colour identity rules. Card writes answer `422` when a card breaks the format; size and commander rules are checked when a match starts.
+Deck legality (`legality: { legal, problems }`, in `DeckSummary` and `DeckDetail`) says whether a deck follows the official rules of its own format. It is `null` only while the card database loads for a format with rules. The formats are `commander`, `standard`, `pioneer`, `modern`, `pauper` and `casual`. `casual` has no rules. The others use Forge's copy limits (basic lands excepted) and card pools, and Forge's commander, deck size, sideboard and colour identity rules. Card problems come first; deck problems are checked once every card passes, and a missing commander and a wrong deck size are reported together. A deck saved under a format name ManaForge does not know (for example `constructed`) is `legal: false` with one problem naming the format. Card writes answer `422` when a card breaks the format, and a match refuses a deck that is not legal in its own format.
 
 ## Tables (lobby and ready room)
 

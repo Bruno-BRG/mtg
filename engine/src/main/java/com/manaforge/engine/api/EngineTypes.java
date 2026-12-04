@@ -27,21 +27,19 @@ public final class EngineTypes {
 
     /**
      * Where a deck stands in one format. format is the rules' label ("Commander", "Standard", ...).
-     * cardProblems (copy limits, cards the format does not allow) come first; deckProblem (size, sideboard,
-     * commander, colour identity) is only set once every card passes.
+     * cardProblems (copy limits, cards the format does not allow) come first. deckProblems (commander, deck size,
+     * colour identity) are only checked once every card passes.
      */
-    public record FormatReport(String format, List<String> cardProblems, String deckProblem) {
+    public record FormatReport(String format, List<String> cardProblems, List<String> deckProblems) {
 
         public boolean legal() {
-            return cardProblems.isEmpty() && deckProblem == null;
+            return cardProblems.isEmpty() && deckProblems.isEmpty();
         }
 
         /** Every problem, card problems first. Empty when the deck is legal. */
         public List<String> problems() {
             var all = new ArrayList<>(cardProblems);
-            if (deckProblem != null) {
-                all.add(deckProblem);
-            }
+            all.addAll(deckProblems);
             return List.copyOf(all);
         }
     }

@@ -84,7 +84,7 @@ class TableApiTest extends ApiTest {
         long deck = importDeck(host, "Thin", card);
         String code = createTable(host, "Thin");
         setDecks(host, code, deck, deck, 200);
-        catalog.deckProblem = "should have at least 99 cards";
+        catalog.deckProblems.add("should have at least 99 cards");
 
         JsonNode body = startMatch(host, code, 422);
 

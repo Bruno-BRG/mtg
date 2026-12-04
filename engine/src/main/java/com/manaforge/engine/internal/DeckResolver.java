@@ -11,6 +11,8 @@ import forge.StaticData;
 import forge.card.CardDb;
 import forge.deck.Deck;
 import forge.deck.DeckFormat;
+import forge.deck.DeckRule;
+import forge.deck.DeckRuleSize;
 import forge.deck.DeckSection;
 import forge.game.GameFormat;
 import forge.item.PaperCard;
@@ -77,14 +79,14 @@ final class DeckResolver implements EngineCatalog {
     @Override
     public FormatReport formatReport(String format, DeckLines lines) {
         if (CASUAL.equals(format)) {
-            return new FormatReport("Casual", List.of(), null);
+            return new FormatReport("Casual", List.of(), List.of());
         }
         requireReady();
         Rules rules = rulesFor(format);
         Deck deck = resolvedDeck(lines);
         List<String> cardProblems = cardProblems(rules, deck);
-        String deckProblem = cardProblems.isEmpty() ? rules.deck().getDeckConformanceProblem(deck) : null;
-        return new FormatReport(rules.label(), cardProblems, deckProblem);
+        List<String> deckProblems = cardProblems.isEmpty() ? deckProblems(rules, deck) : List.of();
+        return new FormatReport(rules.label(), cardProblems, deckProblems);
     }
 
     /** Builds the Forge deck for one seat. Every line must already resolve; check runs first. */
@@ -226,6 +228,68 @@ final class DeckResolver implements EngineCatalog {
             }
         }
         return problems;
+    }
+
+    /**
+     * Forge's conformance check reports only its first problem, and it checks the commander before the size. So
+     * the commander and the size are checked here on their own, and a deck with no commander and too few cards
+     * reports both. Once those pass, Forge's full check reports the rest.
+     */
+    private static List<String> deckProblems(Rules rules, Deck deck) {
+        var problems = new ArrayList<String>();
+        addDeckProblem(problems, rules.deck().getCommanderConformanceProblem(deck));
+        addDeckProblem(problems, sizeProblem(rules.deck(), deck));
+        if (problems.isEmpty()) {
+            addDeckProblem(problems, rules.deck().getDeckConformanceProblem(deck));
+        }
+        return List.copyOf(problems);
+    }
+
+    private static void addDeckProblem(List<String> problems, String phrase) {
+        if (phrase != null) {
+            problems.add(sentence(phrase));
+        }
+    }
+
+    /** Forge words its problems as phrases ("should have at least 99 cards"); the pages show sentences. */
+    private static String sentence(String phrase) {
+        String text = "This deck " + phrase.strip();
+        return text.endsWith(".") || text.contains("\n") ? text : text + ".";
+    }
+
+    /**
+     * Forge's deck size rule. Two commanders take one card off each limit, and a commander's size rule can lift
+     * the maximum; both follow Forge's own conformance check.
+     */
+    private static String sizeProblem(DeckFormat format, Deck deck) {
+        var range = format.getMainRange();
+        int min = range.getMinimum();
+        int max = range.getMaximum();
+        if (format.hasCommander()) {
+            for (PaperCard commander : deck.getCommanders()) {
+                for (DeckRule rule : DeckRule.parseAll(commander)) {
+                    if (rule instanceof DeckRuleSize sizeRule && rule.isActiveFor(DeckSection.Commander)) {
+                        if (sizeRule.removesMaxDeckSize()) {
+                            max = Integer.MAX_VALUE;
+                        } else if (max != Integer.MAX_VALUE) {
+                            max += sizeRule.getMaxDelta();
+                        }
+                    }
+                }
+            }
+            if (format != DeckFormat.Oathbreaker && deck.getCommanders().size() == 2) {
+                min--;
+                max--;
+            }
+        }
+        int size = deck.getMain().countAll();
+        if (size < min) {
+            return "should have at least " + min + " cards";
+        }
+        if (size > max) {
+            return "should have no more than " + max + " cards";
+        }
+        return null;
     }
 
     /** The official rules for a format name. Unknown names are rejected rather than checked as casual. */

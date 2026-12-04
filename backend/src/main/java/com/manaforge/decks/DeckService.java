@@ -237,10 +237,14 @@ public class DeckService {
         }
     }
 
-    /** The deck's standing in its own format. Null while the card database loads and the format has rules. */
+    /**
+     * The deck's standing in its own format. Null while the card database loads for a format with rules. A format
+     * ManaForge does not know is reported as a problem rather than left unchecked.
+     */
     private DeckViews.Legality legality(DeckRecord deck, List<DeckCardRow> rows) {
         if (!DeckFormats.known(deck.format())) {
-            return null;
+            return new DeckViews.Legality(false, List.of("This deck's format '" + deck.format()
+                    + "' is not one ManaForge checks. Choose Commander, Standard, Pioneer, Modern, Pauper or Casual."));
         }
         if (!catalog.ready() && !DeckFormats.CASUAL.equals(deck.format())) {
             return null;
