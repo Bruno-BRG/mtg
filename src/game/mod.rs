@@ -861,6 +861,8 @@ pub struct PendingChoice {
 pub enum TriggerEvent {
     EntersBattlefield,
     Dies,
+    /// A permanent with this trigger left the battlefield, by any means.
+    LeavesBattlefield,
     Attacks,
     Upkeep,
     Landfall,
@@ -6144,6 +6146,40 @@ impl Game {
 
     /// Moves a permanent that already left the battlefield into its controller's graveyard,
     /// queueing its dies triggers and the applicable watcher triggers.
+    /// Battlefield permanents with a "leaves the battlefield" trigger, recorded before a command
+    /// so their triggers can be queued if the command takes them off the battlefield.
+    fn leaves_battlefield_watch(&self) -> Vec<(PlayerId, ObjectId, Vec<TriggeredAbility>)> {
+        self.players
+            .iter()
+            .flat_map(|player| {
+                player.battlefield.iter().filter_map(move |object| {
+                    let triggers: Vec<TriggeredAbility> = definition_triggers(&object.definition)
+                        .iter()
+                        .filter(|trigger| trigger.when == TriggerEvent::LeavesBattlefield)
+                        .cloned()
+                        .collect();
+                    (!triggers.is_empty()).then_some((player.id, object.id, triggers))
+                })
+            })
+            .collect()
+    }
+
+    /// Queues the leave triggers of watched permanents that are no longer on any battlefield.
+    /// A permanent that re-enters gets a new id, so a flicker counts as leaving.
+    fn queue_left_battlefield(&mut self, watched: &[(PlayerId, ObjectId, Vec<TriggeredAbility>)]) {
+        for (controller, id, triggers) in watched {
+            let remains = self
+                .players
+                .iter()
+                .any(|player| player.battlefield.iter().any(|object| object.id == *id));
+            if !remains {
+                for trigger in triggers {
+                    self.push_trigger(*controller, *id, trigger);
+                }
+            }
+        }
+    }
+
     fn send_permanent_to_graveyard(&mut self, controller: PlayerId, object: CardObject, events: &mut Vec<Event>) {
         let source = object.id;
         self.return_cards_exiled_by(source, events);
@@ -6450,6 +6486,7 @@ impl Game {
             return Err(GameError::IllegalAction);
         }
         let legal = self.legal_actions(player)?;
+        let leaving_watch = self.leaves_battlefield_watch();
         let declaration = matches!(
             command,
             Command::DeclareAttackers { .. } | Command::DeclareBlockers { .. } | Command::Crew { .. }
@@ -8072,6 +8109,7 @@ impl Game {
                 }
             }
         }
+        next.queue_left_battlefield(&leaving_watch);
         next.revision += 1;
         next.settle_trigger_priority();
         next.finished |= next.players.iter().any(|p| p.life <= 0);

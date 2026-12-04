@@ -93,6 +93,7 @@ pub enum ProtectionFrom {
 pub enum Trigger {
     EntersBattlefield,
     Dies,
+    LeavesBattlefield,
     Attacks,
     Upkeep,
     Landfall,
@@ -1240,6 +1241,7 @@ fn trigger_event(when: Trigger) -> TriggerEvent {
     match when {
         Trigger::EntersBattlefield => TriggerEvent::EntersBattlefield,
         Trigger::Dies => TriggerEvent::Dies,
+        Trigger::LeavesBattlefield => TriggerEvent::LeavesBattlefield,
         Trigger::Attacks => TriggerEvent::Attacks,
         Trigger::Upkeep => TriggerEvent::Upkeep,
         Trigger::Landfall => TriggerEvent::Landfall,
