@@ -7287,4 +7287,98 @@ pub static CARDS: &[CardDef] = &[
             }],
         }],
     ),
+    CardDef::spell(
+        "ea51991c-1589-4c62-965b-5ae8d233520b",
+        "Elemental Summoning",
+        "{3}{U/R}{U/R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 4,
+                toughness: 4,
+                count: 1,
+                keywords: &[],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "9964629e-d79e-46e4-b3fd-e7d1759cbc60",
+        "Spectral Procession",
+        "{2/W}{2/W}{2/W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 1,
+                toughness: 1,
+                count: 3,
+                keywords: &[Keyword::Flying],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "e7e7d174-eb7c-41ad-a241-cfbfdc71e3a7",
+        "Mind Spring",
+        "{X}{U}{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::DrawX],
+        }],
+    ),
+    CardDef::spell(
+        "d90514aa-e356-4502-9e0e-76ab7644a07a",
+        "Thoughtflare",
+        "{3}{U}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::DrawThenDiscard { draw: 4, discard: 2 }],
+        }],
+    ),
+    CardDef::spell(
+        "00a0c686-f19d-41da-b46e-5cc99aac1ce8",
+        "Overflowing Insight",
+        "{4}{U}{U}{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::DrawToTarget(7)],
+        }],
+    ),
+    CardDef::spell(
+        "fe3709a3-7a1b-4644-b1d5-e1ffef549f94",
+        "Rejuvenate",
+        "{3}{G}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::GainLife(6)],
+            },
+            Ability::Cycling { cost: "{2}" },
+        ],
+    ),
+    CardDef::spell(
+        "30d81da3-dc88-4cf7-ab9a-c8ade2cfa0e1",
+        "Unburden",
+        "{1}{B}{B}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Discard {
+                    count: 2,
+                    scope: DiscardScope::TargetPlayer,
+                }],
+            },
+            Ability::Cycling { cost: "{2}" },
+        ],
+    ),
+    CardDef::spell(
+        "e319956e-982b-4bba-829a-67bf4ef79d74",
+        "Absorb Vis",
+        "{6}{B}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::LifeToTarget { amount: 4, gain: false }, Effect::GainLife(4)],
+            },
+            Ability::LandCycling { cost: "{1}{B}" },
+        ],
+    ),
 ];

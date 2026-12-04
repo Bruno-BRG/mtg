@@ -1,6 +1,6 @@
 //! Aura cards, including land auras that grant abilities to the enchanted land.
 
-use super::super::{ Ability, CardDef, Effect, Keyword, Kind, ProtectionFrom, TargetKind };
+use super::super::{Ability, CardDef, Effect, Keyword, Kind, ProtectionFrom, TargetKind};
 
 pub static CARDS: &[CardDef] = &[
     CardDef {
@@ -938,6 +938,117 @@ pub static CARDS: &[CardDef] = &[
             pump_power: 1,
             pump_toughness: 1,
             keywords: &[Keyword::Trample],
+        }],
+    },
+    CardDef {
+        rules_id: "be8956d0-5502-415d-bead-d8bbddf9871d",
+        name: "Aspect of Gorgon",
+        cost: "{2}{B}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Aura {
+            pump_power: 1,
+            pump_toughness: 3,
+            keywords: &[Keyword::Deathtouch],
+        }],
+    },
+    CardDef {
+        rules_id: "5266595d-5320-4dea-8e4a-dd6c1a032871",
+        name: "Battle Mastery",
+        cost: "{2}{W}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Aura {
+            pump_power: 0,
+            pump_toughness: 0,
+            keywords: &[Keyword::DoubleStrike],
+        }],
+    },
+    CardDef {
+        rules_id: "b208dad2-a412-45fd-b19a-d370426ef5b8",
+        name: "Buoyancy",
+        cost: "{1}{U}",
+        kind: Kind::Enchantment,
+        keywords: &[Keyword::Flash],
+        abilities: &[Ability::Aura {
+            pump_power: 0,
+            pump_toughness: 0,
+            keywords: &[Keyword::Flying],
+        }],
+    },
+    CardDef {
+        rules_id: "24a256b0-e25b-43c6-9f7a-2ad76b268d22",
+        name: "Imposing Visage",
+        cost: "{R}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Aura {
+            pump_power: 0,
+            pump_toughness: 0,
+            keywords: &[Keyword::Menace],
+        }],
+    },
+    CardDef {
+        rules_id: "a8e207d4-9930-4aff-a7c8-b53bd1b5d566",
+        name: "Lifelink",
+        cost: "{W}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Aura {
+            pump_power: 0,
+            pump_toughness: 0,
+            keywords: &[Keyword::Lifelink],
+        }],
+    },
+    CardDef {
+        rules_id: "3b09e36a-ad53-44ae-8586-2b658e3c533c",
+        name: "Mantle of Webs",
+        cost: "{1}{G}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Aura {
+            pump_power: 1,
+            pump_toughness: 3,
+            keywords: &[Keyword::Reach],
+        }],
+    },
+    CardDef {
+        rules_id: "139d9770-4316-4ac1-b235-5a1d6e15cece",
+        name: "Reflexes",
+        cost: "{R}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Aura {
+            pump_power: 0,
+            pump_toughness: 0,
+            keywords: &[Keyword::FirstStrike],
+        }],
+    },
+    CardDef {
+        rules_id: "0367fac8-6990-4544-ac7d-ed363b55a9cf",
+        name: "Savage Hunger",
+        cost: "{2}{G}",
+        kind: Kind::Enchantment,
+        keywords: &[Keyword::Cycling],
+        abilities: &[
+            Ability::Aura {
+                pump_power: 1,
+                pump_toughness: 0,
+                keywords: &[Keyword::Trample],
+            },
+            Ability::Cycling { cost: "{2}" },
+        ],
+    },
+    CardDef {
+        rules_id: "d24dc353-abc9-430a-a7f5-5da3b38cd411",
+        name: "Vigilance",
+        cost: "{W}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Aura {
+            pump_power: 0,
+            pump_toughness: 0,
+            keywords: &[Keyword::Vigilance],
         }],
     },
 ];

@@ -147,6 +147,11 @@ ledger is the only record available here for them.
    engine tests in `tests/game_core.rs` for any new mechanic. Add HTTP tests in
    `tests/authoritative_games.rs` when the card is reachable through the command endpoint.
 6. **Promote to `implemented`** only when all abilities are present and tests pass.
+   When several workers implement cards in parallel, integrate their library changes with
+   `node database/card-rules/generators/merge-library.mjs <main-file> <worker-file>`: it
+   keeps the main entries, appends only new rules ids and unions the imports. Apply the
+   worker's non-library changes with `git show <commit> -- ':!src/game/cards/library' |
+   git apply --3way`, then run the full gate and promote.
 7. **Verify independently.** A separate reviewer reruns tests and checks human and bot
    behavior, card faces, costs, choices, timing and edge cases. Only then set `verified`.
 8. **Run the batch gate.**

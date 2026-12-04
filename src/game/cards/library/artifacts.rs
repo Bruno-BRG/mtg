@@ -1343,4 +1343,20 @@ pub static CARDS: &[CardDef] = &[
             }],
         }],
     ),
+    CardDef::artifact(
+        "6b6307f3-bc63-463c-8ffc-a8b8b829e5d7",
+        "Pristine Talisman",
+        "{3}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "",
+            effect: &[
+                Effect::AddMana {
+                    amount: 1,
+                    color: Some(ManaColor::Colorless),
+                },
+                Effect::GainLife(1),
+            ],
+        }],
+    ),
 ];

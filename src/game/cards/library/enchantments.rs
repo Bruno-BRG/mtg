@@ -512,4 +512,38 @@ pub static CARDS: &[CardDef] = &[
             }],
         }],
     },
+    CardDef {
+        rules_id: "673e4561-8dfd-46db-b492-878009666ac7",
+        name: "Rite of the Dragoncaller",
+        cost: "{4}{R}{R}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Triggered {
+            when: Trigger::InstantOrSorcerySpellCast,
+            effect: &[Effect::CreateToken {
+                power: 5,
+                toughness: 5,
+                count: 1,
+                keywords: &[Keyword::Flying],
+            }],
+        }],
+    },
+    CardDef {
+        rules_id: "98ce113c-53da-4fab-b7c9-fc3df248b65e",
+        name: "Fortifying Provisions",
+        cost: "{2}{W}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[
+            Ability::Static {
+                anthem: Some((0, 1)),
+                keywords: &[],
+                include_self: true,
+            },
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::CreateFood(1)],
+            },
+        ],
+    },
 ];

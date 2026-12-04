@@ -6,8 +6,8 @@ agent needs to continue the card work is here or in the linked files.
 ## 1. Current state
 
 Run `node database/card-rules/check-coverage.mjs` for live totals; the ledger is the
-source of truth. At the last snapshot the ledger held roughly **2,700 implemented**,
-**970 audited**, **30,400 pending**, 0 verified and 0 complete batches.
+source of truth. At the last snapshot the ledger held roughly **2,920 implemented**,
+**960 audited**, **30,200 pending**, 0 verified and 0 complete batches.
 
 - `cargo test` passes (83 engine tests plus the mechanic suites: protection, cycling,
   vehicles, amounts, costs, flash, scry, planeswalkers when merged), `cargo clippy
