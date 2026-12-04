@@ -9,9 +9,9 @@ pub mod library;
 
 use super::{
     ActivatedAbility, ActivatedEffect, AdditionalCost, Amount, ArtifactTokenKind, AuraTarget, CardDefinition,
-    Condition, Cost, CyclingKind, DiscardScope, Duration, Filter, Keywords, LandDestination, LandFilter, LibraryFilter,
-    LoyaltyAbility, ManaColor, ManaKind, MillScope, SpellEffect, TargetKind, TriggerEvent, TriggeredAbility,
-    TriggeredEffect,
+    Condition, Cost, CyclingKind, DigFilter, DiscardScope, Duration, Filter, Keywords, LandDestination, LandFilter,
+    LibraryFilter, LoyaltyAbility, ManaColor, ManaKind, MillScope, SpellEffect, TargetKind, TriggerEvent,
+    TriggeredAbility, TriggeredEffect,
 };
 
 /// The data behind one card. `rules_id` starts as the printing's Scryfall id until a
@@ -306,6 +306,12 @@ pub enum Effect {
     /// Puts the target permanent on the bottom of its owner's library.
     PutOnLibraryBottom {
         target: TargetKind,
+    },
+    /// Looks at the top `count` cards; one matching `filter` may go into hand, and the rest go on
+    /// the bottom.
+    Dig {
+        count: u8,
+        filter: DigFilter,
     },
     Tap {
         target: TargetKind,
@@ -1696,6 +1702,10 @@ fn runtime_spell_effect(effect: &[Effect]) -> Option<SpellEffect> {
         [Effect::Bounce { target }] => Some(SpellEffect::Bounce { target: *target }),
         [Effect::PutOnLibraryTop { target }] => Some(SpellEffect::PutOnLibraryTop { target: *target }),
         [Effect::PutOnLibraryBottom { target }] => Some(SpellEffect::PutOnLibraryBottom { target: *target }),
+        [Effect::Dig { count, filter }] => Some(SpellEffect::Dig {
+            count: *count,
+            filter: *filter,
+        }),
         [Effect::Tap { target }] => Some(SpellEffect::Tap { target: *target }),
         [Effect::Untap { target }] => Some(SpellEffect::Untap { target: *target }),
         [Effect::GrantKeyword { keyword, target }] => Some(SpellEffect::GrantKeyword {

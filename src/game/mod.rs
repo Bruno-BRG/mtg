@@ -724,6 +724,12 @@ pub enum SpellEffect {
     Scry {
         count: u8,
     },
+    /// Looks at the top `count` cards; the controller may put one matching `filter` into hand,
+    /// and the rest go on the bottom.
+    Dig {
+        count: u8,
+        filter: DigFilter,
+    },
     /// Look at the top card; the controller may put it into the graveyard.
     Surveil {
         count: u8,
@@ -920,8 +926,33 @@ pub enum ArtifactTokenKind {
     Blood,
 }
 
+/// Whether a card passes a dig filter.
+fn dig_filter_matches(filter: DigFilter, object: &CardObject) -> bool {
+    match filter {
+        DigFilter::Any => true,
+        DigFilter::Creature => matches!(object.definition.base(), CardDefinition::Creature { .. }),
+        DigFilter::Land => is_land_card(&object.definition),
+    }
+}
+
+/// Which looked-at cards a dig may put into hand.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DigFilter {
+    /// Any card.
+    Any,
+    /// A creature card.
+    Creature,
+    /// A land card.
+    Land,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ChoiceKind {
+    /// "Look at the top cards of your library. You may put a card matching the filter into your
+    /// hand; the rest go on the bottom." Each card is accepted (to hand) or declined (bottom).
+    Dig {
+        filter: DigFilter,
+    },
     Draw {
         cards: u8,
     },
@@ -3173,15 +3204,31 @@ impl Game {
                 .map(|card| Command::Discard { card: card.id })
                 .collect());
         }
-        if self
-            .pending_choices
-            .first()
-            .is_some_and(|choice| choice.player == player)
-        {
-            return Ok(vec![
-                Command::AnswerChoice { accept: true },
-                Command::AnswerChoice { accept: false },
-            ]);
+        if let Some(choice) = self.pending_choices.first().filter(|choice| choice.player == player) {
+            // A dig may take only a card that passes its filter; any other card goes to the bottom.
+            let takeable = match choice.kind {
+                ChoiceKind::Dig { filter } => choice
+                    .cards
+                    .get(usize::from(choice.decided))
+                    .and_then(|id| {
+                        self.players
+                            .iter()
+                            .find(|seat| seat.id == player)?
+                            .library
+                            .iter()
+                            .find(|object| object.id == *id)
+                    })
+                    .is_some_and(|object| dig_filter_matches(filter, object)),
+                _ => true,
+            };
+            return Ok(if takeable {
+                vec![
+                    Command::AnswerChoice { accept: true },
+                    Command::AnswerChoice { accept: false },
+                ]
+            } else {
+                vec![Command::AnswerChoice { accept: false }]
+            });
         }
         let p = self
             .players
@@ -4904,6 +4951,7 @@ impl Game {
             SpellEffect::Scry { count } => {
                 self.begin_scry_or_surveil(controller, count, ChoiceKind::Scry, events);
             }
+            SpellEffect::Dig { count, filter } => self.begin_dig(controller, count, filter),
             SpellEffect::Surveil { count } => {
                 self.begin_scry_or_surveil(controller, count, ChoiceKind::Surveil, events);
             }
@@ -5479,6 +5527,31 @@ impl Game {
         }
     }
 
+    /// Starts a dig of up to `count` top cards. Each card is decided in turn: a card that passes
+    /// the filter may go to hand, and the rest go to the bottom.
+    fn begin_dig(&mut self, player: PlayerId, count: u8, filter: DigFilter) {
+        let Some(index) = self.players.iter().position(|state| state.id == player) else {
+            return;
+        };
+        let looked = usize::from(count).min(self.players[index].library.len());
+        let cards: Vec<ObjectId> = self.players[index]
+            .library
+            .iter()
+            .rev()
+            .take(looked)
+            .map(|object| object.id)
+            .collect();
+        if !cards.is_empty() {
+            self.pending_choices.push(PendingChoice {
+                player,
+                kind: ChoiceKind::Dig { filter },
+                cards,
+                decided: 0,
+                kept: 0,
+            });
+        }
+    }
+
     /// Starts a scry or surveil of up to `count` top cards. The cards stay in the library;
     /// the first pending choice freezes their order, and each answer resolves one card.
     fn begin_scry_or_surveil(&mut self, player: PlayerId, count: u8, kind: ChoiceKind, events: &mut Vec<Event>) {
@@ -5533,6 +5606,7 @@ impl Game {
             let object = self.players[index].library.remove(position);
             match (&choice.kind, keep) {
                 (ChoiceKind::Surveil, false) => self.players[index].graveyard.push(object),
+                (ChoiceKind::Dig { .. }, true) => self.players[index].hand.push(object),
                 (_, true) => {
                     let at = self.players[index]
                         .library
@@ -7350,7 +7424,7 @@ impl Game {
                             next.gain_life(player, amount, &mut events);
                         }
                         ChoiceKind::PayCounter { .. } => {}
-                        ChoiceKind::Scry | ChoiceKind::Surveil => {
+                        ChoiceKind::Scry | ChoiceKind::Surveil | ChoiceKind::Dig { .. } => {
                             next.resolve_topdeck_choice(player, &choice, true)?;
                         }
                     }
@@ -7363,7 +7437,7 @@ impl Game {
                 }
                 if !accept {
                     match choice.kind {
-                        ChoiceKind::Scry | ChoiceKind::Surveil => {
+                        ChoiceKind::Scry | ChoiceKind::Surveil | ChoiceKind::Dig { .. } => {
                             next.resolve_topdeck_choice(player, &choice, false)?;
                         }
                         _ => {}

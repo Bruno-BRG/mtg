@@ -564,6 +564,11 @@ must convert to a spell effect (`SpellEffect`).
 - "Put target <kind> on the bottom of its owner's library" maps to `Effect::PutOnLibraryBottom {
   target }`, the same as the top version but the card goes under the library. "Top or bottom" choices
   stay unsupported.
+- "Look at the top N cards of your library. Put a <filter> card into your hand. Put the rest on the
+  bottom" maps to `Effect::Dig { count: N, filter }`, with `DigFilter::Any`, `Creature`, or `Land`.
+  Each looked-at card is decided in turn: accept puts it into hand (only when it passes the
+  filter), decline puts it on the bottom. "In any order" and "reveal" wording change nothing here,
+  but "put any number" (more than one card to hand) is not supported.
 - "Target attacking creature" maps to `TargetKind::AttackingCreature` (a creature in combat's
   attackers). "Target creature or planeswalker" maps to `TargetKind::CreatureOrPlaneswalker`.
 - "Target creature with mana value N or less" maps to `TargetKind::CreatureManaValueAtMost(N)`
