@@ -1,8 +1,8 @@
 //! Instant and sorcery cards.
 
 use super::super::{
-    Ability, Additional, Amount, CardDef, Condition, DiscardScope, Effect, Filter, Keyword, Kind, LandDestination,
-    LandFilter, LibraryFilter, MillScope, TargetKind,
+    Ability, Additional, Amount, CardDef, Condition, DigFilter, DiscardScope, Effect, Filter, Keyword, Kind,
+    LandDestination, LandFilter, LibraryFilter, MillScope, TargetKind,
 };
 
 pub static CARDS: &[CardDef] = &[
@@ -11500,6 +11500,24 @@ pub static CARDS: &[CardDef] = &[
             effect: &[Effect::PutOnLibraryBottom {
                 target: TargetKind::Enchantment,
             }],
+        }],
+    ),
+    CardDef::spell(
+        "94b79c31-597f-484b-a684-f1520cae314a",
+        "Prophetic Bolt",
+        "{3}{U}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Damage {
+                    amount: 4,
+                    target: TargetKind::Any,
+                },
+                Effect::Dig {
+                    count: 4,
+                    filter: DigFilter::Any,
+                },
+            ],
         }],
     ),
 ];
