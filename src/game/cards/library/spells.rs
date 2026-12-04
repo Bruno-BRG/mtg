@@ -10728,4 +10728,167 @@ pub static CARDS: &[CardDef] = &[
             ],
         }],
     ),
+    CardDef::spell(
+        "c0b1dcd7-6dd9-4134-bc6c-9dc7754006a2",
+        "Sacred Fire",
+        "{R}{W}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[
+                    Effect::Damage {
+                        amount: 2,
+                        target: TargetKind::Any,
+                    },
+                    Effect::GainLife(2),
+                ],
+            },
+            Ability::Flashback { cost: "{4}{R}{W}" },
+        ],
+    ),
+    CardDef::spell(
+        "5d0a8d6d-8cd0-4dfe-9894-77eb60620884",
+        "Soul Feast",
+        "{3}{B}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::LifeToTarget { amount: 4, gain: false }, Effect::GainLife(4)],
+        }],
+    ),
+    CardDef::spell(
+        "7e22c791-6ef9-4f13-a14d-4f795f48bb1c",
+        "Volcanic Geyser",
+        "{X}{R}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::DamageX {
+                target: TargetKind::Any,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "28ebd1f5-55ee-48c9-a8df-85c8c4bf3473",
+        "Drain the Well",
+        "{2}{B/G}{B/G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::Land,
+                },
+                Effect::GainLife(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "3d0eea0d-c790-4d91-962f-f05b22d0c8fa",
+        "Jace's Scrutiny",
+        "{1}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: -4,
+                    toughness: 0,
+                    target: TargetKind::Creature,
+                },
+                Effect::CreateClue(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "9696feed-e8e3-434d-b155-1f5734966b49",
+        "Guided Strike",
+        "{1}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 1,
+                    toughness: 0,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::FirstStrike,
+                    target: TargetKind::Creature,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "fa0e1a22-8f27-4c5b-a65c-c35abd2ff05b",
+        "Chain to Memory",
+        "{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: -4,
+                    toughness: 0,
+                    target: TargetKind::Creature,
+                },
+                Effect::Scry(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "f177e9cc-0c41-417d-9215-5ff23a1a0657",
+        "Pillar Launch",
+        "{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 2,
+                    toughness: 2,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Reach,
+                    target: TargetKind::Creature,
+                },
+                Effect::Untap {
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "56455067-92c0-45b5-ac2e-525c35b41215",
+        "Fateful End",
+        "{2}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Damage {
+                    amount: 3,
+                    target: TargetKind::Any,
+                },
+                Effect::Scry(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "092cab70-c771-4c96-a5ce-22f2e32e3ea8",
+        "Bull's Strength",
+        "{1}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 2,
+                    toughness: 2,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Trample,
+                    target: TargetKind::Creature,
+                },
+                Effect::Untap {
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
 ];
