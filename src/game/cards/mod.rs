@@ -369,6 +369,12 @@ pub enum Effect {
         condition: Condition,
         then: &'static Effect,
     },
+    /// Looks at the top `count` cards; one matching `filter` may go into hand, and the rest go
+    /// into the controller's graveyard.
+    DigToGraveyard {
+        count: u8,
+        filter: DigFilter,
+    },
 }
 
 /// A mandatory additional cost written in the DSL.
@@ -1726,6 +1732,10 @@ fn runtime_spell_effect(effect: &[Effect]) -> Option<SpellEffect> {
         [Effect::PutOnLibraryTop { target }] => Some(SpellEffect::PutOnLibraryTop { target: *target }),
         [Effect::PutOnLibraryBottom { target }] => Some(SpellEffect::PutOnLibraryBottom { target: *target }),
         [Effect::Dig { count, filter }] => Some(SpellEffect::Dig {
+            count: *count,
+            filter: *filter,
+        }),
+        [Effect::DigToGraveyard { count, filter }] => Some(SpellEffect::DigToGraveyard {
             count: *count,
             filter: *filter,
         }),
