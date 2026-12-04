@@ -2323,7 +2323,7 @@ batch,scryfall_id,name,status
 24,83d52ba7-ffb3-4c24-85d8-8635ef1880d9,"Waves of Aggression",pending
 24,867b32d2-e396-411d-ac02-1af4106dd3d2,"Overwhelming Splendor",pending
 24,d9482aab-6ddf-48e1-84fa-b13d5ff81e69,"Icetill Explorer",pending
-24,4c707c81-dbbd-43be-a79a-7bc92a584839,"Faerie Squadron",pending
+24,4c707c81-dbbd-43be-a79a-7bc92a584839,"Faerie Squadron",implemented
 24,ecf946b8-8574-406a-83fd-966ed912921f,"Unerring Sling",pending
 24,cedabc94-2ed9-4a1e-a4d3-d004da959380,"Riptide Survivor",pending
 24,e635c433-0398-442a-856e-1869f6bf2cfd,"Bankrupt in Blood",pending
@@ -8276,7 +8276,7 @@ batch,scryfall_id,name,status
 83,4529a3d2-e4e6-4cca-bcea-16b51f69bbec,"From the Ashes",pending
 83,3abd093b-c1d6-400e-bc26-1aa045fe47b8,"Etherium Pteramander",pending
 83,b9788412-219e-4748-8684-ccabbb19df18,"Kruin Striker",pending
-83,8e48a2f3-9c30-4187-868e-33dbf5e279fc,"Pouncing Wurm",pending
+83,8e48a2f3-9c30-4187-868e-33dbf5e279fc,"Pouncing Wurm",implemented
 83,23fcd6a8-be83-4304-ae32-d3dfc855f596,"Flickering Ward",pending
 83,afdab464-3674-449b-be01-1cbd21fced23,"Kraven the Hunter",pending
 83,dcc0ee8a-3400-4cf8-888e-96c847ebc71b,"The Sword of Kahless",pending
@@ -12661,7 +12661,7 @@ batch,scryfall_id,name,status
 127,59b09c16-f611-4c90-a990-e22bf46bd0e2,"Psychic Spiral",pending
 127,374ffb3e-0753-4682-936a-ae6921ace475,"HULK SMASH!",pending
 127,333f6334-f027-4bec-95d7-7af80508c4ca,"Ancient Stone Idol",pending
-127,7e6e2e49-7bde-43c1-8caf-43d237dfc052,"Pouncing Kavu",pending
+127,7e6e2e49-7bde-43c1-8caf-43d237dfc052,"Pouncing Kavu",implemented
 127,e05a2980-8541-40b1-9504-c28cb4dd2466,"Discarding",pending
 127,4fa953a9-171c-4532-a352-40ce27eed3c4,"Leadership Vacuum",pending
 127,a59b4e5b-e9e0-4507-b9e7-8fba7e3a54f9,"Precision Bolt",implemented
@@ -24099,7 +24099,7 @@ batch,scryfall_id,name,status
 241,5f2dddce-583e-4af3-b144-a60dd268e84f,"Hunted Nightmare",pending
 241,ff4d4e6b-564d-46da-8e32-09ed08c8ddc5,"Burn the Accursed",pending
 241,f80e1b12-5f11-444d-85cd-a17d5da83644,"Izzet League",pending
-242,8453b08f-34cb-491d-be7d-dc4022f7c131,"Benalish Lancer",pending
+242,8453b08f-34cb-491d-be7d-dc4022f7c131,"Benalish Lancer",implemented
 242,f071957c-9bea-4d00-9ffd-30f98d57b8d2,"Skull of Ramos",implemented
 242,44607ed3-9523-40ac-9f61-0edd011cf762,"Tannuk, Steadfast Second",pending
 242,405c096c-a94b-4817-8c7f-f0551f6513e3,"Miasmic Mummy",implemented
@@ -29565,7 +29565,7 @@ batch,scryfall_id,name,status
 296,3c6358a1-37f0-4b40-93d4-4f1652c38404,"Fylgja",pending
 296,8f32b0e9-5eb2-4b26-8c06-5d4561f0295d,"Plague Engineer",pending
 296,0e952dd9-ef09-40f0-993f-eb3a1516616a,"Magus of the Wheel",pending
-296,2c5fb86d-1d9a-4da2-bb5b-4266faa20197,"Kavu Titan",pending
+296,2c5fb86d-1d9a-4da2-bb5b-4266faa20197,"Kavu Titan",implemented
 296,055b344a-4eb1-4579-ac50-973b18e12fad,"Ensnare",pending
 296,9ce9cf30-4baa-4f28-84e8-b9b1168a40e0,"Servant of the Conduit",pending
 296,676ba521-66e4-42cf-a315-70d03cb7334e,"Kirol, History Buff // Pack a Punch",pending

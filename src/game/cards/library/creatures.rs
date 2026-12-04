@@ -28182,4 +28182,79 @@ pub static CARDS: &[CardDef] = &[
             },
         ],
     ),
+    CardDef::creature(
+        "7e6e2e49-7bde-43c1-8caf-43d237dfc052",
+        "Pouncing Kavu",
+        "{1}{R}",
+        1,
+        1,
+        &[Keyword::FirstStrike],
+        &[
+            Ability::Kicker {
+                cost: "{2}{R}",
+                counters: 2,
+            },
+            Ability::KickedKeywords(&[Keyword::Haste]),
+        ],
+    ),
+    CardDef::creature(
+        "4c707c81-dbbd-43be-a79a-7bc92a584839",
+        "Faerie Squadron",
+        "{U}",
+        1,
+        1,
+        &[],
+        &[
+            Ability::Kicker {
+                cost: "{3}{U}",
+                counters: 2,
+            },
+            Ability::KickedKeywords(&[Keyword::Flying]),
+        ],
+    ),
+    CardDef::creature(
+        "8e48a2f3-9c30-4187-868e-33dbf5e279fc",
+        "Pouncing Wurm",
+        "{3}{G}",
+        3,
+        3,
+        &[],
+        &[
+            Ability::Kicker {
+                cost: "{2}{G}",
+                counters: 3,
+            },
+            Ability::KickedKeywords(&[Keyword::Haste]),
+        ],
+    ),
+    CardDef::creature(
+        "8453b08f-34cb-491d-be7d-dc4022f7c131",
+        "Benalish Lancer",
+        "{2}{W}",
+        2,
+        2,
+        &[],
+        &[
+            Ability::Kicker {
+                cost: "{2}{W}",
+                counters: 2,
+            },
+            Ability::KickedKeywords(&[Keyword::FirstStrike]),
+        ],
+    ),
+    CardDef::creature(
+        "2c5fb86d-1d9a-4da2-bb5b-4266faa20197",
+        "Kavu Titan",
+        "{1}{G}",
+        2,
+        2,
+        &[],
+        &[
+            Ability::Kicker {
+                cost: "{2}{G}",
+                counters: 3,
+            },
+            Ability::KickedKeywords(&[Keyword::Trample]),
+        ],
+    ),
 ];
