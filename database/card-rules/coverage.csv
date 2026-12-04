@@ -882,7 +882,7 @@ batch,scryfall_id,name,status
 9,80dea5c0-ada3-488a-9f2b-f895b92c762f,"Sleight of Hand",audited
 9,3738b0d1-06c0-4d6d-a307-478d994ff36e,"Clear a Path",audited
 9,a09895d1-b41f-4dc6-aefa-774795d28e56,"Infernal Rebirth",audited
-9,44b02b12-415c-49f4-9f60-fa53beb4216f,"Fallow Earth",audited
+9,44b02b12-415c-49f4-9f60-fa53beb4216f,"Fallow Earth",implemented
 9,6e776a1e-266d-4b30-83da-be4721a55ed2,"Darksteel Mutation",audited
 9,df459109-d6ab-4b1d-9570-c7677ff4a014,"Utvara Hellkite",audited
 9,e1283190-094e-4a9f-bf67-f9fd05778744,"Tar Pit Warrior",audited
@@ -4055,7 +4055,7 @@ batch,scryfall_id,name,status
 41,958a3e6b-7e20-40ea-8b2c-7c728934b5e5,"Kraum, Violent Cacophony",pending
 41,e672a05c-5f1a-4aa6-9398-e33df01c7c96,"Traveling Minister",pending
 41,094c839e-0aea-4754-af37-edf6292623e1,"Arbalest Elite",pending
-41,b584dfd1-a56c-406e-8504-47ea136dc102,"Temporal Spring",pending
+41,b584dfd1-a56c-406e-8504-47ea136dc102,"Temporal Spring",implemented
 41,370f8ef5-c809-43cc-903a-077fad33cd30,"Greenhilt Trainee",pending
 41,7582d7c0-6cb6-47d1-8026-3d661b5a809f,"Tangletrove Kelp",pending
 41,0dfb21b1-95a5-446d-afc6-aede81ee5a0d,"Munda's Vanguard",pending

@@ -10350,4 +10350,26 @@ pub static CARDS: &[CardDef] = &[
             }],
         }],
     ),
+    CardDef::spell(
+        "44b02b12-415c-49f4-9f60-fa53beb4216f",
+        "Fallow Earth",
+        "{2}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::PutOnLibraryTop {
+                target: TargetKind::Land,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "b584dfd1-a56c-406e-8504-47ea136dc102",
+        "Temporal Spring",
+        "{1}{G}{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::PutOnLibraryTop {
+                target: TargetKind::Permanent,
+            }],
+        }],
+    ),
 ];
