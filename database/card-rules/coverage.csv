@@ -8414,7 +8414,7 @@ batch,scryfall_id,name,status
 85,20bfecb3-2dc8-4549-9297-413131de8fdc,"Lord of the Accursed",pending
 85,f03a480f-de67-4611-9db7-c0c3d020f597,"Elspeth's Smite",pending
 85,a9be1058-0668-4938-8801-e9a98464651c,"Vampiric Link",pending
-85,6797195a-508f-45b1-964d-da842dc46ca8,"Mystic Repeal",pending
+85,6797195a-508f-45b1-964d-da842dc46ca8,"Mystic Repeal",implemented
 85,5f1132b6-9db6-440c-9e0a-fae6c157e8a3,"Ace's Baseball Bat",pending
 85,e2a98e8e-5e9b-430e-afb2-755c0b4e18b7,"Dragon Hatchling",implemented
 85,ddac7b40-f98e-497b-8075-4695ed3ee490,"Gust-Skimmer",implemented

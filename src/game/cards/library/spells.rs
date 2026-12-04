@@ -11491,4 +11491,15 @@ pub static CARDS: &[CardDef] = &[
             Ability::KickedInstead,
         ],
     ),
+    CardDef::spell(
+        "6797195a-508f-45b1-964d-da842dc46ca8",
+        "Mystic Repeal",
+        "{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::PutOnLibraryBottom {
+                target: TargetKind::Enchantment,
+            }],
+        }],
+    ),
 ];
