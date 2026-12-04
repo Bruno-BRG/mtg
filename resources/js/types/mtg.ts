@@ -53,12 +53,19 @@ export interface Deck {
     updated_at: string;
 }
 
+/** Whether a deck follows the official rules of its own format. Null while the card database is loading. */
+export interface DeckLegality {
+    legal: boolean;
+    problems: string[];
+}
+
 export interface DeckSummary {
     deck: Deck;
     owner_name: string;
     total_cards: number;
     power: DeckPower;
     cover: DeckCover | null;
+    legality: DeckLegality | null;
 }
 
 /** GET /api/decks/{id} */
@@ -68,6 +75,7 @@ export interface DeckDetail {
     power: DeckPower;
     owner_name: string;
     can_edit: boolean;
+    legality: DeckLegality | null;
 }
 
 export interface DeckCover {

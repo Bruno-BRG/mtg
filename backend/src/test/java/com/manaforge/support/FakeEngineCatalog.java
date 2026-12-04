@@ -1,16 +1,26 @@
 package com.manaforge.support;
 
 import com.manaforge.engine.api.EngineCatalog;
+import com.manaforge.engine.api.EngineExceptions.EngineUnavailable;
 import com.manaforge.engine.api.EngineTypes.CardRef;
+import com.manaforge.engine.api.EngineTypes.DeckLines;
 import com.manaforge.engine.api.EngineTypes.DeckSpec;
+import com.manaforge.engine.api.EngineTypes.FormatReport;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** Stands in for Forge's card database. Names added to missing have no rules object. */
+/**
+ * Stands in for Forge's card database. Names added to missing have no rules object. Problems added to
+ * cardProblems or set as deckProblem are reported for every non-casual format. Format rules themselves
+ * are tested against the real Forge data in the engine module.
+ */
 public class FakeEngineCatalog implements EngineCatalog {
 
     public final Set<String> missing = new HashSet<>();
+    public final List<String> cardProblems = new ArrayList<>();
+    public String deckProblem;
     public boolean ready = true;
 
     @Override
@@ -29,11 +39,24 @@ public class FakeEngineCatalog implements EngineCatalog {
 
     @Override
     public void check(DeckSpec first, DeckSpec second) {
-        // Deck legality is the engine's concern; the fake accepts every pair.
+        // Deck size and seats are the engine's concern; the fake accepts every pair.
+    }
+
+    @Override
+    public FormatReport formatReport(String format, DeckLines deck) {
+        if (!"casual".equals(format) && !ready) {
+            throw new EngineUnavailable("The card database is still loading.");
+        }
+        if ("casual".equals(format)) {
+            return new FormatReport(format, List.of(), null);
+        }
+        return new FormatReport(format, List.copyOf(cardProblems), deckProblem);
     }
 
     public void reset() {
         missing.clear();
+        cardProblems.clear();
+        deckProblem = null;
         ready = true;
     }
 }

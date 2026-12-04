@@ -77,6 +77,22 @@ class TableApiTest extends ApiTest {
     }
 
     @Test
+    void startRefusesADeckThatBreaksItsOwnFormat() throws Exception {
+        MockHttpSession host = register("Host");
+        String card = unique("Plains");
+        insertCard(card);
+        long deck = importDeck(host, "Thin", card);
+        String code = createTable(host, "Thin");
+        setDecks(host, code, deck, deck, 200);
+        catalog.deckProblem = "should have at least 99 cards";
+
+        JsonNode body = startMatch(host, code, 422);
+
+        assertThat(body.at("/message").asText()).contains("should have at least 99 cards");
+        assertThat(engine.started).isEmpty();
+    }
+
+    @Test
     void hostStartsTheMatchAndOnlyTheHostCanSeeIt() throws Exception {
         MockHttpSession host = register("Host");
         MockHttpSession guest = register("Guest");

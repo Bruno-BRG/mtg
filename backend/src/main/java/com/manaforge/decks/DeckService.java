@@ -14,6 +14,8 @@ import com.manaforge.decks.DeckViews.DeckCardView;
 import com.manaforge.decks.DeckViews.DeckCover;
 import com.manaforge.decks.DeckViews.ImportResult;
 import com.manaforge.decks.DeckViews.Summary;
+import com.manaforge.engine.api.EngineCatalog;
+import com.manaforge.engine.api.EngineTypes.FormatReport;
 import com.manaforge.web.ApiException;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -34,10 +36,12 @@ public class DeckService {
 
     private final DeckRepository decks;
     private final CardRepository cards;
+    private final EngineCatalog catalog;
 
-    public DeckService(DeckRepository decks, CardRepository cards) {
+    public DeckService(DeckRepository decks, CardRepository cards, EngineCatalog catalog) {
         this.decks = decks;
         this.cards = cards;
+        this.catalog = catalog;
     }
 
     /** The caller's own decks, or every public deck when scope is "public". */
@@ -71,7 +75,8 @@ public class DeckService {
                 rows.stream().map(DeckCardView::of).toList(),
                 DeckPower.estimate(entries(rows)),
                 ownerName(decks.ownerNames(List.of(deck.userId())), deck.userId()),
-                canEdit);
+                canEdit,
+                legality(deck, rows));
     }
 
     @Transactional
@@ -80,7 +85,7 @@ public class DeckService {
         long id = decks.insert(
                 principal.id(),
                 in.name().strip(),
-                in.format().strip(),
+                validFormat(in.format()),
                 in.description() == null ? "" : in.description(),
                 cosmetics.sleeve(),
                 cosmetics.playmat(),
@@ -91,6 +96,7 @@ public class DeckService {
     /** Resolves each line by name (or a double-faced card's front face). Unknown names are returned, not dropped silently. */
     @Transactional
     public ImportResult importDeck(AuthPrincipal principal, ImportDeckRequest in) {
+        String format = validFormat(in.format());
         List<DeckParser.Line> lines = DeckParser.parse(in.text());
         Map<String, Optional<CardRecord>> resolved = new HashMap<>();
         for (DeckParser.Line line : lines) {
@@ -101,7 +107,7 @@ public class DeckService {
         long deckId = decks.insert(
                 principal.id(),
                 in.name().strip(),
-                in.format().strip(),
+                format,
                 "",
                 cosmetics.sleeve(),
                 cosmetics.playmat(),
@@ -126,17 +132,19 @@ public class DeckService {
             imported += line.quantity();
         }
         decks.updateIdentity(deckId, orderColors(colors), commander);
+        enforceCardRules(deckId, format);
         return new ImportResult(decks.find(deckId).orElseThrow(), imported, List.copyOf(unresolved));
     }
 
     @Transactional
     public DeckRecord update(AuthPrincipal principal, long id, UpdateDeckRequest in) {
         DeckRecord deck = owned(principal, id);
+        String format = in.format() == null ? null : validFormat(in.format());
         DeckRecord next = new DeckRecord(
                 deck.id(),
                 deck.userId(),
                 in.name() == null ? deck.name() : text("name", in.name()),
-                in.format() == null ? deck.format() : text("format", in.format()),
+                format == null ? deck.format() : format,
                 in.description() == null ? deck.description() : in.description(),
                 deck.commanderName(),
                 deck.colorIdentity(),
@@ -146,6 +154,9 @@ public class DeckService {
                 deck.createdAt(),
                 deck.updatedAt());
         decks.updateFields(next);
+        if (format != null && !format.equals(deck.format())) {
+            enforceCardRules(id, format);
+        }
         return decks.find(id).orElseThrow();
     }
 
@@ -157,7 +168,7 @@ public class DeckService {
 
     @Transactional
     public DeckCardView addCard(AuthPrincipal principal, long deckId, AddCardRequest in) {
-        owned(principal, deckId);
+        DeckRecord deck = owned(principal, deckId);
         CardRecord card = cards.findByScryfallId(in.scryfallId())
                 .orElseThrow(() -> ApiException.notFound("No card with that id."));
         int quantity = in.quantity() == null ? 1 : in.quantity();
@@ -173,13 +184,14 @@ public class DeckService {
         } else {
             rowId = decks.insertCard(deckId, card.id(), quantity, zone, finish);
         }
+        enforceCardRules(deckId, deck.format());
         syncIdentity(deckId);
         return DeckCardView.of(decks.findCard(rowId).orElseThrow());
     }
 
     @Transactional
     public DeckCardView updateCard(AuthPrincipal principal, long deckId, long deckCardId, UpdateCardRequest in) {
-        owned(principal, deckId);
+        DeckRecord deck = owned(principal, deckId);
         DeckCardRow row = cardInDeck(deckId, deckCardId);
         decks.updateCard(
                 row.id(),
@@ -187,6 +199,7 @@ public class DeckService {
                 in.zone() == null ? row.zone() : in.zone(),
                 in.finish() == null ? row.finish() : in.finish(),
                 in.customArtSeed() == null ? row.customArtSeed() : in.customArtSeed());
+        enforceCardRules(deckId, deck.format());
         syncIdentity(deckId);
         return DeckCardView.of(decks.findCard(row.id()).orElseThrow());
     }
@@ -197,6 +210,42 @@ public class DeckService {
         DeckCardRow row = cardInDeck(deckId, deckCardId);
         decks.deleteCard(row.id());
         syncIdentity(deckId);
+    }
+
+    /** The stored form of a format the client sent. Unknown names are refused. */
+    private static String validFormat(String value) {
+        String format = DeckFormats.normalize(value);
+        if (!DeckFormats.known(format)) {
+            throw ApiException.invalid("format", "Choose a deck format ManaForge offers.");
+        }
+        return format;
+    }
+
+    /**
+     * A write may not leave a card over its format's copy limit or outside the format's card pool. Deck size
+     * is not checked here, because a deck is built over many writes; the match start checks it.
+     */
+    private void enforceCardRules(long deckId, String format) {
+        if (!DeckFormats.known(format)) {
+            throw ApiException.invalid("format", "Change this deck's format before editing its cards.");
+        }
+        FormatReport report = catalog.formatReport(format, DeckFormats.lines(decks.cardRows(deckId)));
+        if (!report.cardProblems().isEmpty()) {
+            throw ApiException.unprocessable(
+                    "This change breaks the " + report.format() + " card rules.",
+                    Map.of("cards", report.cardProblems()));
+        }
+    }
+
+    /** The deck's standing in its own format. Null while the card database loads and the format has rules. */
+    private DeckViews.Legality legality(DeckRecord deck, List<DeckCardRow> rows) {
+        if (!DeckFormats.known(deck.format())) {
+            return null;
+        }
+        if (!catalog.ready() && !DeckFormats.CASUAL.equals(deck.format())) {
+            return null;
+        }
+        return DeckViews.Legality.of(catalog.formatReport(deck.format(), DeckFormats.lines(rows)));
     }
 
     private DeckRecord owned(AuthPrincipal principal, long deckId) {
@@ -233,7 +282,8 @@ public class DeckService {
                 ownerName(owners, deck.userId()),
                 total,
                 DeckPower.estimate(entries(rows)),
-                cover(rows));
+                cover(rows),
+                legality(deck, rows));
     }
 
     /** The card a deck is pictured by: its commander, or else its most striking spell. */

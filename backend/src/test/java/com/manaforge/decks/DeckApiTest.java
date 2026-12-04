@@ -88,6 +88,59 @@ class DeckApiTest extends ApiTest {
         assertThat(detail.at("/power/bracket").asInt()).isBetween(1, 5);
     }
 
+    @Test
+    void aCardOverTheFormatsCopyLimitIsRefusedAndNotSaved() throws Exception {
+        MockHttpSession owner = register("Owner");
+        String card = unique("Sol Ring");
+        String scryfallId = insertCard(card);
+        long deck = importDeck(owner, "Ring", card);
+        catalog.cardProblems.add(card + ": 2 copies, the Commander limit is 1.");
+
+        JsonNode refused = call(
+                send(post("/api/decks/{id}/cards", deck), Map.of("scryfall_id", scryfallId, "quantity", 1)),
+                owner,
+                422);
+
+        assertThat(refused.at("/errors/cards/0").asText()).isEqualTo(card + ": 2 copies, the Commander limit is 1.");
+        JsonNode detail = call(get("/api/decks/{id}", deck), owner, 200);
+        assertThat(detail.at("/cards/0/quantity").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void aFormatChangeIsRefusedWhenTheCardsBreakTheNewFormat() throws Exception {
+        MockHttpSession owner = register("Owner");
+        String card = unique("Ponder");
+        insertCard(card);
+        long deck = importDeck(owner, "Pool", card);
+        catalog.cardProblems.add(card + " is not legal in Standard.");
+
+        JsonNode refused = call(send(patch("/api/decks/{id}", deck), Map.of("format", "standard")), owner, 422);
+
+        assertThat(refused.at("/errors/cards/0").asText()).isEqualTo(card + " is not legal in Standard.");
+        assertThat(call(get("/api/decks/{id}", deck), owner, 200).at("/deck/format").asText()).isEqualTo("commander");
+    }
+
+    @Test
+    void anUnknownFormatIsRefused() throws Exception {
+        MockHttpSession owner = register("Owner");
+
+        call(send(post("/api/decks"), Map.of("name", "Odd", "format", "legacy")), owner, 422);
+    }
+
+    @Test
+    void theDetailSaysWhetherTheDeckFollowsItsFormat() throws Exception {
+        MockHttpSession owner = register("Owner");
+        String card = unique("Counterspell");
+        insertCard(card);
+        long deck = importDeck(owner, "Rules", card);
+        catalog.deckProblem = "should have at least 99 cards";
+
+        JsonNode detail = call(get("/api/decks/{id}", deck), owner, 200);
+
+        assertThat(detail.at("/legality/legal").asBoolean()).isFalse();
+        assertThat(detail.at("/legality/problems/0").asText()).isEqualTo("should have at least 99 cards");
+    }
+
     private static List<Long> ids(JsonNode decks) {
         List<Long> ids = new ArrayList<>();
         decks.forEach(summary -> ids.add(summary.at("/deck/id").asLong()));

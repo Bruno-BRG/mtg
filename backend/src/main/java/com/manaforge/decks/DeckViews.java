@@ -1,6 +1,7 @@
 package com.manaforge.decks;
 
 import com.manaforge.cards.CardView;
+import com.manaforge.engine.api.EngineTypes.FormatReport;
 import java.util.List;
 
 /** JSON shapes for the deck endpoints. */
@@ -8,8 +9,25 @@ public final class DeckViews {
 
     private DeckViews() {}
 
+    /**
+     * Whether a deck follows the official rules of its own format, and what breaks them. Null in a response
+     * while the card database is still loading.
+     */
+    public record Legality(boolean legal, List<String> problems) {
+
+        public static Legality of(FormatReport report) {
+            return new Legality(report.legal(), report.problems());
+        }
+    }
+
     /** One row of the deck list: DeckSummary in mtg.ts. */
-    public record Summary(DeckRecord deck, String ownerName, long totalCards, DeckPower power, DeckCover cover) {}
+    public record Summary(
+            DeckRecord deck,
+            String ownerName,
+            long totalCards,
+            DeckPower power,
+            DeckCover cover,
+            Legality legality) {}
 
     /** The card a deck is pictured by. */
     public record DeckCover(String scryfallId, String name, boolean isCommander) {}
@@ -43,7 +61,8 @@ public final class DeckViews {
             List<DeckCardView> cards,
             DeckPower power,
             String ownerName,
-            boolean canEdit) {}
+            boolean canEdit,
+            Legality legality) {}
 
     public record ImportResult(DeckRecord deck, int imported, List<String> unresolved) {}
 

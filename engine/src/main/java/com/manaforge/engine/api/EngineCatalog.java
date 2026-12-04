@@ -1,6 +1,8 @@
 package com.manaforge.engine.api;
 
+import com.manaforge.engine.api.EngineTypes.DeckLines;
 import com.manaforge.engine.api.EngineTypes.DeckSpec;
+import com.manaforge.engine.api.EngineTypes.FormatReport;
 
 import java.util.List;
 
@@ -18,4 +20,12 @@ public interface EngineCatalog {
      * and constructed decks have none. Both seats must match each other. Throws UnsupportedDeck otherwise.
      */
     void check(DeckSpec first, DeckSpec second);
+
+    /**
+     * The official rules of a deck format ("commander", "standard", "pioneer", "modern", "pauper"), checked
+     * with Forge's own rules objects. "casual" has no rules and is always legal. Cards Forge does not know are
+     * left out; check() reports them. Throws EngineUnavailable while the card database loads and
+     * IllegalArgumentException for a format name this engine does not know.
+     */
+    FormatReport formatReport(String format, DeckLines deck);
 }

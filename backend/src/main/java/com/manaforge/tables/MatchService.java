@@ -3,6 +3,7 @@ package com.manaforge.tables;
 import com.manaforge.auth.AuthPrincipal;
 import com.manaforge.config.ManaForgeProperties;
 import com.manaforge.decks.DeckCardRow;
+import com.manaforge.decks.DeckFormats;
 import com.manaforge.decks.DeckRecord;
 import com.manaforge.decks.DeckRepository;
 import com.manaforge.engine.api.EngineCatalog;
@@ -10,6 +11,7 @@ import com.manaforge.engine.api.EngineExceptions.EngineUnavailable;
 import com.manaforge.engine.api.EngineExceptions.UnsupportedDeck;
 import com.manaforge.engine.api.EngineTypes.CardRef;
 import com.manaforge.engine.api.EngineTypes.DeckSpec;
+import com.manaforge.engine.api.EngineTypes.FormatReport;
 import com.manaforge.engine.api.EngineTypes.MatchRecord;
 import com.manaforge.engine.api.EngineTypes.MatchSpec;
 import com.manaforge.engine.api.EngineTypes.MatchView;
@@ -124,6 +126,8 @@ public class MatchService {
         }
         List<DeckSpec> specs = List.of(deckSpec(playerDeckId), deckSpec(botDeckId));
         checkPlayable(specs.get(0), specs.get(1));
+        checkFormat(playerDeckId);
+        checkFormat(botDeckId);
         MatchRecord record = new MatchRecord(
                 "m_" + UUID.randomUUID().toString().replace("-", ""),
                 table.code(),
@@ -145,6 +149,21 @@ public class MatchService {
             throw new UnsupportedDeck("Some cards are not in the Forge card database yet.", unresolved);
         }
         catalog.check(first, second);
+    }
+
+    /** A deck must follow the official rules of its own format. Casual decks have none to break. */
+    private void checkFormat(long deckId) {
+        DeckRecord deck = decks.find(deckId)
+                .orElseThrow(() -> ApiException.invalid("decks", "A chosen deck no longer exists."));
+        if (!DeckFormats.known(deck.format())) {
+            throw new UnsupportedDeck(deck.name() + " has a format ManaForge does not know.", List.of());
+        }
+        FormatReport report = catalog.formatReport(deck.format(), DeckFormats.lines(decks.cardRows(deckId)));
+        if (!report.legal()) {
+            throw new UnsupportedDeck(
+                    deck.name() + " is not legal in " + report.format() + ": " + String.join(" ", report.problems()),
+                    List.of());
+        }
     }
 
     private DeckSpec deckSpec(long deckId) {

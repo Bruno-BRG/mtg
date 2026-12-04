@@ -1,56 +1,78 @@
 # ManaForge: notes for coding agents
 
-ManaForge is a browser Magic: The Gathering table. Forge is the only rules engine. A Spring Boot backend runs it in-process, serves the JSON API and the built React app, and keeps the match journal in PostgreSQL.
+ManaForge is a browser Magic: The Gathering table. Forge is the only rules engine. A Spring Boot backend runs it in-process, serves the JSON API and the built React app, and keeps the match journal in PostgreSQL (H2 locally).
 
 The Rust engine and the Laravel/Inertia server were removed. Git keeps them at tag `rust-laravel-final`. Do not restore them, and do not add rules work to the TypeScript client.
 
 ## Layout
 
-- `forge/`: vendored Forge at `b1eebd8c` (GPL-3.0). Only `forge-core`, `forge-game`, `forge-ai`, `forge-gui` and the resources they load. The pin and trim list are in `forge/README.md`.
-- `engine/`: the Maven module `com.manaforge.engine`, the Forge host. Its contract is in `engine/src/main/java/com/manaforge/engine/api/`. The match runtime, the controllers and the Forge wiring are in `.../internal/`.
-- `backend/`: Spring Boot 3.5, Java 21, Maven. Packages: `auth`, `cards`, `config`, `decks`, `persistence`, `tables`, `web`. Flyway migrations are in `src/main/resources/db/migration`. `src/main/resources/static` is filled from `dist/` only during the Docker build. Do not commit built assets there.
-- `resources/js/`: the React and TypeScript front end, using react-router and `fetch`. `resources/css/`, `index.html`, `vite.config.ts` and `package.json` sit at the root.
-- `docs/`: `API.md` is the HTTP contract and the source for JSON shapes. `FORGE-JAVA-MIGRATION.md` holds the architecture, verification gates and open items.
-- `Dockerfile`, `docker-compose.yml`, `.dockerignore`: the image and local stack. `.env.example` lists the environment variables.
+- `forge/`: vendored Forge at `b1eebd8c` (GPL-3.0). Four modules: `forge-core`, `forge-game`, `forge-ai` and `forge-gui`, with the resources they load. The pin and the trim list are in `forge/README.md`.
+- `engine/`: Maven module `com.manaforge.engine`, the Forge host. `engine/src/main/java/com/manaforge/engine/api/` is the contract the backend calls (`MatchEngine`, `EngineCatalog`, `EngineExceptions`, `EngineTypes`). `.../internal/` holds the match runtime, the seat view projection, the engine lock and the Forge wiring.
+- `backend/`: Spring Boot 3.5, Java 21, Maven. Packages: `auth`, `cards`, `config`, `decks`, `persistence` (the JDBC match journal), `tables` (tables and matches), `web` (shared API types and error mapping). Flyway migrations are in `src/main/resources/db/migration`. `src/main/resources/static` is filled from `dist/` only during the Docker build. Do not commit built assets there.
+- `resources/js/`: React and TypeScript front end, with react-router and `fetch`. `resources/css/` and `resources/images/` hold the styles and images. `index.html`, `public/`, `vite.config.ts`, `tsconfig.json` and `package.json` sit at the root.
+- `docs/`: `API.md` is the HTTP contract and the source for JSON shapes. `FORGE-JAVA-MIGRATION.md` holds the architecture, the Forge trim policy, the verification gates and the open items.
+- `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `.env.example`: the image and the local stack. `.github/workflows/ci.yml` runs `mvn verify`, `npm run types:check`, `npm run build` and a Docker build on pushes to `main`, `master` and `0.x`, and on pull requests.
+- Local only, all gitignored: `import/database.sqlite` (the card catalog), `data/` and `backend/data/` (H2 files and the card image cache), and `dist/` (Vite output).
 
 ## Commands
 
-- Backend build and tests, from the repo root: `mvn -B -ntp verify`
-- One backend test class: `mvn -B -ntp -f backend/pom.xml test -Dtest=ClassName`
+Backend:
+
+- All backend and engine tests, from the repo root: `mvn -B -ntp verify`. This is what CI runs.
+- One backend test class: `mvn -B -ntp -pl backend -am test -Dtest=ClassName -Dsurefire.failIfNoSpecifiedTests=false`
 - One engine test class: `mvn -B -ntp -pl engine -am test -Dtest=ClassName -Dsurefire.failIfNoSpecifiedTests=false`
-- Backend with the local H2 database on port 8080: `mvn -f backend/pom.xml -Dspring-boot.run.profiles=local spring-boot:run`
-- Front end: `npm ci`, then `npm run dev` (Vite on port 5173, proxies `/api`)
-- Front end checks: `npm run types:check`; `npm run check` to lint and format, `npm run check:fix` to fix
-- Front end build: `npm run build` (writes `dist/`)
-- Stack: `docker compose up -d`. Catalog import, once: `docker compose --profile import run --rm catalog-import`
+- Backend on port 8080 with the local H2 database. `backend/pom.xml` resolves `manaforge-engine` from the local Maven repository, so install the engine first, and again after each engine change: `mvn -B -ntp -pl engine -am install -DskipTests`. Then run `mvn -f backend/pom.xml -Dspring-boot.run.profiles=local spring-boot:run`. Without the install, the run fails with "Could not find artifact com.manaforge:manaforge-engine".
+- Card catalog into the local database: set `MANAFORGE_CATALOG_IMPORT_SQLITE=../import/database.sqlite` before starting. The path is relative to `backend/`, where `spring-boot:run` starts the app. The import runs at startup and can be repeated.
+
+Front end, from the repo root:
+
+- `npm ci`, then `npm run dev`: Vite on port 5173, proxying `/api` to 8080.
+- `npm run types:check`: TypeScript without emit.
+- `npm run build`: writes `dist/`.
+- `npm run check` lints and checks formatting; `npm run check:fix` fixes. On Windows with `core.autocrlf=true`, the working copies are CRLF and the formatter reports every file. Check only the files you changed, for example `npx vp check <files>`.
+
+Stack:
+
+- `docker compose up -d`. Catalog import, once: `docker compose --profile import run --rm catalog-import`.
 
 ## Conventions
 
 ### Rules and the boundary
 
-- The browser never computes outcomes. It renders the seat view it is sent and submits one option. Do not add rules, legality checks or board state to `resources/js`.
+- The browser never computes outcomes. It renders the seat view it is sent and submits one option. Do not add rules, legality checks or board state to `resources/js`. The deck statistics and suggestions in `resources/js/lib/deckAnalytics.ts` and `bracketGoal.ts` are advice for the player, not legality.
 - Every player choice goes through `MatchEngine.submit(matchId, seat, revision, promptId, optionId)`. The request must echo the `revision` and `prompt_id` of the pending prompt, and the option must be one that prompt offered.
-- Never trust client seats, revisions or prompt ids. The backend derives the seat from the session and checks each value against the stored match. A stale value gets `409`. An illegal option gets `422`.
-- Hidden information never appears in a seat view. Opponent hand, libraries and face-down cards are reduced to counts or placeholders when the view is built. Any change to views needs a test that checks this.
+- Never trust client seats, revisions or prompt ids. `MatchService.choose` first checks that the caller hosts the table, then submits as the host's seat (`HOST_SEAT`). The engine rejects a stale revision or prompt with `StaleChoice` (409), and an option that was not offered with `IllegalChoice` (422).
+- Hidden information never appears in a seat view. `ViewProjector` reduces opponent hands, libraries and face-down cards to counts or placeholders. Any change to views needs a test that checks this.
 - Forge's statics are shared, so every engine step runs under `EngineLock`. HTTP threads only complete futures. They never run Forge code.
 - A choice is written to the journal before its future completes. If the write fails, the choice is rejected and the game does not change.
 - Restart recovery replays the journal: seed, both decks, Forge revision and accepted choices with their `optionKey`. If a replayed prompt does not match its recorded `optionKey`, the match is marked `error`. Never resume a match on a different game.
-- Deck checks run before any engine work. `EngineCatalog.unresolved` lists card names Forge cannot resolve, and `start` answers `422` with `unresolved`.
-- Supported formats are 1v1 constructed and 1v1 Commander against the Forge bot. Add a format only after its checks and browser tests pass.
+- Deck checks run before any engine work. `EngineCatalog.unresolved` lists card names Forge cannot resolve. The engine also requires 7 to 250 mainboard cards, one or two commanders in a Commander deck, and two decks of the same kind. Failures answer `422`.
+- Deck formats follow the official rules through `EngineCatalog.formatReport`, which uses Forge's `DeckFormat` and `GameFormat`. `DeckService` refuses card writes that break copy limits or the card pool (`422`, `errors.cards`). `MatchService.start` refuses a deck that is not legal in its own format (size, sideboard, commander, colour identity). Basic lands count as Wastes in the colour check, because the rules give them no colour identity. `casual` has no rules.
+- Supported formats are 1v1 constructed and 1v1 Commander against the Forge bot. The engine picks the game type from the commander zone, not from the format name. Add a format only after its checks and browser tests pass.
 - Before calling a migration step done, run the verification gates in `docs/FORGE-JAVA-MIGRATION.md`.
+
+### Known gaps
+
+Check these before assuming a rule is enforced:
+
+- Format card pools are the vendored Forge formats at `b1eebd8c`. Standard rotation, bans and set legality are only as current as that pin.
+- Pioneer is offered by the import form only. Create offers Commander, Standard, Modern, Pauper and Casual.
+- Commander bracket and Game Changers text is shown for every format.
 
 ### Code
 
 - Check sibling classes and components before adding code, and match their patterns.
 - Keep controllers thin and resource-oriented. Put logic in the domain package it belongs to.
 - Write direct code with clear names. Avoid speculative repositories, interfaces and wrappers with a single implementation. Comment only where the why is not obvious.
-- JSON keys are snake_case (Jackson `SNAKE_CASE`). Errors use `{ message, errors?, unresolved? }`. See `docs/API.md`.
+- JSON keys are snake_case (Jackson `SNAKE_CASE`). Errors use `{ message, errors?, unresolved? }`. Statuses: `401` not signed in, `403` not allowed, `404` not found, `409` stale choice or conflict, `422` invalid data, illegal choice or unsupported deck, `502` card image source unreachable, `503` engine not ready. See `docs/API.md`.
 - Schema changes are new Flyway migrations. Do not edit a migration that has already run.
-- Tests are JUnit under `backend/src/test` and `engine/src/test`. Boundary and recovery changes need tests for a stale revision, a stale prompt, an unoffered option, hidden zones and journal replay. Test behaviour through the HTTP layer or the engine API, not framework internals.
+- Tests are JUnit under `backend/src/test` and `engine/src/test`. Boundary and recovery changes need tests for a stale revision, a stale prompt, an unoffered option, hidden zones and journal replay. The existing ones are `MatchBoundaryTest` and `JournalRecoveryTest` in the engine. Test behaviour through the HTTP layer or the engine API, not framework internals.
+- Commit subjects are short and imperative, with the area as a prefix when one applies (`Engine:`, `Decks:`), as in `git log`.
 
 ### Secrets and configuration
 
-- Configuration comes from environment variables. The names are in `.env.example` and `docker-compose.yml`.
+- Spring and ManaForge settings are in `backend/src/main/resources/application*.yml`, with environment variable overrides. `.env.example` lists the variables the Docker stack reads.
+- The Forge resource directory comes from `MANAFORGE_FORGE_RES_DIR`. It defaults to `../forge/forge-gui`, which is relative to the working directory. Start the backend from `backend/`, or set the variable to an absolute path.
 - Never commit `.env`, real passwords, the SQLite catalog or card images.
 - Do not print secrets in logs, tests or chat.
 

@@ -203,9 +203,6 @@ export default function DecksIndex() {
 
     const backdropDeck = source.find((d) => d.deck.commander_name);
 
-    const isLegalSize = (item: DeckSummary) =>
-        item.deck.format.toLowerCase() === 'commander' ? item.total_cards === 100 : item.total_cards >= 60;
-
     const tabs = [
         ...(user ? [{ id: 'mine' as const, label: 'My decks', icon: Layers, count: myDecks.length }] : []),
         { id: 'community' as const, label: 'Community', icon: Users, count: publicDecks.length },
@@ -393,10 +390,14 @@ export default function DecksIndex() {
                                     <div className="mt-2.5 flex flex-wrap items-center gap-2">
                                         <ColorIdentityPips identity={item.deck.color_identity} size="sm" />
                                         <span
-                                            className={`chip ${isLegalSize(item) ? 'border-ready/40 text-ready' : ''}`}
-                                            title={isLegalSize(item) ? 'Legal deck size' : 'Deck size is off'}
+                                            className={`chip ${item.legality?.legal ? 'border-ready/40 text-ready' : ''}`}
+                                            title={
+                                                item.legality?.legal
+                                                    ? 'Follows the official rules of its format'
+                                                    : (item.legality?.problems.join('\n') ?? 'Rules check unavailable')
+                                            }
                                         >
-                                            {isLegalSize(item) && <Check className="h-3 w-3" strokeWidth={2.5} />}
+                                            {item.legality?.legal && <Check className="h-3 w-3" strokeWidth={2.5} />}
                                             {item.total_cards}
                                         </span>
                                     </div>
@@ -513,6 +514,11 @@ export default function DecksIndex() {
                                 />
                             </div>
 
+                            {Object.values(importForm.errors)[0] && (
+                                <p role="alert" className="text-sm text-danger">
+                                    {Object.values(importForm.errors)[0]}
+                                </p>
+                            )}
                             <button
                                 type="submit"
                                 disabled={importForm.processing}

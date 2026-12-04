@@ -4,17 +4,25 @@ import com.manaforge.engine.api.EngineCatalog;
 import com.manaforge.engine.api.EngineExceptions.EngineUnavailable;
 import com.manaforge.engine.api.EngineExceptions.UnsupportedDeck;
 import com.manaforge.engine.api.EngineTypes.CardRef;
+import com.manaforge.engine.api.EngineTypes.DeckLines;
 import com.manaforge.engine.api.EngineTypes.DeckSpec;
+import com.manaforge.engine.api.EngineTypes.FormatReport;
 import forge.StaticData;
 import forge.card.CardDb;
 import forge.deck.Deck;
+import forge.deck.DeckFormat;
 import forge.deck.DeckSection;
+import forge.game.GameFormat;
 import forge.item.PaperCard;
+import forge.model.FModel;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 /** Resolves saved deck lines to Forge printings and applies the rules the engine supports. */
@@ -23,6 +31,10 @@ final class DeckResolver implements EngineCatalog {
 
     private static final int MIN_MAINBOARD = 7;
     private static final int MAX_MAINBOARD = 250;
+    private static final String CASUAL = "casual";
+
+    /** The official rules of one format: Forge's deck rules and the card pool of the matching Forge format. */
+    private record Rules(String label, DeckFormat deck, GameFormat cards) {}
 
     private final ForgeRuntime runtime;
 
@@ -60,6 +72,19 @@ final class DeckResolver implements EngineCatalog {
         if (isCommanderDeck(first) != isCommanderDeck(second)) {
             throw new UnsupportedDeck("Choose two Commander decks or two decks without commanders.", List.of());
         }
+    }
+
+    @Override
+    public FormatReport formatReport(String format, DeckLines lines) {
+        if (CASUAL.equals(format)) {
+            return new FormatReport("Casual", List.of(), null);
+        }
+        requireReady();
+        Rules rules = rulesFor(format);
+        Deck deck = resolvedDeck(lines);
+        List<String> cardProblems = cardProblems(rules, deck);
+        String deckProblem = cardProblems.isEmpty() ? rules.deck().getDeckConformanceProblem(deck) : null;
+        return new FormatReport(rules.label(), cardProblems, deckProblem);
     }
 
     /** Builds the Forge deck for one seat. Every line must already resolve; check runs first. */
@@ -148,6 +173,76 @@ final class DeckResolver implements EngineCatalog {
         var lines = new ArrayList<CardRef>(deck.mainboard());
         lines.addAll(deck.commanders());
         return lines;
+    }
+
+    /** The deck as Forge sees it. Cards Forge does not know are left out, and check() reports them. */
+    private Deck resolvedDeck(DeckLines lines) {
+        var deck = new Deck("Format check");
+        addResolved(deck, DeckSection.Main, lines.mainboard());
+        addResolved(deck, DeckSection.Sideboard, lines.sideboard());
+        addResolved(deck, DeckSection.Commander, lines.commanders());
+        return deck;
+    }
+
+    private void addResolved(Deck deck, DeckSection section, List<CardRef> lines) {
+        for (CardRef line : lines) {
+            if (line.quantity() > 0) {
+                find(line).ifPresent(card -> deck.getOrCreate(section).add(colourless(card), line.quantity()));
+            }
+        }
+    }
+
+    /**
+     * Forge gives a basic land the colour of its mana ability, which would put a Forest outside a red commander's
+     * colour identity. The rules give basic lands no colour identity, so each one is checked as Wastes, the
+     * colourless basic land. Copy limits and the card pool are unchanged: Wastes is a basic land too.
+     */
+    private PaperCard colourless(PaperCard card) {
+        if (!card.getRules().getType().isBasicLand()) {
+            return card;
+        }
+        return Optional.ofNullable(StaticData.instance().getCommonCards().getCard("Wastes")).orElse(card);
+    }
+
+    /** Copy limits and the card pool, card by card. Basic lands have no copy limit and are legal in every format. */
+    private static List<String> cardProblems(Rules rules, Deck deck) {
+        var copies = new LinkedHashMap<String, Integer>();
+        var printings = new LinkedHashMap<String, PaperCard>();
+        for (Map.Entry<PaperCard, Integer> entry : deck.getAllCardsInASinglePool()) {
+            copies.merge(entry.getKey().getName(), entry.getValue(), Integer::sum);
+            printings.putIfAbsent(entry.getKey().getName(), entry.getKey());
+        }
+        var problems = new ArrayList<String>();
+        for (Map.Entry<String, Integer> named : copies.entrySet()) {
+            PaperCard card = printings.get(named.getKey());
+            int limit = rules.deck().getMaxCardCopies(card);
+            if (named.getValue() > limit) {
+                problems.add(card.getName() + ": " + named.getValue() + " copies, the " + rules.label()
+                        + " limit is " + limit + ".");
+            }
+            boolean basic = card.getRules().getType().isBasicLand();
+            if (!basic && (!rules.deck().isLegalCard(card) || !rules.cards().getFilterRules().test(card))) {
+                problems.add(card.getName() + " is not legal in " + rules.label() + ".");
+            }
+        }
+        return problems;
+    }
+
+    /** The official rules for a format name. Unknown names are rejected rather than checked as casual. */
+    private static Rules rulesFor(String format) {
+        var formats = FModel.getFormats();
+        return switch (format) {
+            case "commander" -> new Rules("Commander", DeckFormat.Commander, cardPool(formats.get("Commander"), "Commander"));
+            case "standard" -> new Rules("Standard", DeckFormat.Constructed, cardPool(formats.getStandard(), "Standard"));
+            case "pioneer" -> new Rules("Pioneer", DeckFormat.Constructed, cardPool(formats.getPioneer(), "Pioneer"));
+            case "modern" -> new Rules("Modern", DeckFormat.Constructed, cardPool(formats.getModern(), "Modern"));
+            case "pauper" -> new Rules("Pauper", DeckFormat.Constructed, cardPool(formats.getPauper(), "Pauper"));
+            default -> throw new IllegalArgumentException("Unknown deck format: " + format);
+        };
+    }
+
+    private static GameFormat cardPool(GameFormat format, String label) {
+        return Objects.requireNonNull(format, () -> "Forge has no " + label + " format");
     }
 
     private static boolean notBlank(String value) {

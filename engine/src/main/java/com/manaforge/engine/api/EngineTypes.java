@@ -1,6 +1,7 @@
 package com.manaforge.engine.api;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -20,6 +21,30 @@ public final class EngineTypes {
      * Commander decks carry one or two commanders; constructed decks carry none.
      */
     public record DeckSpec(String name, List<CardRef> mainboard, List<CardRef> commanders) {}
+
+    /** Every zone of a saved deck that counts toward its format. Maybeboard does not count, so it is not sent. */
+    public record DeckLines(List<CardRef> mainboard, List<CardRef> sideboard, List<CardRef> commanders) {}
+
+    /**
+     * Where a deck stands in one format. format is the rules' label ("Commander", "Standard", ...).
+     * cardProblems (copy limits, cards the format does not allow) come first; deckProblem (size, sideboard,
+     * commander, colour identity) is only set once every card passes.
+     */
+    public record FormatReport(String format, List<String> cardProblems, String deckProblem) {
+
+        public boolean legal() {
+            return cardProblems.isEmpty() && deckProblem == null;
+        }
+
+        /** Every problem, card problems first. Empty when the deck is legal. */
+        public List<String> problems() {
+            var all = new ArrayList<>(cardProblems);
+            if (deckProblem != null) {
+                all.add(deckProblem);
+            }
+            return List.copyOf(all);
+        }
+    }
 
     /**
      * Everything needed to recreate a match deterministically: the RNG seed and both decks.

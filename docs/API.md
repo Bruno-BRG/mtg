@@ -40,17 +40,19 @@ The React app is the one in `resources/js`; the shapes below match `resources/js
 | --- | --- | --- | --- |
 | GET | `/api/decks` | — | `200 { decks: DeckSummary[] }`: the caller's own decks |
 | GET | `/api/decks?scope=public` | — | `200 { decks: DeckSummary[] }`: public decks of all users (`is_public = true`) |
-| POST | `/api/decks` | `{ name, format, description? }` | `201 { deck: Deck }` |
-| POST | `/api/decks/import` | `{ name, format, text }` | `201 { deck, imported: number, unresolved: string[] }` |
-| GET | `/api/decks/{id}` | — | `200 { deck, cards: DeckCardWithCard[], power: DeckPower, owner_name, can_edit }` |
-| PATCH | `/api/decks/{id}` | `{ name?, format?, description?, is_public?, sleeve_style?, playmat_style? }` | `200 { deck }` |
+| POST | `/api/decks` | `{ name, format, description? }` | `201 { deck: Deck }`. `422` for a format ManaForge does not offer. |
+| POST | `/api/decks/import` | `{ name, format, text }` | `201 { deck, imported: number, unresolved: string[] }`. `422` with `errors.cards` when a card breaks the format; nothing is saved. |
+| GET | `/api/decks/{id}` | — | `200 { deck, cards: DeckCardWithCard[], power: DeckPower, owner_name, can_edit, legality }` |
+| PATCH | `/api/decks/{id}` | `{ name?, format?, description?, is_public?, sleeve_style?, playmat_style? }` | `200 { deck }`. A format change answers `422` with `errors.cards` when the cards break the new format. |
 | DELETE | `/api/decks/{id}` | — | `204` |
-| POST | `/api/decks/{id}/cards` | `{ scryfall_id, quantity, zone, finish? }` | `201 { card: DeckCardWithCard }` |
+| POST | `/api/decks/{id}/cards` | `{ scryfall_id, quantity, zone, finish? }` | `201 { card: DeckCardWithCard }`. `422` with `errors.cards` when the card is over its format's copy limit or outside its card pool; nothing is saved. |
 | PATCH | `/api/decks/{id}/cards/{deck_card_id}` | `{ quantity?, zone?, finish?, custom_art_seed? }` | `200 { card }` |
 | DELETE | `/api/decks/{id}/cards/{deck_card_id}` | — | `204` |
 
 Deck `zone` is `mainboard`, `commander`, `sideboard`, or `maybeboard`. The engine reads `mainboard` and `commander` only.
 Deck power (`DeckPower`) is computed on the backend from the same rules as the old `deck_power.rs`.
+
+Deck legality (`legality: { legal, problems }`, in `DeckSummary` and `DeckDetail`) says whether a deck follows the official rules of its own format; `null` while the card database loads. The formats are `commander`, `standard`, `pioneer`, `modern`, `pauper` and `casual`. `casual` has no rules. The others use Forge's copy limits (basic lands excepted) and card pools, and Forge's size, sideboard, commander and colour identity rules. Card writes answer `422` when a card breaks the format; size and commander rules are checked when a match starts.
 
 ## Tables (lobby and ready room)
 
@@ -64,7 +66,7 @@ Deck power (`DeckPower`) is computed on the backend from the same rules as the o
 | POST | `/api/tables/{code}/start` | — | `201 { match: MatchView }` (host only) |
 
 `Seat` is `{ seat: 0 | 1, deck_id, deck_name, owner_name, is_bot }`. Seat 0 is the host's browser player; seat 1 is the Forge bot.
-`start` answers 422 with `unresolved` when a card has no Forge rules object, before any engine work happens.
+`start` answers 422 with `unresolved` when a card has no Forge rules object, before any engine work happens. It also answers 422, with the problems in `message`, when either deck is not legal in its own format.
 
 ## Match (Forge)
 

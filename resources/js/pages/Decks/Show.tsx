@@ -41,7 +41,7 @@ import { useSession } from '../../lib/session';
 import { useForm } from '../../lib/useForm';
 import { useApi, usePageTitle } from '../../lib/useApi';
 import ErrorPage from '../Error';
-import type { Card, CardFinish, Deck, DeckCardWithCard, DeckDetail, GameTable } from '../../types/mtg';
+import type { Card, CardFinish, Deck, DeckCardWithCard, DeckDetail, DeckLegality, GameTable } from '../../types/mtg';
 
 function renderOracleText(text: string): React.ReactNode {
     if (!text) return null;
@@ -138,7 +138,7 @@ export default function DeckShow() {
         );
     }
 
-    const { deck, cards, owner_name, can_edit } = detail.data;
+    const { deck, cards, owner_name, can_edit, legality } = detail.data;
     return (
         <DeckView
             key={deck.id}
@@ -146,6 +146,7 @@ export default function DeckShow() {
             cards={cards}
             ownerName={owner_name}
             canEdit={can_edit}
+            legality={legality}
             reload={detail.reload}
         />
     );
@@ -156,10 +157,11 @@ interface DeckViewProps {
     cards: DeckCardWithCard[];
     ownerName: string;
     canEdit: boolean;
+    legality: DeckLegality | null;
     reload: () => void;
 }
 
-function DeckView({ deck, cards, ownerName, canEdit, reload }: DeckViewProps) {
+function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckViewProps) {
     usePageTitle(`${deck.name} — ManaForge`);
     const navigate = useNavigate();
     const { showToast } = useSession();
@@ -457,7 +459,23 @@ function DeckView({ deck, cards, ownerName, canEdit, reload }: DeckViewProps) {
                                 GC {analytics.gameChangers.length}
                             </span>
                         )}
+                        {legality && (
+                            <span
+                                className={`chip ${legality.legal ? 'border-ready/40 text-ready' : 'border-danger/40 text-danger'}`}
+                            >
+                                {legality.legal
+                                    ? `Legal ${deck.format}`
+                                    : `${legality.problems.length} rule ${legality.problems.length === 1 ? 'problem' : 'problems'}`}
+                            </span>
+                        )}
                     </div>
+                    {legality && !legality.legal && (
+                        <ul className="mt-3 list-disc space-y-1 pl-5 text-xs text-danger" aria-label="Rule problems">
+                            {legality.problems.map((problem, index) => (
+                                <li key={index}>{problem}</li>
+                            ))}
+                        </ul>
+                    )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
