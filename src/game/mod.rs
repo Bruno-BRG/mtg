@@ -289,19 +289,24 @@ fn permanent_cost(definition: &CardDefinition) -> Option<Cost> {
     }
 }
 
-/// The mana value of a permanent's printed cost, with X counted as 0. `None` for a card with no
-/// mana cost in this model, such as a land.
-fn definition_mana_value(definition: &CardDefinition) -> Option<u16> {
-    let cost = match definition.base() {
+/// The printed mana cost of a permanent, or `None` for a card with no cost in this model.
+fn definition_cost(definition: &CardDefinition) -> Option<Cost> {
+    match definition.base() {
         CardDefinition::Creature { cost, .. }
         | CardDefinition::Artifact { cost, .. }
         | CardDefinition::Vehicle { cost, .. }
         | CardDefinition::Equipment { cost, .. }
         | CardDefinition::Enchantment { cost, .. }
         | CardDefinition::Planeswalker { cost, .. }
-        | CardDefinition::Aura { cost, .. } => *cost,
-        _ => return None,
-    };
+        | CardDefinition::Aura { cost, .. } => Some(*cost),
+        _ => None,
+    }
+}
+
+/// The mana value of a permanent's printed cost, with X counted as 0. `None` for a card with no
+/// mana cost in this model, such as a land.
+fn definition_mana_value(definition: &CardDefinition) -> Option<u16> {
+    let cost = definition_cost(definition)?;
     Some(
         [
             cost.generic,
@@ -385,6 +390,8 @@ pub enum TargetKind {
     AttackingCreature,
     /// A creature or a planeswalker.
     CreatureOrPlaneswalker,
+    /// A creature that is not black, judged by its printed mana cost.
+    NonblackCreature,
     FlyingCreature,
     TappedCreature,
     GraveyardCard,
@@ -3822,6 +3829,7 @@ impl Game {
             kind,
             TargetKind::CreaturePowerAtLeast(_)
                 | TargetKind::CreatureManaValueAtMost(_)
+                | TargetKind::NonblackCreature
                 | TargetKind::FlyingCreature
                 | TargetKind::TappedCreature
         ) {
@@ -3832,6 +3840,9 @@ impl Game {
                     };
                     let eligible = match kind {
                         TargetKind::CreaturePowerAtLeast(minimum) => power >= i32::from(minimum),
+                        TargetKind::NonblackCreature => {
+                            definition_cost(&object.definition).is_some_and(|cost| cost.black == 0)
+                        }
                         TargetKind::CreatureManaValueAtMost(maximum) => {
                             definition_mana_value(&object.definition).is_some_and(|value| value <= u16::from(maximum))
                         }
@@ -3937,6 +3948,16 @@ impl Game {
                             ))
                 })
             }),
+            (TargetKind::NonblackCreature, Target::Permanent(id)) => {
+                self.creature_stats(id).is_some()
+                    && self
+                        .players
+                        .iter()
+                        .flat_map(|player| player.battlefield.iter())
+                        .any(|object| {
+                            object.id == id && definition_cost(&object.definition).is_some_and(|cost| cost.black == 0)
+                        })
+            }
             (TargetKind::AttackingCreature, Target::Permanent(id)) => {
                 self.creature_stats(id).is_some() && self.combat.attackers.contains(&id)
             }

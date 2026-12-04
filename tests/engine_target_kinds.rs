@@ -140,6 +140,30 @@ fn only_attacking_creatures_are_offered_for_an_attacking_creature_restriction() 
 }
 
 #[test]
+fn nonblack_creatures_are_offered_and_black_ones_are_not() {
+    let black = CardDefinition::Creature {
+        oracle_id: "black-bear".into(),
+        cost: Cost::parse("{B}").unwrap(),
+        power: 2,
+        toughness: 2,
+        keywords: Keywords::default(),
+        triggers: vec![],
+        activated: vec![],
+        static_anthem: None,
+        static_keywords: Keywords::default(),
+        static_include_self: false,
+        enters_with_counters: 0,
+    };
+    let state = game(
+        TargetKind::NonblackCreature,
+        vec![permanent(10, creature()), permanent(14, black)],
+        vec![],
+    );
+    assert!(offered(&state, 10));
+    assert!(!offered(&state, 14));
+}
+
+#[test]
 fn creatures_and_planeswalkers_are_offered_but_not_other_permanents() {
     let artifact = CardDefinition::Artifact {
         oracle_id: "rock".into(),
