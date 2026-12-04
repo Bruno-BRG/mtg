@@ -5,7 +5,7 @@ import { api, ApiError, errorMessage } from '../../lib/api';
 import { analyzeDeck } from '../../lib/deckAnalytics';
 import { useApi } from '../../lib/useApi';
 import { seatFilled, type MatchView, type Seat } from '../../types/match';
-import type { DeckDetail, DeckSummary, GameTable } from '../../types/mtg';
+import type { DeckDetail, DeckSummary, GameTable, LastMatch } from '../../types/mtg';
 import { ColorIdentityPips, ManaPip } from '../ManaSymbols';
 import { ProxyCard } from '../ProxyCard';
 import { TiltCard } from '../TiltCard';
@@ -36,10 +36,20 @@ function optionsFor(choices: DeckOption[], seat: Seat): DeckOption[] {
     return [{ id: seat.deck_id, name: seat.deck_name ?? `Deck ${seat.deck_id}` }, ...choices];
 }
 
+/** The line under the table's name that says how its last match ended. */
+function lastMatchLine(last: LastMatch, viewerSeat: number | null): string {
+    if (last.status === 'error') return 'The last match stopped on a server error.';
+    if (last.winner_seat === null) return 'The last match ended in a draw.';
+    if (last.winner_seat === viewerSeat) return 'You won the last match.';
+    return `${last.winner_name ?? 'A player'} won the last match.`;
+}
+
 interface TableReadyRoomProps {
     table: GameTable;
     seats: Seat[];
     hostUserId: number | null;
+    /** How the table's previous match ended, if one has. */
+    lastMatch: LastMatch | null;
     /** The invite token. The API sends it to the host only. */
     inviteToken: string | null;
     viewerId: number | null;
@@ -60,6 +70,7 @@ export function TableReadyRoom({
     table,
     seats,
     hostUserId,
+    lastMatch,
     inviteToken,
     viewerId,
     joinError,
@@ -187,6 +198,7 @@ export function TableReadyRoom({
                 <div className="mb-5">
                     <h1 className="font-display text-4xl leading-tight">{table.name}</h1>
                     <p className="mt-1 text-sm text-ink-muted">{subtitle}</p>
+                    {lastMatch && <p className="mt-1 text-sm text-ink">{lastMatchLine(lastMatch, viewerSeatNumber)}</p>}
                     <p className="mt-1 font-mono text-[11px] text-ink-faint">Code: {table.code}</p>
                 </div>
 

@@ -397,7 +397,7 @@ final class MatchRuntime {
             return;
         }
         MatchView[] views = projectAll(FINISHED, null);
-        journal.setStatus(matchId, FINISHED);
+        journal.finish(matchId, views[0].winnerSeat());
         publish(FINISHED, views, acceptedNow());
     }
 

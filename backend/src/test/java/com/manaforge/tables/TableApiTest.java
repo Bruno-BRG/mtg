@@ -8,16 +8,21 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.manaforge.engine.api.EngineExceptions.StaleChoice;
 import com.manaforge.engine.api.EngineTypes.SeatSpec;
+import com.manaforge.engine.api.MatchJournal;
 import com.manaforge.support.ApiTest;
 import com.manaforge.support.FakeMatchEngine;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MvcResult;
 
 class TableApiTest extends ApiTest {
+
+    @Autowired
+    private MatchJournal journal;
 
     @Test
     void newTablesListWithTheirSeatsAndHostName() throws Exception {
@@ -78,6 +83,30 @@ class TableApiTest extends ApiTest {
         setDeckPublic(other, theirs, false);
         setSeatDeck(host, code, 0, theirs, 403);
         setSeatDeck(host, code, 0, mine, 200);
+    }
+
+    @Test
+    void aFinishedMatchKeepsItsResultOnTheTable() throws Exception {
+        MockHttpSession host = register("Host");
+        String card = unique("Island");
+        insertCard(card);
+        long deck = importDeck(host, "Blue", card);
+        String code = createTable(host, "Result");
+        setSeatDeck(host, code, 0, deck, 200);
+        fillWithBot(host, code, 1, 200);
+        setSeatDeck(host, code, 1, deck, 200);
+        startMatch(host, code, 201);
+        String matchId = engine.started.get(0).matchId();
+
+        assertThat(call(get("/api/tables/{code}", code), host, 200).get("last_match").isNull()).isTrue();
+
+        journal.finish(matchId, 1);
+
+        JsonNode detail = call(get("/api/tables/{code}", code), host, 200);
+        assertThat(detail.get("match_status").isNull()).isTrue();
+        assertThat(detail.at("/last_match/status").asText()).isEqualTo("finished");
+        assertThat(detail.at("/last_match/winner_seat").asInt()).isEqualTo(1);
+        assertThat(detail.at("/last_match/winner_name").asText()).isEqualTo("Forge bot");
     }
 
     @Test
@@ -168,6 +197,7 @@ class TableApiTest extends ApiTest {
         String card = unique("Forest");
         insertCard(card);
         long deck = importDeck(host, "Green", card);
+        setDeckPublic(host, deck, true);
         String code = createTable(host, "Four", 4);
         setSeatDeck(host, code, 0, deck, 200);
         String token = call(get("/api/tables/{code}", code), host, 200).get("invite_token").asText();
@@ -199,6 +229,7 @@ class TableApiTest extends ApiTest {
         String card = unique("Mountain");
         insertCard(card);
         long deck = importDeck(host, "Red", card);
+        setDeckPublic(host, deck, true);
         String code = createTable(host, "Seated");
         setSeatDeck(host, code, 0, deck, 200);
         join(guest, code, token(host, code), 200);
@@ -218,6 +249,7 @@ class TableApiTest extends ApiTest {
         String card = unique("Island");
         insertCard(card);
         long deck = importDeck(host, "Blue", card);
+        setDeckPublic(host, deck, true);
         String code = createTable(host, "Locked");
         setSeatDeck(host, code, 0, deck, 200);
         join(guest, code, token(host, code), 200);

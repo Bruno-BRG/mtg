@@ -2,6 +2,7 @@ package com.manaforge.auth;
 
 import com.manaforge.auth.AuthRequests.ProfileRequest;
 import com.manaforge.auth.AuthRequests.RegisterRequest;
+import com.manaforge.cosmetics.CosmeticStyles;
 import com.manaforge.web.ApiException;
 import java.util.Locale;
 import org.springframework.http.HttpStatus;
@@ -62,8 +63,8 @@ public class AuthService {
                 text("title", in.title(), current.title()),
                 text("avatar_icon", in.avatarIcon(), current.avatarIcon()),
                 text("avatar_color", in.avatarColor(), current.avatarColor()),
-                text("default_sleeve", in.defaultSleeve(), current.defaultSleeve()),
-                text("default_playmat", in.defaultPlaymat(), current.defaultPlaymat()),
+                in.defaultSleeve() == null ? current.defaultSleeve() : CosmeticStyles.sleeve("default_sleeve", in.defaultSleeve()),
+                in.defaultPlaymat() == null ? current.defaultPlaymat() : CosmeticStyles.playmat("default_playmat", in.defaultPlaymat()),
                 in.cardArtMode() == null ? current.cardArtMode() : in.cardArtMode(),
                 current.createdAt(),
                 current.updatedAt());

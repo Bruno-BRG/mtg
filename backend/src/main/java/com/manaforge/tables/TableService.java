@@ -8,6 +8,7 @@ import com.manaforge.engine.api.MatchJournal;
 import com.manaforge.tables.TableRepository.SeatRow;
 import com.manaforge.tables.TableRequests.CreateTableRequest;
 import com.manaforge.tables.TableRequests.UpdateTableRequest;
+import com.manaforge.tables.TableViews.LastMatch;
 import com.manaforge.tables.TableViews.SeatsResponse;
 import com.manaforge.tables.TableViews.TableDetail;
 import com.manaforge.tables.TableViews.TableSummary;
@@ -72,7 +73,7 @@ public class TableService {
     public TableDetail detail(AuthPrincipal principal, String code) {
         GameTable table = byCode(code);
         String invite = isHost(table, principal) ? tables.inviteToken(table.id()) : null;
-        return new TableDetail(table, table.hostUserId(), seats(table), openMatchStatus(code), invite);
+        return new TableDetail(table, table.hostUserId(), seats(table), openMatchStatus(code), lastMatch(code), invite);
     }
 
     @Transactional
@@ -216,6 +217,19 @@ public class TableService {
 
     private String openMatchStatus(String code) {
         return journal.findOpenByTable(code).map(MatchRecord::status).orElse(null);
+    }
+
+    /** How the newest match ended. Null while a match is open, or when no match has ended yet. */
+    private LastMatch lastMatch(String code) {
+        return journal.findLatestByTable(code)
+                .filter(match -> "finished".equals(match.status()) || "error".equals(match.status()))
+                .map(match -> new LastMatch(match.status(), match.winnerSeat(), winnerName(match)))
+                .orElse(null);
+    }
+
+    /** The winner's name as it was when that match started, so a later seat change does not rename it. */
+    private static String winnerName(MatchRecord match) {
+        return match.winnerSeat() == null ? null : match.seats().get(match.winnerSeat()).name();
     }
 
     private String hostName(GameTable table) {

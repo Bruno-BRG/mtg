@@ -3,6 +3,7 @@ package com.manaforge.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -74,6 +75,22 @@ class AuthApiTest extends ApiTest {
         JsonNode body = call(get("/api/decks"), null, 401);
 
         assertThat(body.get("message").asText()).isEqualTo("Not signed in.");
+    }
+
+    @Test
+    void profileSleeveAndPlaymatMustBeStylesTheAppDraws() throws Exception {
+        MockHttpSession session = register("Styled");
+
+        JsonNode refused = call(send(patch("/api/profile"), Map.of("default_sleeve", "rainbow-cat")), session, 422);
+        assertThat(refused.at("/errors/default_sleeve").isArray()).isTrue();
+        call(send(patch("/api/profile"), Map.of("default_playmat", "")), session, 422);
+
+        JsonNode saved = call(
+                send(patch("/api/profile"), Map.of("default_sleeve", "crimson-velvet", "default_playmat", "velvet-void")),
+                session,
+                200);
+        assertThat(saved.at("/user/default_sleeve").asText()).isEqualTo("crimson-velvet");
+        assertThat(saved.at("/user/default_playmat").asText()).isEqualTo("velvet-void");
     }
 
     @Test

@@ -56,13 +56,51 @@ class DeckApiTest extends ApiTest {
         insertCard(card);
         long open = importDeck(owner, "Open", card);
         long closed = importDeck(owner, "Closed", card);
-        setDeckPublic(owner, closed, false);
+        setDeckPublic(owner, open, true);
 
         JsonNode publicDecks = call(get("/api/decks").param("scope", "public"), reader, 200).get("decks");
         assertThat(ids(publicDecks)).contains(open).doesNotContain(closed);
 
         JsonNode ownDecks = call(get("/api/decks"), reader, 200).get("decks");
         assertThat(ids(ownDecks)).doesNotContain(open, closed);
+    }
+
+    @Test
+    void newDecksAreHiddenFromOthersUntilTheOwnerPublishesThem() throws Exception {
+        MockHttpSession owner = register("Owner");
+        MockHttpSession other = register("Other");
+        String card = unique("Ponder");
+        insertCard(card);
+        long imported = importDeck(owner, "Imported", card);
+        long created = call(send(post("/api/decks"), Map.of("name", "Created", "format", "commander")), owner, 201)
+                .at("/deck/id").asLong();
+
+        for (long deck : List.of(imported, created)) {
+            assertThat(call(get("/api/decks/{id}", deck), owner, 200).at("/deck/is_public").asBoolean()).isFalse();
+            call(get("/api/decks/{id}", deck), other, 404);
+        }
+
+        setDeckPublic(owner, imported, true);
+        call(get("/api/decks/{id}", imported), other, 200);
+    }
+
+    @Test
+    void deckSleeveAndPlaymatMustBeStylesTheAppDraws() throws Exception {
+        MockHttpSession owner = register("Owner");
+        String card = unique("Plains");
+        insertCard(card);
+        long deck = importDeck(owner, "Styled", card);
+
+        JsonNode refused = call(send(patch("/api/decks/{id}", deck), Map.of("sleeve_style", "rainbow-cat")), owner, 422);
+        assertThat(refused.at("/errors/sleeve_style").isArray()).isTrue();
+        call(send(patch("/api/decks/{id}", deck), Map.of("playmat_style", "")), owner, 422);
+
+        JsonNode saved = call(
+                send(patch("/api/decks/{id}", deck), Map.of("sleeve_style", "obsidian-dragon", "playmat_style", "molten-forge")),
+                owner,
+                200);
+        assertThat(saved.at("/deck/sleeve_style").asText()).isEqualTo("obsidian-dragon");
+        assertThat(saved.at("/deck/playmat_style").asText()).isEqualTo("molten-forge");
     }
 
     @Test

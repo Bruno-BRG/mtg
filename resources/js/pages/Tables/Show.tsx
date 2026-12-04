@@ -81,6 +81,7 @@ export default function TablesShow() {
                 table={table.data.table}
                 seats={table.data.seats}
                 hostUserId={table.data.host_user_id}
+                lastMatch={table.data.last_match}
                 inviteToken={table.data.invite_token ?? null}
                 viewerId={viewerId}
                 joinError={joinError}

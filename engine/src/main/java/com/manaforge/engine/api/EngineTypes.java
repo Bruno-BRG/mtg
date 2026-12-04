@@ -125,7 +125,10 @@ public final class EngineTypes {
             PromptView prompt,
             String forgeRevision) {}
 
-    /** Persisted with the match row. Seats are stored as given so the match can be replayed. */
+    /**
+     * Persisted with the match row. Seats are stored as given so the match can be replayed. winnerSeat is set when the
+     * match finishes with a winner; it stays null while the match runs and for a draw.
+     */
     public record MatchRecord(
             String matchId,
             String tableCode,
@@ -133,7 +136,8 @@ public final class EngineTypes {
             List<SeatSpec> seats,
             String status,
             Instant createdAt,
-            String forgeRevision) {}
+            String forgeRevision,
+            Integer winnerSeat) {}
 
     /**
      * One accepted choice, made by seat. optionKey is a stable textual fingerprint of the option that was offered

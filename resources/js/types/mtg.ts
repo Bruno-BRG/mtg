@@ -119,6 +119,16 @@ export interface GameTable {
 }
 
 /**
+ * How the table's newest match ended, until the next match starts. winner_seat and winner_name are null for a
+ * draw, and an error means the match stopped before it finished.
+ */
+export interface LastMatch {
+    status: 'finished' | 'error';
+    winner_seat: number | null;
+    winner_name: string | null;
+}
+
+/**
  * GET /api/tables/{code}. Every seat of the table is listed, filled or not. The invite token is sent to the
  * host only, so it is absent for everyone else.
  */
@@ -127,6 +137,7 @@ export interface TableState {
     host_user_id: number | null;
     seats: Seat[];
     match_status: string | null;
+    last_match: LastMatch | null;
     invite_token?: string | null;
 }
 

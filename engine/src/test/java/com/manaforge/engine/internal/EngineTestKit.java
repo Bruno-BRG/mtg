@@ -163,6 +163,13 @@ final class EngineTestKit {
         }
 
         @Override
+        public synchronized Optional<MatchRecord> findLatestByTable(String tableCode) {
+            return records.values().stream()
+                    .filter(record -> tableCode.equals(record.tableCode()))
+                    .max(java.util.Comparator.comparing(MatchRecord::createdAt));
+        }
+
+        @Override
         public synchronized void append(String matchId, JournalEntry entry) {
             if (appendsToFail > 0) {
                 appendsToFail--;
@@ -180,7 +187,14 @@ final class EngineTestKit {
         public synchronized void setStatus(String matchId, String status) {
             MatchRecord old = records.get(matchId);
             records.put(matchId, new MatchRecord(old.matchId(), old.tableCode(), old.seed(), old.seats(),
-                    status, old.createdAt(), old.forgeRevision()));
+                    status, old.createdAt(), old.forgeRevision(), old.winnerSeat()));
+        }
+
+        @Override
+        public synchronized void finish(String matchId, Integer winnerSeat) {
+            MatchRecord old = records.get(matchId);
+            records.put(matchId, new MatchRecord(old.matchId(), old.tableCode(), old.seed(), old.seats(),
+                    "finished", old.createdAt(), old.forgeRevision(), winnerSeat));
         }
 
         void failNextAppends(int count) {

@@ -20,7 +20,7 @@ The React app is the one in `resources/js`; the shapes below match `resources/js
 | POST | `/api/auth/register` | `{ name, email, password, password_confirmation }` | `201 { user }` |
 | POST | `/api/auth/login` | `{ email, password }` | `200 { user }` |
 | POST | `/api/auth/logout` | — | `204` |
-| PATCH | `/api/profile` | `{ name?, title?, avatar_icon?, avatar_color?, default_sleeve?, default_playmat?, card_art_mode? }` | `200 { user }` |
+| PATCH | `/api/profile` | `{ name?, title?, avatar_icon?, avatar_color?, default_sleeve?, default_playmat?, card_art_mode? }` | `200 { user }`. `default_sleeve` and `default_playmat` must be ids the app offers, or `422` with `errors`. |
 
 `User` is the interface in `types/mtg.ts`. Password hashes stay BCrypt. Laravel `$2y$` hashes are accepted.
 
@@ -40,10 +40,10 @@ The React app is the one in `resources/js`; the shapes below match `resources/js
 | --- | --- | --- | --- |
 | GET | `/api/decks` | — | `200 { decks: DeckSummary[] }`: the caller's own decks |
 | GET | `/api/decks?scope=public` | — | `200 { decks: DeckSummary[] }`: public decks of all users (`is_public = true`) |
-| POST | `/api/decks` | `{ name, format, description? }` | `201 { deck: Deck }`. `422` for a format ManaForge does not offer. |
-| POST | `/api/decks/import` | `{ name, format, text }` | `201 { deck, imported: number, unresolved: string[] }`. `422` with `errors.cards` when a card breaks the format; nothing is saved. |
+| POST | `/api/decks` | `{ name, format, description? }` | `201 { deck: Deck }`. The deck starts private (`is_public: false`). `422` for a format ManaForge does not offer. |
+| POST | `/api/decks/import` | `{ name, format, text }` | `201 { deck, imported: number, unresolved: string[] }`. The deck starts private (`is_public: false`). `422` with `errors.cards` when a card breaks the format; nothing is saved. |
 | GET | `/api/decks/{id}` | — | `200 { deck, cards: DeckCardWithCard[], power: DeckPower, owner_name, can_edit, legality }` |
-| PATCH | `/api/decks/{id}` | `{ name?, format?, description?, is_public?, sleeve_style?, playmat_style? }` | `200 { deck }`. A format change answers `422` with `errors.cards` when the cards break the new format. |
+| PATCH | `/api/decks/{id}` | `{ name?, format?, description?, is_public?, sleeve_style?, playmat_style? }` | `200 { deck }`. A format change answers `422` with `errors.cards` when the cards break the new format. `sleeve_style` and `playmat_style` must be ids the app offers, or `422` with `errors`. |
 | DELETE | `/api/decks/{id}` | — | `204` |
 | POST | `/api/decks/{id}/cards` | `{ scryfall_id, quantity, zone, finish? }` | `201 { card: DeckCardWithCard }`. `422` with `errors.cards` when the card is over its format's copy limit or outside its card pool; nothing is saved. |
 | PATCH | `/api/decks/{id}/cards/{deck_card_id}` | `{ quantity?, zone?, finish?, custom_art_seed? }` | `200 { card }` |
@@ -60,7 +60,7 @@ Deck legality (`legality: { legal, problems }`, in `DeckSummary` and `DeckDetail
 | --- | --- | --- | --- |
 | GET | `/api/tables` | — | `200 { tables: TableSummary[] }`: `TableSummary` is a `GameTable` plus `seats: Seat[]` and `host_name` |
 | POST | `/api/tables` | `{ name, format?, starting_life?, max_players? }` | `201 { table }`. The caller is the host and holds seat 0. `max_players` is 2 to 4 (default 2) and cannot change later; `422` otherwise. |
-| GET | `/api/tables/{code}` | — | `200 { table, host_user_id, seats: Seat[], match_status: string \| null, invite_token? }`. `invite_token` is sent to the host only. |
+| GET | `/api/tables/{code}` | — | `200 { table, host_user_id, seats: Seat[], match_status: string \| null, last_match: LastMatch \| null, invite_token? }`. `match_status` is set while a match is open. `last_match` is the newest match once it has finished or errored, until the next match starts: `{ status: "finished" \| "error", winner_seat: number \| null, winner_name: string \| null }`. A draw has no winner. `invite_token` is sent to the host only. |
 | PATCH | `/api/tables/{code}` | `{ name?, format?, starting_life? }` | `200 { table }` (host only) |
 | POST | `/api/tables/{code}/join` | `{ invite_token }` | `200` with the table detail. The caller takes the first open seat. `403` for an unknown token; `409` when the caller already has a seat, the table is full, or a match is open. |
 | POST | `/api/tables/{code}/invite` | — | `200` with the table detail and a new `invite_token`. The old link stops working. (host only) |

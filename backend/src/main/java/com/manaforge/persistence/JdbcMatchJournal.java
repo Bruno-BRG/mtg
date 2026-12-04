@@ -9,6 +9,7 @@ import com.manaforge.engine.api.EngineTypes.JournalEntry;
 import com.manaforge.engine.api.EngineTypes.MatchRecord;
 import com.manaforge.engine.api.EngineTypes.SeatSpec;
 import com.manaforge.engine.api.MatchJournal;
+import java.sql.Types;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.dao.DuplicateKeyException;
@@ -21,7 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public class JdbcMatchJournal implements MatchJournal {
 
-    private static final String COLUMNS = "match_id, table_code, seed, seats_json, status, created_at, forge_revision";
+    private static final String COLUMNS =
+            "match_id, table_code, seed, seats_json, status, created_at, forge_revision, winner_seat";
     private static final String OPEN = "('running', 'waiting')";
 
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -35,7 +37,8 @@ public class JdbcMatchJournal implements MatchJournal {
             seats(rs.getString("seats_json")),
             rs.getString("status"),
             Times.instant(rs, "created_at"),
-            rs.getString("forge_revision"));
+            rs.getString("forge_revision"),
+            rs.getObject("winner_seat", Integer.class));
 
     private final JdbcClient jdbc;
 
@@ -83,6 +86,15 @@ public class JdbcMatchJournal implements MatchJournal {
                 .optional();
     }
 
+    @Override
+    public Optional<MatchRecord> findLatestByTable(String tableCode) {
+        return jdbc.sql("SELECT " + COLUMNS + " FROM matches WHERE table_code = :tableCode "
+                        + "ORDER BY created_at DESC LIMIT 1")
+                .param("tableCode", tableCode)
+                .query(MATCH)
+                .optional();
+    }
+
     /** Commits before it returns, so the engine advances only after the choice is stored. */
     @Override
     @Transactional
@@ -117,6 +129,15 @@ public class JdbcMatchJournal implements MatchJournal {
     public void setStatus(String matchId, String status) {
         jdbc.sql("UPDATE matches SET status = :status WHERE match_id = :matchId")
                 .param("status", status)
+                .param("matchId", matchId)
+                .update();
+    }
+
+    @Override
+    @Transactional
+    public void finish(String matchId, Integer winnerSeat) {
+        jdbc.sql("UPDATE matches SET status = 'finished', winner_seat = :winnerSeat WHERE match_id = :matchId")
+                .param("winnerSeat", winnerSeat, Types.INTEGER)
                 .param("matchId", matchId)
                 .update();
     }

@@ -146,7 +146,8 @@ public class MatchService {
                 List.copyOf(seats),
                 "running",
                 Instant.now(),
-                properties.forge().revision());
+                properties.forge().revision(),
+                null);
         journal.create(record);
         return record;
     }

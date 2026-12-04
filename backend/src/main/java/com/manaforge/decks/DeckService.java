@@ -3,6 +3,7 @@ package com.manaforge.decks;
 import com.manaforge.auth.AuthPrincipal;
 import com.manaforge.cards.CardRecord;
 import com.manaforge.cards.CardRepository;
+import com.manaforge.cosmetics.CosmeticStyles;
 import com.manaforge.decks.DeckRepository.Cosmetics;
 import com.manaforge.decks.DeckRequests.AddCardRequest;
 import com.manaforge.decks.DeckRequests.CreateDeckRequest;
@@ -89,7 +90,7 @@ public class DeckService {
                 in.description() == null ? "" : in.description(),
                 cosmetics.sleeve(),
                 cosmetics.playmat(),
-                true);
+                false);
         return decks.find(id).orElseThrow();
     }
 
@@ -111,7 +112,7 @@ public class DeckService {
                 "",
                 cosmetics.sleeve(),
                 cosmetics.playmat(),
-                true);
+                false);
 
         Set<String> unresolved = new LinkedHashSet<>();
         Set<String> colors = new HashSet<>();
@@ -148,8 +149,8 @@ public class DeckService {
                 in.description() == null ? deck.description() : in.description(),
                 deck.commanderName(),
                 deck.colorIdentity(),
-                in.sleeveStyle() == null ? deck.sleeveStyle() : text("sleeve_style", in.sleeveStyle()),
-                in.playmatStyle() == null ? deck.playmatStyle() : text("playmat_style", in.playmatStyle()),
+                in.sleeveStyle() == null ? deck.sleeveStyle() : CosmeticStyles.sleeve("sleeve_style", in.sleeveStyle()),
+                in.playmatStyle() == null ? deck.playmatStyle() : CosmeticStyles.playmat("playmat_style", in.playmatStyle()),
                 in.isPublic() == null ? deck.isPublic() : in.isPublic(),
                 deck.createdAt(),
                 deck.updatedAt());

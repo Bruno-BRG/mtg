@@ -22,7 +22,9 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -122,6 +124,16 @@ public class ApiExceptionHandler {
     @ExceptionHandler(AccessDeniedException.class)
     ResponseEntity<ApiError> denied(AccessDeniedException ex) {
         return respond(HttpStatus.FORBIDDEN, "This action is not allowed.", null, null);
+    }
+
+    /**
+     * The client closed the connection while the response was still streaming, as a match stream does when the
+     * browser leaves. Nobody is left to read an answer, and an ApiError body cannot be written to that stream.
+     */
+    @ExceptionHandler(AsyncRequestNotUsableException.class)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void clientGone(AsyncRequestNotUsableException ex) {
+        log.debug("Client closed the connection before the response ended: {}", ex.getMessage());
     }
 
     @ExceptionHandler(Exception.class)

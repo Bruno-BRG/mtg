@@ -79,7 +79,7 @@ final class ForgeMatchEngine implements MatchEngine {
             throw new IllegalStateException("Match " + spec.matchId() + " already exists.");
         }
         journal.create(new MatchRecord(spec.matchId(), spec.tableCode(), spec.seed(), spec.seats(),
-                MatchRuntime.RUNNING, Instant.now(), forgeRevision));
+                MatchRuntime.RUNNING, Instant.now(), forgeRevision, null));
         MatchRuntime match = newMatch(spec.matchId(), spec.seed(), spec.seats(), null);
         matches.put(spec.matchId(), match);
         launch(match);

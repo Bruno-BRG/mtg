@@ -18,7 +18,14 @@ public final class TableViews {
             Long hostUserId,
             List<Seat> seats,
             String matchStatus,
+            LastMatch lastMatch,
             @JsonInclude(JsonInclude.Include.NON_NULL) String inviteToken) {}
+
+    /**
+     * How the table's newest match ended, shown until the next match starts. winnerSeat and winnerName are null when
+     * the match had no winner. An error means the match stopped before it finished.
+     */
+    public record LastMatch(String status, Integer winnerSeat, String winnerName) {}
 
     public record SeatsResponse(GameTable table, List<Seat> seats) {}
 
