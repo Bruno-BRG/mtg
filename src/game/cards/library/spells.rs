@@ -10196,4 +10196,19 @@ pub static CARDS: &[CardDef] = &[
             ],
         }],
     ),
+    CardDef::spell(
+        "dd36987a-48c3-477b-b859-0268e84b7e7b",
+        "Razaketh's Rite",
+        "{3}{B}{B}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::SearchLibrary {
+                    count: 1,
+                    filter: LibraryFilter::Any,
+                }],
+            },
+            Ability::Cycling { cost: "{B}" },
+        ],
+    ),
 ];
