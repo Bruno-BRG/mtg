@@ -1,6 +1,6 @@
 //! Non-aura enchantment cards.
 
-use super::super::{Ability, CardDef, Effect, Keyword, Kind, SpellEffect, TargetKind, Trigger};
+use super::super::{Ability, CardDef, Effect, Keyword, Kind, MillScope, SpellEffect, TargetKind, Trigger};
 
 pub static CARDS: &[CardDef] = &[
     CardDef {
@@ -238,6 +238,42 @@ pub static CARDS: &[CardDef] = &[
             anthem: None,
             keywords: &[Keyword::DoubleStrike, Keyword::Lifelink],
             include_self: true,
+        }],
+    },
+    CardDef {
+        rules_id: "285d22fa-1623-463a-83c0-a9aa7c969ce2",
+        name: "Psychic Corrosion",
+        cost: "{2}{U}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Triggered {
+            when: Trigger::YouDraw,
+            effect: &[Effect::Mill {
+                count: 2,
+                scope: MillScope::EachOpponent,
+            }],
+        }],
+    },
+    CardDef {
+        rules_id: "a1142fa1-b861-4876-aa48-402af35aaa63",
+        name: "Fateful Discovery",
+        cost: "{3}{U}{U}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Triggered {
+            when: Trigger::ArtifactEnters,
+            effect: &[Effect::Draw(1)],
+        }],
+    },
+    CardDef {
+        rules_id: "1eba9595-6789-4d7a-9e46-8d1f75993b21",
+        name: "Moonlit Wake",
+        cost: "{2}{W}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Triggered {
+            when: Trigger::CreatureDiesAny,
+            effect: &[Effect::GainLife(1)],
         }],
     },
 ];

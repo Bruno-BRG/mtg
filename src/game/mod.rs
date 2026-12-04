@@ -442,6 +442,28 @@ pub enum TriggerEvent {
     AnotherCreatureEnters,
     AnotherCreatureDies,
     YouGainLife,
+    /// Any creature entering the battlefield, watched by every player.
+    CreatureEntersAny,
+    /// A creature other than the source entering the battlefield.
+    CreatureEntersAnyOther,
+    /// An artifact you control entering the battlefield.
+    ArtifactEnters,
+    /// An enchantment you control entering the battlefield.
+    EnchantmentEnters,
+    /// A creature you control attacking (one event per attacker).
+    CreatureAttacks,
+    /// You attacking with one or more creatures (one event per combat).
+    YouAttack,
+    /// Any creature dying, watched by every player.
+    CreatureDiesAny,
+    /// You drawing a card (one event per card).
+    YouDraw,
+    CreatureSpellCast,
+    InstantOrSorcerySpellCast,
+    ArtifactSpellCast,
+    EnchantmentSpellCast,
+    NoncreatureSpellCast,
+    MulticoloredSpellCast,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -456,6 +478,22 @@ pub struct TriggeredAbility {
 pub enum TriggeredEffect {
     GainLife {
         amount: u16,
+    },
+    GainLifeAndDraw {
+        life: u16,
+        cards: u8,
+    },
+    AddCounterSelfAndDraw {
+        count: u8,
+        cards: u8,
+    },
+    DamageEachOpponentAndGain {
+        amount: u16,
+        gain: u16,
+    },
+    CreateTokenAndGainLife {
+        spec: TokenSpec,
+        gain: u16,
     },
     LoseLife {
         amount: u16,
@@ -481,6 +519,10 @@ pub enum TriggeredEffect {
         count: u8,
     },
     EachOpponentLoses {
+        amount: u16,
+    },
+    /// The source deals `amount` damage to each opponent.
+    DamageEachOpponent {
         amount: u16,
     },
     EachPlayerLoses {
@@ -634,6 +676,16 @@ impl Cost {
 
     pub const fn total(&self) -> u8 {
         self.generic + self.white + self.blue + self.black + self.red + self.green
+    }
+
+    /// Number of distinct colored symbols in the printed cost. Two or more means the
+    /// spell is multicolored.
+    pub const fn distinct_colors(&self) -> u8 {
+        (self.white > 0) as u8
+            + (self.blue > 0) as u8
+            + (self.black > 0) as u8
+            + (self.red > 0) as u8
+            + (self.green > 0) as u8
     }
 
     const fn pips(&self) -> [(ManaColor, u8); 5] {
@@ -2230,16 +2282,7 @@ impl Game {
                 self.destroy_permanent(permanent, events);
             }
             SpellEffect::Draw { cards } => {
-                let index = self
-                    .players
-                    .iter()
-                    .position(|seat| seat.id == controller)
-                    .ok_or(GameError::InvalidState)?;
-                let drawn = draw_cards(&mut self.players[index], usize::from(cards));
-                events.push(Event::CardsDrawn {
-                    player: controller,
-                    count: drawn as u8,
-                });
+                self.draw_for(controller, cards, events);
             }
             SpellEffect::GainLife { amount } => {
                 self.gain_life(controller, amount, events);
@@ -2461,11 +2504,7 @@ impl Game {
                     .iter()
                     .position(|player| player.id == controller)
                     .ok_or(GameError::InvalidState)?;
-                let drawn = draw_cards(&mut self.players[index], usize::from(draw));
-                events.push(Event::CardsDrawn {
-                    player: controller,
-                    count: drawn as u8,
-                });
+                self.draw_for(controller, draw, events);
                 self.players[index].pending_discards += u32::from(discard);
             }
             SpellEffect::ReturnGraveyardToHand { .. } => {
@@ -2583,16 +2622,7 @@ impl Game {
                 let Some(Target::Player(player)) = target else {
                     return Err(GameError::InvalidState);
                 };
-                let index = self
-                    .players
-                    .iter()
-                    .position(|seat| seat.id == player)
-                    .ok_or(GameError::InvalidState)?;
-                let drawn = draw_cards(&mut self.players[index], usize::from(cards));
-                events.push(Event::CardsDrawn {
-                    player,
-                    count: drawn as u8,
-                });
+                self.draw_for(player, cards, events);
             }
             SpellEffect::LifeToTarget { amount, gain } => {
                 let Some(Target::Player(player)) = target else {
@@ -2808,6 +2838,100 @@ impl Game {
         }
     }
 
+    /// Queues triggers from every player's permanents, including the subject itself.
+    fn queue_global_watchers(&mut self, _subject: ObjectId, event: TriggerEvent) {
+        let mut found = Vec::new();
+        for player in &self.players {
+            for object in &player.battlefield {
+                for trigger in definition_triggers(&object.definition)
+                    .iter()
+                    .filter(|trigger| trigger.when == event)
+                {
+                    found.push((player.id, object.id, trigger.clone()));
+                }
+            }
+        }
+        for (controller, source, trigger) in found {
+            self.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
+                controller, source, &trigger,
+            )));
+        }
+    }
+
+    /// Queues triggers from every player's permanents, excluding the event's subject.
+    fn queue_global_watchers_other(&mut self, subject: ObjectId, event: TriggerEvent) {
+        let mut found = Vec::new();
+        for player in &self.players {
+            for object in &player.battlefield {
+                if object.id == subject {
+                    continue;
+                }
+                for trigger in definition_triggers(&object.definition)
+                    .iter()
+                    .filter(|trigger| trigger.when == event)
+                {
+                    found.push((player.id, object.id, trigger.clone()));
+                }
+            }
+        }
+        for (controller, source, trigger) in found {
+            self.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
+                controller, source, &trigger,
+            )));
+        }
+    }
+
+    /// Queues the typed "whenever you cast a ... spell" triggers for a cast card.
+    fn queue_spell_cast_triggers(&mut self, player: PlayerId, definition: &CardDefinition) {
+        let mut events = Vec::new();
+        match definition {
+            CardDefinition::Creature { .. } => events.push(TriggerEvent::CreatureSpellCast),
+            CardDefinition::Artifact { .. } | CardDefinition::Equipment { .. } => {
+                events.push(TriggerEvent::ArtifactSpellCast)
+            }
+            CardDefinition::Aura { .. } | CardDefinition::Enchantment { .. } => {
+                events.push(TriggerEvent::EnchantmentSpellCast)
+            }
+            CardDefinition::Spell { .. } | CardDefinition::ModalSpell { .. } | CardDefinition::CompoundSpell { .. } => {
+                events.push(TriggerEvent::InstantOrSorcerySpellCast)
+            }
+            _ => {}
+        }
+        if !matches!(definition, CardDefinition::Creature { .. }) {
+            events.push(TriggerEvent::NoncreatureSpellCast);
+        }
+        let cost = match definition {
+            CardDefinition::Creature { cost, .. }
+            | CardDefinition::Artifact { cost, .. }
+            | CardDefinition::Equipment { cost, .. }
+            | CardDefinition::Aura { cost, .. }
+            | CardDefinition::Enchantment { cost, .. }
+            | CardDefinition::Spell { cost, .. }
+            | CardDefinition::CompoundSpell { cost, .. }
+            | CardDefinition::ModalSpell { cost, .. } => Some(*cost),
+            _ => None,
+        };
+        if cost.is_some_and(|cost| cost.distinct_colors() >= 2) {
+            events.push(TriggerEvent::MulticoloredSpellCast);
+        }
+        for event in events {
+            self.queue_triggers(player, event);
+        }
+    }
+
+    /// Draws cards and queues the drawing player's "whenever you draw" triggers.
+    fn draw_for(&mut self, player: PlayerId, count: u8, events: &mut Vec<Event>) -> u8 {
+        let Some(index) = self.players.iter().position(|seat| seat.id == player) else {
+            return 0;
+        };
+        let drawn = draw_cards(&mut self.players[index], usize::from(count)) as u8;
+        events.push(Event::CardsDrawn { player, count: drawn });
+        for _ in 0..drawn {
+            self.queue_triggers(player, TriggerEvent::YouDraw);
+        }
+        drawn
+    }
+
     fn create_tokens(&mut self, controller: PlayerId, spec: TokenSpec) -> Result<Vec<Event>, GameError> {
         let index = self
             .players
@@ -2848,6 +2972,8 @@ impl Game {
             let token = object.id;
             self.players[index].battlefield.push(object);
             self.queue_watchers(controller, token, TriggerEvent::AnotherCreatureEnters);
+            self.queue_global_watchers(token, TriggerEvent::CreatureEntersAny);
+            self.queue_global_watchers_other(token, TriggerEvent::CreatureEntersAnyOther);
         }
         Ok(events)
     }
@@ -2893,6 +3019,7 @@ impl Game {
                 object: object.id,
             });
             self.players[index].battlefield.push(object);
+            self.queue_triggers(controller, TriggerEvent::ArtifactEnters);
         }
         Ok(events)
     }
@@ -2963,6 +3090,7 @@ impl Game {
                 object: object.id,
             });
             self.players[index].battlefield.push(object);
+            self.queue_triggers(controller, TriggerEvent::ArtifactEnters);
         }
         Ok(events)
     }
@@ -3031,6 +3159,11 @@ impl Game {
         let entered = object.id;
         let is_creature = matches!(object.definition, CardDefinition::Creature { .. });
         let is_enchantment = matches!(object.definition, CardDefinition::Enchantment { .. });
+        let is_aura = matches!(object.definition, CardDefinition::Aura { .. });
+        let is_artifact = matches!(
+            object.definition,
+            CardDefinition::Artifact { .. } | CardDefinition::Equipment { .. }
+        );
         let triggers: Vec<TriggeredAbility> = definition_triggers(&object.definition)
             .iter()
             .filter(|trigger| trigger.when == TriggerEvent::EntersBattlefield)
@@ -3054,6 +3187,16 @@ impl Game {
                 object: entered,
             });
         }
+        if is_creature {
+            self.queue_global_watchers(entered, TriggerEvent::CreatureEntersAny);
+            self.queue_global_watchers_other(entered, TriggerEvent::CreatureEntersAnyOther);
+        }
+        if is_artifact {
+            self.queue_triggers(controller, TriggerEvent::ArtifactEnters);
+        }
+        if is_enchantment || is_aura {
+            self.queue_triggers(controller, TriggerEvent::EnchantmentEnters);
+        }
         for trigger in triggers {
             self.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
                 controller, entered, &trigger,
@@ -3066,7 +3209,8 @@ impl Game {
     /// queueing its dies triggers and the applicable watcher triggers.
     fn send_permanent_to_graveyard(&mut self, controller: PlayerId, object: CardObject, events: &mut Vec<Event>) {
         let source = object.id;
-        if matches!(object.definition, CardDefinition::Creature { .. }) {
+        let is_creature = matches!(object.definition, CardDefinition::Creature { .. });
+        if is_creature {
             events.push(Event::CreatureDied {
                 player: controller,
                 object: source,
@@ -3080,11 +3224,22 @@ impl Game {
                 controller, source, trigger,
             )));
         }
-        if matches!(object.definition, CardDefinition::Creature { .. }) {
+        if is_creature {
             self.queue_watchers(controller, source, TriggerEvent::AnotherCreatureDies);
+            for trigger in definition_triggers(&object.definition)
+                .iter()
+                .filter(|trigger| trigger.when == TriggerEvent::CreatureDiesAny)
+            {
+                self.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
+                    controller, source, trigger,
+                )));
+            }
         }
         if let Some(index) = self.players.iter().position(|player| player.id == controller) {
             self.players[index].graveyard.push(object);
+        }
+        if is_creature {
+            self.queue_global_watchers(source, TriggerEvent::CreatureDiesAny);
         }
         self.check_deaths(events);
     }
@@ -3126,6 +3281,7 @@ impl Game {
             })
             .collect();
         let mut dying_triggers = Vec::new();
+        let mut all_died_ids = Vec::new();
         for index in 0..self.players.len() {
             let mut alive = Vec::new();
             let mut died_ids = Vec::new();
@@ -3147,11 +3303,12 @@ impl Game {
                 if dies {
                     for trigger in definition_triggers(&object.definition)
                         .iter()
-                        .filter(|trigger| trigger.when == TriggerEvent::Dies)
+                        .filter(|trigger| matches!(trigger.when, TriggerEvent::Dies | TriggerEvent::CreatureDiesAny))
                     {
                         dying_triggers.push((self.players[index].id, object.id, trigger.clone()));
                     }
                     died_ids.push(object.id);
+                    all_died_ids.push(object.id);
                     events.push(Event::CreatureDied {
                         player: self.players[index].id,
                         object: object.id,
@@ -3177,6 +3334,9 @@ impl Game {
                     dying_triggers.push((controller, source, trigger));
                 }
             }
+        }
+        for id in all_died_ids {
+            self.queue_global_watchers(id, TriggerEvent::CreatureDiesAny);
         }
         let alive_ids: std::collections::HashSet<ObjectId> = self
             .players
@@ -3461,6 +3621,7 @@ impl Game {
                 if !cost.pay(&mut next.players[index].mana) {
                     return Err(GameError::IllegalAction);
                 }
+                let cast_definition = object.definition.clone();
                 object.id = next.next_object_id;
                 next.next_object_id += 1;
                 events.push(Event::SpellCast {
@@ -3474,6 +3635,7 @@ impl Game {
                     mode: None,
                 }));
                 next.queue_triggers(player, TriggerEvent::SpellCast);
+                next.queue_spell_cast_triggers(player, &cast_definition);
                 next.consecutive_passes = 0;
             }
             Command::CastModal { card, mode, target } => {
@@ -3508,6 +3670,7 @@ impl Game {
                 if !cost.pay(&mut next.players[index].mana) {
                     return Err(GameError::IllegalAction);
                 }
+                let cast_definition = object.definition.clone();
                 object.id = next.next_object_id;
                 next.next_object_id += 1;
                 events.push(Event::SpellCast {
@@ -3521,6 +3684,7 @@ impl Game {
                     mode: Some(mode),
                 }));
                 next.queue_triggers(player, TriggerEvent::SpellCast);
+                next.queue_spell_cast_triggers(player, &cast_definition);
                 next.consecutive_passes = 0;
             }
             Command::TargetTrigger { trigger, target } => {
@@ -3569,11 +3733,7 @@ impl Game {
                 if accept {
                     match choice.kind {
                         ChoiceKind::Draw { cards } => {
-                            let drawn = draw_cards(&mut next.players[index], usize::from(cards));
-                            events.push(Event::CardsDrawn {
-                                player,
-                                count: drawn as u8,
-                            });
+                            next.draw_for(player, cards, &mut events);
                         }
                         ChoiceKind::SearchBasicLand => {
                             if let Some(found) = next.players[index]
@@ -3721,11 +3881,7 @@ impl Game {
                             next.gain_life(player, gain, &mut events);
                         }
                         ActivatedEffect::Draw { cards } => {
-                            let drawn = draw_cards(&mut next.players[index], usize::from(cards));
-                            events.push(Event::CardsDrawn {
-                                player,
-                                count: drawn as u8,
-                            });
+                            next.draw_for(player, cards, &mut events);
                         }
                         ActivatedEffect::CreateToken(spec) => {
                             let created = next.create_tokens(player, spec)?;
@@ -3868,15 +4024,13 @@ impl Game {
                         }
                     }
                 }
-                let priority_now = if attack_triggers.is_empty() { target } else { player };
                 next.combat = Combat {
                     attackers: attackers.clone(),
                     target: Some(target),
                     blockers: vec![],
-                    handed_off: attack_triggers.is_empty(),
+                    handed_off: true,
                 };
                 next.phase = Phase::Blockers;
-                next.priority = priority_now;
                 next.consecutive_passes = 0;
                 events.push(Event::AttackersDeclared {
                     player,
@@ -3887,6 +4041,17 @@ impl Game {
                     next.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
                         player, source, &trigger,
                     )));
+                }
+                next.queue_triggers(player, TriggerEvent::YouAttack);
+                for _ in 0..next.combat.attackers.len() {
+                    next.queue_triggers(player, TriggerEvent::CreatureAttacks);
+                }
+                if next.stack.is_empty() {
+                    next.priority = target;
+                    next.combat.handed_off = true;
+                } else {
+                    next.priority = player;
+                    next.combat.handed_off = false;
                 }
             }
             Command::DeclareBlockers { blocks } => {
@@ -4054,6 +4219,11 @@ impl Game {
                                     .collect();
                                 let is_creature = matches!(object.definition, CardDefinition::Creature { .. });
                                 let is_enchantment = matches!(object.definition, CardDefinition::Enchantment { .. });
+                                let is_aura = matches!(object.definition, CardDefinition::Aura { .. });
+                                let is_artifact = matches!(
+                                    object.definition,
+                                    CardDefinition::Artifact { .. } | CardDefinition::Equipment { .. }
+                                );
                                 next.players[controller].battlefield.push(object);
                                 if let Some(host) = aura_host {
                                     events.push(Event::AuraEntered {
@@ -4079,6 +4249,14 @@ impl Game {
                                 }
                                 if is_creature {
                                     next.queue_watchers(spell.controller, entered, TriggerEvent::AnotherCreatureEnters);
+                                    next.queue_global_watchers(entered, TriggerEvent::CreatureEntersAny);
+                                    next.queue_global_watchers_other(entered, TriggerEvent::CreatureEntersAnyOther);
+                                }
+                                if is_artifact {
+                                    next.queue_triggers(spell.controller, TriggerEvent::ArtifactEnters);
+                                }
+                                if is_enchantment || is_aura {
+                                    next.queue_triggers(spell.controller, TriggerEvent::EnchantmentEnters);
                                 }
                                 for trigger in triggers {
                                     next.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
@@ -4099,6 +4277,42 @@ impl Game {
                                 TriggeredEffect::GainLife { amount } => {
                                     next.gain_life(trigger.controller, amount, &mut events);
                                 }
+                                TriggeredEffect::GainLifeAndDraw { life, cards } => {
+                                    next.gain_life(trigger.controller, life, &mut events);
+                                    next.draw_for(trigger.controller, cards, &mut events);
+                                }
+                                TriggeredEffect::AddCounterSelfAndDraw { count, cards } => {
+                                    for player in next.players.iter_mut() {
+                                        if let Some(object) =
+                                            player.battlefield.iter_mut().find(|object| object.id == trigger.source)
+                                        {
+                                            object.plus_one = object.plus_one.saturating_add(count);
+                                            events.push(Event::CounterAdded {
+                                                object: trigger.source,
+                                                count,
+                                            });
+                                            break;
+                                        }
+                                    }
+                                    next.draw_for(trigger.controller, cards, &mut events);
+                                }
+                                TriggeredEffect::DamageEachOpponentAndGain { amount, gain } => {
+                                    for player in next.players.iter_mut() {
+                                        if player.id != trigger.controller {
+                                            player.life -= i32::from(amount);
+                                            events.push(Event::DamagedPlayer {
+                                                player: player.id,
+                                                amount,
+                                            });
+                                        }
+                                    }
+                                    next.gain_life(trigger.controller, gain, &mut events);
+                                }
+                                TriggeredEffect::CreateTokenAndGainLife { spec, gain } => {
+                                    let created = next.create_tokens(trigger.controller, spec)?;
+                                    events.extend(created);
+                                    next.gain_life(trigger.controller, gain, &mut events);
+                                }
                                 TriggeredEffect::LoseLife { amount } => {
                                     next.players[controller].life -= i32::from(amount);
                                     events.push(Event::LifeLost {
@@ -4107,11 +4321,7 @@ impl Game {
                                     });
                                 }
                                 TriggeredEffect::Draw { cards } => {
-                                    let drawn = draw_cards(&mut next.players[controller], usize::from(cards));
-                                    events.push(Event::CardsDrawn {
-                                        player: trigger.controller,
-                                        count: drawn as u8,
-                                    });
+                                    next.draw_for(trigger.controller, cards, &mut events);
                                 }
                                 TriggeredEffect::PumpSelf { power, toughness } => {
                                     for player in next.players.iter_mut() {
@@ -4177,12 +4387,8 @@ impl Game {
                                         .iter()
                                         .position(|player| player.id == trigger.controller)
                                         .ok_or(GameError::InvalidState)?;
-                                    let drawn = draw_cards(&mut next.players[index], usize::from(draw));
+                                    next.draw_for(trigger.controller, draw, &mut events);
                                     next.players[index].life -= i32::from(life);
-                                    events.push(Event::CardsDrawn {
-                                        player: trigger.controller,
-                                        count: drawn as u8,
-                                    });
                                     events.push(Event::LifeLost {
                                         player: trigger.controller,
                                         amount: life,
@@ -4230,11 +4436,7 @@ impl Game {
                                         .iter()
                                         .position(|player| player.id == trigger.controller)
                                         .ok_or(GameError::InvalidState)?;
-                                    let drawn = draw_cards(&mut next.players[index], usize::from(draw));
-                                    events.push(Event::CardsDrawn {
-                                        player: trigger.controller,
-                                        count: drawn as u8,
-                                    });
+                                    next.draw_for(trigger.controller, draw, &mut events);
                                     next.players[index].pending_discards += u32::from(discard);
                                 }
                                 TriggeredEffect::AddCounterEachOther { count } => {
@@ -4266,6 +4468,17 @@ impl Game {
                                         }
                                     }
                                 }
+                                TriggeredEffect::DamageEachOpponent { amount } => {
+                                    for player in next.players.iter_mut() {
+                                        if player.id != trigger.controller {
+                                            player.life -= i32::from(amount);
+                                            events.push(Event::DamagedPlayer {
+                                                player: player.id,
+                                                amount,
+                                            });
+                                        }
+                                    }
+                                }
                                 TriggeredEffect::EachPlayerLoses { amount } => {
                                     for player in next.players.iter_mut() {
                                         player.life -= i32::from(amount);
@@ -4276,12 +4489,9 @@ impl Game {
                                     }
                                 }
                                 TriggeredEffect::EachPlayerDraws { cards } => {
-                                    for index in 0..next.players.len() {
-                                        let drawn = draw_cards(&mut next.players[index], usize::from(cards));
-                                        events.push(Event::CardsDrawn {
-                                            player: next.players[index].id,
-                                            count: drawn as u8,
-                                        });
+                                    let ids: Vec<PlayerId> = next.players.iter().map(|player| player.id).collect();
+                                    for id in ids {
+                                        next.draw_for(id, cards, &mut events);
                                     }
                                 }
                                 TriggeredEffect::Discard { count, scope } => {

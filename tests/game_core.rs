@@ -2917,3 +2917,181 @@ fn reanimation_returns_a_creature_card_with_a_new_identity() {
     assert_eq!(returned.entered_turn, state.turn);
     assert!(state.players[0].hand.iter().any(|object| object.id == 61));
 }
+
+#[test]
+fn draw_and_artifact_entry_watchers_fire() {
+    let mut state = game();
+    state.next_object_id = 100;
+    state.players[0].hand.clear();
+    state.players[0].battlefield.push(card(
+        20,
+        CardDefinition::Creature {
+            oracle_id: "watcher".into(),
+            cost: Cost::generic(0),
+            power: 0,
+            toughness: 1,
+            keywords: Keywords::default(),
+            triggers: vec![
+                TriggeredAbility {
+                    when: TriggerEvent::YouDraw,
+                    effect: TriggeredEffect::GainLife { amount: 1 },
+                },
+                TriggeredAbility {
+                    when: TriggerEvent::ArtifactEnters,
+                    effect: TriggeredEffect::DamageEachOpponent { amount: 1 },
+                },
+            ],
+            activated: vec![],
+            static_anthem: None,
+            static_keywords: Keywords::default(),
+            static_include_self: false,
+            enters_with_counters: 0,
+        },
+    ));
+    state.players[0].hand.push(card(
+        1,
+        CardDefinition::Artifact {
+            oracle_id: "trinket".into(),
+            cost: Cost::generic(0),
+            activated: vec![],
+            triggers: vec![],
+        },
+    ));
+    state.players[0].hand.push(card(
+        2,
+        CardDefinition::Spell {
+            oracle_id: "insight".into(),
+            cost: Cost::generic(0),
+            effect: SpellEffect::Draw { cards: 1 },
+        },
+    ));
+    state.players[0].library.push(card(
+        60,
+        CardDefinition::BasicLand {
+            oracle_id: "forest".into(),
+            name: "Forest".into(),
+            mana: ManaColor::Green,
+        },
+    ));
+    let (state, _) = state.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let state = resolve_all(state);
+    assert_eq!(state.players[1].life, 19);
+    let (state, _) = state.apply(1, Command::CastSpell { card: 2, target: None }).unwrap();
+    let state = resolve_all(state);
+    assert_eq!(state.players[0].life, 21);
+}
+
+#[test]
+fn typed_spell_cast_and_attack_watchers_fire() {
+    let mut state = game();
+    state.next_object_id = 100;
+    state.players[0].hand.clear();
+    state.players[0].battlefield.push(card(
+        20,
+        CardDefinition::Creature {
+            oracle_id: "watcher".into(),
+            cost: Cost::generic(0),
+            power: 0,
+            toughness: 1,
+            keywords: Keywords::default(),
+            triggers: vec![
+                TriggeredAbility {
+                    when: TriggerEvent::CreatureSpellCast,
+                    effect: TriggeredEffect::AddCounterSelf { count: 1 },
+                },
+                TriggeredAbility {
+                    when: TriggerEvent::YouAttack,
+                    effect: TriggeredEffect::GainLife { amount: 1 },
+                },
+            ],
+            activated: vec![],
+            static_anthem: None,
+            static_keywords: Keywords::default(),
+            static_include_self: false,
+            enters_with_counters: 0,
+        },
+    ));
+    state.players[0].hand.push(card(
+        1,
+        CardDefinition::Creature {
+            oracle_id: "bear".into(),
+            cost: Cost::generic(0),
+            power: 1,
+            toughness: 1,
+            keywords: Keywords::default(),
+            triggers: vec![],
+            activated: vec![],
+            static_anthem: None,
+            static_keywords: Keywords::default(),
+            static_include_self: false,
+            enters_with_counters: 0,
+        },
+    ));
+    let (state, _) = state.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let state = resolve_all(state);
+    assert_eq!(
+        state.players[0]
+            .battlefield
+            .iter()
+            .find(|object| object.id == 20)
+            .unwrap()
+            .plus_one,
+        1
+    );
+    let (state, _) = state
+        .apply(
+            1,
+            Command::DeclareAttackers {
+                attackers: vec![20],
+                target: 2,
+            },
+        )
+        .unwrap();
+    let state = resolve_all(state);
+    assert_eq!(state.players[0].life, 21);
+}
+
+#[test]
+fn any_other_creature_enters_watcher_gains_life() {
+    let mut state = game();
+    state.next_object_id = 100;
+    state.players[0].hand.clear();
+    state.players[0].battlefield.push(card(
+        20,
+        CardDefinition::Creature {
+            oracle_id: "attendant".into(),
+            cost: Cost::generic(0),
+            power: 1,
+            toughness: 1,
+            keywords: Keywords::default(),
+            triggers: vec![TriggeredAbility {
+                when: TriggerEvent::CreatureEntersAnyOther,
+                effect: TriggeredEffect::GainLife { amount: 1 },
+            }],
+            activated: vec![],
+            static_anthem: None,
+            static_keywords: Keywords::default(),
+            static_include_self: false,
+            enters_with_counters: 0,
+        },
+    ));
+    state.players[0].hand.push(card(
+        1,
+        CardDefinition::Creature {
+            oracle_id: "friend".into(),
+            cost: Cost::generic(0),
+            power: 1,
+            toughness: 1,
+            keywords: Keywords::default(),
+            triggers: vec![],
+            activated: vec![],
+            static_anthem: None,
+            static_keywords: Keywords::default(),
+            static_include_self: false,
+            enters_with_counters: 0,
+        },
+    ));
+    let (state, _) = state.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let state = resolve_all(state);
+    assert_eq!(state.players[0].life, 21);
+}

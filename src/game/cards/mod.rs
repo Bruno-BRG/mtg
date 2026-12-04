@@ -71,6 +71,20 @@ pub enum Trigger {
     AnotherCreatureEnters,
     AnotherCreatureDies,
     YouGainLife,
+    CreatureEntersAny,
+    CreatureEntersAnyOther,
+    ArtifactEnters,
+    EnchantmentEnters,
+    CreatureAttacks,
+    YouAttack,
+    CreatureDiesAny,
+    YouDraw,
+    CreatureSpellCast,
+    InstantOrSorcerySpellCast,
+    ArtifactSpellCast,
+    EnchantmentSpellCast,
+    NoncreatureSpellCast,
+    MulticoloredSpellCast,
 }
 
 /// Effects the engine can resolve today. A card that needs anything else is exotic for
@@ -78,6 +92,25 @@ pub enum Trigger {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Effect {
     GainLife(u16),
+    GainLifeAndDraw {
+        life: u16,
+        cards: u8,
+    },
+    AddCounterSelfAndDraw {
+        count: u8,
+        cards: u8,
+    },
+    DamageEachOpponentAndGain {
+        amount: u16,
+        gain: u16,
+    },
+    CreateTokenAndGainLife {
+        power: i16,
+        toughness: i16,
+        count: u8,
+        keywords: &'static [Keyword],
+        life: u16,
+    },
     Draw(u8),
     LoseLife(u16),
     /// `None` means "one mana of any color" and requires the activator's choice.
@@ -140,6 +173,7 @@ pub enum Effect {
     },
     UntapSelf,
     EachOpponentLoses(u16),
+    DamageEachOpponent(u16),
     EachPlayerLoses(u16),
     EachPlayerDraws(u8),
     Discard {
@@ -780,6 +814,20 @@ fn runtime_triggers(abilities: &[Ability]) -> Option<Vec<TriggeredAbility>> {
             Trigger::AnotherCreatureEnters => TriggerEvent::AnotherCreatureEnters,
             Trigger::AnotherCreatureDies => TriggerEvent::AnotherCreatureDies,
             Trigger::YouGainLife => TriggerEvent::YouGainLife,
+            Trigger::CreatureEntersAny => TriggerEvent::CreatureEntersAny,
+            Trigger::CreatureEntersAnyOther => TriggerEvent::CreatureEntersAnyOther,
+            Trigger::ArtifactEnters => TriggerEvent::ArtifactEnters,
+            Trigger::EnchantmentEnters => TriggerEvent::EnchantmentEnters,
+            Trigger::CreatureAttacks => TriggerEvent::CreatureAttacks,
+            Trigger::YouAttack => TriggerEvent::YouAttack,
+            Trigger::CreatureDiesAny => TriggerEvent::CreatureDiesAny,
+            Trigger::YouDraw => TriggerEvent::YouDraw,
+            Trigger::CreatureSpellCast => TriggerEvent::CreatureSpellCast,
+            Trigger::InstantOrSorcerySpellCast => TriggerEvent::InstantOrSorcerySpellCast,
+            Trigger::ArtifactSpellCast => TriggerEvent::ArtifactSpellCast,
+            Trigger::EnchantmentSpellCast => TriggerEvent::EnchantmentSpellCast,
+            Trigger::NoncreatureSpellCast => TriggerEvent::NoncreatureSpellCast,
+            Trigger::MulticoloredSpellCast => TriggerEvent::MulticoloredSpellCast,
         };
         triggers.push(TriggeredAbility {
             when,
@@ -1191,6 +1239,35 @@ fn activated_effects(effect: &[Effect]) -> Option<Vec<ActivatedEffect>> {
 fn runtime_effect(effect: &[Effect]) -> Option<TriggeredEffect> {
     match effect {
         [Effect::GainLife(amount)] => Some(TriggeredEffect::GainLife { amount: *amount }),
+        [Effect::GainLifeAndDraw { life, cards }] => Some(TriggeredEffect::GainLifeAndDraw {
+            life: *life,
+            cards: *cards,
+        }),
+        [Effect::AddCounterSelfAndDraw { count, cards }] => Some(TriggeredEffect::AddCounterSelfAndDraw {
+            count: *count,
+            cards: *cards,
+        }),
+        [Effect::DamageEachOpponentAndGain { amount, gain }] => Some(TriggeredEffect::DamageEachOpponentAndGain {
+            amount: *amount,
+            gain: *gain,
+        }),
+        [
+            Effect::CreateTokenAndGainLife {
+                power,
+                toughness,
+                count,
+                keywords,
+                life,
+            },
+        ] => Some(TriggeredEffect::CreateTokenAndGainLife {
+            spec: super::TokenSpec {
+                power: *power,
+                toughness: *toughness,
+                count: *count,
+                keywords: runtime_keywords(keywords)?,
+            },
+            gain: *life,
+        }),
         [Effect::LoseLife(amount)] => Some(TriggeredEffect::LoseLife { amount: *amount }),
         [Effect::Draw(cards)] => Some(TriggeredEffect::Draw { cards: *cards }),
         [Effect::PumpSelf { power, toughness }] => Some(TriggeredEffect::PumpSelf {
@@ -1231,6 +1308,7 @@ fn runtime_effect(effect: &[Effect]) -> Option<TriggeredEffect> {
             count: *count,
         }),
         [Effect::EachOpponentLoses(amount)] => Some(TriggeredEffect::EachOpponentLoses { amount: *amount }),
+        [Effect::DamageEachOpponent(amount)] => Some(TriggeredEffect::DamageEachOpponent { amount: *amount }),
         [Effect::EachPlayerLoses(amount)] => Some(TriggeredEffect::EachPlayerLoses { amount: *amount }),
         [Effect::EachPlayerDraws(cards)] => Some(TriggeredEffect::EachPlayerDraws { cards: *cards }),
         [Effect::DrawThenDiscard { draw, discard }] => Some(TriggeredEffect::DrawThenDiscard {

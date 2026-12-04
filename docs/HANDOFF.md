@@ -7,9 +7,9 @@ agent needs to continue the card work is here or in the linked files.
 
 | Ledger status | Count |
 | --- | --- |
-| implemented | **2,487** |
-| audited | **1,003** |
-| pending | **30,580** |
+| implemented | **2,524** |
+| audited | **999** |
+| pending | **30,547** |
 | verified | **0** |
 | complete batches | **0** (of 341) |
 
@@ -108,6 +108,15 @@ All engine code is in `src/game/mod.rs` unless noted; the data-side enums are in
 - **Death and destroy** — `destroy_permanent` and `send_permanent_to_graveyard` route destroy,
   sacrifice and combat deaths through one path that queues `Dies` triggers and watcher
   triggers, then cleans up orphaned auras. `SpellEffect::Destroy` now fires dies triggers.
+- **Watcher and cast triggers** — `TriggerEvent` now includes `CreatureEntersAny`,
+  `ArtifactEnters`, `EnchantmentEnters`, `CreatureAttacks`, `YouAttack`, `CreatureDiesAny`,
+  `YouDraw`, and typed spell-cast triggers (`CreatureSpellCast`,
+  `InstantOrSorcerySpellCast`, `ArtifactSpellCast`, `EnchantmentSpellCast`,
+  `NoncreatureSpellCast`, `MulticoloredSpellCast`). `queue_global_watchers` services
+  every-player events, and `queue_spell_cast_triggers` filters by the cast card's type and
+  color count. Draws route through `Game::draw_for` so `YouDraw` fires per card.
+  Common two-effect triggers exist as `GainLifeAndDraw`, `AddCounterSelfAndDraw`,
+  `DamageEachOpponentAndGain` and `CreateTokenAndGainLife`.
 - **Triggers** — `TriggerEvent::{EntersBattlefield, Dies, Attacks, Upkeep, Landfall,
   SpellCast, CombatDamage, AnotherCreatureEnters, AnotherCreatureDies, YouGainLife}`.
   Watchers are queued by `queue_watchers`; life gain always routes through `gain_life` so
