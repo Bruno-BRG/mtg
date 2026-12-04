@@ -47,7 +47,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     const logout = useCallback(async () => {
         await api.post('/api/auth/logout');
         setUser(null);
-    }, []);
+        // Logout clears the XSRF-TOKEN cookie; reading /me issues a fresh one for the next sign-in or sign-up.
+        await refresh();
+    }, [refresh]);
 
     const value = useMemo<SessionValue>(
         () => ({ user, loading, setUser, refresh, logout, toast, showToast: setToast }),
