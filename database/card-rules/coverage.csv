@@ -639,7 +639,7 @@ batch,scryfall_id,name,status
 7,b0bd107d-3915-4177-aa02-9106f3abbd86,"Heaven // Earth",audited
 7,64e6a8d1-ae75-45bd-af62-9a622620cb5c,"Jace, the Perfected Mind",audited
 7,c19e0ebf-ca94-4684-8b2c-68e592b65a24,"Drumbellower",audited
-7,ad2c01d9-8f54-46c0-9dc9-d4d4764ce1c9,"Hero's Downfall",audited
+7,ad2c01d9-8f54-46c0-9dc9-d4d4764ce1c9,"Hero's Downfall",implemented
 7,9c6742b5-f951-47c2-b836-360626b80ab0,"Vernadi Shieldmate",implemented
 7,af13770d-dddb-4b78-9cd3-4a0dc50472f4,"Statute of Denial",audited
 7,215209b1-1a5d-48f4-9eca-19a9848b2fed,"Soratami Mirror-Mage",audited
@@ -725,7 +725,7 @@ batch,scryfall_id,name,status
 8,41f2874a-2417-41cb-9cec-551eea78473c,"Breath of Fire",implemented
 8,a1899bb1-dd8e-4437-8ea3-4ad637eabf2b,"The Book of Exalted Deeds",audited
 8,df61aa0c-effc-4d57-be19-876a82c41d33,"Meltstrider Eulogist",audited
-8,2f468338-bb66-4db0-a883-69095566092b,"Immolating Glare",audited
+8,2f468338-bb66-4db0-a883-69095566092b,"Immolating Glare",implemented
 8,c27e6865-40ba-406c-9dce-d8a7a9b8035b,"Dr. Joseph M'Benga",audited
 8,8dfcb129-4665-40e4-b5cb-a79f3f40ae5c,"Phenax, God of Deception",audited
 8,f4ab7f30-ca75-4656-9738-1d965f18a22d,"Moonblade Shinobi",audited
@@ -4287,7 +4287,7 @@ batch,scryfall_id,name,status
 43,67f61bdf-cbcd-4a63-8866-eb13ec9b351c,"Valorous Charge",pending
 43,2237063a-2c2a-44fc-9103-c6e5db171ae5,"Opportunity",implemented
 43,3f2ef91f-d113-4e8d-a164-c6e261aa9c12,"Yixlid Jailer",pending
-43,4b91d727-c0ee-4bf0-8c7d-8475ecb88083,"Strangle",pending
+43,4b91d727-c0ee-4bf0-8c7d-8475ecb88083,"Strangle",implemented
 43,bf573fb7-fa6c-4df7-8e5e-1e071585361e,"The Everflowing Well // The Myriad Pools",pending
 43,6da5cb6c-253b-44f0-98f9-d75f42c6e14b,"Wandering Stream",pending
 43,48938cd4-9158-4eb8-acb7-21ce7a11cfa7,"Capricious Sliver",pending
@@ -4814,7 +4814,7 @@ batch,scryfall_id,name,status
 49,b28b9bee-d726-407b-9e5b-2231384df81e,"Echoes of Eternity",pending
 49,f1499f49-793b-4265-9ad0-883a431941ab,"The Tenth Doctor",pending
 49,8d125658-4fa7-4429-9138-39eefda59ce7,"Luxior, Ignited",pending
-49,aeb4612c-758b-4492-ba03-eb6741b4176e,"Sear",pending
+49,aeb4612c-758b-4492-ba03-eb6741b4176e,"Sear",implemented
 49,8112f133-535e-4264-8357-9cbf97957710,"Agency Outfitter",pending
 49,27128f26-0d89-4962-96e8-5fa343031a26,"Plow Under",pending
 49,309bc2e7-bece-493d-b7ab-0e08a9f40909,"Patriarch's Desire",pending
@@ -5998,7 +5998,7 @@ batch,scryfall_id,name,status
 60,ce5c02ae-e390-4da6-9904-ec138abbe047,"Crater Hellion",pending
 60,d934765f-f490-4e8d-843d-b2b559ee0418,"Monk of the Open Hand",pending
 60,84aa18de-6acc-46cc-8e28-3046790a6751,"Rampaging Baloths",implemented
-60,700294fc-7c16-4f7d-bce0-7452d8e9c401,"Not on My Watch",pending
+60,700294fc-7c16-4f7d-bce0-7452d8e9c401,"Not on My Watch",implemented
 61,c969bd0f-f174-4e2f-b95c-c9ccd5d0b8ba,"Circle of Power",pending
 61,b3afaab6-4768-4852-a0b6-4e6a0295bde7,"Cylian Elf",implemented
 61,12ff4dec-d19a-4ca6-b066-cf6152c3156e,"The Policy Maker",pending

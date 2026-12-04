@@ -8593,4 +8593,61 @@ pub static CARDS: &[CardDef] = &[
             Ability::Cycling { cost: "{2}" },
         ],
     ),
+    CardDef::spell(
+        "2f468338-bb66-4db0-a883-69095566092b",
+        "Immolating Glare",
+        "{1}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::AttackingCreature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "700294fc-7c16-4f7d-bce0-7452d8e9c401",
+        "Not on My Watch",
+        "{1}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Exile {
+                target: TargetKind::AttackingCreature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "ad2c01d9-8f54-46c0-9dc9-d4d4764ce1c9",
+        "Hero's Downfall",
+        "{1}{B}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::CreatureOrPlaneswalker,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "4b91d727-c0ee-4bf0-8c7d-8475ecb88083",
+        "Strangle",
+        "{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 3,
+                target: TargetKind::CreatureOrPlaneswalker,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "aeb4612c-758b-4492-ba03-eb6741b4176e",
+        "Sear",
+        "{1}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 4,
+                target: TargetKind::CreatureOrPlaneswalker,
+            }],
+        }],
+    ),
 ];

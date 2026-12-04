@@ -565,7 +565,16 @@ fn seed_target(state: &mut Game, effect: &SpellEffect) {
         )
     );
     let seeded = match kind {
-        Some(TargetKind::Creature | TargetKind::Permanent | TargetKind::NonlandPermanent) => Some(dummy_creature(id)),
+        Some(
+            TargetKind::Creature
+            | TargetKind::Permanent
+            | TargetKind::NonlandPermanent
+            | TargetKind::CreatureOrPlaneswalker,
+        ) => Some(dummy_creature(id)),
+        Some(TargetKind::AttackingCreature) => {
+            state.combat.attackers.push(id);
+            Some(dummy_creature(id))
+        }
         Some(TargetKind::Artifact | TargetKind::ArtifactOrEnchantment) => Some(dummy_artifact(id)),
         Some(TargetKind::Enchantment) => {
             let host = free_id(state, id + 1);
@@ -1023,12 +1032,17 @@ fn cast_planeswalker(card: &app::game::cards::CardDef, runtime: &CardDefinition)
 fn seed_target_kind(state: &mut Game, kind: TargetKind) {
     let id = free_id(state, 40);
     let (object, controlled) = match kind {
+        TargetKind::AttackingCreature => {
+            state.combat.attackers.push(id);
+            (dummy_creature(id), false)
+        }
         TargetKind::Creature
         | TargetKind::Permanent
         | TargetKind::Any
         | TargetKind::CreatureOpponentControls
         | TargetKind::CreaturePowerAtLeast(_)
         | TargetKind::CreatureManaValueAtMost(_)
+        | TargetKind::CreatureOrPlaneswalker
         | TargetKind::FlyingCreature
         | TargetKind::TappedCreature => {
             let object = match kind {
