@@ -553,7 +553,10 @@ must convert to a spell effect (`SpellEffect`).
 - "Put target <kind> on top of its owner's library" maps to `Effect::PutOnLibraryTop { target }`
   with the target kind (for example `TargetKind::Creature`). The permanent leaves the battlefield
   and becomes its owner's top card, so the next draw takes it. Only a single-effect spell with this
-  text is covered here.
+  text is covered here. "Target card from your graveyard" uses `TargetKind::GraveyardCard` and
+  moves that card from the caster's graveyard to the top of the caster's library. Cards that
+  target any player's graveyard stay unsupported, because only the caster's own graveyard is
+  enumerated.
 - "Target attacking creature" maps to `TargetKind::AttackingCreature` (a creature in combat's
   attackers). "Target creature or planeswalker" maps to `TargetKind::CreatureOrPlaneswalker`.
 - "Target creature with mana value N or less" maps to `TargetKind::CreatureManaValueAtMost(N)`
