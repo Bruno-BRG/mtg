@@ -32,6 +32,12 @@ most common skip reasons in those reports: modal "choose one" with an unsupporte
 number of targets", "toughness N or greater" target filters, afterlife, rebound, retrace,
 convoke, cipher, madness, mayhem, and "put on top of library".
 
+Next primitive, by count: "look at the top N cards" (dig). About 200 to 330 open instants and
+sorceries use it. The engine already has the decision flow for this: `PendingChoice` holds the
+frozen top-first `cards`, and each card is decided with a `keep` flag (scry and surveil use it).
+A dig effect would add a `ChoiceKind` whose decision puts the chosen card into hand, and sends
+the rest to the bottom, in the same way. Read `apply_choice` near `PendingChoice` first.
+
 Built in wave 29: `Effect::PutOnLibraryTop` (permanents only). Still open for it: graveyard cards
 as targets (for example False Mourning), and "top or bottom" choices. Wave 29 added 12 cards.
 
