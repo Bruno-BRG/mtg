@@ -5297,7 +5297,7 @@ batch,scryfall_id,name,status
 53,d55f625a-6e9e-40ba-ae46-cf6bafc0a41b,"Search Warrant",pending
 53,5bfd4ee1-05f9-45ae-a31d-1225b271dbe6,"Black Scarab",pending
 53,9e0034dd-396e-46af-b931-0daa25da4406,"Hour of Defeat",implemented
-53,62e55607-4c1f-46ab-aae7-391b65a125c4,"Hypnotic Cloud",pending
+53,62e55607-4c1f-46ab-aae7-391b65a125c4,"Hypnotic Cloud",implemented
 53,15f01a3c-0a66-48da-a7d2-46260e3b721f,"Watcher for Tomorrow",pending
 54,d35ad370-1b7e-4926-9580-7acf919787f2,"Wormwood Dryad",pending
 54,7c11c11d-9809-4031-8cbc-21aef07d7f1f,"Vengeful Dead",pending
@@ -13732,7 +13732,7 @@ batch,scryfall_id,name,status
 138,c60b15f8-95e8-43b2-a21e-26cb7e686745,"Inflation Station",pending
 138,6c517308-831b-4e41-a82c-02ddf6383a0c,"Bespoke Bō",pending
 138,44814464-e5b6-46c6-ac2e-d7234add43f4,"Bogardan Lancer",pending
-138,08628e78-a8c5-48bb-a865-bfd33be6f008,"Roil Eruption",pending
+138,08628e78-a8c5-48bb-a865-bfd33be6f008,"Roil Eruption",implemented
 138,9627b0a7-bda9-44df-81c9-aa70cc976331,"Raging Redcap",implemented
 138,840600a9-3e78-48a6-b75b-860446b82c1b,"Infuse with Vitality",pending
 138,15b7cd60-e3b9-4dd8-ad3c-a687f642147f,"Thraben Standard Bearer",implemented
@@ -17680,7 +17680,7 @@ batch,scryfall_id,name,status
 177,0bab5da5-72a7-4340-9b53-492ab14a9f71,"Raiding Schemes",pending
 177,4ed874e4-87ca-41f0-af0a-a803194d78c9,"Evolution Vat",pending
 177,76dcd19e-8daf-4d53-946b-c07d5eca3cc9,"Statecraft",pending
-177,21b9d339-99ed-4923-8f56-be37f29a0bfa,"Shivan Fire",pending
+177,21b9d339-99ed-4923-8f56-be37f29a0bfa,"Shivan Fire",implemented
 177,9015cc09-56c9-4d8f-b241-a0cfaec7e1f1,"Orzhova, the Church of Deals",pending
 177,a7c8c73c-ee2e-4aa9-aa6c-42cf9d58d9cc,"Burrowing Razormaw",implemented
 177,b5ed3c76-946a-4140-8c7b-2011e72a7d54,"Robotics Mastery",pending
@@ -19152,7 +19152,7 @@ batch,scryfall_id,name,status
 192,37748b74-0eda-4b20-a08f-faa418adb9ff,"Raiyuu, Storm's Edge",pending
 192,bb43fd07-d281-447d-88bf-c53498c2cf20,"Searing Blood",pending
 192,59f93eb0-cb0c-4ee0-8006-3d3c7515d254,"Primal Boost",pending
-192,42914fd9-e56e-4c3e-a445-fdfa45a45178,"Might of Murasa",pending
+192,42914fd9-e56e-4c3e-a445-fdfa45a45178,"Might of Murasa",implemented
 192,6afc67d1-1018-4a15-ab5f-377fd11dcd3d,"Folio of Fancies",pending
 192,5fdf5fc4-69c8-4a59-9095-c2feefb64371,"Ulvenwald Oddity // Ulvenwald Behemoth",pending
 192,f5148def-cf1a-460e-8dfd-856103940892,"Call a Surprise Witness",pending
@@ -20033,7 +20033,7 @@ batch,scryfall_id,name,status
 201,81358736-65cf-44d8-819e-d0268d14cc76,"Callous Bloodmage",pending
 201,674960ce-ff33-4d5e-a24a-a4582b2e9809,"Hexing Squelcher",pending
 201,3d5a3e25-c17a-47b1-a36d-d24d50e5bab3,"Stoic Grove-Guide",pending
-201,eabc1e77-404c-436b-bde1-be1b21d00584,"Explosive Growth",pending
+201,eabc1e77-404c-436b-bde1-be1b21d00584,"Explosive Growth",implemented
 201,322fdd11-7874-46f6-adc5-051119a6c978,"Armory Guard",pending
 201,0362b7c4-fff5-4bc2-b32d-913f85c23cc4,"Old Man Willow",pending
 201,63ba8eef-b834-4031-b0a1-0f8505d53813,"Edgar, Charmed Groom // Edgar Markov's Coffin",pending
@@ -22803,7 +22803,7 @@ batch,scryfall_id,name,status
 229,63056bb9-e825-418a-a8ff-692980aa65fe,"Jackdaw",pending
 229,59d0839b-a021-4227-aa0f-1fa2ff806892,"Blood Host",pending
 229,33631d6c-c584-42ff-afe5-2647b5fb321f,"Captain America, Super-Soldier",pending
-229,aec5d380-d354-4750-931a-6c91853e2edc,"Burst Lightning",pending
+229,aec5d380-d354-4750-931a-6c91853e2edc,"Burst Lightning",implemented
 229,5c9c264c-545c-484e-bd9a-c3ddaa874a1e,"Fioran Reformist",pending
 229,1825a719-1b2a-4af9-9cd2-7cb497cd0317,"Force of Negation",pending
 229,8a256374-7a0d-4ae2-9c9b-fb962a6d9fc4,"Silverquill Lecturer",pending
@@ -24800,7 +24800,7 @@ batch,scryfall_id,name,status
 248,05ada02f-04e9-4269-b04a-97a7eaac2c46,"Chronatog",pending
 248,70a45e9b-699e-425a-9f3d-267274830d3e,"Red Elemental Blast",pending
 249,b03423b2-faca-4b2e-8328-8b9b7fdb7ce3,"Legion Guildmage",pending
-249,a48c3a2f-678b-4e70-a53f-258457d88d29,"Field Research",pending
+249,a48c3a2f-678b-4e70-a53f-258457d88d29,"Field Research",implemented
 249,f0c8400d-824f-4d79-84bc-7615a0deb831,"Fateshaper Aspirant",pending
 249,c45d0d5f-b802-4cb3-8caa-88ad6bf42c6a,"Really Charming Prince",pending
 249,81290ae9-9217-482a-ae1a-be1a0ef47b5d,"Squeaking Pie Grubfellows",pending
@@ -24857,7 +24857,7 @@ batch,scryfall_id,name,status
 249,617f9f3a-61a1-4c73-8efe-3d74fe362901,"Waxing Moon",pending
 249,5ed2f7dc-3ada-4490-8c1f-1d03bd4840f5,"Magnetic Mine",pending
 249,64c432d5-4f5b-44ac-9d61-891e78460d58,"Frolicking Familiar // Blow Off Steam",pending
-249,52589a1d-bb98-4af2-8813-8598fb20b4f2,"Saproling Migration",pending
+249,52589a1d-bb98-4af2-8813-8598fb20b4f2,"Saproling Migration",implemented
 249,a3d4b427-7fef-4a56-91a4-89cfbd881c89,"Charging Troll",pending
 249,b47e59bb-8d47-46a7-8ce5-b2060b4e3c19,"Inzerva, Master of Insights",pending
 249,0301c7fe-2acf-4f7b-9941-fd7e44a81e15,"Julian Bashir, Frontier Doctor",pending
@@ -27337,7 +27337,7 @@ batch,scryfall_id,name,status
 274,602610ce-8f42-4a1d-8f6e-92424d9d637c,"Karplusan Wolverine",pending
 274,f571fef1-1fd2-4355-b803-5edccb6f4b94,"Kwain, Itinerant Meddler",pending
 274,86ff73c7-428c-469c-b564-6aa9f4eeca14,"Palani's Hatcher",pending
-274,805faf2e-97dc-4b77-bc02-a4cae980f041,"Reclaim the Wastes",pending
+274,805faf2e-97dc-4b77-bc02-a4cae980f041,"Reclaim the Wastes",implemented
 274,d4b79138-5728-4541-9ea5-dce1a5ae7e6a,"Tazri, Beacon of Unity",pending
 274,95a0a609-216b-42e1-83fa-6570c08a4a11,"Kuroki, Thief of Talents",pending
 274,393a864c-caa0-4030-b8bd-be0bb967eb72,"Back in Town",pending
@@ -29232,7 +29232,7 @@ batch,scryfall_id,name,status
 293,e72a38b9-29aa-4804-ab27-4c40321f0bc3,"Daggermaw Megalodon",pending
 293,a3e23275-2261-4d6d-88d8-124342334391,"Narcomoeba",pending
 293,e1150ef5-b529-4ad2-ba27-dd0fcffd8888,"Inhumaniac",pending
-293,2af81d36-6479-4ba1-9dab-43574070cfdb,"Dauntless Unity",pending
+293,2af81d36-6479-4ba1-9dab-43574070cfdb,"Dauntless Unity",implemented
 293,849996e2-fb62-428f-88f1-4ac419617395,"Curse of Shallow Graves",pending
 293,babd2248-5517-4b7b-a159-9a1f7b5583c8,"High Tide",pending
 293,27912e61-97ef-406b-bb88-4fe89a54726e,"Ondu Knotmaster // Throw a Line",pending

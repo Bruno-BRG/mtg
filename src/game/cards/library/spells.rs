@@ -11233,4 +11233,222 @@ pub static CARDS: &[CardDef] = &[
             Ability::KickedInstead,
         ],
     ),
+    CardDef::spell(
+        "08628e78-a8c5-48bb-a865-bfd33be6f008",
+        "Roil Eruption",
+        "{1}{R}",
+        Kind::Sorcery,
+        &[
+            Ability::SpellWithCosts {
+                effect: &[Effect::Damage {
+                    amount: 3,
+                    target: TargetKind::Any,
+                }],
+                kicker: Some("{5}"),
+                bonus: &[Effect::Damage {
+                    amount: 5,
+                    target: TargetKind::Any,
+                }],
+                additional: None,
+            },
+            Ability::KickedInstead,
+        ],
+    ),
+    CardDef::spell(
+        "21b9d339-99ed-4923-8f56-be37f29a0bfa",
+        "Shivan Fire",
+        "{R}",
+        Kind::Instant,
+        &[
+            Ability::SpellWithCosts {
+                effect: &[Effect::Damage {
+                    amount: 2,
+                    target: TargetKind::Creature,
+                }],
+                kicker: Some("{4}"),
+                bonus: &[Effect::Damage {
+                    amount: 4,
+                    target: TargetKind::Creature,
+                }],
+                additional: None,
+            },
+            Ability::KickedInstead,
+        ],
+    ),
+    CardDef::spell(
+        "42914fd9-e56e-4c3e-a445-fdfa45a45178",
+        "Might of Murasa",
+        "{1}{G}",
+        Kind::Instant,
+        &[
+            Ability::SpellWithCosts {
+                effect: &[Effect::Pump {
+                    power: 3,
+                    toughness: 3,
+                    target: TargetKind::Creature,
+                }],
+                kicker: Some("{2}{G}"),
+                bonus: &[Effect::Pump {
+                    power: 5,
+                    toughness: 5,
+                    target: TargetKind::Creature,
+                }],
+                additional: None,
+            },
+            Ability::KickedInstead,
+        ],
+    ),
+    CardDef::spell(
+        "eabc1e77-404c-436b-bde1-be1b21d00584",
+        "Explosive Growth",
+        "{G}",
+        Kind::Instant,
+        &[
+            Ability::SpellWithCosts {
+                effect: &[Effect::Pump {
+                    power: 2,
+                    toughness: 2,
+                    target: TargetKind::Creature,
+                }],
+                kicker: Some("{5}"),
+                bonus: &[Effect::Pump {
+                    power: 5,
+                    toughness: 5,
+                    target: TargetKind::Creature,
+                }],
+                additional: None,
+            },
+            Ability::KickedInstead,
+        ],
+    ),
+    CardDef::spell(
+        "aec5d380-d354-4750-931a-6c91853e2edc",
+        "Burst Lightning",
+        "{R}",
+        Kind::Instant,
+        &[
+            Ability::SpellWithCosts {
+                effect: &[Effect::Damage {
+                    amount: 2,
+                    target: TargetKind::Any,
+                }],
+                kicker: Some("{4}"),
+                bonus: &[Effect::Damage {
+                    amount: 4,
+                    target: TargetKind::Any,
+                }],
+                additional: None,
+            },
+            Ability::KickedInstead,
+        ],
+    ),
+    CardDef::spell(
+        "a48c3a2f-678b-4e70-a53f-258457d88d29",
+        "Field Research",
+        "{2}{U}",
+        Kind::Sorcery,
+        &[
+            Ability::SpellWithCosts {
+                effect: &[Effect::Draw(2)],
+                kicker: Some("{2}{U}"),
+                bonus: &[Effect::Draw(3)],
+                additional: None,
+            },
+            Ability::KickedInstead,
+        ],
+    ),
+    CardDef::spell(
+        "52589a1d-bb98-4af2-8813-8598fb20b4f2",
+        "Saproling Migration",
+        "{1}{G}",
+        Kind::Sorcery,
+        &[
+            Ability::SpellWithCosts {
+                effect: &[Effect::CreateToken {
+                    power: 1,
+                    toughness: 1,
+                    count: 2,
+                    keywords: &[],
+                }],
+                kicker: Some("{4}"),
+                bonus: &[Effect::CreateToken {
+                    power: 1,
+                    toughness: 1,
+                    count: 4,
+                    keywords: &[],
+                }],
+                additional: None,
+            },
+            Ability::KickedInstead,
+        ],
+    ),
+    CardDef::spell(
+        "805faf2e-97dc-4b77-bc02-a4cae980f041",
+        "Reclaim the Wastes",
+        "{G}",
+        Kind::Sorcery,
+        &[
+            Ability::SpellWithCosts {
+                effect: &[Effect::SearchLand {
+                    count: 1,
+                    tapped: false,
+                    filter: LandFilter::Basic,
+                    destination: LandDestination::Hand,
+                }],
+                kicker: Some("{3}"),
+                bonus: &[Effect::SearchLand {
+                    count: 2,
+                    tapped: false,
+                    filter: LandFilter::Basic,
+                    destination: LandDestination::Hand,
+                }],
+                additional: None,
+            },
+            Ability::KickedInstead,
+        ],
+    ),
+    CardDef::spell(
+        "2af81d36-6479-4ba1-9dab-43574070cfdb",
+        "Dauntless Unity",
+        "{1}{W}",
+        Kind::Instant,
+        &[
+            Ability::SpellWithCosts {
+                effect: &[Effect::PumpAll {
+                    power: 1,
+                    toughness: 1,
+                    controller_only: true,
+                }],
+                kicker: Some("{1}{W}"),
+                bonus: &[Effect::PumpAll {
+                    power: 2,
+                    toughness: 1,
+                    controller_only: true,
+                }],
+                additional: None,
+            },
+            Ability::KickedInstead,
+        ],
+    ),
+    CardDef::spell(
+        "62e55607-4c1f-46ab-aae7-391b65a125c4",
+        "Hypnotic Cloud",
+        "{1}{B}",
+        Kind::Sorcery,
+        &[
+            Ability::SpellWithCosts {
+                effect: &[Effect::Discard {
+                    count: 1,
+                    scope: DiscardScope::TargetPlayer,
+                }],
+                kicker: Some("{4}"),
+                bonus: &[Effect::Discard {
+                    count: 3,
+                    scope: DiscardScope::TargetPlayer,
+                }],
+                additional: None,
+            },
+            Ability::KickedInstead,
+        ],
+    ),
 ];
