@@ -289,6 +289,35 @@ fn permanent_cost(definition: &CardDefinition) -> Option<Cost> {
     }
 }
 
+/// The mana value of a permanent's printed cost, with X counted as 0. `None` for a card with no
+/// mana cost in this model, such as a land.
+fn definition_mana_value(definition: &CardDefinition) -> Option<u16> {
+    let cost = match definition.base() {
+        CardDefinition::Creature { cost, .. }
+        | CardDefinition::Artifact { cost, .. }
+        | CardDefinition::Vehicle { cost, .. }
+        | CardDefinition::Equipment { cost, .. }
+        | CardDefinition::Enchantment { cost, .. }
+        | CardDefinition::Planeswalker { cost, .. }
+        | CardDefinition::Aura { cost, .. } => *cost,
+        _ => return None,
+    };
+    Some(
+        [
+            cost.generic,
+            cost.white,
+            cost.blue,
+            cost.black,
+            cost.red,
+            cost.green,
+            cost.colorless,
+        ]
+        .iter()
+        .map(|pips| u16::from(*pips))
+        .sum(),
+    )
+}
+
 /// Whether a permanent is a saga, which has chapter abilities.
 fn is_saga(definition: &CardDefinition) -> bool {
     definition_triggers(definition)
@@ -350,6 +379,8 @@ pub enum TargetKind {
     Land,
     ArtifactOrEnchantment,
     CreaturePowerAtLeast(u16),
+    /// A creature whose mana value is at most this number.
+    CreatureManaValueAtMost(u8),
     FlyingCreature,
     TappedCreature,
     GraveyardCard,
@@ -3771,7 +3802,10 @@ impl Game {
         }
         if matches!(
             kind,
-            TargetKind::CreaturePowerAtLeast(_) | TargetKind::FlyingCreature | TargetKind::TappedCreature
+            TargetKind::CreaturePowerAtLeast(_)
+                | TargetKind::CreatureManaValueAtMost(_)
+                | TargetKind::FlyingCreature
+                | TargetKind::TappedCreature
         ) {
             for player in &self.players {
                 for object in &player.battlefield {
@@ -3780,6 +3814,9 @@ impl Game {
                     };
                     let eligible = match kind {
                         TargetKind::CreaturePowerAtLeast(minimum) => power >= i32::from(minimum),
+                        TargetKind::CreatureManaValueAtMost(maximum) => {
+                            definition_mana_value(&object.definition).is_some_and(|value| value <= u16::from(maximum))
+                        }
                         TargetKind::FlyingCreature => keywords.contains(Keywords::FLYING),
                         TargetKind::TappedCreature => object.tapped,
                         _ => false,
@@ -3882,6 +3919,18 @@ impl Game {
                             ))
                 })
             }),
+            (TargetKind::CreatureManaValueAtMost(maximum), Target::Permanent(id)) => {
+                self.creature_stats(id).is_some()
+                    && self
+                        .players
+                        .iter()
+                        .flat_map(|player| player.battlefield.iter())
+                        .any(|object| {
+                            object.id == id
+                                && definition_mana_value(&object.definition)
+                                    .is_some_and(|value| value <= u16::from(maximum))
+                        })
+            }
             (TargetKind::CreaturePowerAtLeast(minimum), Target::Permanent(id)) => self
                 .creature_stats(id)
                 .is_some_and(|(_, power, _, _, _)| power >= i32::from(minimum)),
