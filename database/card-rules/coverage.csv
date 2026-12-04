@@ -6415,7 +6415,7 @@ batch,scryfall_id,name,status
 65,a32fa360-6c41-4146-931b-c19e9a766803,"Ardenvale Paladin",pending
 65,4ac8a7c0-d935-4a60-ac32-dde73f5c75da,"Research Assistant",implemented
 65,97413ae3-037e-4786-85a3-e92604acd771,"Fungal Sprouting",pending
-65,b82cbb2f-f0b4-4181-a67b-22ff06726313,"Battlefield Promotion",pending
+65,b82cbb2f-f0b4-4181-a67b-22ff06726313,"Battlefield Promotion",implemented
 65,ae02ff5c-c667-4cb6-8bf4-8532d82c4fbf,"Lupine Prototype",pending
 65,c23e64f9-531e-4735-9960-b0a76b32c340,"Tempted by the Oriq",pending
 65,31215674-0bcd-46f1-b8a1-5415f8b674d1,"Terror Ballista",pending
@@ -7790,7 +7790,7 @@ batch,scryfall_id,name,status
 78,5bb2552f-8370-4931-83e1-93706d51413a,"Plundering Pirate",implemented
 78,316a2d2f-ca94-463f-ada4-2b12bce6312f,"Mass Calcify",pending
 78,32b5e3bb-f9e8-4a74-9798-41d8f8515e12,"Flamespeaker's Will",pending
-78,6d73a4a8-5d52-4c12-a96a-45cd202bcc62,"Biosynthic Burst",pending
+78,6d73a4a8-5d52-4c12-a96a-45cd202bcc62,"Biosynthic Burst",implemented
 78,5aa96bc7-b92f-4df5-89b5-0793b9e56509,"Haunting Echoes",pending
 78,33d1a51a-abf0-458c-98ae-98fcf4063fd9,"Citywide Bust",pending
 78,e97983b9-6c93-41ce-8deb-ac08811a0834,"Duergar Mine-Captain",pending

@@ -11143,4 +11143,52 @@ pub static CARDS: &[CardDef] = &[
             Ability::Flashback { cost: "{G}" },
         ],
     ),
+    CardDef::spell(
+        "b82cbb2f-f0b4-4181-a67b-22ff06726313",
+        "Battlefield Promotion",
+        "{1}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::AddCounter {
+                    count: 1,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::FirstStrike,
+                    target: TargetKind::Creature,
+                },
+                Effect::GainLife(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "6d73a4a8-5d52-4c12-a96a-45cd202bcc62",
+        "Biosynthic Burst",
+        "{1}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::AddCounter {
+                    count: 1,
+                    target: TargetKind::CreatureYouControl,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Reach,
+                    target: TargetKind::CreatureYouControl,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Trample,
+                    target: TargetKind::CreatureYouControl,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Indestructible,
+                    target: TargetKind::CreatureYouControl,
+                },
+                Effect::Untap {
+                    target: TargetKind::CreatureYouControl,
+                },
+            ],
+        }],
+    ),
 ];
