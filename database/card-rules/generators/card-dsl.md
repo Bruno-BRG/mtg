@@ -547,6 +547,10 @@ must convert to a spell effect (`SpellEffect`).
   `Ability::KickedTriggered { when: Trigger::EntersBattlefield, effect: &[...] }` alongside the
   kicker; it fires only for the kicked cast. A kicked trigger without a kicker stays unsupported.
   Not supported yet: `Multikicker` and kicker lines with "and/or" (two kicker costs).
+- A single-effect instant or sorcery with "up to one target" (targeted effect text) maps to
+  `Ability::UpToOneTarget` beside its normal spell ability. It may be cast without a target, and
+  then does nothing. Only single-effect spells qualify; a compound spell with "up to one" stays
+  unsupported.
 - "If this creature was kicked, it enters with <keywords>" (for example flying, haste, or first
   strike) maps to `Ability::KickedKeywords(&[Keyword::...])` alongside the kicker. The keywords
   are added to the creature only for the kicked cast, and they last as long as it does.

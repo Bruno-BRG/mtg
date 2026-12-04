@@ -178,6 +178,11 @@ pub enum CardDefinition {
         /// Keywords the creature has only when it was kicked.
         kicked_keywords: Keywords,
     },
+    /// A spell with "up to one target". Its target may be left out when it is cast, and then the
+    /// spell does nothing.
+    UpToOneTarget {
+        inner: Box<CardDefinition>,
+    },
     /// A planeswalker permanent. Loyalty abilities go on the stack when activated; damage
     /// removes loyalty and a planeswalker with no loyalty left is put into the graveyard.
     Planeswalker {
@@ -209,6 +214,7 @@ impl CardDefinition {
             CardDefinition::Cycling { inner, .. }
             | CardDefinition::Flashback { inner, .. }
             | CardDefinition::XCounters { inner }
+            | CardDefinition::UpToOneTarget { inner }
             | CardDefinition::Kicker { inner, .. } => inner.base(),
             other => other,
         }
@@ -238,6 +244,11 @@ impl CardDefinition {
             CardDefinition::Kicker { cost, counters, .. } => Some((*cost, *counters)),
             _ => None,
         }
+    }
+
+    /// Whether the spell's target is optional ("up to one target").
+    pub fn up_to_one_target(&self) -> bool {
+        matches!(self, CardDefinition::UpToOneTarget { .. })
     }
 
     /// The keywords a kicked cast gives the creature.
@@ -3491,6 +3502,13 @@ impl Game {
                                     x: None,
                                 }),
                                 Some(kind) => {
+                                    if card.definition.up_to_one_target() {
+                                        actions.push(Command::CastSpell {
+                                            card: card.id,
+                                            target: None,
+                                            x: None,
+                                        });
+                                    }
                                     for target in self.legal_targets_for(
                                         player,
                                         SourceInfo::from_definition(&card.definition),
@@ -6694,6 +6712,7 @@ impl Game {
                     _ => return Err(GameError::IllegalAction),
                 };
                 let cast_source = SourceInfo::from_definition(object.definition.base());
+                let optional = object.definition.up_to_one_target();
                 match object.definition.base() {
                     CardDefinition::Aura {
                         target: aura_target, ..
@@ -6713,6 +6732,7 @@ impl Game {
                         let kind = spell_target_kind(effect);
                         match (kind, target) {
                             (None, None) => {}
+                            (Some(_), None) if optional => {}
                             (Some(kind), Some(target)) if self.can_target(player, cast_source, kind, target) => {}
                             _ => return Err(GameError::IllegalAction),
                         }
@@ -7571,7 +7591,11 @@ impl Game {
                     match resolved {
                         Some(StackEntry::Spell(spell)) => {
                             let spell_effects = match spell.card.definition.base() {
-                                CardDefinition::Spell { effect, .. } => Some(vec![effect.clone()]),
+                                CardDefinition::Spell { effect, .. } => {
+                                    // An "up to one target" spell cast without its target does nothing.
+                                    let untargeted = spell.target.is_none() && spell_target_kind(effect).is_some();
+                                    Some(if untargeted { Vec::new() } else { vec![effect.clone()] })
+                                }
                                 CardDefinition::SpellWithCosts { effect, bonus, .. } => {
                                     let mut effects = vec![effect.clone()];
                                     if spell.mode.is_some()

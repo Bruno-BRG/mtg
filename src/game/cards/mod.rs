@@ -503,6 +503,9 @@ pub enum Ability {
     /// Keywords a creature has only when it was kicked, for example "If this creature was
     /// kicked, it enters with flying and haste".
     KickedKeywords(&'static [Keyword]),
+    /// A spell with "up to one target": it may be cast without its target, and then does
+    /// nothing. Only single-effect spells are supported.
+    UpToOneTarget,
     /// A triggered ability with an intervening-if condition, checked when it would be put
     /// on the stack and again when it resolves.
     TriggeredIf {
@@ -540,6 +543,15 @@ impl CardDef {
         let kicked_triggers = runtime_triggers(&kicked)?;
         let (abilities, kicked_keywords) = split_kicked_keywords(&abilities)?;
         let mut base = self.runtime_base(&abilities)?;
+        if abilities
+            .iter()
+            .any(|ability| matches!(ability, Ability::UpToOneTarget))
+        {
+            if !matches!(base, CardDefinition::Spell { .. }) {
+                return None;
+            }
+            base = CardDefinition::UpToOneTarget { inner: Box::new(base) };
+        }
         if abilities
             .iter()
             .any(|ability| matches!(ability, Ability::EntersWithXCounters))
@@ -1480,6 +1492,7 @@ fn spell_effects(abilities: &[Ability]) -> Option<Vec<SpellEffect>> {
             | Ability::Kicker { .. }
             | Ability::KickedTriggered { .. }
             | Ability::KickedKeywords(_)
+            | Ability::UpToOneTarget
             | Ability::Crew { .. }
             | Ability::Equipment { .. }
             | Ability::Cycling { .. }

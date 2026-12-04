@@ -1129,6 +1129,11 @@ fn play_library_card(card: &app::game::cards::CardDef) {
         },
         CardDefinition::XCounters { inner } => cast_x_counters(card, inner.as_ref().clone()),
         CardDefinition::Kicker { inner, .. } => cast_one(card, inner.as_ref().clone()),
+        CardDefinition::UpToOneTarget { inner } => {
+            if let CardDefinition::Spell { cost, effect, .. } = inner.as_ref() {
+                cast_spell_one(card.rules_id, *cost, effect.clone());
+            }
+        }
         CardDefinition::Planeswalker { .. } => cast_planeswalker(card, &runtime),
         CardDefinition::Unsupported { .. } => panic!("{} is unsupported", card.name),
     }
