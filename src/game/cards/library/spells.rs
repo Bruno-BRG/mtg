@@ -9748,4 +9748,167 @@ pub static CARDS: &[CardDef] = &[
             ],
         }],
     ),
+    CardDef::spell(
+        "87f4b533-7113-4b36-9c7a-e4cf798c88a9",
+        "Taigam's Scheming",
+        "{1}{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Surveil(5)],
+        }],
+    ),
+    CardDef::spell(
+        "c68038be-cf6b-4fca-8cca-430d41dc83be",
+        "Stony Strength",
+        "{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::AddCounter {
+                    count: 1,
+                    target: TargetKind::CreatureYouControl,
+                },
+                Effect::Untap {
+                    target: TargetKind::CreatureYouControl,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "21e3dfad-69b6-416c-966b-0d9c876d22fe",
+        "Migration Path",
+        "{3}{G}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::SearchLand {
+                    count: 2,
+                    tapped: true,
+                    filter: LandFilter::Basic,
+                    destination: LandDestination::Battlefield,
+                }],
+            },
+            Ability::Cycling { cost: "{2}" },
+        ],
+    ),
+    CardDef::spell(
+        "d086e4e5-98fa-437e-85aa-d8849c94ce94",
+        "Broadside Barrage",
+        "{1}{U}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Damage {
+                    amount: 5,
+                    target: TargetKind::CreatureOrPlaneswalker,
+                },
+                Effect::DrawThenDiscard { draw: 1, discard: 1 },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "bee0ee84-6c22-4649-b621-e3fdb08bbe45",
+        "Iron Will",
+        "{W}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Pump {
+                    power: 0,
+                    toughness: 4,
+                    target: TargetKind::Creature,
+                }],
+            },
+            Ability::Cycling { cost: "{2}" },
+        ],
+    ),
+    CardDef::spell(
+        "cdb56601-35dd-4b79-80d1-1dff785e32cd",
+        "Gerrard's Command",
+        "{G}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Untap {
+                    target: TargetKind::Creature,
+                },
+                Effect::Pump {
+                    power: 3,
+                    toughness: 3,
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "1397f689-dca1-4d35-864b-92c5606afb9a",
+        "Savor",
+        "{1}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: -2,
+                    toughness: -2,
+                    target: TargetKind::Creature,
+                },
+                Effect::CreateFood(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "4df70b14-5d67-4a92-aaba-72480c621d10",
+        "Bolt of Keranos",
+        "{1}{R}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Damage {
+                    amount: 3,
+                    target: TargetKind::Any,
+                },
+                Effect::Scry(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "735b540b-b472-46fa-a232-d444cabf6c4c",
+        "Hamato Guardian Stance",
+        "{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 1,
+                    toughness: 3,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Flying,
+                    target: TargetKind::Creature,
+                },
+                Effect::Scry(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "a8fd3631-af9c-4cf7-9336-95c84c7a925c",
+        "Wildsize",
+        "{2}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 2,
+                    toughness: 2,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Trample,
+                    target: TargetKind::Creature,
+                },
+                Effect::Draw(1),
+            ],
+        }],
+    ),
 ];
