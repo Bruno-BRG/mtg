@@ -783,6 +783,12 @@ pub enum SpellEffect {
         condition: Condition,
         then: Box<SpellEffect>,
     },
+    /// Looks at the top `count` cards; one matching `filter` may go into hand, and the rest go
+    /// into the controller's graveyard.
+    DigToGraveyard {
+        count: u8,
+        filter: DigFilter,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -931,10 +937,32 @@ pub enum ArtifactTokenKind {
 
 /// Whether a card passes a dig filter.
 fn dig_filter_matches(filter: DigFilter, object: &CardObject) -> bool {
+    let definition = object.definition.base();
     match filter {
         DigFilter::Any => true,
-        DigFilter::Creature => matches!(object.definition.base(), CardDefinition::Creature { .. }),
+        DigFilter::Creature => matches!(definition, CardDefinition::Creature { .. }),
         DigFilter::Land => is_land_card(&object.definition),
+        DigFilter::Artifact => {
+            matches!(
+                definition,
+                CardDefinition::Artifact { .. } | CardDefinition::Equipment { .. } | CardDefinition::Vehicle { .. }
+            )
+        }
+        DigFilter::Enchantment => {
+            matches!(
+                definition,
+                CardDefinition::Aura { .. } | CardDefinition::Enchantment { .. }
+            )
+        }
+        DigFilter::InstantOrSorcery => matches!(
+            definition,
+            CardDefinition::Spell { .. }
+                | CardDefinition::SpellWithCosts { .. }
+                | CardDefinition::CompoundSpell { .. }
+                | CardDefinition::ModalSpell { .. }
+        ),
+        DigFilter::Planeswalker => matches!(definition, CardDefinition::Planeswalker { .. }),
+        DigFilter::Permanent => is_permanent_card(&object.definition),
     }
 }
 
@@ -947,14 +975,36 @@ pub enum DigFilter {
     Creature,
     /// A land card.
     Land,
+    /// An artifact card (artifact, equipment, or vehicle).
+    Artifact,
+    /// An enchantment card (aura or enchantment).
+    Enchantment,
+    /// An instant or sorcery card.
+    InstantOrSorcery,
+    /// A planeswalker card.
+    Planeswalker,
+    /// A permanent card.
+    Permanent,
+}
+
+/// Where a dig sends the cards it does not put into hand.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DigRest {
+    /// The bottom of the library, under the surviving cards.
+    #[default]
+    Bottom,
+    /// The controller's graveyard.
+    Graveyard,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ChoiceKind {
     /// "Look at the top cards of your library. You may put a card matching the filter into your
-    /// hand; the rest go on the bottom." Each card is accepted (to hand) or declined (bottom).
+    /// hand; the rest go to `rest`." Each card is accepted (to hand) or declined (to `rest`).
     Dig {
         filter: DigFilter,
+        #[serde(default)]
+        rest: DigRest,
     },
     Draw {
         cards: u8,
@@ -3230,9 +3280,9 @@ impl Game {
                 .collect());
         }
         if let Some(choice) = self.pending_choices.first().filter(|choice| choice.player == player) {
-            // A dig may take only a card that passes its filter; any other card goes to the bottom.
+            // A dig may take only a card that passes its filter; any other card goes to `rest`.
             let takeable = match choice.kind {
-                ChoiceKind::Dig { filter } => choice
+                ChoiceKind::Dig { filter, .. } => choice
                     .cards
                     .get(usize::from(choice.decided))
                     .and_then(|id| {
@@ -4985,7 +5035,10 @@ impl Game {
             SpellEffect::Scry { count } => {
                 self.begin_scry_or_surveil(controller, count, ChoiceKind::Scry, events);
             }
-            SpellEffect::Dig { count, filter } => self.begin_dig(controller, count, filter),
+            SpellEffect::Dig { count, filter } => self.begin_dig(controller, count, filter, DigRest::Bottom),
+            SpellEffect::DigToGraveyard { count, filter } => {
+                self.begin_dig(controller, count, filter, DigRest::Graveyard)
+            }
             SpellEffect::Surveil { count } => {
                 self.begin_scry_or_surveil(controller, count, ChoiceKind::Surveil, events);
             }
@@ -5562,8 +5615,8 @@ impl Game {
     }
 
     /// Starts a dig of up to `count` top cards. Each card is decided in turn: a card that passes
-    /// the filter may go to hand, and the rest go to the bottom.
-    fn begin_dig(&mut self, player: PlayerId, count: u8, filter: DigFilter) {
+    /// the filter may go to hand, and the rest go to `rest`.
+    fn begin_dig(&mut self, player: PlayerId, count: u8, filter: DigFilter, rest: DigRest) {
         let Some(index) = self.players.iter().position(|state| state.id == player) else {
             return;
         };
@@ -5578,7 +5631,7 @@ impl Game {
         if !cards.is_empty() {
             self.pending_choices.push(PendingChoice {
                 player,
-                kind: ChoiceKind::Dig { filter },
+                kind: ChoiceKind::Dig { filter, rest },
                 cards,
                 decided: 0,
                 kept: 0,
@@ -5641,6 +5694,13 @@ impl Game {
             match (&choice.kind, keep) {
                 (ChoiceKind::Surveil, false) => self.players[index].graveyard.push(object),
                 (ChoiceKind::Dig { .. }, true) => self.players[index].hand.push(object),
+                (
+                    ChoiceKind::Dig {
+                        rest: DigRest::Graveyard,
+                        ..
+                    },
+                    false,
+                ) => self.players[index].graveyard.push(object),
                 (_, true) => {
                     let at = self.players[index]
                         .library
