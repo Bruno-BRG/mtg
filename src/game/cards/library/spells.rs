@@ -9988,4 +9988,24 @@ pub static CARDS: &[CardDef] = &[
             ],
         }],
     ),
+    CardDef::spell(
+        "b1939952-608e-4786-beeb-a6ff0fa36624",
+        "Vicious Rumors",
+        "{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::DamageEachOpponent(1),
+                Effect::Discard {
+                    count: 1,
+                    scope: DiscardScope::EachOpponent,
+                },
+                Effect::Mill {
+                    count: 1,
+                    scope: MillScope::EachOpponent,
+                },
+                Effect::GainLife(1),
+            ],
+        }],
+    ),
 ];
