@@ -1512,4 +1512,27 @@ pub static CARDS: &[CardDef] = &[
             }],
         }],
     },
+    CardDef {
+        rules_id: "2df6f515-9d21-4769-b1c4-c219611bccbb",
+        name: "White Auracite",
+        cost: "{2}{W}{W}",
+        kind: Kind::Artifact,
+        keywords: &[],
+        abilities: &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::ExileUntilLeaves {
+                    target: TargetKind::NonlandPermanentOpponentControls,
+                }],
+            },
+            Ability::Activated {
+                tap: true,
+                mana: "",
+                effect: &[Effect::AddMana {
+                    amount: 1,
+                    color: Some(ManaColor::White),
+                }],
+            },
+        ],
+    },
 ];

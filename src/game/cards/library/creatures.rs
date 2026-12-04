@@ -28094,4 +28094,69 @@ pub static CARDS: &[CardDef] = &[
             },
         ],
     ),
+    CardDef::creature(
+        "beda7acd-e970-4222-9577-5133765d6052",
+        "Thragtusk",
+        "{4}{G}",
+        5,
+        3,
+        &[],
+        &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::GainLife(5)],
+            },
+            Ability::Triggered {
+                when: Trigger::LeavesBattlefield,
+                effect: &[Effect::CreateToken {
+                    power: 3,
+                    toughness: 3,
+                    count: 1,
+                    keywords: &[],
+                }],
+            },
+        ],
+    ),
+    CardDef::creature(
+        "defaeb68-3f8a-4740-b13f-8c71c7e9c8b4",
+        "Circuit Mender",
+        "{3}",
+        2,
+        3,
+        &[],
+        &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::GainLife(2)],
+            },
+            Ability::Triggered {
+                when: Trigger::LeavesBattlefield,
+                effect: &[Effect::Draw(1)],
+            },
+        ],
+    ),
+    CardDef::creature(
+        "78c55706-4d00-4b97-965c-0b2d0963e59d",
+        "Featherbrained Filcher",
+        "{W}",
+        0,
+        2,
+        &[Keyword::Flying],
+        &[Ability::Triggered {
+            when: Trigger::LeavesBattlefield,
+            effect: &[Effect::CreateFood(1)],
+        }],
+    ),
+    CardDef::creature(
+        "726882db-0fac-4a86-ab85-c62bcb593093",
+        "City Pigeon",
+        "{W}",
+        1,
+        1,
+        &[Keyword::Flying],
+        &[Ability::Triggered {
+            when: Trigger::LeavesBattlefield,
+            effect: &[Effect::CreateFood(1)],
+        }],
+    ),
 ];

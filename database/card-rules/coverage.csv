@@ -1940,7 +1940,7 @@ batch,scryfall_id,name,status
 20,365333c4-59a0-4365-b242-a67b6224c1b8,"Balduvian Atrocity",pending
 20,e10e40f1-2212-402b-a1b6-31c75a2aa816,"Roots",pending
 20,7af34e0a-24e7-47e5-aa9a-29b838bfbe42,"Nantuko Husk",pending
-20,beda7acd-e970-4222-9577-5133765d6052,"Thragtusk",pending
+20,beda7acd-e970-4222-9577-5133765d6052,"Thragtusk",implemented
 20,a17c0eb0-86b0-471f-bd54-7b3c36e5833f,"Portal Manipulator",pending
 20,3826e2af-c134-4dc1-98b5-574b1bda9a98,"Indoraptor, the Perfect Hybrid",pending
 20,426aeebc-3ff5-411d-b123-49a42e57e9de,"Death's-Head Buzzard",implemented
@@ -3107,7 +3107,7 @@ batch,scryfall_id,name,status
 32,63b62aaf-cc36-4235-b802-828b2c4d6341,"Ghoulcaller's Accomplice",pending
 32,89e3cc09-5057-4c05-88fc-d6cda809fc74,"Felidar Retreat",pending
 32,be2a0b62-7473-4c7e-9bf4-f0514bb2c151,"Frost Trickster",pending
-32,defaeb68-3f8a-4740-b13f-8c71c7e9c8b4,"Circuit Mender",pending
+32,defaeb68-3f8a-4740-b13f-8c71c7e9c8b4,"Circuit Mender",implemented
 32,e997ea17-18e3-4d4c-8ab3-0395e44fca9c,"Sassy Gremlin Blood",pending
 32,e24b5289-d3b5-4b4d-bb37-69bf2c3b48bc,"Vorinclex // The Grand Evolution",pending
 32,529ff592-88bd-4bab-8f6a-637bb08d9198,"Blaring Captain",pending
@@ -12734,7 +12734,7 @@ batch,scryfall_id,name,status
 128,15c98441-2b31-4e48-a399-f36dffcfa41d,"Savvy Hunter",pending
 128,62e267df-22e1-422e-973b-d192b40d5f19,"Soul Net",pending
 128,00b4625c-ce91-4b86-8db7-a6c2d4fb9c92,"Polygoyf",pending
-128,2df6f515-9d21-4769-b1c4-c219611bccbb,"White Auracite",pending
+128,2df6f515-9d21-4769-b1c4-c219611bccbb,"White Auracite",implemented
 128,793a51ab-59fb-424f-a315-3f63e8990322,"Third Path Savant",implemented
 128,028c52f2-c45b-42da-89bd-cdd5cd7850f3,"Karstoderm",pending
 128,a1a25f62-0ef5-4941-b9af-1ce1a63fb5e8,"Facevaulter",pending
@@ -16168,7 +16168,7 @@ batch,scryfall_id,name,status
 162,8f244716-78ab-46f5-b6e9-fc1e6db28052,"Tevesh Szat, Doom of Fools",pending
 162,0edcda2a-071b-40c5-9fb3-8a4ff87ca00e,"Krenko's Buzzcrusher",pending
 162,a26cbfbe-fbb8-4804-b065-ab2c42ddad9b,"Mirrormade",pending
-162,78c55706-4d00-4b97-965c-0b2d0963e59d,"Featherbrained Filcher",pending
+162,78c55706-4d00-4b97-965c-0b2d0963e59d,"Featherbrained Filcher",implemented
 162,bca53097-108d-457e-831c-e3d6cb499a41,"Destroy the Evidence",pending
 162,3a419ba1-7bd3-48e3-8f88-d9f833b25d6d,"Zealot's Conviction",pending
 162,aafd78d5-df9f-46a3-a634-ebf7634a6358,"Zodiac Tiger",pending
@@ -22859,7 +22859,7 @@ batch,scryfall_id,name,status
 229,f916220b-a942-41af-8949-aa384fa7857d,"Tajuru Stalwart",pending
 229,b434ba9e-528c-43b4-a463-0e697dce8d5d,"Wharf Infiltrator",pending
 229,729ee848-6c27-4202-b2bc-605f45209468,"Sephara, Sky's Blade",pending
-229,726882db-0fac-4a86-ab85-c62bcb593093,"City Pigeon",pending
+229,726882db-0fac-4a86-ab85-c62bcb593093,"City Pigeon",implemented
 229,afd2730f-878e-47ee-ad2a-73f8fa4e0794,"Snow-Covered Plains",pending
 229,12d0b07f-9823-45b7-89bb-0a2a71833d46,"Cartographer's Hawk",pending
 229,cdb6432f-3f56-4c92-b09a-2a5b64620c04,"Life from the Loam",pending
