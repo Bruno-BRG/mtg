@@ -1,6 +1,9 @@
 //! Instant and sorcery cards.
 
-use super::super::{ Ability, Additional, Amount, CardDef, DiscardScope, Effect, Filter, Keyword, Kind, LandDestination, LandFilter, LibraryFilter, MillScope, TargetKind };
+use super::super::{
+    Ability, Additional, Amount, CardDef, DiscardScope, Effect, Filter, Keyword, Kind, LandDestination, LandFilter,
+    LibraryFilter, MillScope, TargetKind,
+};
 
 pub static CARDS: &[CardDef] = &[
     CardDef::spell(
@@ -7380,5 +7383,104 @@ pub static CARDS: &[CardDef] = &[
             },
             Ability::LandCycling { cost: "{1}{B}" },
         ],
+    ),
+    CardDef::spell(
+        "8b16fbd8-fb62-4f75-92b3-a6295d95b327",
+        "Massive Raid",
+        "{1}{R}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::DamageAmount {
+                amount: Amount::CountControlled(Filter::Creature),
+                target: TargetKind::Any,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "4f06b53f-ec82-4d7f-bee3-6ca04583f023",
+        "Rumbling Rockslide",
+        "{3}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::DamageAmount {
+                amount: Amount::CountControlled(Filter::Land),
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "e8c61bd1-4bf5-4c38-835d-2249f8e8d5d4",
+        "Ground Assault",
+        "{R}{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::DamageAmount {
+                amount: Amount::CountControlled(Filter::Land),
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "9c111bf0-dedb-48eb-982c-f877120f12c3",
+        "Stonefury",
+        "{3}{R}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::DamageAmount {
+                amount: Amount::CountControlled(Filter::Land),
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "73503423-30d8-42bc-a697-6d986e4945c8",
+        "Spiraling Embers",
+        "{3}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::DamageAmount {
+                amount: Amount::CardsInYourHand,
+                target: TargetKind::Any,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "a1214fc4-26ac-4a57-b894-6fd634d4d4fd",
+        "Outnumber",
+        "{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::DamageAmount {
+                amount: Amount::CountControlled(Filter::Creature),
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "704743a8-27d6-4db9-8fe1-f65f5f3a955f",
+        "Master the Way",
+        "{3}{U}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Draw(1),
+                Effect::DamageAmount {
+                    amount: Amount::CardsInYourHand,
+                    target: TargetKind::Any,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "df491512-ba8a-4ba5-ad42-338190201170",
+        "Pierce the Sky",
+        "{1}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 7,
+                target: TargetKind::FlyingCreature,
+            }],
+        }],
     ),
 ];

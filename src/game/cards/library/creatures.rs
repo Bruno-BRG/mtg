@@ -1,6 +1,9 @@
 //! Creature cards, including vanilla, triggered, activated, static and mixed-ability creatures.
 
-use super::super::{ Ability, Amount, CardDef, Condition, DiscardScope, Effect, Filter, Keyword, Keywords, LandDestination, LandFilter, LibraryFilter, ManaColor, MillScope, ProtectionFrom, SpellEffect, TargetKind, Trigger };
+use super::super::{
+    Ability, Amount, CardDef, Condition, DiscardScope, Effect, Filter, Keyword, Keywords, LandDestination, LandFilter,
+    LibraryFilter, ManaColor, MillScope, ProtectionFrom, SpellEffect, TargetKind, Trigger,
+};
 use crate::game::TokenSpec;
 
 pub static CARDS: &[CardDef] = &[
@@ -25549,6 +25552,33 @@ pub static CARDS: &[CardDef] = &[
                 amount: 3,
                 color: Some(ManaColor::Black),
             }],
+        }],
+    ),
+    CardDef::creature(
+        "73083658-5e25-4d06-acba-ce8f771b5e52",
+        "Footlight Fiend",
+        "{B/R}",
+        1,
+        1,
+        &[],
+        &[Ability::Triggered {
+            when: Trigger::Dies,
+            effect: &[Effect::Damage {
+                amount: 1,
+                target: TargetKind::Any,
+            }],
+        }],
+    ),
+    CardDef::creature(
+        "7cf57369-b8e2-481c-89d4-c83c617499a3",
+        "Red Dragon",
+        "{4}{R}{R}",
+        4,
+        4,
+        &[Keyword::Flying],
+        &[Ability::Triggered {
+            when: Trigger::EntersBattlefield,
+            effect: &[Effect::DamageEachOpponent(4)],
         }],
     ),
 ];
