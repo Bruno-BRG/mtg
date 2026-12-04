@@ -422,6 +422,7 @@ fn loyalty_abilities_are_sorcery_speed_only() {
     );
     state.next_object_id = 50;
     state.stack.push(StackEntry::Spell(StackSpell {
+        flashback: false,
         controller: 2,
         x: 0,
         card: card(

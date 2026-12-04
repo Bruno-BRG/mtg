@@ -531,6 +531,12 @@ must convert to a spell effect (`SpellEffect`).
   card that copies creatures is still unsupported.
 - `Investigate.` -> `Effect::CreateClue(1)` (`Investigate twice.` -> `Effect::CreateClue(2)`).
   The Clue is an ordinary artifact token and works in triggers and activated abilities.
+- `Flashback {cost}` (reminder text stripped) on an instant or sorcery -> add
+  `Ability::Flashback { cost: "{cost}" }` next to the spell's own ability. The card is still
+  castable from hand for its normal cost; from its graveyard it is castable for the flashback
+  cost, with targets chosen as usual, and it is exiled instead of going to the graveyard
+  whether it resolves or is countered. Only single-effect or compound spells qualify. A
+  creature or artifact with flashback stays unsupported.
 - `Treasure` / `Food` creation text already maps to `Effect::CreateTreasure` and
   `Effect::CreateFood` (see the token entries above).
 

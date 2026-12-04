@@ -479,6 +479,11 @@ pub enum Ability {
     LandCycling {
         cost: &'static str,
     },
+    /// Flashback: the card may also be cast from its graveyard for this cost, then exiled
+    /// instead of going to the graveyard.
+    Flashback {
+        cost: &'static str,
+    },
     /// A triggered ability with an intervening-if condition, checked when it would be put
     /// on the stack and again when it resolves.
     TriggeredIf {
@@ -510,7 +515,14 @@ impl CardDef {
     /// card is deliberate: partial execution would be a rules bug.
     pub fn runtime(&self) -> Option<CardDefinition> {
         let (abilities, cycling) = split_cycling(self.abilities)?;
-        let base = self.runtime_base(&abilities)?;
+        let (abilities, flashback) = split_flashback(&abilities)?;
+        let mut base = self.runtime_base(&abilities)?;
+        if let Some(cost) = flashback {
+            base = CardDefinition::Flashback {
+                inner: Box::new(base),
+                cost,
+            };
+        }
         Some(match cycling {
             Some((cost, kind)) => CardDefinition::Cycling {
                 inner: Box::new(base),
@@ -1104,6 +1116,24 @@ impl CardDef {
 
 type CyclingSplit = (Vec<Ability>, Option<(Cost, CyclingKind)>);
 
+/// Splits the flashback cost off a card's abilities. A card may have one flashback ability.
+fn split_flashback(abilities: &[Ability]) -> Option<(Vec<Ability>, Option<Cost>)> {
+    let mut rest = Vec::with_capacity(abilities.len());
+    let mut flashback = None;
+    for ability in abilities {
+        match ability {
+            Ability::Flashback { cost } => {
+                if flashback.is_some() {
+                    return None;
+                }
+                flashback = Some(Cost::parse(cost)?);
+            }
+            other => rest.push(*other),
+        }
+    }
+    Some((rest, flashback))
+}
+
 /// Separates cycling abilities from the rest of a card's abilities. A card may have one
 /// cycling ability; a second one is ambiguous and makes the card unsupported.
 fn split_cycling(abilities: &[Ability]) -> Option<CyclingSplit> {
@@ -1343,6 +1373,7 @@ fn spell_effects(abilities: &[Ability]) -> Option<Vec<SpellEffect>> {
             | Ability::TriggeredIf { .. }
             | Ability::Static { .. }
             | Ability::StaticBonus { .. }
+            | Ability::Flashback { .. }
             | Ability::Activated { .. }
             | Ability::LandMana { .. }
             | Ability::Aura { .. }

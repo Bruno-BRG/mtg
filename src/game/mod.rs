@@ -156,6 +156,12 @@ pub enum CardDefinition {
         cost: Cost,
         kind: CyclingKind,
     },
+    /// A card with flashback. It keeps its normal definition and may also be cast from its
+    /// graveyard for `cost`; a card cast that way is exiled instead of going to the graveyard.
+    Flashback {
+        inner: Box<CardDefinition>,
+        cost: Cost,
+    },
     /// A planeswalker permanent. Loyalty abilities go on the stack when activated; damage
     /// removes loyalty and a planeswalker with no loyalty left is put into the graveyard.
     Planeswalker {
@@ -184,7 +190,7 @@ impl CardDefinition {
     /// what a card *is* (type, cost, triggers, static effects) must look through it.
     pub fn base(&self) -> &CardDefinition {
         match self {
-            CardDefinition::Cycling { inner, .. } => inner,
+            CardDefinition::Cycling { inner, .. } | CardDefinition::Flashback { inner, .. } => inner.base(),
             other => other,
         }
     }
@@ -193,6 +199,16 @@ impl CardDefinition {
     pub fn cycling(&self) -> Option<(Cost, CyclingKind)> {
         match self {
             CardDefinition::Cycling { cost, kind, .. } => Some((*cost, *kind)),
+            CardDefinition::Flashback { inner, .. } => inner.cycling(),
+            _ => None,
+        }
+    }
+
+    /// The flashback cost when this card can be cast from its graveyard.
+    pub fn flashback(&self) -> Option<Cost> {
+        match self {
+            CardDefinition::Flashback { cost, .. } => Some(*cost),
+            CardDefinition::Cycling { inner, .. } => inner.flashback(),
             _ => None,
         }
     }
@@ -1696,6 +1712,10 @@ pub struct StackSpell {
     /// The chosen value of X, or 0 for spells without X.
     #[serde(default)]
     pub x: u8,
+    /// Cast with flashback from the graveyard: the card is exiled instead of going to the
+    /// graveyard, whether it resolves or is countered.
+    #[serde(default)]
+    pub flashback: bool,
 }
 
 /// A triggered ability waiting on the stack. The source may leave the battlefield before
@@ -1833,6 +1853,12 @@ pub enum Command {
         permanent: ObjectId,
         /// The chosen color for a land that can add one of several colors.
         mana: Option<ManaColor>,
+    },
+    /// Casts a card from its graveyard for its flashback cost. Targets are chosen as for a
+    /// normal cast; the card is exiled afterwards instead of going to the graveyard.
+    CastFlashback {
+        card: ObjectId,
+        target: Option<Target>,
     },
     CastSpell {
         card: ObjectId,
@@ -3429,6 +3455,35 @@ impl Game {
                         actions.extend(self.spell_with_costs_actions(player, card, p));
                     }
                     _ => {}
+                }
+            }
+            for card in &p.graveyard {
+                let Some(flashback) = card.definition.flashback() else {
+                    continue;
+                };
+                if !flashback.is_affordable(&p.mana) {
+                    continue;
+                }
+                let base = card.definition.base();
+                let source = SourceInfo::from_definition(base);
+                let kind = match base {
+                    CardDefinition::Spell { effect, .. } => spell_target_kind(effect),
+                    CardDefinition::CompoundSpell { effects, .. } => spell_targets(effects),
+                    _ => continue,
+                };
+                match kind {
+                    None => actions.push(Command::CastFlashback {
+                        card: card.id,
+                        target: None,
+                    }),
+                    Some(kind) => {
+                        for target in self.legal_targets_for(player, source, kind) {
+                            actions.push(Command::CastFlashback {
+                                card: card.id,
+                                target: Some(target),
+                            });
+                        }
+                    }
                 }
             }
             actions.push(Command::EndTurn);
@@ -5825,7 +5880,11 @@ impl Game {
             object: id,
         });
         if let Some(index) = self.players.iter().position(|player| player.id == controller) {
-            self.players[index].graveyard.push(spell.card);
+            if spell.flashback {
+                self.players[index].exile.push(spell.card);
+            } else {
+                self.players[index].graveyard.push(spell.card);
+            }
         }
     }
 
@@ -6392,6 +6451,53 @@ impl Game {
                 next.consecutive_passes = 0;
                 events.push(Event::ManaAdded { player, color });
             }
+            Command::CastFlashback { card, target } => {
+                let pos = next.players[index]
+                    .graveyard
+                    .iter()
+                    .position(|c| c.id == card)
+                    .ok_or(GameError::IllegalAction)?;
+                let flashback = next.players[index].graveyard[pos]
+                    .definition
+                    .flashback()
+                    .ok_or(GameError::IllegalAction)?;
+                let base = next.players[index].graveyard[pos].definition.base().clone();
+                let source = SourceInfo::from_definition(&base);
+                let kind = match &base {
+                    CardDefinition::Spell { effect, .. } => spell_target_kind(effect),
+                    CardDefinition::CompoundSpell { effects, .. } => spell_targets(effects),
+                    _ => return Err(GameError::IllegalAction),
+                };
+                match (kind, target) {
+                    (None, None) => {}
+                    (Some(kind), Some(target)) if self.can_target(player, source, kind, target) => {}
+                    _ => return Err(GameError::IllegalAction),
+                }
+                if !flashback.pay(&mut next.players[index].mana) {
+                    return Err(GameError::IllegalAction);
+                }
+                let mut object = next.players[index].graveyard.remove(pos);
+                object.id = next.next_object_id;
+                next.next_object_id += 1;
+                object.definition = base.clone();
+                let spell_object = object.id;
+                events.push(Event::SpellCast {
+                    player,
+                    object: spell_object,
+                });
+                next.stack.push(StackEntry::Spell(StackSpell {
+                    controller: player,
+                    card: object,
+                    target,
+                    mode: None,
+                    x: 0,
+                    flashback: true,
+                }));
+                next.queue_triggers(player, TriggerEvent::SpellCast);
+                next.queue_spell_cast_triggers(player, &base);
+                next.queue_ward_trigger(player, spell_object, target);
+                next.consecutive_passes = 0;
+            }
             Command::CastSpell { card, target, x } => {
                 let pos = next.players[index]
                     .hand
@@ -6471,6 +6577,7 @@ impl Game {
                     target,
                     mode: None,
                     x,
+                    flashback: false,
                 }));
                 next.queue_triggers(player, TriggerEvent::SpellCast);
                 next.queue_spell_cast_triggers(player, &cast_definition);
@@ -6593,6 +6700,7 @@ impl Game {
                     target,
                     mode: kicked.then_some(1),
                     x,
+                    flashback: false,
                 }));
                 next.queue_triggers(player, TriggerEvent::SpellCast);
                 next.queue_spell_cast_triggers(player, &cast_definition);
@@ -6646,6 +6754,7 @@ impl Game {
                     target,
                     mode: Some(mode),
                     x: 0,
+                    flashback: false,
                 }));
                 next.queue_triggers(player, TriggerEvent::SpellCast);
                 next.queue_spell_cast_triggers(player, &cast_definition);
@@ -7314,7 +7423,11 @@ impl Game {
                                     .iter()
                                     .position(|p| p.id == spell.controller)
                                     .ok_or(GameError::InvalidState)?;
-                                next.players[controller].graveyard.push(spell.card);
+                                if spell.flashback {
+                                    next.players[controller].exile.push(spell.card);
+                                } else {
+                                    next.players[controller].graveyard.push(spell.card);
+                                }
                             } else {
                                 let controller = next
                                     .players

@@ -226,6 +226,7 @@ fn rejects_duplicate_ids_and_invalid_stack_controllers() {
 
     let mut state = game();
     state.stack.push(app::game::StackEntry::Spell(app::game::StackSpell {
+        flashback: false,
         controller: 99,
         card: card(4, CardDefinition::Unsupported { oracle_id: "x".into() }),
         target: None,
@@ -3107,6 +3108,7 @@ fn counter_unless_pays_counters_when_the_controller_declines() {
         exiled_by: None,
     };
     state.stack.push(StackEntry::Spell(app::game::StackSpell {
+        flashback: false,
         controller: 2,
         card: dummy,
         target: None,
@@ -3179,6 +3181,7 @@ fn counter_unless_pays_lets_the_controller_pay_to_keep_the_spell() {
         exiled_by: None,
     };
     state.stack.push(StackEntry::Spell(app::game::StackSpell {
+        flashback: false,
         controller: 2,
         card: dummy,
         target: None,
@@ -3994,6 +3997,7 @@ fn x_survives_serde_round_trip() {
     assert_eq!(serde_json::from_str::<Command>(&json).unwrap(), command);
 
     let spell = StackSpell {
+        flashback: false,
         controller: 1,
         card: card(1, x_damage_spell(Cost::parse("{X}{R}").unwrap())),
         target: None,

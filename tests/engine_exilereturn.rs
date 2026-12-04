@@ -290,6 +290,7 @@ fn flicker_rejects_bad_targets_without_mutating_state() {
     // A spell already on the stack whose permanent target is gone is rejected atomically:
     // the resolvable clone is discarded instead of partially applied.
     start.stack.push(StackEntry::Spell(StackSpell {
+        flashback: false,
         controller: 1,
         card: spell(
             50,

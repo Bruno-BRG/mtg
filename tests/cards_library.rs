@@ -493,6 +493,7 @@ fn seed_counter_spell(state: &mut Game, effect: &SpellEffect) {
         }
     };
     state.stack.push(StackEntry::Spell(StackSpell {
+        flashback: false,
         controller: 2,
         card,
         target: None,
@@ -1089,6 +1090,14 @@ fn play_library_card(card: &app::game::cards::CardDef) {
             CardDefinition::CompoundSpell { cost, effects, .. } => cast_compound(card.rules_id, *cost, effects),
             CardDefinition::ModalSpell { cost, modes, .. } => cast_modal(card.rules_id, *cost, modes),
             CardDefinition::Aura { .. } => cast_aura(card.rules_id, inner),
+            _ => {}
+        },
+        CardDefinition::Flashback { inner, .. } => match inner.as_ref() {
+            CardDefinition::Spell { cost, effect, .. } => cast_spell_one(card.rules_id, *cost, effect.clone()),
+            CardDefinition::CompoundSpell { cost, effects, .. } => cast_compound(card.rules_id, *cost, effects),
+            CardDefinition::Creature { .. } | CardDefinition::Artifact { .. } | CardDefinition::Enchantment { .. } => {
+                cast_one(card, inner.as_ref().clone())
+            }
             _ => {}
         },
         CardDefinition::Planeswalker { .. } => cast_planeswalker(card, &runtime),
