@@ -373,6 +373,8 @@ pub enum Additional {
     Discard,
     SacrificeCreature,
     PayLife(u8),
+    SacrificeArtifact,
+    SacrificeCreatureOrPlaneswalker,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1496,6 +1498,8 @@ fn spell_with_costs(abilities: &[Ability]) -> Option<SpellWithCostsParts> {
             Some(Additional::Discard) => Some(AdditionalCost::Discard),
             Some(Additional::SacrificeCreature) => Some(AdditionalCost::SacrificeCreature),
             Some(Additional::PayLife(amount)) => Some(AdditionalCost::PayLife(*amount)),
+            Some(Additional::SacrificeArtifact) => Some(AdditionalCost::SacrificeArtifact),
+            Some(Additional::SacrificeCreatureOrPlaneswalker) => Some(AdditionalCost::SacrificeCreatureOrPlaneswalker),
         };
         found = Some((base, kicker, bonus, additional));
     }

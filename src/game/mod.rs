@@ -1828,6 +1828,10 @@ pub enum AdditionalCost {
     SacrificeCreature,
     /// Pay this much life.
     PayLife(u8),
+    /// Sacrifice an artifact you control.
+    SacrificeArtifact,
+    /// Sacrifice a creature or planeswalker you control.
+    SacrificeCreatureOrPlaneswalker,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -3809,10 +3813,30 @@ impl Game {
                 let creatures = state
                     .battlefield
                     .iter()
-                    .filter(|object| matches!(object.definition, CardDefinition::Creature { .. }))
+                    .filter(|object| is_creature_object(object))
                     .map(|object| (None, Some(object.id)))
                     .collect();
                 (0, creatures)
+            }
+            Some(AdditionalCost::SacrificeArtifact) => {
+                let artifacts = state
+                    .battlefield
+                    .iter()
+                    .filter(|object| is_artifact_definition(&object.definition))
+                    .map(|object| (None, Some(object.id)))
+                    .collect();
+                (0, artifacts)
+            }
+            Some(AdditionalCost::SacrificeCreatureOrPlaneswalker) => {
+                let choices = state
+                    .battlefield
+                    .iter()
+                    .filter(|object| {
+                        is_creature_object(object) || matches!(object.definition, CardDefinition::Planeswalker { .. })
+                    })
+                    .map(|object| (None, Some(object.id)))
+                    .collect();
+                (0, choices)
             }
             Some(AdditionalCost::PayLife(amount)) => (i32::from(*amount), vec![(None, None)]),
         };
@@ -7247,6 +7271,18 @@ impl Game {
                         }
                         0
                     }
+                    Some(AdditionalCost::SacrificeArtifact) => {
+                        if discard.is_some() || sacrifice.is_none() {
+                            return Err(GameError::IllegalAction);
+                        }
+                        0
+                    }
+                    Some(AdditionalCost::SacrificeCreatureOrPlaneswalker) => {
+                        if discard.is_some() || sacrifice.is_none() {
+                            return Err(GameError::IllegalAction);
+                        }
+                        0
+                    }
                 };
                 match spell_target_kind(&effect) {
                     None => {
@@ -7288,10 +7324,16 @@ impl Game {
                         object: discarded,
                     });
                 }
-                if additional == Some(AdditionalCost::SacrificeCreature) {
+                if additional == Some(AdditionalCost::SacrificeCreature)
+                    || additional == Some(AdditionalCost::SacrificeArtifact)
+                    || additional == Some(AdditionalCost::SacrificeCreatureOrPlaneswalker)
+                {
                     let victim = sacrifice.ok_or(GameError::IllegalAction)?;
                     let Some(position) = next.players[index].battlefield.iter().position(|object| {
-                        object.id == victim && matches!(object.definition, CardDefinition::Creature { .. })
+                        object.id == victim
+                            && (is_creature_object(object)
+                                || is_artifact_definition(&object.definition)
+                                || matches!(object.definition, CardDefinition::Planeswalker { .. }))
                     }) else {
                         return Err(GameError::IllegalAction);
                     };
