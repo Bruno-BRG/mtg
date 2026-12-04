@@ -1051,4 +1051,52 @@ pub static CARDS: &[CardDef] = &[
             keywords: &[Keyword::Vigilance],
         }],
     },
+    CardDef {
+        rules_id: "8abeabbd-215b-4f25-908d-5650862835be",
+        name: "Furious Strength",
+        cost: "{2}{R}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Aura {
+            pump_power: 2,
+            pump_toughness: 2,
+            keywords: &[Keyword::Menace],
+        }],
+    },
+    CardDef {
+        rules_id: "da824204-a7ed-46f1-b890-f21fcc39ce7e",
+        name: "Gift of Orzhova",
+        cost: "{1}{W/B}{W/B}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Aura {
+            pump_power: 1,
+            pump_toughness: 1,
+            keywords: &[Keyword::Flying, Keyword::Lifelink],
+        }],
+    },
+    CardDef {
+        rules_id: "92406493-0bc5-4d67-bfb9-9087616ba479",
+        name: "Serra's Embrace",
+        cost: "{2}{W}{W}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Aura {
+            pump_power: 2,
+            pump_toughness: 2,
+            keywords: &[Keyword::Flying, Keyword::Vigilance],
+        }],
+    },
+    CardDef {
+        rules_id: "caccbba0-80b1-461c-b548-33d7f3a48342",
+        name: "Untamed Hunger",
+        cost: "{2}{B}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Aura {
+            pump_power: 2,
+            pump_toughness: 1,
+            keywords: &[Keyword::Menace],
+        }],
+    },
 ];

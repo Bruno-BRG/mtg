@@ -124,21 +124,31 @@ All engine code is in `src/game/mod.rs` unless noted; the data-side enums are in
   4. `node database/card-rules/generators/mark-implemented.mjs` promotes every id found in
      library files; `node database/card-rules/check-coverage.mjs` prints totals.
   5. `cargo fmt`, `cargo clippy --all-targets -- -D warnings`, full `cargo test`.
-- **Parallel workers**: the session acts as supervisor. Workers run as DeepSeek v4.1 Flash
-  subagents (`ocx-deepseek-v4-1-flash`) with `isolation: "worktree"`, each assigned a
-  disjoint pool class and ten cards. Each worker has its own
-  `--config build.build-dir="C:/Users/Chari/AppData/Local/Temp/cargo-build-mtg-w<N>"`.
-  Workers may add a small reusable engine primitive when one is genuinely missing, but must
-  add a focused test and must not edit `coverage.csv` or `docs/HANDOFF.md`. The supervisor
-  integrates each worker commit in two steps:
-  1. For every changed `src/game/cards/library/*.rs` file, run
-     `node database/card-rules/generators/merge-library.mjs <main-file> <worker-file>`.
-     It keeps main's entries, appends the worker's new rules ids and unions the
-     `use super::super::{...}` imports. This replaces hand resolution of append conflicts.
-  2. For the remaining files, apply the commit's non-library diff:
-     `git show <commit> -- ':!src/game/cards/library' | git apply --3way`.
-  Then run the full gate, `mark-implemented.mjs`, and commit. The workflow was validated
-  across wave 2 (71 printings in one integration commit).
+- **Parallel workers (current protocol, wave 6 on)**: the session is the supervisor. Workers
+  are DeepSeek v4.1 Flash subagents (`ocx-deepseek-v4-1-flash`, `isolation: "worktree"`).
+  - **Workers never run cargo.** Each worker first runs `git reset --hard <main sha>` in its
+    worktree, then `node database/card-rules/generators/pick-batch.mjs --pool=<P> --slice=<k>
+    --size=20` to get 20 open printings with their Oracle text. It implements up to 10 that
+    the DSL expresses exactly, runs `rustfmt --edition 2024` on the files it changed, commits
+    to its branch, and replies in six lines. Cargo per worker meant ten cold dependency
+    builds at once, which made the old protocol slow.
+  - **Supervisor integrates a batch in one pass:**
+    1. `node database/card-rules/generators/integrate-wave.mjs <branch> [<branch> ...]`
+       merges library files by rules id and applies everything else as a three-way patch.
+       Nothing is committed yet.
+    2. `cargo fmt`, then `cargo test --test cards_library`. Pass
+       `--target-dir C:/Users/Chari/AppData/Local/Temp/cargo-target-mtg-main` if a dev-server
+       `target/debug/app.exe` lock is present.
+    3. If the harness reports failing cards, remove them from the library (the harness lists
+       every failure in one run), then rerun.
+    4. `node database/card-rules/generators/mark-implemented.mjs`, then commit once.
+  - Slices are 20 open rows, claimed by pool and slice index, so parallel workers do not
+    overlap. Duplicate ids across slices are dropped by the rules-id merge.
+  - Workers may add a small reusable engine primitive only when the supervisor asks, with a
+    focused test. They must not edit `coverage.csv` or `docs/HANDOFF.md`.
+  - `generate-simple.mjs` adds every vanilla creature and keyword-only creature in the
+    catalog without a model. Only 160 remained after earlier waves, so it is a finisher, not
+    a pipeline.
 - **Batch gate**: `node database/card-rules/check-coverage.mjs <batch>`; no argument prints
   totals. No batch is complete yet (verification is the separate open workstream).
 

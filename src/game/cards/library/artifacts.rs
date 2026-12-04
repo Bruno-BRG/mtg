@@ -1391,4 +1391,110 @@ pub static CARDS: &[CardDef] = &[
             },
         ],
     ),
+    CardDef::artifact(
+        "af690536-b0bc-4d85-8bb8-f6856b9f927b",
+        "Azorius Signet",
+        "{2}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{1}",
+            effect: &[
+                Effect::AddMana {
+                    amount: 1,
+                    color: Some(ManaColor::White),
+                },
+                Effect::AddMana {
+                    amount: 1,
+                    color: Some(ManaColor::Blue),
+                },
+            ],
+        }],
+    ),
+    CardDef::artifact(
+        "0862060d-3198-4eeb-af8c-efeb27f42a99",
+        "Dimir Signet",
+        "{2}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{1}",
+            effect: &[
+                Effect::AddMana {
+                    amount: 1,
+                    color: Some(ManaColor::Blue),
+                },
+                Effect::AddMana {
+                    amount: 1,
+                    color: Some(ManaColor::Black),
+                },
+            ],
+        }],
+    ),
+    CardDef::artifact(
+        "7ce5f12e-fc02-42f8-a5ca-b523050d4650",
+        "Thran Dynamo",
+        "{4}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "",
+            effect: &[Effect::AddMana {
+                amount: 3,
+                color: Some(ManaColor::Colorless),
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "3c0f7157-a375-499c-92c7-d47d2e95dbad",
+        "Ashnod's Altar",
+        "{3}",
+        &[Ability::SacrificeOtherActivated {
+            tap: false,
+            mana: "",
+            effect: &[Effect::AddMana {
+                amount: 2,
+                color: Some(ManaColor::Colorless),
+            }],
+        }],
+    ),
+    CardDef::artifact(
+        "95d9f93c-50a8-41a9-be98-d1900bf1c12f",
+        "Phyrexian Altar",
+        "{3}",
+        &[Ability::SacrificeOtherActivated {
+            tap: false,
+            mana: "",
+            effect: &[Effect::AddMana { amount: 1, color: None }],
+        }],
+    ),
+    CardDef::artifact(
+        "95e307d4-7e5f-4f00-869e-da0e7abbf27f",
+        "Tome of the Guildpact",
+        "{5}",
+        &[
+            Ability::Triggered {
+                when: Trigger::MulticoloredSpellCast,
+                effect: &[Effect::Draw(1)],
+            },
+            Ability::Activated {
+                tap: true,
+                mana: "",
+                effect: &[Effect::AddMana { amount: 1, color: None }],
+            },
+        ],
+    ),
+    CardDef::artifact(
+        "46155477-758e-47a0-9fb9-dec7869978d9",
+        "Daily Bugle Newspaper",
+        "{2}",
+        &[Ability::Activated {
+            tap: true,
+            mana: "{2}",
+            effect: &[
+                Effect::DrawThenDiscard { draw: 1, discard: 1 },
+                Effect::CreateTreasure {
+                    count: 1,
+                    tapped: false,
+                },
+            ],
+        }],
+    ),
 ];

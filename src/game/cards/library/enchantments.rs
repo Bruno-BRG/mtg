@@ -546,4 +546,47 @@ pub static CARDS: &[CardDef] = &[
             },
         ],
     },
+    CardDef {
+        rules_id: "6cff95b7-79eb-4796-9a01-31ff355681ab",
+        name: "Pyroconvergence",
+        cost: "{4}{R}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Triggered {
+            when: Trigger::MulticoloredSpellCast,
+            effect: &[Effect::Damage {
+                amount: 2,
+                target: TargetKind::Any,
+            }],
+        }],
+    },
+    CardDef {
+        rules_id: "332c9742-dc3b-48e5-8736-7724fae1b4c4",
+        name: "Primeval Bounty",
+        cost: "{5}{G}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[
+            Ability::Triggered {
+                when: Trigger::CreatureSpellCast,
+                effect: &[Effect::CreateToken {
+                    power: 3,
+                    toughness: 3,
+                    count: 1,
+                    keywords: &[],
+                }],
+            },
+            Ability::Triggered {
+                when: Trigger::NoncreatureSpellCast,
+                effect: &[Effect::AddCounter {
+                    count: 3,
+                    target: TargetKind::CreatureYouControl,
+                }],
+            },
+            Ability::Triggered {
+                when: Trigger::Landfall,
+                effect: &[Effect::GainLife(3)],
+            },
+        ],
+    },
 ];

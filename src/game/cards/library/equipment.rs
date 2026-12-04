@@ -762,4 +762,30 @@ pub static CARDS: &[CardDef] = &[
             equip: "{3}",
         }],
     },
+    CardDef {
+        rules_id: "e50709de-e6ef-4dbc-af1e-290fed279f34",
+        name: "Lavaspur Boots",
+        cost: "{1}",
+        kind: Kind::Artifact,
+        keywords: &[],
+        abilities: &[Ability::Equipment {
+            pump_power: 1,
+            pump_toughness: 0,
+            keywords: &[Keyword::Haste, Keyword::Ward(1)],
+            equip: "{1}",
+        }],
+    },
+    CardDef {
+        rules_id: "116361c4-fddd-440a-ad02-8d71df733231",
+        name: "Winged Boots",
+        cost: "{1}{U}",
+        kind: Kind::Artifact,
+        keywords: &[],
+        abilities: &[Ability::Equipment {
+            pump_power: 0,
+            pump_toughness: 0,
+            keywords: &[Keyword::Flying, Keyword::Ward(4)],
+            equip: "{1}",
+        }],
+    },
 ];

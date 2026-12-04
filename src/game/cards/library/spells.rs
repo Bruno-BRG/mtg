@@ -7483,4 +7483,182 @@ pub static CARDS: &[CardDef] = &[
             }],
         }],
     ),
+    CardDef::spell(
+        "3cce80d0-b937-4325-a603-1278c110f244",
+        "Blossoming Defense",
+        "{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 2,
+                    toughness: 2,
+                    target: TargetKind::CreatureYouControl,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Hexproof,
+                    target: TargetKind::CreatureYouControl,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "82505754-a22f-4ae9-8efd-75eff17cbed6",
+        "Double Cleave",
+        "{1}{R/W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::GrantKeyword {
+                keyword: Keyword::DoubleStrike,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "079e979f-b618-4625-989c-e0ea5b61ed8a",
+        "Overprotect",
+        "{1}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 3,
+                    toughness: 3,
+                    target: TargetKind::CreatureYouControl,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Trample,
+                    target: TargetKind::CreatureYouControl,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Hexproof,
+                    target: TargetKind::CreatureYouControl,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Indestructible,
+                    target: TargetKind::CreatureYouControl,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "04a8a5b8-9743-4d1a-89e9-61bdf180b2e0",
+        "Inkling Summoning",
+        "{1}{W/B}{W/B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 2,
+                toughness: 1,
+                count: 1,
+                keywords: &[Keyword::Flying],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "74be6236-4095-419c-9927-fbd874df21f8",
+        "Spirit Summoning",
+        "{1}{R/W}{R/W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::CreateToken {
+                power: 3,
+                toughness: 2,
+                count: 1,
+                keywords: &[],
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "7618aa2d-d5b3-41e6-978f-2c8292f7f896",
+        "Spectral Reserves",
+        "{3}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::CreateToken {
+                    power: 1,
+                    toughness: 1,
+                    count: 2,
+                    keywords: &[Keyword::Flying],
+                },
+                Effect::GainLife(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "48d97373-9b55-4eb7-99b6-8912f09bd0bb",
+        "Pirate's Prize",
+        "{3}{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Draw(2),
+                Effect::CreateTreasure {
+                    count: 1,
+                    tapped: false,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "c59e0004-1d6a-42a1-8ce4-31da2af2e1bf",
+        "Muse's Encouragement",
+        "{4}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::CreateToken {
+                    power: 3,
+                    toughness: 3,
+                    count: 1,
+                    keywords: &[Keyword::Flying],
+                },
+                Effect::Surveil(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "c3b5b278-b883-4703-9bfa-bab5a6da4660",
+        "Rise of Eagles",
+        "{4}{U}{U}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::CreateToken {
+                    power: 2,
+                    toughness: 2,
+                    count: 2,
+                    keywords: &[Keyword::Flying],
+                },
+                Effect::Scry(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "3d6750dd-2303-493b-885d-1bfb5787b16c",
+        "Imperial Oath",
+        "{5}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::CreateToken {
+                    power: 2,
+                    toughness: 2,
+                    count: 3,
+                    keywords: &[Keyword::Vigilance],
+                },
+                Effect::Scry(3),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "7cbb17af-e17e-438a-ad72-0c942e6706b6",
+        "Deduce",
+        "{1}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Draw(1), Effect::CreateClue(1)],
+        }],
+    ),
 ];
