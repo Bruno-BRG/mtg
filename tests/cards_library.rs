@@ -793,7 +793,7 @@ fn cast_spell_one(rules_id: &str, cost: Cost, effect: SpellEffect) {
     assert!(
         state.players[0].graveyard.iter().any(|object| {
             matches!(
-                &object.definition,
+                object.definition.base(),
                 CardDefinition::Spell { oracle_id, .. } if oracle_id == rules_id
             )
         }),
@@ -820,7 +820,7 @@ fn cast_compound(rules_id: &str, cost: Cost, effects: &[SpellEffect]) {
     assert!(
         state.players[0].graveyard.iter().any(|object| {
             matches!(
-                &object.definition,
+                object.definition.base(),
                 CardDefinition::CompoundSpell { oracle_id, .. } if oracle_id == rules_id
             )
         }),

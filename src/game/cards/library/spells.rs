@@ -7847,4 +7847,208 @@ pub static CARDS: &[CardDef] = &[
             Ability::Cycling { cost: "{3}" },
         ],
     ),
+    CardDef::spell(
+        "47a4e7d0-ff09-4e19-8456-f4845f56dc8b",
+        "Morbid Hunger",
+        "{4}{B}{B}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[
+                    Effect::Damage {
+                        amount: 3,
+                        target: TargetKind::Any,
+                    },
+                    Effect::GainLife(3),
+                ],
+            },
+            Ability::Flashback { cost: "{7}{B}{B}" },
+        ],
+    ),
+    CardDef::spell(
+        "937465ca-4cf7-4412-86eb-264efb0fdddd",
+        "Morgue Theft",
+        "{1}{B}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::ReturnFromGraveyard {
+                    target: TargetKind::GraveyardCreatureCard,
+                }],
+            },
+            Ability::Flashback { cost: "{4}{B}" },
+        ],
+    ),
+    CardDef::spell(
+        "e5b16141-d185-4be2-97c1-5b0ef5483728",
+        "Lingering Souls",
+        "{2}{W}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::CreateToken {
+                    power: 1,
+                    toughness: 1,
+                    count: 2,
+                    keywords: &[Keyword::Flying],
+                }],
+            },
+            Ability::Flashback { cost: "{1}{B}" },
+        ],
+    ),
+    CardDef::spell(
+        "5fa3e132-125a-492f-aab7-c560ea36b779",
+        "Smiting Helix",
+        "{3}{B}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[
+                    Effect::Damage {
+                        amount: 3,
+                        target: TargetKind::Any,
+                    },
+                    Effect::GainLife(3),
+                ],
+            },
+            Ability::Flashback { cost: "{R}{W}" },
+        ],
+    ),
+    CardDef::spell(
+        "ba1af997-bf99-4330-b24d-368615107ebc",
+        "Ray of Distortion",
+        "{3}{W}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Destroy {
+                    target: TargetKind::ArtifactOrEnchantment,
+                }],
+            },
+            Ability::Flashback { cost: "{4}{W}{W}" },
+        ],
+    ),
+    CardDef::spell(
+        "6d94aaa4-c2fd-4714-9198-8415158b9c4d",
+        "Fires of Undeath",
+        "{2}{R}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Damage {
+                    amount: 2,
+                    target: TargetKind::Any,
+                }],
+            },
+            Ability::Flashback { cost: "{5}{B}" },
+        ],
+    ),
+    CardDef::spell(
+        "c671b096-17a4-4cdb-b954-7b04981e7aef",
+        "Geistflame",
+        "{R}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Damage {
+                    amount: 1,
+                    target: TargetKind::Any,
+                }],
+            },
+            Ability::Flashback { cost: "{3}{R}" },
+        ],
+    ),
+    CardDef::spell(
+        "5f28d4a2-6c75-44c2-93ac-e7159c1c623f",
+        "Ancient Grudge",
+        "{1}{R}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Destroy {
+                    target: TargetKind::Artifact,
+                }],
+            },
+            Ability::Flashback { cost: "{G}" },
+        ],
+    ),
+    CardDef::spell(
+        "93e3c013-319f-4a77-a55e-11323468b8ea",
+        "Skull Fracture",
+        "{B}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Discard {
+                    count: 1,
+                    scope: DiscardScope::TargetPlayer,
+                }],
+            },
+            Ability::Flashback { cost: "{3}{B}" },
+        ],
+    ),
+    CardDef::spell(
+        "b4abdf1c-a0a9-4e1d-b448-58742830f767",
+        "Elephant Ambush",
+        "{2}{G}{G}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[Effect::CreateToken {
+                    power: 3,
+                    toughness: 3,
+                    count: 1,
+                    keywords: &[],
+                }],
+            },
+            Ability::Flashback { cost: "{6}{G}{G}" },
+        ],
+    ),
+    CardDef::spell(
+        "751bd716-5352-41d7-89fb-d5f100f6646b",
+        "Folk Medicine",
+        "{2}{G}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[Effect::GainLifeAmount(Amount::CountControlled(Filter::Creature))],
+            },
+            Ability::Flashback { cost: "{1}{W}" },
+        ],
+    ),
+    CardDef::spell(
+        "73a9c49f-fcd3-4572-bac7-6eb06fdc0815",
+        "Homestead Courage",
+        "{W}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[
+                    Effect::AddCounter {
+                        count: 1,
+                        target: TargetKind::CreatureYouControl,
+                    },
+                    Effect::GrantKeyword {
+                        keyword: Keyword::Vigilance,
+                        target: TargetKind::CreatureYouControl,
+                    },
+                ],
+            },
+            Ability::Flashback { cost: "{W}" },
+        ],
+    ),
+    CardDef::spell(
+        "dc396f54-8f54-4456-b473-a9bb38e88f62",
+        "Purify the Grave",
+        "{W}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Exile {
+                    target: TargetKind::GraveyardCard,
+                }],
+            },
+            Ability::Flashback { cost: "{W}" },
+        ],
+    ),
 ];
