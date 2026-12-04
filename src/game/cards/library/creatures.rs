@@ -27923,4 +27923,175 @@ pub static CARDS: &[CardDef] = &[
             },
         ],
     ),
+    CardDef::creature(
+        "f42167ef-7858-4c66-b1bc-41c3288a8ee8",
+        "Phyrexian Warhorse",
+        "{3}{B}",
+        3,
+        3,
+        &[],
+        &[
+            Ability::Kicker {
+                cost: "{W}",
+                counters: 0,
+            },
+            Ability::KickedTriggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::CreateToken {
+                    power: 1,
+                    toughness: 1,
+                    count: 1,
+                    keywords: &[],
+                }],
+            },
+            Ability::SacrificeOtherActivated {
+                tap: false,
+                mana: "{1}",
+                effect: &[Effect::PumpSelf { power: 2, toughness: 1 }],
+            },
+        ],
+    ),
+    CardDef::creature(
+        "8f70b1ee-47b6-4904-850d-8ea8064bd27d",
+        "Sergeant-at-Arms",
+        "{2}{W}",
+        2,
+        3,
+        &[],
+        &[
+            Ability::Kicker {
+                cost: "{2}{W}",
+                counters: 0,
+            },
+            Ability::KickedTriggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::CreateToken {
+                    power: 1,
+                    toughness: 1,
+                    count: 2,
+                    keywords: &[],
+                }],
+            },
+        ],
+    ),
+    CardDef::creature(
+        "760ce08a-49d3-4cdf-bbe2-33dd8a6a7966",
+        "Excavation Elephant",
+        "{4}{W}",
+        3,
+        5,
+        &[],
+        &[
+            Ability::Kicker {
+                cost: "{1}{W}",
+                counters: 0,
+            },
+            Ability::KickedTriggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::ReturnFromGraveyard {
+                    target: TargetKind::GraveyardArtifactCard,
+                }],
+            },
+        ],
+    ),
+    CardDef::creature(
+        "850bef24-98b9-40e2-9326-7d1c1f32522c",
+        "Kor Sanctifiers",
+        "{2}{W}",
+        2,
+        3,
+        &[],
+        &[
+            Ability::Kicker {
+                cost: "{W}",
+                counters: 0,
+            },
+            Ability::KickedTriggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Destroy {
+                    target: TargetKind::ArtifactOrEnchantment,
+                }],
+            },
+        ],
+    ),
+    CardDef::creature(
+        "c56cf82f-8bbb-49ae-ad93-291cbec9126e",
+        "Juniper Order Rootweaver",
+        "{1}{W}",
+        2,
+        2,
+        &[],
+        &[
+            Ability::Kicker {
+                cost: "{G}",
+                counters: 0,
+            },
+            Ability::KickedTriggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::AddCounter {
+                    count: 1,
+                    target: TargetKind::CreatureYouControl,
+                }],
+            },
+        ],
+    ),
+    CardDef::creature(
+        "229dec8c-ec73-4bab-8c37-517cb4a01988",
+        "Torch Slinger",
+        "{2}{R}",
+        2,
+        2,
+        &[],
+        &[
+            Ability::Kicker {
+                cost: "{1}{R}",
+                counters: 0,
+            },
+            Ability::KickedTriggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Damage {
+                    amount: 2,
+                    target: TargetKind::Creature,
+                }],
+            },
+        ],
+    ),
+    CardDef::creature(
+        "9ec9d3eb-4729-49a9-8146-7388ff2629df",
+        "Scorch Rider",
+        "{3}{R}",
+        4,
+        3,
+        &[],
+        &[
+            Ability::Kicker {
+                cost: "{1}{R}",
+                counters: 0,
+            },
+            Ability::KickedTriggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::GrantKeywordSelf(Keyword::Haste)],
+            },
+        ],
+    ),
+    CardDef::creature(
+        "90dc4122-4f7a-4d9f-8427-de36e3e8a913",
+        "Elvish Hydromancer",
+        "{2}{G}",
+        3,
+        2,
+        &[],
+        &[
+            Ability::Kicker {
+                cost: "{3}{U}",
+                counters: 0,
+            },
+            Ability::KickedTriggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::CopyTarget {
+                    target: TargetKind::CreatureYouControl,
+                }],
+            },
+        ],
+    ),
 ];
