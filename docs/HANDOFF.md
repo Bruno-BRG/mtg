@@ -24,6 +24,13 @@ Yields per 20-candidate worker slice are low even for built primitives (about 0 
 leave-trigger wave returned 6 cards from 100 candidates. Most candidates need a second
 unmodelled mechanic (evoke, convoke, champion, ward on non-creatures, multi-target).
 
+Built but not yet unlocking anything: `Ability::UpToOneTarget` wraps single-effect spells only.
+The open pool of 123 "up to one target" instants and sorceries has no single-effect spell that
+the DSL can express, so waves 15 and 16 returned 0 cards. The next step is compound spells:
+the wrapper must skip only the targeted effect when its target is absent, and it must accept
+`CompoundSpell`. Read the wave-16 reports before reattempting.
+`pick-batch.mjs` takes `--type='^(Instant|Sorcery)$'` to filter by type line.
+
 - `cargo test` passes (83 engine tests plus the mechanic suites: protection, cycling,
   vehicles, amounts, costs, flash, scry, planeswalkers when merged), `cargo clippy
   --all-targets -- -D warnings` is clean, and `cargo fmt --check` is clean.
