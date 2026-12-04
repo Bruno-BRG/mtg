@@ -8,9 +8,9 @@
 pub mod library;
 
 use super::{
-    ActivatedAbility, ActivatedEffect, ArtifactTokenKind, AuraTarget, CardDefinition, Cost, DiscardScope, Keywords,
-    LandDestination, LandFilter, LibraryFilter, ManaColor, ManaKind, MillScope, SpellEffect, TargetKind, TriggerEvent,
-    TriggeredAbility, TriggeredEffect,
+    ActivatedAbility, ActivatedEffect, ArtifactTokenKind, AuraTarget, CardDefinition, Cost, DiscardScope, Duration,
+    Keywords, LandDestination, LandFilter, LibraryFilter, ManaColor, ManaKind, MillScope, SpellEffect, TargetKind,
+    TriggerEvent, TriggeredAbility, TriggeredEffect,
 };
 
 /// The data behind one card. `rules_id` starts as the printing's Scryfall id until a
@@ -262,6 +262,18 @@ pub enum Effect {
     LifeToTarget {
         amount: u16,
         gain: bool,
+    },
+    /// Gain control of target permanent for the rest of the game.
+    GainControl {
+        target: TargetKind,
+    },
+    /// Threaten-style control change: the permanent returns to its owner at end of turn.
+    GainControlUntilEot {
+        target: TargetKind,
+    },
+    /// Create a token that is a copy of target creature permanent.
+    CopyTarget {
+        target: TargetKind,
     },
 }
 
@@ -962,6 +974,9 @@ fn effect_target_kind(effect: &Effect) -> Option<TargetKind> {
         | Effect::Untap { target }
         | Effect::GrantKeyword { target, .. } => Some(*target),
         Effect::DrawToTarget(_) | Effect::LifeToTarget { .. } => Some(TargetKind::Player),
+        Effect::GainControl { target } | Effect::GainControlUntilEot { target } | Effect::CopyTarget { target } => {
+            Some(*target)
+        }
         Effect::ReturnFromGraveyard { target }
         | Effect::ReturnFromGraveyardToBattlefield { target }
         | Effect::Counter { target } => Some(*target),
@@ -1093,6 +1108,15 @@ fn runtime_spell_effect(effect: &[Effect]) -> Option<SpellEffect> {
             amount: *amount,
             gain: *gain,
         }),
+        [Effect::GainControl { target }] => Some(SpellEffect::GainControl {
+            target: *target,
+            duration: Duration::Permanent,
+        }),
+        [Effect::GainControlUntilEot { target }] => Some(SpellEffect::GainControl {
+            target: *target,
+            duration: Duration::UntilEndOfTurn,
+        }),
+        [Effect::CopyTarget { target }] => Some(SpellEffect::CopyCreatureToken { target: *target }),
         [
             Effect::SearchLand {
                 count,
@@ -1243,6 +1267,15 @@ fn activated_effects(effect: &[Effect]) -> Option<Vec<ActivatedEffect>> {
                 amount: *amount,
                 gain: *gain,
             }),
+            Effect::GainControl { target } => ActivatedEffect::Spell(SpellEffect::GainControl {
+                target: *target,
+                duration: Duration::Permanent,
+            }),
+            Effect::GainControlUntilEot { target } => ActivatedEffect::Spell(SpellEffect::GainControl {
+                target: *target,
+                duration: Duration::UntilEndOfTurn,
+            }),
+            Effect::CopyTarget { target } => ActivatedEffect::Spell(SpellEffect::CopyCreatureToken { target: *target }),
             Effect::GrantKeyword { keyword, target } => ActivatedEffect::Spell(SpellEffect::GrantKeyword {
                 keyword: runtime_keywords(std::slice::from_ref(keyword))?,
                 target: *target,
@@ -1421,6 +1454,15 @@ fn runtime_effect(effect: &[Effect]) -> Option<TriggeredEffect> {
         })),
         [Effect::Scry(1)] => Some(TriggeredEffect::Spell(SpellEffect::Scry { count: 1 })),
         [Effect::Surveil(1)] => Some(TriggeredEffect::Spell(SpellEffect::Surveil { count: 1 })),
+        [Effect::GainControl { target }] => Some(TriggeredEffect::GainControl {
+            target: *target,
+            duration: Duration::Permanent,
+        }),
+        [Effect::GainControlUntilEot { target }] => Some(TriggeredEffect::GainControl {
+            target: *target,
+            duration: Duration::UntilEndOfTurn,
+        }),
+        [Effect::CopyTarget { target }] => Some(TriggeredEffect::CopyCreatureToken { target: *target }),
         [one] if effect_target_kind(one).is_some() => {
             Some(TriggeredEffect::Spell(runtime_spell_effect(std::slice::from_ref(one))?))
         }

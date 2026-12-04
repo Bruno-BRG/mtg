@@ -344,6 +344,9 @@ fn dummy_creature_with(id: u64, power: i32, toughness: i32, keywords: Keywords, 
         plus_one: 0,
         granted: Keywords::default(),
         attached_to: None,
+        owner: None,
+        temporary_control: false,
+        is_token: false,
     }
 }
 
@@ -370,6 +373,9 @@ fn basic_land(id: u64, name: &str) -> CardObject {
         plus_one: 0,
         granted: Keywords::default(),
         attached_to: None,
+        owner: None,
+        temporary_control: false,
+        is_token: false,
     }
 }
 
@@ -390,6 +396,9 @@ fn dummy_artifact(id: u64) -> CardObject {
         plus_one: 0,
         granted: Keywords::default(),
         attached_to: None,
+        owner: None,
+        temporary_control: false,
+        is_token: false,
     }
 }
 
@@ -415,6 +424,9 @@ fn dummy_aura(id: u64, host: u64) -> CardObject {
         plus_one: 0,
         granted: Keywords::default(),
         attached_to: Some(host),
+        owner: None,
+        temporary_control: false,
+        is_token: false,
     }
 }
 
@@ -449,6 +461,9 @@ fn seed_counter_spell(state: &mut Game, effect: &SpellEffect) {
             plus_one: 0,
             granted: Keywords::default(),
             attached_to: None,
+            owner: None,
+            temporary_control: false,
+            is_token: false,
         }
     };
     state.stack.push(StackEntry::Spell(StackSpell {
@@ -557,6 +572,9 @@ fn seed_target(state: &mut Game, effect: &SpellEffect) {
             plus_one: 0,
             granted: Keywords::default(),
             attached_to: None,
+            owner: None,
+            temporary_control: false,
+            is_token: false,
         }),
         Some(TargetKind::CreatureYouControl | TargetKind::CreatureOpponentControls) => Some(dummy_creature(id)),
         _ => None,

@@ -165,6 +165,16 @@ pub enum TargetKind {
     CreatureOpponentControls,
 }
 
+/// How long a control-change effect lasts.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Duration {
+    /// The new controller keeps the permanent.
+    #[default]
+    Permanent,
+    /// The permanent returns to its owner during the next end-of-turn cleanup.
+    UntilEndOfTurn,
+}
+
 /// The single effect an instant or sorcery can have in this subset.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SpellEffect {
@@ -292,6 +302,15 @@ pub enum SpellEffect {
     LifeToTarget {
         amount: u16,
         gain: bool,
+    },
+    /// Moves a permanent onto the caster's battlefield, keeping its identity and counters.
+    GainControl {
+        target: TargetKind,
+        duration: Duration,
+    },
+    /// Creates a token that is a copy of target creature permanent.
+    CopyCreatureToken {
+        target: TargetKind,
     },
 }
 
@@ -620,6 +639,15 @@ pub enum TriggeredEffect {
     },
     /// A targetless spell-like effect (currently land search) resolved by the trigger.
     Spell(SpellEffect),
+    /// Moves a permanent onto the trigger controller's battlefield.
+    GainControl {
+        target: TargetKind,
+        duration: Duration,
+    },
+    /// Creates a token that is a copy of target creature permanent.
+    CopyCreatureToken {
+        target: TargetKind,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -868,6 +896,17 @@ pub struct CardObject {
     /// For an Aura, the permanent it is attached to.
     #[serde(default)]
     pub attached_to: Option<ObjectId>,
+    /// The card's owner when it differs from the battlefield it sits on. `None` means the
+    /// permanent has never changed controllers, so its current controller also owns it.
+    #[serde(default)]
+    pub owner: Option<PlayerId>,
+    /// True while the permanent is controlled only until end of turn. Cleanup returns it
+    /// to its owner.
+    #[serde(default)]
+    pub temporary_control: bool,
+    /// True for tokens, including token copies of permanents.
+    #[serde(default)]
+    pub is_token: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1323,6 +1362,10 @@ pub enum Event {
         count: u8,
     },
     AllPassed,
+    ControlChanged {
+        player: PlayerId,
+        object: ObjectId,
+    },
 }
 
 fn trigger_target_kind(effect: &TriggeredEffect) -> Option<TargetKind> {
@@ -1340,6 +1383,7 @@ fn trigger_target_kind(effect: &TriggeredEffect) -> Option<TargetKind> {
         TriggeredEffect::PumpAndGrant { target, .. } => Some(*target),
         TriggeredEffect::DrainTarget { .. } => Some(TargetKind::Opponent),
         TriggeredEffect::MayTapTarget => Some(TargetKind::Creature),
+        TriggeredEffect::GainControl { target, .. } | TriggeredEffect::CopyCreatureToken { target } => Some(*target),
         _ => None,
     }
 }
@@ -1468,6 +1512,7 @@ fn spell_target_kind(effect: &SpellEffect) -> Option<TargetKind> {
         SpellEffect::AddCounter { target, .. } => Some(*target),
         SpellEffect::CantBlock { target } => Some(*target),
         SpellEffect::CantBeBlocked { target } => Some(*target),
+        SpellEffect::GainControl { target, .. } | SpellEffect::CopyCreatureToken { target } => Some(*target),
         SpellEffect::Discard { scope, .. } => match scope {
             DiscardScope::TargetPlayer => Some(TargetKind::Player),
             DiscardScope::TargetOpponent => Some(TargetKind::Opponent),
@@ -1594,6 +1639,9 @@ impl Game {
                 plus_one: 0,
                 granted: Keywords::default(),
                 attached_to: None,
+                owner: None,
+                temporary_control: false,
+                is_token: false,
             };
             *next += 1;
             object
@@ -1711,6 +1759,9 @@ impl Game {
                     plus_one: 0,
                     granted: Keywords::default(),
                     attached_to: None,
+                    owner: None,
+                    temporary_control: false,
+                    is_token: false,
                 };
                 next_object_id += 1;
                 if hand.len() < hand_size {
@@ -3045,6 +3096,18 @@ impl Game {
                     }
                 }
             }
+            SpellEffect::GainControl { duration, .. } => {
+                let Some(Target::Permanent(permanent)) = target else {
+                    return Err(GameError::InvalidState);
+                };
+                self.gain_control(controller, permanent, duration, events)?;
+            }
+            SpellEffect::CopyCreatureToken { .. } => {
+                let Some(Target::Permanent(permanent)) = target else {
+                    return Err(GameError::InvalidState);
+                };
+                self.copy_creature_token(controller, permanent, events)?;
+            }
         }
         self.check_deaths(events);
         Ok(())
@@ -3359,6 +3422,7 @@ impl Game {
     /// trigger windows existed: refresh the board, advance the active player, then queue
     /// the new active player's upkeep triggers.
     fn begin_next_turn(&mut self, events: &mut Vec<Event>) -> Result<(), GameError> {
+        self.return_temporary_controls(events);
         let active_index = self
             .players
             .iter()
@@ -3479,6 +3543,9 @@ impl Game {
                 plus_one: 0,
                 granted: Keywords::default(),
                 attached_to: None,
+                owner: Some(controller),
+                temporary_control: false,
+                is_token: true,
             };
             self.next_object_id += 1;
             events.push(Event::TokenCreated {
@@ -3528,6 +3595,9 @@ impl Game {
                 plus_one: 0,
                 granted: Keywords::default(),
                 attached_to: None,
+                owner: Some(controller),
+                temporary_control: false,
+                is_token: true,
             };
             self.next_object_id += 1;
             events.push(Event::TokenCreated {
@@ -3599,6 +3669,9 @@ impl Game {
                 plus_one: 0,
                 granted: Keywords::default(),
                 attached_to: None,
+                owner: Some(controller),
+                temporary_control: false,
+                is_token: true,
             };
             self.next_object_id += 1;
             events.push(Event::TokenCreated {
@@ -3619,6 +3692,133 @@ impl Game {
                     object.damage = object.damage.max(u16::try_from(*toughness).unwrap_or(0));
                 }
                 return;
+            }
+        }
+    }
+
+    /// Moves a permanent onto `controller`'s battlefield. Identity, counters, marked damage,
+    /// tapped state and attachments are preserved; the new controller has summoning
+    /// sickness. `UntilEndOfTurn` marks it for the end-of-turn cleanup.
+    fn gain_control(
+        &mut self,
+        controller: PlayerId,
+        id: ObjectId,
+        duration: Duration,
+        events: &mut Vec<Event>,
+    ) -> Result<(), GameError> {
+        let Some(from_index) = self
+            .players
+            .iter()
+            .position(|player| player.battlefield.iter().any(|object| object.id == id))
+        else {
+            return Err(GameError::InvalidState);
+        };
+        let Some(to_index) = self.players.iter().position(|player| player.id == controller) else {
+            return Err(GameError::InvalidState);
+        };
+        if from_index == to_index {
+            return Ok(());
+        }
+        let position = self.players[from_index]
+            .battlefield
+            .iter()
+            .position(|object| object.id == id)
+            .ok_or(GameError::InvalidState)?;
+        let mut object = self.players[from_index].battlefield.remove(position);
+        let previous_controller = self.players[from_index].id;
+        object.owner.get_or_insert(previous_controller);
+        object.temporary_control = matches!(duration, Duration::UntilEndOfTurn);
+        object.entered_turn = self.turn;
+        self.players[to_index].battlefield.push(object);
+        events.push(Event::ControlChanged {
+            player: controller,
+            object: id,
+        });
+        Ok(())
+    }
+
+    /// Creates a token that copies a creature permanent's definition under a fresh object
+    /// id. The copy is not a spell, but its enter-the-battlefield triggers do fire.
+    fn copy_creature_token(
+        &mut self,
+        controller: PlayerId,
+        id: ObjectId,
+        events: &mut Vec<Event>,
+    ) -> Result<(), GameError> {
+        let index = self
+            .players
+            .iter()
+            .position(|player| player.id == controller)
+            .ok_or(GameError::InvalidState)?;
+        let definition = self
+            .players
+            .iter()
+            .flat_map(|player| player.battlefield.iter())
+            .find(|object| object.id == id)
+            .map(|object| object.definition.clone())
+            .ok_or(GameError::InvalidState)?;
+        if !matches!(definition, CardDefinition::Creature { .. }) {
+            return Err(GameError::InvalidState);
+        }
+        let object = CardObject {
+            id: self.next_object_id,
+            definition: definition.clone(),
+            tapped: false,
+            entered_turn: self.turn,
+            damage: 0,
+            pump_power: 0,
+            pump_toughness: 0,
+            plus_one: 0,
+            granted: Keywords::default(),
+            attached_to: None,
+            owner: Some(controller),
+            temporary_control: false,
+            is_token: true,
+        };
+        self.next_object_id += 1;
+        let token = object.id;
+        events.push(Event::TokenCreated {
+            player: controller,
+            object: token,
+        });
+        self.players[index].battlefield.push(object);
+        for trigger in definition_triggers(&definition)
+            .iter()
+            .filter(|trigger| trigger.when == TriggerEvent::EntersBattlefield)
+        {
+            self.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
+                controller, token, trigger,
+            )));
+        }
+        self.queue_watchers(controller, token, TriggerEvent::AnotherCreatureEnters);
+        self.queue_global_watchers(token, TriggerEvent::CreatureEntersAny);
+        self.queue_global_watchers_other(token, TriggerEvent::CreatureEntersAnyOther);
+        Ok(())
+    }
+
+    /// Returns every until-end-of-turn permanent to its owner and clears the marker.
+    fn return_temporary_controls(&mut self, events: &mut Vec<Event>) {
+        let mut returned: Vec<(PlayerId, CardObject)> = Vec::new();
+        for index in 0..self.players.len() {
+            let mut kept = Vec::new();
+            for mut object in std::mem::take(&mut self.players[index].battlefield) {
+                if !object.temporary_control {
+                    kept.push(object);
+                    continue;
+                }
+                object.temporary_control = false;
+                let owner = object.owner.unwrap_or(self.players[index].id);
+                events.push(Event::ControlChanged {
+                    player: owner,
+                    object: object.id,
+                });
+                returned.push((owner, object));
+            }
+            self.players[index].battlefield = kept;
+        }
+        for (owner, object) in returned {
+            if let Some(index) = self.players.iter().position(|player| player.id == owner) {
+                self.players[index].battlefield.push(object);
             }
         }
     }
@@ -3751,7 +3951,8 @@ impl Game {
                 )));
             }
         }
-        if let Some(index) = self.players.iter().position(|player| player.id == controller) {
+        let owner = object.owner.unwrap_or(controller);
+        if let Some(index) = self.players.iter().position(|player| player.id == owner) {
             self.players[index].graveyard.push(object);
         }
         if is_creature {
@@ -3829,7 +4030,10 @@ impl Game {
                         player: self.players[index].id,
                         object: object.id,
                     });
-                    self.players[index].graveyard.push(object);
+                    let owner = object.owner.unwrap_or(self.players[index].id);
+                    if let Some(owner_index) = self.players.iter().position(|player| player.id == owner) {
+                        self.players[owner_index].graveyard.push(object);
+                    }
                 } else {
                     alive.push(object);
                 }
@@ -3869,7 +4073,10 @@ impl Game {
                         player: self.players[index].id,
                         object: object.id,
                     });
-                    self.players[index].graveyard.push(object);
+                    let owner = object.owner.unwrap_or(self.players[index].id);
+                    if let Some(owner_index) = self.players.iter().position(|player| player.id == owner) {
+                        self.players[owner_index].graveyard.push(object);
+                    }
                 } else {
                     kept.push(object);
                 }
@@ -5118,6 +5325,18 @@ impl Game {
                                         0,
                                         &mut events,
                                     )?;
+                                }
+                                TriggeredEffect::GainControl { duration, .. } => {
+                                    let Some(Target::Permanent(id)) = trigger.target else {
+                                        return Err(GameError::InvalidState);
+                                    };
+                                    next.gain_control(trigger.controller, id, duration, &mut events)?;
+                                }
+                                TriggeredEffect::CopyCreatureToken { .. } => {
+                                    let Some(Target::Permanent(id)) = trigger.target else {
+                                        return Err(GameError::InvalidState);
+                                    };
+                                    next.copy_creature_token(trigger.controller, id, &mut events)?;
                                 }
                             }
                             next.check_deaths(&mut events);

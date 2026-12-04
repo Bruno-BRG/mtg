@@ -94,6 +94,17 @@ Supported text:
 
 Only one `{X}` symbol is allowed. Combining X with any other effect, using it on a
 creature/artifact/aura/modal/compound card, or on an activated ability is unsupported.
+## Control and copy effects
+
+```rust
+CardDef::spell("scryfall-id", "Control Magic", "{3}{U}", Kind::Sorcery,
+    &[Ability::Spell { effect: &[Effect::GainControl { target: TargetKind::Creature }] }])
+```
+
+- `Gain control of target creature.` → `Effect::GainControl { target: TargetKind::Creature }`. The permanent keeps its object id, counters, marked damage and tapped state; it has summoning sickness for its new controller and dies to its owner's graveyard.
+- `Gain control of target creature until end of turn.` → `Effect::GainControlUntilEot { target: TargetKind::Creature }`. It returns to its owner during cleanup. Threaten-style riders (`Untap it.`, `It gains haste until end of turn.`) are not modelled, so a card whose full text includes them stays unsupported.
+- `Create a token that's a copy of target creature.` → `Effect::CopyTarget { target: TargetKind::Creature }`. The token copies the source's current `CardDefinition` (printed P/T, keywords and triggers) under a new object id, is marked as a token, and fires the copy's enter-the-battlefield triggers. Counters, marked damage and temporary pumps are not copied.
+- The same three effects are available to `Ability::Triggered`; the trigger asks for the target when it goes on the stack.
 
 ## Modal spells ("Choose one —")
 

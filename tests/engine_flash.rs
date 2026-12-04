@@ -17,6 +17,9 @@ fn card(id: u64, definition: CardDefinition) -> CardObject {
         plus_one: 0,
         granted: Keywords::default(),
         attached_to: None,
+        owner: None,
+        temporary_control: false,
+        is_token: false,
     }
 }
 
