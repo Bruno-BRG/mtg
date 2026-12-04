@@ -9104,4 +9104,135 @@ pub static CARDS: &[CardDef] = &[
             ],
         }],
     ),
+    CardDef::spell(
+        "a9d4639a-b634-469e-a848-35e3a3dfd47e",
+        "Dazzling Lights",
+        "{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: -3,
+                    toughness: 0,
+                    target: TargetKind::Creature,
+                },
+                Effect::Surveil(2),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "c41c0dd0-fef2-4f3c-8f3c-9c9c521b5442",
+        "Deliberate",
+        "{1}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Scry(2), Effect::Draw(1)],
+        }],
+    ),
+    CardDef::spell(
+        "b4fb87ab-8595-459a-a5f2-087296d9b120",
+        "Dissolve",
+        "{1}{U}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Counter {
+                    target: TargetKind::Spell,
+                },
+                Effect::Scry(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "65d5cff9-a3ec-432d-9ce5-68949e524279",
+        "Dive Down",
+        "{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 0,
+                    toughness: 3,
+                    target: TargetKind::CreatureYouControl,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Hexproof,
+                    target: TargetKind::CreatureYouControl,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "fc019ffa-4461-4f3d-ab8d-e4d20e77ca0c",
+        "Faithless Looting",
+        "{R}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::DrawThenDiscard { draw: 2, discard: 2 }],
+            },
+            Ability::Flashback { cost: "{2}{R}" },
+        ],
+    ),
+    CardDef::spell(
+        "2b85a552-2119-4d9c-b7c1-c09c2d9f2f38",
+        "Finishing Blow",
+        "{4}{B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::CreatureOrPlaneswalker,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "35fa105f-c76b-4fd0-9b83-34b46648e0d6",
+        "Glint",
+        "{1}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 0,
+                    toughness: 3,
+                    target: TargetKind::CreatureYouControl,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Hexproof,
+                    target: TargetKind::CreatureYouControl,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "9387f821-10ec-4698-9697-ad37084b4861",
+        "Rally the Peasants",
+        "{2}{W}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[Effect::PumpAll {
+                    power: 2,
+                    toughness: 0,
+                    controller_only: true,
+                }],
+            },
+            Ability::Flashback { cost: "{2}{R}" },
+        ],
+    ),
+    CardDef::spell(
+        "b5d73ddb-bd3c-4625-9f75-ba2079553915",
+        "Tendrils of Despair",
+        "{B}",
+        Kind::Sorcery,
+        &[Ability::SpellWithCosts {
+            effect: &[Effect::Discard {
+                count: 2,
+                scope: DiscardScope::TargetOpponent,
+            }],
+            kicker: None,
+            bonus: &[],
+            additional: Some(Additional::SacrificeCreature),
+        }],
+    ),
 ];
