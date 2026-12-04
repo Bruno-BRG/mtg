@@ -1,19 +1,19 @@
-// Structurally merge two card-library arrays.
+// Merge card-library arrays by rules id.
 //
-// Workers build card batches in isolated worktrees. Their commits append entries to the
-// same arrays, so cherry-picking them onto a moving main produces interleaved conflicts.
-// This script merges by rules identity instead: keep every entry already in the target
-// file, then append entries from the source whose rules_id is not present.
+// Workers add CardDef entries to the same library files, so cherry-picking their commits onto
+// a moving main produces interleaved conflicts. This module keeps every entry already in the
+// target file and appends the entries from the source whose rules id is not present yet.
+// It also unions the `use` imports of both files.
 //
-// Usage:
+// Usage (CLI, edits <target.rs> in place):
 //   node database/card-rules/generators/merge-library.mjs <target.rs> <source.rs>
 //
-// It edits <target.rs> in place and prints { file, added, skipped } as JSON. The target
-// must already contain at least one entry; the source may be any library file of the
-// same card type. Whitespace between entries is normalized to one blank-free newline;
-// run `cargo fmt` afterwards.
+// Import: mergeLibraryText(targetText, sourceText) returns { text, added, skipped }.
+// Run `cargo fmt` after merging.
 
 import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /** Split a library file into its prefix, top-level CardDef entries and suffix. */
 export function parseEntries(text) {
@@ -75,65 +75,58 @@ export function idOf(entry) {
     return match ? match[1] : null;
 }
 
-const [targetPath, sourcePath] = process.argv.slice(2);
-if (!targetPath || !sourcePath) {
-    console.error('usage: node merge-library.mjs <target.rs> <source.rs>');
-    process.exit(2);
-}
-
 /** Union the brace imports of both files into the target text. */
 export function mergeImports(targetText, sourceText) {
-    const union = (path) => {
+    let merged = targetText;
+    for (const path of ['super::super', 'crate::game']) {
         const escaped = path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         const re = new RegExp(`use ${escaped}::\\{([^}]*)\\};`);
-        const target = targetText.match(re);
+        const target = merged.match(re);
         const source = sourceText.match(re);
-        if (!source) return;
+        if (!source) continue;
+        const sourceNames = source[1].split(',').map((name) => name.trim()).filter(Boolean);
         if (!target) {
-            targetText = targetText.replace(
-                /(use super::super::\{[^}]*\};\r?\n)/,
-                (block) => `${block}use ${path}::{ ${[...new Set(source[1].split(',').map((n) => n.trim()).filter(Boolean))].sort().join(', ')} };\n`,
-            );
-            return;
+            const names = [...new Set(sourceNames)].sort().join(', ');
+            merged = merged.replace(/(use super::super::\{[^}]*\};\r?\n)/, (block) => `${block}use ${path}::{ ${names} };\n`);
+            continue;
         }
-        const names = new Set(
-            target[1]
-                .split(',')
-                .map((name) => name.trim())
-                .filter(Boolean),
-        );
-        for (const name of source[1]
-            .split(',')
-            .map((part) => part.trim())
-            .filter(Boolean)) {
-            names.add(name);
-        }
-        targetText = targetText.replace(re, `use ${path}::{ ${[...names].sort().join(', ')} };`);
-    };
-    union('super::super');
-    union('crate::game');
-    return targetText;
-}
-
-const sourceText = readFileSync(sourcePath, 'utf8');
-const withImports = mergeImports(readFileSync(targetPath, 'utf8'), sourceText);
-const target = parseEntries(withImports);
-const source = parseEntries(sourceText);
-if (target.entries.length === 0) throw new Error(`no CardDef entries in ${targetPath}`);
-
-const seen = new Set(target.entries.map((entry) => idOf(entry.text)).filter(Boolean));
-const added = [];
-let skipped = 0;
-for (const entry of source.entries) {
-    const id = idOf(entry.text);
-    if (id && seen.has(id)) {
-        skipped++;
-        continue;
+        const names = new Set([...target[1].split(',').map((name) => name.trim()).filter(Boolean), ...sourceNames]);
+        merged = merged.replace(re, `use ${path}::{ ${[...names].sort().join(', ')} };`);
     }
-    if (id) seen.add(id);
-    added.push(entry.text);
+    return merged;
 }
 
-const body = [...target.entries.map((entry) => entry.text), ...added].join('\n');
-writeFileSync(targetPath, target.prefix + body + target.suffix);
-console.log(JSON.stringify({ file: targetPath, added: added.length, skipped }));
+/** Merge the entries of sourceText into targetText. Pure: returns the new text and counts. */
+export function mergeLibraryText(targetText, sourceText) {
+    const withImports = mergeImports(targetText, sourceText);
+    const target = parseEntries(withImports);
+    const source = parseEntries(sourceText);
+    if (target.entries.length === 0) throw new Error('target library file has no CardDef entries');
+    const seen = new Set(target.entries.map((entry) => idOf(entry.text)).filter(Boolean));
+    const added = [];
+    let skipped = 0;
+    for (const entry of source.entries) {
+        const id = idOf(entry.text);
+        if (id && seen.has(id)) {
+            skipped++;
+            continue;
+        }
+        if (id) seen.add(id);
+        added.push(entry.text);
+    }
+    const body = [...target.entries.map((entry) => entry.text), ...added].join('\n');
+    return { text: target.prefix + body + target.suffix, added: added.length, skipped };
+}
+
+function main() {
+    const [targetPath, sourcePath] = process.argv.slice(2);
+    if (!targetPath || !sourcePath) {
+        console.error('usage: node merge-library.mjs <target.rs> <source.rs>');
+        process.exit(2);
+    }
+    const result = mergeLibraryText(readFileSync(targetPath, 'utf8'), readFileSync(sourcePath, 'utf8'));
+    writeFileSync(targetPath, result.text);
+    console.log(JSON.stringify({ file: targetPath, added: result.added, skipped: result.skipped }));
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
