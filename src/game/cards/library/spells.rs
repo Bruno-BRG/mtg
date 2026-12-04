@@ -9950,4 +9950,42 @@ pub static CARDS: &[CardDef] = &[
             ],
         }],
     ),
+    CardDef::spell(
+        "2ce8a205-99d6-4a9c-83a7-18b7220177d3",
+        "Frontline Rush",
+        "{R}{W}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::CreateToken {
+                    power: 1,
+                    toughness: 1,
+                    count: 2,
+                    keywords: &[],
+                }],
+                &[Effect::PumpAmount {
+                    power: Amount::CountControlled(Filter::Creature),
+                    toughness: Amount::CountControlled(Filter::Creature),
+                    target: TargetKind::Creature,
+                }],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "b4964c78-b9ca-43c2-bcaa-bf75d92b9065",
+        "Rip Apart",
+        "{R}{W}",
+        Kind::Sorcery,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::Damage {
+                    amount: 3,
+                    target: TargetKind::CreatureOrPlaneswalker,
+                }],
+                &[Effect::Destroy {
+                    target: TargetKind::ArtifactOrEnchantment,
+                }],
+            ],
+        }],
+    ),
 ];

@@ -24385,7 +24385,7 @@ batch,scryfall_id,name,status
 244,b7557170-39a2-49df-823e-958c3eb34801,"Bag End Porter",pending
 244,6b2e52e2-5cb9-4360-92d6-5c0d9e435d09,"Cleveland Booker, Empath",pending
 244,5e31ede4-b0bb-4f63-b8df-1330152611a4,"Cunning Advisor",pending
-244,2ce8a205-99d6-4a9c-83a7-18b7220177d3,"Frontline Rush",pending
+244,2ce8a205-99d6-4a9c-83a7-18b7220177d3,"Frontline Rush",implemented
 244,4aa93215-9848-42d4-a386-6a248c2a1742,"Word of Seizing",pending
 244,1ca736c7-35a9-48c7-b5a9-69b2a6e33ad0,"Goro-Goro, Disciple of Ryusei",pending
 244,90a788e7-f3c8-41cc-9f1a-2e9f58aabc0e,"Wildfield Borderpost",pending
@@ -27017,7 +27017,7 @@ batch,scryfall_id,name,status
 271,fd17e8d4-499e-4005-ae3c-bc9c44dc5a67,"Jace Reawakened",pending
 271,83c2a2e9-8ead-4811-ba73-837dd188c3b7,"Ornery Goblin",pending
 271,ca968493-8348-4b15-ab36-bcca9dbcc28a,"Lux Artillery",pending
-271,b4964c78-b9ca-43c2-bcaa-bf75d92b9065,"Rip Apart",pending
+271,b4964c78-b9ca-43c2-bcaa-bf75d92b9065,"Rip Apart",implemented
 271,a7f09ddb-0dec-47a7-92d4-efbeaf8cd85c,"Phantasmal Dreadmaw",pending
 271,f1cb6fba-e314-4270-bbba-fa0584530f72,"Heavenly Qilin",implemented
 271,4f087b1c-97e0-4379-a94d-beac53685314,"K'rrik, Son of Yawgmoth",pending
