@@ -8134,4 +8134,94 @@ pub static CARDS: &[CardDef] = &[
             Ability::Flashback { cost: "{9}{G}{G}{G}" },
         ],
     ),
+    CardDef::spell(
+        "e0de5f66-f0df-4866-9f73-104ce50411b4",
+        "Bestial Incursion",
+        "{3}{G}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::CreateToken {
+                    power: 4,
+                    toughness: 4,
+                    count: 1,
+                    keywords: &[Keyword::Trample],
+                }],
+            },
+            Ability::Flashback { cost: "{5}{G}" },
+        ],
+    ),
+    CardDef::spell(
+        "5f7e1991-9ffa-4a57-b8eb-ebe542a47f09",
+        "Chatter of the Squirrel",
+        "{G}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::CreateToken {
+                    power: 1,
+                    toughness: 1,
+                    count: 1,
+                    keywords: &[],
+                }],
+            },
+            Ability::Flashback { cost: "{1}{G}" },
+        ],
+    ),
+    CardDef::spell(
+        "4092077b-15d1-4b8d-9742-fbefe1ba206f",
+        "Faithful Mending",
+        "{W}{U}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[
+                    Effect::GainLife(2),
+                    Effect::Draw(2),
+                    Effect::Discard {
+                        count: 2,
+                        scope: DiscardScope::Controller,
+                    },
+                ],
+            },
+            Ability::Flashback { cost: "{1}{W}{U}" },
+        ],
+    ),
+    CardDef::spell(
+        "b636fe95-664f-4fb1-aab9-28856edeccd6",
+        "Inspiration from Beyond",
+        "{2}{U}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[
+                    Effect::Mill {
+                        count: 3,
+                        scope: MillScope::Controller,
+                    },
+                    Effect::ReturnFromGraveyard {
+                        target: TargetKind::GraveyardInstantOrSorceryCard,
+                    },
+                ],
+            },
+            Ability::Flashback { cost: "{5}{U}{U}" },
+        ],
+    ),
+    CardDef::spell(
+        "51a0c80e-4ace-4a2a-8b96-4472d1be6872",
+        "Roar of the Wurm",
+        "{6}{G}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::CreateToken {
+                    power: 6,
+                    toughness: 6,
+                    count: 1,
+                    keywords: &[],
+                }],
+            },
+            Ability::Flashback { cost: "{3}{G}" },
+        ],
+    ),
 ];

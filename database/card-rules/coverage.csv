@@ -23438,7 +23438,7 @@ batch,scryfall_id,name,status
 235,73788eac-a95f-4492-b1aa-de57125cde8f,"Broodhatch Nantuko",pending
 235,c516861c-68d9-4d02-a343-689dba0526c6,"Mages' Contest",pending
 235,8b5f6b2b-8d98-4609-b991-a69523b5a07d,"Khalni Gem",pending
-235,5f7e1991-9ffa-4a57-b8eb-ebe542a47f09,"Chatter of the Squirrel",pending
+235,5f7e1991-9ffa-4a57-b8eb-ebe542a47f09,"Chatter of the Squirrel",implemented
 235,d429233e-1cf9-4f87-b191-894a73e7a876,"Urza's Guilt",pending
 235,4912e4d0-b16a-4aa6-a583-3430d26bd591,"Wind-Scarred Crag",implemented
 235,2e3bc470-cfcc-4835-b46f-c08d698ee1ab,"Chariot of the Sun",pending
@@ -24467,7 +24467,7 @@ batch,scryfall_id,name,status
 245,8b893d46-25f0-4c6a-b9a3-ff25277be918,"Wakanda Forever!",pending
 245,d0b6e655-e05e-44b5-9c7f-9dbbc66e6e28,"Ravenous Skirge",implemented
 245,f61ea59a-1db0-4e6b-bcde-19787c76a49b,"Norin the Wary",pending
-245,51a0c80e-4ace-4a2a-8b96-4472d1be6872,"Roar of the Wurm",pending
+245,51a0c80e-4ace-4a2a-8b96-4472d1be6872,"Roar of the Wurm",implemented
 245,6073e8f5-16bd-4a4f-a9d7-462a343c6772,"Bedeck // Bedazzle",pending
 245,6045f2a8-01f1-496d-9498-dff3c1654761,"Keymaster Rogue",pending
 245,0cd368a9-5efe-4755-89be-a05cfa2b71c0,"Fetid Gargantua",pending
@@ -24600,7 +24600,7 @@ batch,scryfall_id,name,status
 246,81591264-1342-418d-b5c6-9d700b729c51,"Dukhara Scavenger",pending
 246,fbd48dac-0a1a-49c4-8daf-11972b990454,"Encroach",pending
 247,d1dbc559-c78c-4675-9582-9c28f8151bc7,"Carnival // Carnage",pending
-247,4092077b-15d1-4b8d-9742-fbefe1ba206f,"Faithful Mending",pending
+247,4092077b-15d1-4b8d-9742-fbefe1ba206f,"Faithful Mending",implemented
 247,d5e565b4-d5ca-4a29-8bb4-0063bae2a85c,"Patagia Viper",pending
 247,55fb93e6-d057-4b70-ad12-e98291fd4a2c,"Ohran Frostfang",pending
 247,b3e53c1d-56cf-4d3f-8150-df307c5a3ae4,"Autograph Book",pending
@@ -24900,7 +24900,7 @@ batch,scryfall_id,name,status
 249,e24d838b-ab48-410a-9a50-dbfea5da089b,"Dreadwing Scavenger",pending
 249,c2fddecd-e660-43de-bccc-52f60a089052,"Azorius Skyguard",pending
 250,8f8db60d-3adf-45e1-b4d0-3b5e24f5e01d,"Jewel-Eyed Cobra",implemented
-250,e0de5f66-f0df-4866-9f73-104ce50411b4,"Bestial Incursion",pending
+250,e0de5f66-f0df-4866-9f73-104ce50411b4,"Bestial Incursion",implemented
 250,0fc45153-3cb1-43bc-b694-06f6a74b3eb7,"Shivan Raptor",pending
 250,04b13e32-01b9-4a86-a3df-ca8b784c6a6c,"Eldrazi Devastator",implemented
 250,649e50e5-299b-4191-87a8-36e9378795be,"Sozin's Comet",pending
@@ -25255,7 +25255,7 @@ batch,scryfall_id,name,status
 253,5a73db23-727f-4d63-97d7-2ca542276722,"Goblin Grenadiers",pending
 253,b62625de-3a2f-43d6-8cf7-ea38f038f3b6,"Vigorspore Wurm",pending
 253,1fd73d00-feb0-4ec6-8031-6af5b334bba3,"Two-Headed Sliver",pending
-253,b636fe95-664f-4fb1-aab9-28856edeccd6,"Inspiration from Beyond",pending
+253,b636fe95-664f-4fb1-aab9-28856edeccd6,"Inspiration from Beyond",implemented
 253,e188562f-8219-4fb0-ac2c-5618cfb00bca,"Krosan Archer",implemented
 253,e8744a31-451b-4349-8f62-e2392a72a154,"Aether Herder",pending
 253,87573fa7-5593-4810-bc4a-0caa55577be5,"Gorehorn Minotaurs",pending
