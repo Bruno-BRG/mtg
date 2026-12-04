@@ -27629,4 +27629,16 @@ pub static CARDS: &[CardDef] = &[
             counters: 1,
         }],
     ),
+    CardDef::creature(
+        "6a39317e-7ea0-4f86-a3ae-97375dbcea3e",
+        "Baloth Gorger",
+        "{2}{G}{G}",
+        4,
+        4,
+        &[],
+        &[Ability::Kicker {
+            cost: "{4}",
+            counters: 3,
+        }],
+    ),
 ];
