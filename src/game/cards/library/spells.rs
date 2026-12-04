@@ -8224,4 +8224,71 @@ pub static CARDS: &[CardDef] = &[
             Ability::Flashback { cost: "{3}{G}" },
         ],
     ),
+    CardDef::spell(
+        "72a3b17d-1e00-48e9-8402-c81bacd595a7",
+        "Tome Blast",
+        "{1}{R}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Damage {
+                    amount: 2,
+                    target: TargetKind::Any,
+                }],
+            },
+            Ability::Flashback { cost: "{4}{R}" },
+        ],
+    ),
+    CardDef::spell(
+        "85835de4-66ea-4ba1-87ca-6bcec2a8660a",
+        "Think Twice",
+        "{1}{U}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Draw(1)],
+            },
+            Ability::Flashback { cost: "{2}{U}" },
+        ],
+    ),
+    CardDef::spell(
+        "8f3a1675-0cc7-4dfd-a12e-4740a2cf81e8",
+        "Duel Tactics",
+        "{R}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[
+                    Effect::Damage {
+                        amount: 1,
+                        target: TargetKind::Creature,
+                    },
+                    Effect::CantBlock {
+                        target: TargetKind::Creature,
+                    },
+                ],
+            },
+            Ability::Flashback { cost: "{1}{R}" },
+        ],
+    ),
+    CardDef::spell(
+        "3143fadd-0162-4e0c-89fc-89dc3501d13c",
+        "Rise of the Ants",
+        "{4}{G}{G}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[
+                    Effect::CreateToken {
+                        power: 3,
+                        toughness: 3,
+                        count: 2,
+                        keywords: &[],
+                    },
+                    Effect::GainLife(2),
+                ],
+            },
+            Ability::Flashback { cost: "{6}{G}{G}" },
+        ],
+    ),
 ];

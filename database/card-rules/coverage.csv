@@ -5143,7 +5143,7 @@ batch,scryfall_id,name,status
 52,55ab3f99-9541-4100-818c-5d9e916791e4,"Goblin Firebomb",implemented
 52,93f7c880-9bae-4d29-b7b6-b6be6b2ffa89,"Horizon Canopy",pending
 52,799e835b-98ad-41b2-a8a9-a7c661efd86f,"Thallid Germinator",pending
-52,8f3a1675-0cc7-4dfd-a12e-4740a2cf81e8,"Duel Tactics",pending
+52,8f3a1675-0cc7-4dfd-a12e-4740a2cf81e8,"Duel Tactics",implemented
 52,9a5d5eef-6e3c-4907-a277-a13de2916e2b,"Burning Sands",pending
 52,66de5a3e-7b08-438b-866e-9fce1a36b243,"Lurking Green Dragon",pending
 52,bc6146bf-f0c6-4557-af6a-74c643d5fc01,"Fire Lord Azula",pending
@@ -28910,7 +28910,7 @@ batch,scryfall_id,name,status
 290,d83db110-42e7-4823-a686-b83205faf503,"Searing Flesh",pending
 290,a4960ab8-fac3-4a11-a3f6-46527cf228ea,"Tri-Sentinel, Act of Vengeance",pending
 290,51a2b7e0-1f6c-4c17-9648-2d74d7789442,"Curious Killbot",implemented
-290,3143fadd-0162-4e0c-89fc-89dc3501d13c,"Rise of the Ants",pending
+290,3143fadd-0162-4e0c-89fc-89dc3501d13c,"Rise of the Ants",implemented
 290,57b819f4-cabf-4a31-86f4-3213deb6b719,"Elemental Uprising",pending
 290,4722eb81-1aa1-4863-8dfb-d9d6035bd6c6,"Gideon's Defeat",pending
 290,3a7a7bf3-1b0c-415d-9c57-73ac55b1f915,"Aphetto Grifter",pending
@@ -31921,7 +31921,7 @@ batch,scryfall_id,name,status
 320,6dd0b9b0-55f4-4ce7-a916-6f23687f3fe4,"Tiamat",pending
 320,b636925d-1c32-4fdc-b814-e6111393d04e,"Haze of Pollen",pending
 320,f95bc54f-7dde-4540-b5df-e84a85d3198c,"Fiery Fall",pending
-320,72a3b17d-1e00-48e9-8402-c81bacd595a7,"Tome Blast",pending
+320,72a3b17d-1e00-48e9-8402-c81bacd595a7,"Tome Blast",implemented
 320,ca30b59b-e475-422e-8332-44144db78177,"Mister Immortal",pending
 320,5fa27faa-f72c-4925-8ad5-c984113245bf,"Isle of Vesuva",pending
 320,3dbc2d29-c56f-4c80-b671-24f39c8d80e5,"Iceman and Firestar",pending
@@ -33282,7 +33282,7 @@ batch,scryfall_id,name,status
 333,3de08752-9fc4-4e6b-b30b-2d9d33a1e37b,"Will Kenrith Emblem",pending
 333,dd6797f7-ecc4-4c45-b1e4-26963a1614dc,"Conspiracy Theorist",pending
 333,4171dbd3-96d6-4e7a-afac-5b2882bf3872,"Extirpate",pending
-333,85835de4-66ea-4ba1-87ca-6bcec2a8660a,"Think Twice",pending
+333,85835de4-66ea-4ba1-87ca-6bcec2a8660a,"Think Twice",implemented
 333,6a109b3e-9f5b-4625-abb7-6b992c10530b,"Bilbo Baggins, Burglar // Take a Glance",pending
 333,bf2e3a8a-b386-474d-b8e9-4c2d56a2b742,"Remove Enchantments",pending
 333,a4c186d2-e631-4811-83ea-fdb54e730a5d,"Deathcult Rogue",pending
