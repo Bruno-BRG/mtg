@@ -205,6 +205,25 @@ Use this for a nonbasic land whose type line grants basic land types and whose o
 
 `When this creature dies, ...` and `When this artifact/enchantment dies, ...` now run through the same destroy, sacrifice and combat paths. Use `Trigger::Dies` with any supported `TriggeredEffect`.
 
+## Trigger events
+
+`Trigger::` values currently executable:
+`EntersBattlefield`, `Dies`, `Attacks`, `Upkeep`, `Landfall`, `SpellCast`,
+`CombatDamage`, `AnotherCreatureEnters`, `AnotherCreatureDies`, `YouGainLife`,
+`CreatureEntersAny`, `CreatureEntersAnyOther`, `ArtifactEnters`,
+`EnchantmentEnters`, `CreatureAttacks`, `YouAttack`, `CreatureDiesAny`, `YouDraw`,
+`CreatureSpellCast`, `InstantOrSorcerySpellCast`, `ArtifactSpellCast`,
+`EnchantmentSpellCast`, `NoncreatureSpellCast`, `MulticoloredSpellCast`.
+
+`CreatureEntersAny` includes the entering creature itself; use
+`CreatureEntersAnyOther` for "Whenever another creature enters". For watcher
+triggers, do not encode "it" as the source unless the Oracle says "this creature".
+
+Common two-effect triggers are data effects: `Effect::GainLifeAndDraw { life, cards }`,
+`Effect::AddCounterSelfAndDraw { count, cards }`,
+`Effect::DamageEachOpponentAndGain { amount, gain }`, and
+`Effect::CreateTokenAndGainLife { power, toughness, count, keywords, life }`.
+
 ## Rules
 - Exact ids/names/costs/P-T/colors from the catalog.
 - Do not approximate, do not encode partial cards.

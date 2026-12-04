@@ -3095,3 +3095,53 @@ fn any_other_creature_enters_watcher_gains_life() {
     let state = resolve_all(state);
     assert_eq!(state.players[0].life, 21);
 }
+
+#[test]
+fn scry_and_surveil_one_move_the_top_card() {
+    let mut state = game();
+    state.next_object_id = 100;
+    state.players[0].hand.clear();
+    state.players[0].hand.push(card(
+        1,
+        CardDefinition::Spell {
+            oracle_id: "scry".into(),
+            cost: Cost::generic(0),
+            effect: SpellEffect::Scry { count: 1 },
+        },
+    ));
+    state.players[0].hand.push(card(
+        2,
+        CardDefinition::Spell {
+            oracle_id: "surveil".into(),
+            cost: Cost::generic(0),
+            effect: SpellEffect::Surveil { count: 1 },
+        },
+    ));
+    state.players[0].library.push(card(
+        61,
+        CardDefinition::BasicLand {
+            oracle_id: "island".into(),
+            name: "Island".into(),
+            mana: ManaColor::Blue,
+        },
+    ));
+    state.players[0].library.push(card(
+        60,
+        CardDefinition::BasicLand {
+            oracle_id: "forest".into(),
+            name: "Forest".into(),
+            mana: ManaColor::Green,
+        },
+    ));
+    let (state, _) = state.apply(1, Command::CastSpell { card: 1, target: None }).unwrap();
+    let (state, _) = state.apply(1, Command::PassPriority).unwrap();
+    let (state, _) = state.apply(2, Command::PassPriority).unwrap();
+    assert_eq!(state.pending_choices.len(), 1);
+    let (mut state, _) = state.apply(1, Command::AnswerChoice { accept: false }).unwrap();
+    assert_eq!(state.players[0].library.first().unwrap().id, 60);
+    let (state, _) = state.apply(1, Command::CastSpell { card: 2, target: None }).unwrap();
+    let (state, _) = state.apply(1, Command::PassPriority).unwrap();
+    let (state, _) = state.apply(2, Command::PassPriority).unwrap();
+    let (state, _) = state.apply(1, Command::AnswerChoice { accept: false }).unwrap();
+    assert!(state.players[0].graveyard.iter().any(|object| object.id == 61));
+}

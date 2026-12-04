@@ -206,6 +206,9 @@ pub enum SpellEffect {
     DamageAllCreatures {
         amount: u16,
     },
+    DamageEachOpponent {
+        amount: u16,
+    },
     PumpAll {
         power: i16,
         toughness: i16,
@@ -268,6 +271,14 @@ pub enum SpellEffect {
     DrawToTarget {
         cards: u8,
     },
+    /// Look at the top card; the controller may put it on the bottom.
+    Scry {
+        count: u8,
+    },
+    /// Look at the top card; the controller may put it into the graveyard.
+    Surveil {
+        count: u8,
+    },
     LifeToTarget {
         amount: u16,
         gain: bool,
@@ -319,6 +330,10 @@ pub enum ActivatedEffect {
     },
     GainLife {
         amount: u16,
+    },
+    GainLifeAndDraw {
+        life: u16,
+        cards: u8,
     },
     Draw {
         cards: u8,
@@ -422,6 +437,10 @@ pub enum ChoiceKind {
         amount: u8,
         spell: ObjectId,
     },
+    /// Keep the top card on top (accept) or put it on the bottom (decline).
+    Scry,
+    /// Keep the top card on top (accept) or put it into the graveyard (decline).
+    Surveil,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1128,6 +1147,12 @@ pub enum Event {
     Milled {
         player: PlayerId,
         count: u8,
+    },
+    Scried {
+        player: PlayerId,
+    },
+    Surveilled {
+        player: PlayerId,
     },
     TokenCreated {
         player: PlayerId,
@@ -2546,6 +2571,17 @@ impl Game {
                     self.damage_creature(id, amount, false);
                 }
             }
+            SpellEffect::DamageEachOpponent { amount } => {
+                for player in self.players.iter_mut() {
+                    if player.id != controller {
+                        player.life -= i32::from(amount);
+                        events.push(Event::DamagedPlayer {
+                            player: player.id,
+                            amount,
+                        });
+                    }
+                }
+            }
             SpellEffect::PumpAll {
                 power,
                 toughness,
@@ -2623,6 +2659,34 @@ impl Game {
                     return Err(GameError::InvalidState);
                 };
                 self.draw_for(player, cards, events);
+            }
+            SpellEffect::Scry { .. } => {
+                let has_card = self
+                    .players
+                    .iter()
+                    .find(|player| player.id == controller)
+                    .is_some_and(|player| !player.library.is_empty());
+                if has_card {
+                    self.pending_choices.push(PendingChoice {
+                        player: controller,
+                        kind: ChoiceKind::Scry,
+                    });
+                }
+                events.push(Event::Scried { player: controller });
+            }
+            SpellEffect::Surveil { .. } => {
+                let has_card = self
+                    .players
+                    .iter()
+                    .find(|player| player.id == controller)
+                    .is_some_and(|player| !player.library.is_empty());
+                if has_card {
+                    self.pending_choices.push(PendingChoice {
+                        player: controller,
+                        kind: ChoiceKind::Surveil,
+                    });
+                }
+                events.push(Event::Surveilled { player: controller });
             }
             SpellEffect::LifeToTarget { amount, gain } => {
                 let Some(Target::Player(player)) = target else {
@@ -3765,12 +3829,28 @@ impl Game {
                             next.gain_life(player, amount, &mut events);
                         }
                         ChoiceKind::PayCounter { .. } => {}
+                        ChoiceKind::Scry | ChoiceKind::Surveil => {}
                     }
                 }
                 if let ChoiceKind::PayCounter { amount, spell } = choice.kind {
                     let paid = accept && Cost::generic(amount).pay(&mut next.players[index].mana);
                     if !paid {
                         next.counter_spell(spell, &mut events);
+                    }
+                }
+                if !accept {
+                    match choice.kind {
+                        ChoiceKind::Scry => {
+                            if let Some(card) = next.players[index].library.pop() {
+                                next.players[index].library.insert(0, card);
+                            }
+                        }
+                        ChoiceKind::Surveil => {
+                            if let Some(card) = next.players[index].library.pop() {
+                                next.players[index].graveyard.push(card);
+                            }
+                        }
+                        _ => {}
                     }
                 }
                 next.priority = next.active;
@@ -3867,6 +3947,10 @@ impl Game {
                         }
                         ActivatedEffect::GainLife { amount } => {
                             next.gain_life(player, amount, &mut events);
+                        }
+                        ActivatedEffect::GainLifeAndDraw { life, cards } => {
+                            next.gain_life(player, life, &mut events);
+                            next.draw_for(player, cards, &mut events);
                         }
                         ActivatedEffect::Drain { loss, gain } => {
                             for seat in next.players.iter_mut() {

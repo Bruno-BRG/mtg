@@ -7,9 +7,9 @@ agent needs to continue the card work is here or in the linked files.
 
 | Ledger status | Count |
 | --- | --- |
-| implemented | **2,524** |
-| audited | **999** |
-| pending | **30,547** |
+| implemented | **2,616** |
+| audited | **996** |
+| pending | **30,458** |
 | verified | **0** |
 | complete batches | **0** (of 341) |
 
@@ -117,6 +117,10 @@ All engine code is in `src/game/mod.rs` unless noted; the data-side enums are in
   color count. Draws route through `Game::draw_for` so `YouDraw` fires per card.
   Common two-effect triggers exist as `GainLifeAndDraw`, `AddCounterSelfAndDraw`,
   `DamageEachOpponentAndGain` and `CreateTokenAndGainLife`.
+- **Scry and surveil** — `SpellEffect::Scry`/`Surveil` (count 1 only) push a
+  `ChoiceKind::Scry`/`Surveil`; the controller accepts to keep the top card or declines to
+  put it on the bottom (scry) or into the graveyard (surveil). This is deliberately exact
+  only for one card, where no reordering choice exists.
 - **Triggers** — `TriggerEvent::{EntersBattlefield, Dies, Attacks, Upkeep, Landfall,
   SpellCast, CombatDamage, AnotherCreatureEnters, AnotherCreatureDies, YouGainLife}`.
   Watchers are queued by `queue_watchers`; life gain always routes through `gain_life` so

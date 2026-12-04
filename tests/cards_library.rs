@@ -251,6 +251,7 @@ fn cast_one(card: &app::game::cards::CardDef, runtime: CardDefinition) {
             .iter()
             .map(|effect| match effect {
                 ActivatedEffect::GainLife { amount } => i32::from(*amount),
+                ActivatedEffect::GainLifeAndDraw { life, .. } => i32::from(*life),
                 ActivatedEffect::Drain { gain, .. } => i32::from(*gain),
                 _ => 0,
             })

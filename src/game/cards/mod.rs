@@ -235,6 +235,8 @@ pub enum Effect {
         target: TargetKind,
     },
     DrawToTarget(u8),
+    Scry(u8),
+    Surveil(u8),
     LifeToTarget {
         amount: u16,
         gain: bool,
@@ -1031,6 +1033,7 @@ fn runtime_spell_effect(effect: &[Effect]) -> Option<SpellEffect> {
             scope: *scope,
         }),
         [Effect::DamageAllCreatures(amount)] => Some(SpellEffect::DamageAllCreatures { amount: *amount }),
+        [Effect::DamageEachOpponent(amount)] => Some(SpellEffect::DamageEachOpponent { amount: *amount }),
         [
             Effect::PumpAll {
                 power,
@@ -1050,6 +1053,8 @@ fn runtime_spell_effect(effect: &[Effect]) -> Option<SpellEffect> {
             target: *target,
         }),
         [Effect::DrawToTarget(cards)] => Some(SpellEffect::DrawToTarget { cards: *cards }),
+        [Effect::Scry(1)] => Some(SpellEffect::Scry { count: 1 }),
+        [Effect::Surveil(1)] => Some(SpellEffect::Surveil { count: 1 }),
         [Effect::LifeToTarget { amount, gain }] => Some(SpellEffect::LifeToTarget {
             amount: *amount,
             gain: *gain,
@@ -1126,6 +1131,10 @@ fn activated_effects(effect: &[Effect]) -> Option<Vec<ActivatedEffect>> {
             },
             Effect::LoseLife(amount) => ActivatedEffect::LoseLife { amount: *amount },
             Effect::GainLife(amount) => ActivatedEffect::GainLife { amount: *amount },
+            Effect::GainLifeAndDraw { life, cards } => ActivatedEffect::GainLifeAndDraw {
+                life: *life,
+                cards: *cards,
+            },
             Effect::Draw(cards) => ActivatedEffect::Draw { cards: *cards },
             Effect::PumpSelf { power, toughness } => ActivatedEffect::PumpSelf {
                 power: *power,
@@ -1189,6 +1198,8 @@ fn activated_effects(effect: &[Effect]) -> Option<Vec<ActivatedEffect>> {
             Effect::Tap { target } => ActivatedEffect::Spell(SpellEffect::Tap { target: *target }),
             Effect::Untap { target } => ActivatedEffect::Spell(SpellEffect::Untap { target: *target }),
             Effect::DrawToTarget(cards) => ActivatedEffect::Spell(SpellEffect::DrawToTarget { cards: *cards }),
+            Effect::Scry(1) => ActivatedEffect::Spell(SpellEffect::Scry { count: 1 }),
+            Effect::Surveil(1) => ActivatedEffect::Spell(SpellEffect::Surveil { count: 1 }),
             Effect::LifeToTarget { amount, gain } => ActivatedEffect::Spell(SpellEffect::LifeToTarget {
                 amount: *amount,
                 gain: *gain,
@@ -1369,6 +1380,8 @@ fn runtime_effect(effect: &[Effect]) -> Option<TriggeredEffect> {
             toughness: *toughness,
             controller_only: *controller_only,
         })),
+        [Effect::Scry(1)] => Some(TriggeredEffect::Spell(SpellEffect::Scry { count: 1 })),
+        [Effect::Surveil(1)] => Some(TriggeredEffect::Spell(SpellEffect::Surveil { count: 1 })),
         [one] if effect_target_kind(one).is_some() => {
             Some(TriggeredEffect::Spell(runtime_spell_effect(std::slice::from_ref(one))?))
         }

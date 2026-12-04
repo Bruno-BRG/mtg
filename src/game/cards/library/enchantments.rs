@@ -276,4 +276,93 @@ pub static CARDS: &[CardDef] = &[
             effect: &[Effect::GainLife(1)],
         }],
     },
+    CardDef {
+        rules_id: "e1de5fb8-7206-44a6-b827-5c6a21c25296",
+        name: "Whirlwind of Thought",
+        cost: "{1}{U}{R}{W}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Triggered {
+            when: Trigger::NoncreatureSpellCast,
+            effect: &[Effect::Draw(1)],
+        }],
+    },
+    CardDef {
+        rules_id: "3f50538b-f866-4e75-8856-2ad8af635011",
+        name: "Enchantress's Presence",
+        cost: "{2}{G}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Triggered {
+            when: Trigger::EnchantmentSpellCast,
+            effect: &[Effect::Draw(1)],
+        }],
+    },
+    CardDef {
+        rules_id: "d0b7cecf-b51b-4d30-b7e9-cd7976271e07",
+        name: "Impact Tremors",
+        cost: "{1}{R}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Triggered {
+            when: Trigger::AnotherCreatureEnters,
+            effect: &[Effect::DamageEachOpponent(1)],
+        }],
+    },
+    CardDef {
+        rules_id: "6875be24-1515-488f-a899-929c8e480dfd",
+        name: "Sigil of the Empty Throne",
+        cost: "{3}{W}{W}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Triggered {
+            when: Trigger::EnchantmentSpellCast,
+            effect: &[Effect::CreateToken {
+                power: 4,
+                toughness: 4,
+                count: 1,
+                keywords: &[Keyword::Flying],
+            }],
+        }],
+    },
+    CardDef {
+        rules_id: "af4d2f70-816c-4410-b3a3-9b9a4b69df52",
+        name: "Efficient Construction",
+        cost: "{3}{U}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Triggered {
+            when: Trigger::ArtifactSpellCast,
+            effect: &[Effect::CreateToken {
+                power: 1,
+                toughness: 1,
+                count: 1,
+                keywords: &[Keyword::Flying],
+            }],
+        }],
+    },
+    CardDef {
+        rules_id: "0afaf142-dbca-45bf-aea2-01c53bda635a",
+        name: "Onslaught",
+        cost: "{R}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Triggered {
+            when: Trigger::CreatureSpellCast,
+            effect: &[Effect::Tap {
+                target: TargetKind::Creature,
+            }],
+        }],
+    },
+    CardDef {
+        rules_id: "8c1c9d34-ea4c-4e89-a7ed-06c4469c1aca",
+        name: "Think Tank",
+        cost: "{2}{U}",
+        kind: Kind::Enchantment,
+        keywords: &[],
+        abilities: &[Ability::Triggered {
+            when: Trigger::Upkeep,
+            effect: &[Effect::Surveil(1)],
+        }],
+    },
 ];

@@ -5957,4 +5957,52 @@ pub static CARDS: &[CardDef] = &[
             }],
         }],
     ),
+    CardDef::spell(
+        "8d1ec351-5e70-4eb2-b590-6bff94ef8178",
+        "Boltwave",
+        "{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::DamageEachOpponent(3)],
+        }],
+    ),
+    CardDef::spell(
+        "7a12e4d0-8471-46ac-85e4-a2ea5be8bf8f",
+        "Breath of Malfegor",
+        "{3}{B}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::DamageEachOpponent(5)],
+        }],
+    ),
+    CardDef::spell(
+        "4f28e706-c488-4525-ad8a-977a5fa77f80",
+        "Consider",
+        "{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Surveil(1), Effect::Draw(1)],
+        }],
+    ),
+    CardDef::spell(
+        "dfdfe2a9-1323-4f15-b2ce-d8dd404b914d",
+        "Sizzle",
+        "{2}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::DamageEachOpponent(3)],
+        }],
+    ),
+    CardDef::spell(
+        "c5b0255d-0dde-4a0c-b5fd-70ac4b72133e",
+        "Super-Duper Death Ray",
+        "{2}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 4,
+                target: TargetKind::Creature,
+            }],
+        }],
+    ),
 ];
