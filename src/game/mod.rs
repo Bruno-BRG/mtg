@@ -1272,6 +1272,10 @@ impl Keywords {
     /// Printed "enters the battlefield tapped". It has no combat effect; the engine reads it
     /// when a permanent comes into play.
     pub const ENTERS_TAPPED: Self = Self(1 << 18);
+    /// "This creature attacks each combat if able."
+    pub const ATTACKS_EACH_COMBAT_IF_ABLE: Self = Self(1 << 19);
+    /// "This creature can't attack."
+    pub const CANT_ATTACK: Self = Self(1 << 20);
     pub const NONE: Self = Self(0);
     pub const PROTECTION_WHITE: Self = Self(1 << 32);
     pub const PROTECTION_BLUE: Self = Self(1 << 33);
@@ -2314,6 +2318,7 @@ pub fn choose_bot_action(view: &GameView, legal: &[Command]) -> Option<Command> 
                         combatant_keywords(card).is_some_and(|keywords| {
                             !card.tapped
                                 && !keywords.contains(Keywords::DEFENDER)
+                                && !keywords.contains(Keywords::CANT_ATTACK)
                                 && !(card.entered_turn == view.turn && !keywords.contains(Keywords::HASTE))
                         })
                     })
@@ -2631,6 +2636,20 @@ fn combatant_keywords(object: &CardObject) -> Option<Keywords> {
         CardDefinition::Vehicle { keywords, .. } if object.crewed_until_eot() => Some(keywords.union(object.granted)),
         _ => None,
     }
+}
+
+/// Whether a creature must be declared as an attacker this combat: it has "attacks each
+/// combat if able" and nothing (tapped, summoning sickness, defender, "can't attack") stops it.
+fn must_attack(object: &CardObject, turn: u32) -> bool {
+    let Some(keywords) = combatant_keywords(object) else {
+        return false;
+    };
+    let sick = object.entered_turn == turn && !keywords.contains(Keywords::HASTE);
+    keywords.contains(Keywords::ATTACKS_EACH_COMBAT_IF_ABLE)
+        && !object.tapped
+        && !sick
+        && !keywords.contains(Keywords::DEFENDER)
+        && !keywords.contains(Keywords::CANT_ATTACK)
 }
 
 /// The continuous bonus a permanent contributes to creatures its controller controls.
@@ -3560,8 +3579,16 @@ impl Game {
         }
         if player == self.active && self.stack.is_empty() && self.phase == Phase::Main {
             if let Some(target) = self.players.iter().find(|p| p.id != player) {
+                // A creature with "attacks each combat if able" must be included, so the
+                // convenient empty declaration is only legal when nothing must attack.
+                let required: Vec<ObjectId> = p
+                    .battlefield
+                    .iter()
+                    .filter(|card| must_attack(card, self.turn))
+                    .map(|card| card.id)
+                    .collect();
                 actions.push(Command::DeclareAttackers {
-                    attackers: vec![],
+                    attackers: required,
                     target: target.id,
                 });
             }
@@ -7870,7 +7897,17 @@ impl Game {
                         return Err(GameError::IllegalAction);
                     };
                     let sick = object.entered_turn == next.turn && !keywords.contains(Keywords::HASTE);
-                    if object.tapped || sick || keywords.contains(Keywords::DEFENDER) {
+                    if object.tapped
+                        || sick
+                        || keywords.contains(Keywords::DEFENDER)
+                        || keywords.contains(Keywords::CANT_ATTACK)
+                    {
+                        return Err(GameError::IllegalAction);
+                    }
+                }
+                // A creature that must attack each combat if able has to be in the declaration.
+                for object in &next.players[index].battlefield {
+                    if must_attack(object, next.turn) && !unique.contains(&object.id) {
                         return Err(GameError::IllegalAction);
                     }
                 }
