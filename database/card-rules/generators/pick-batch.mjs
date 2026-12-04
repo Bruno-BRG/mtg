@@ -78,9 +78,27 @@ const coverage = (row) => {
     return sentences.filter((sentence) => known.has(sentence)).length / sentences.length;
 };
 
-const rows = JSON.parse(readFileSync(join(poolsDir, `${pool}.json`), 'utf8'));
+// --pool=all reads every catalog row whose ledger status is pending or audited.
+function allRows() {
+    const statuses = new Map();
+    for (const line of readFileSync(join(REPO_ROOT, 'database/card-rules/coverage.csv'), 'utf8').split(/\r?\n/).slice(1)) {
+        if (!line) continue;
+        const first = line.indexOf(',');
+        const second = line.indexOf(',', first + 1);
+        statuses.set(line.slice(first + 1, second), line.slice(line.lastIndexOf(',') + 1).trim());
+    }
+    return new DatabaseSync(catalogPath, { readOnly: true })
+        .prepare('select scryfall_id, name, mana_cost, type_line, oracle_text from cards')
+        .all()
+        .map((row) => ({ ...row, status: statuses.get(row.scryfall_id) }));
+}
+const rows = pool === 'all' ? allRows() : JSON.parse(readFileSync(join(poolsDir, `${pool}.json`), 'utf8'));
+const contains = typeof args.contains === 'string' ? new RegExp(args.contains, 'i') : null;
 const open = rows.filter(
-    (row) => (row.status === 'pending' || row.status === 'audited') && !inLibrary.has(row.scryfall_id),
+    (row) =>
+        (row.status === 'pending' || row.status === 'audited') &&
+        !inLibrary.has(row.scryfall_id) &&
+        (!contains || contains.test(row.oracle_text ?? '')),
 );
 const score = new Map(open.map((row) => [row.scryfall_id, coverage(row)]));
 if (!args.unranked) {
