@@ -540,6 +540,11 @@ must convert to a spell effect (`SpellEffect`).
 - A creature with `{X}` in its cost is castable with any X the player can pay, and
   `Ability::EntersWithXCounters` makes it enter with X +1/+1 counters. Without that ability it
   still enters with no counters. The ability belongs on creatures only.
+- A creature with a single `Kicker {cost}` line, and "If this creature was kicked, it enters
+  with N +1/+1 counters on it", maps to `Ability::Kicker { cost: "{cost}", counters: N }`. The
+  creature may be cast for its normal cost plus the kicker, and the kicked cast enters with N
+  counters. Not supported yet: `Multikicker`, kicker lines with "and/or" (two kicker costs), and
+  "When this creature enters, if it was kicked" triggers. Cards with those stay unsupported.
 - `Treasure` / `Food` creation text already maps to `Effect::CreateTreasure` and
   `Effect::CreateFood` (see the token entries above).
 

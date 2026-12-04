@@ -487,6 +487,12 @@ pub enum Ability {
     Flashback {
         cost: &'static str,
     },
+    /// Kicker on a creature: it may be cast for its normal cost plus `cost`. A kicked
+    /// creature enters with `counters` +1/+1 counters.
+    Kicker {
+        cost: &'static str,
+        counters: u8,
+    },
     /// A triggered ability with an intervening-if condition, checked when it would be put
     /// on the stack and again when it resolves.
     TriggeredIf {
@@ -519,12 +525,20 @@ impl CardDef {
     pub fn runtime(&self) -> Option<CardDefinition> {
         let (abilities, cycling) = split_cycling(self.abilities)?;
         let (abilities, flashback) = split_flashback(&abilities)?;
+        let (abilities, kicker) = split_kicker(&abilities)?;
         let mut base = self.runtime_base(&abilities)?;
         if abilities
             .iter()
             .any(|ability| matches!(ability, Ability::EntersWithXCounters))
         {
             base = CardDefinition::XCounters { inner: Box::new(base) };
+        }
+        if let Some((cost, counters)) = kicker {
+            base = CardDefinition::Kicker {
+                inner: Box::new(base),
+                cost,
+                counters,
+            };
         }
         if let Some(cost) = flashback {
             base = CardDefinition::Flashback {
@@ -1144,6 +1158,27 @@ fn split_flashback(abilities: &[Ability]) -> Option<(Vec<Ability>, Option<Cost>)
     Some((rest, flashback))
 }
 
+/// A creature's abilities without its kicker, and the kicker cost with its counters.
+type KickerSplit = (Vec<Ability>, Option<(Cost, u8)>);
+
+/// Separates a creature's kicker from its other abilities. A card may have one kicker.
+fn split_kicker(abilities: &[Ability]) -> Option<KickerSplit> {
+    let mut rest = Vec::with_capacity(abilities.len());
+    let mut kicker = None;
+    for ability in abilities {
+        match ability {
+            Ability::Kicker { cost, counters } => {
+                if kicker.is_some() {
+                    return None;
+                }
+                kicker = Some((Cost::parse(cost)?, *counters));
+            }
+            other => rest.push(*other),
+        }
+    }
+    Some((rest, kicker))
+}
+
 /// Separates cycling abilities from the rest of a card's abilities. A card may have one
 /// cycling ability; a second one is ambiguous and makes the card unsupported.
 fn split_cycling(abilities: &[Ability]) -> Option<CyclingSplit> {
@@ -1397,6 +1432,7 @@ fn spell_effects(abilities: &[Ability]) -> Option<Vec<SpellEffect>> {
             | Ability::SacrificeOtherActivated { .. }
             | Ability::EntersWithCounters(_)
             | Ability::EntersWithXCounters
+            | Ability::Kicker { .. }
             | Ability::Crew { .. }
             | Ability::Equipment { .. }
             | Ability::Cycling { .. }

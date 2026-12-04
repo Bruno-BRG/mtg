@@ -167,6 +167,13 @@ pub enum CardDefinition {
     XCounters {
         inner: Box<CardDefinition>,
     },
+    /// A creature with kicker. It may be cast for its normal cost plus `cost`, in which case it
+    /// enters with `counters` +1/+1 counters.
+    Kicker {
+        inner: Box<CardDefinition>,
+        cost: Cost,
+        counters: u8,
+    },
     /// A planeswalker permanent. Loyalty abilities go on the stack when activated; damage
     /// removes loyalty and a planeswalker with no loyalty left is put into the graveyard.
     Planeswalker {
@@ -197,7 +204,8 @@ impl CardDefinition {
         match self {
             CardDefinition::Cycling { inner, .. }
             | CardDefinition::Flashback { inner, .. }
-            | CardDefinition::XCounters { inner } => inner.base(),
+            | CardDefinition::XCounters { inner }
+            | CardDefinition::Kicker { inner, .. } => inner.base(),
             other => other,
         }
     }
@@ -216,6 +224,14 @@ impl CardDefinition {
         match self {
             CardDefinition::Flashback { cost, .. } => Some(*cost),
             CardDefinition::Cycling { inner, .. } => inner.flashback(),
+            _ => None,
+        }
+    }
+
+    /// The kicker cost and the counters a kicked cast enters with, for a kicker creature.
+    pub fn kicker(&self) -> Option<(Cost, u8)> {
+        match self {
+            CardDefinition::Kicker { cost, counters, .. } => Some((*cost, *counters)),
             _ => None,
         }
     }
@@ -1889,6 +1905,11 @@ pub enum Command {
         card: ObjectId,
         target: Option<Target>,
     },
+    /// Casts a kicker creature from hand, paying its kicker cost too. It enters with the
+    /// counters its kicker adds.
+    CastKicked {
+        card: ObjectId,
+    },
     CastSpell {
         card: ObjectId,
         target: Option<Target>,
@@ -3337,6 +3358,16 @@ impl Game {
                     attackers: vec![],
                     target: target.id,
                 });
+            }
+            for card in &p.hand {
+                let (Some((kicker, _)), CardDefinition::Creature { cost, .. }) =
+                    (card.definition.kicker(), card.definition.base())
+                else {
+                    continue;
+                };
+                if Cost::is_affordable_costs_with_x_and_life(&[*cost, kicker], &p.mana, 0, p.life, 0) {
+                    actions.push(Command::CastKicked { card: card.id });
+                }
             }
             for card in &p.hand {
                 match card.definition.base() {
@@ -6539,6 +6570,43 @@ impl Game {
                 next.queue_triggers(player, TriggerEvent::SpellCast);
                 next.queue_spell_cast_triggers(player, &base);
                 next.queue_ward_trigger(player, spell_object, target);
+                next.consecutive_passes = 0;
+            }
+            Command::CastKicked { card } => {
+                let position = next.players[index]
+                    .hand
+                    .iter()
+                    .position(|held| held.id == card)
+                    .ok_or(GameError::InvalidState)?;
+                let mut object = next.players[index].hand.remove(position);
+                let (kicker, counters) = object.definition.kicker().ok_or(GameError::IllegalAction)?;
+                let cost = match object.definition.base() {
+                    CardDefinition::Creature { cost, .. } => *cost,
+                    _ => return Err(GameError::IllegalAction),
+                };
+                if !pay_costs_for(&mut next.players[index], player, &[cost, kicker], 0, 0, &mut events) {
+                    return Err(GameError::IllegalAction);
+                }
+                let cast_base = object.definition.base().clone();
+                object.definition = cast_base.clone();
+                object.plus_one = counters;
+                object.id = next.next_object_id;
+                next.next_object_id += 1;
+                let spell_object = object.id;
+                events.push(Event::SpellCast {
+                    player,
+                    object: spell_object,
+                });
+                next.stack.push(StackEntry::Spell(StackSpell {
+                    controller: player,
+                    card: object,
+                    target: None,
+                    mode: None,
+                    x: 0,
+                    flashback: false,
+                }));
+                next.queue_triggers(player, TriggerEvent::SpellCast);
+                next.queue_spell_cast_triggers(player, &cast_base);
                 next.consecutive_passes = 0;
             }
             Command::CastSpell { card, target, x } => {
