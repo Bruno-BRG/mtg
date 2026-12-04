@@ -8710,4 +8710,15 @@ pub static CARDS: &[CardDef] = &[
             ],
         }],
     ),
+    CardDef::spell(
+        "d17d9a95-5586-4d16-9700-215b9af63f6f",
+        "Hand of Death",
+        "{2}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Destroy {
+                target: TargetKind::NonblackCreature,
+            }],
+        }],
+    ),
 ];
