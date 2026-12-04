@@ -9235,4 +9235,142 @@ pub static CARDS: &[CardDef] = &[
             additional: Some(Additional::SacrificeCreature),
         }],
     ),
+    CardDef::spell(
+        "8fdcec06-e33c-4737-b81e-b156d6e3fd77",
+        "Vanquish the Foul",
+        "{5}{W}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::CreaturePowerAtLeast(4),
+                },
+                Effect::Scry(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "6b7b5f34-c250-484e-9bae-94789b2a87fb",
+        "Poison Arrow",
+        "{4}{B}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::NonblackCreature,
+                },
+                Effect::GainLife(3),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "0d021207-76be-4bc9-bb71-df991a04d8d8",
+        "Witch's Web",
+        "{1}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 3,
+                    toughness: 3,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Reach,
+                    target: TargetKind::Creature,
+                },
+                Effect::Untap {
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "bbc99a51-1501-4525-a3cc-f48249b64bed",
+        "Opt",
+        "{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Scry(1), Effect::Draw(1)],
+        }],
+    ),
+    CardDef::spell(
+        "78cd258b-431e-42f7-a938-76ebc80d528d",
+        "Curate",
+        "{1}{U}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Surveil(2), Effect::Draw(1)],
+        }],
+    ),
+    CardDef::spell(
+        "cc329134-4b71-4c33-8cfb-c3867a733115",
+        "Woodcutter's Grit",
+        "{2}{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 3,
+                    toughness: 3,
+                    target: TargetKind::CreatureYouControl,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Hexproof,
+                    target: TargetKind::CreatureYouControl,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "1d54d596-f7aa-4b05-ab13-19b246698c04",
+        "The Chase Is On",
+        "{2}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 3,
+                    toughness: 0,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::FirstStrike,
+                    target: TargetKind::Creature,
+                },
+                Effect::CreateClue(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "882b8f98-ee51-4c94-a3eb-c79eb2b50d78",
+        "Firebolt",
+        "{R}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Damage {
+                    amount: 2,
+                    target: TargetKind::Any,
+                }],
+            },
+            Ability::Flashback { cost: "{4}{R}" },
+        ],
+    ),
+    CardDef::spell(
+        "6bed96ea-f509-40eb-80b7-71a02d9ac69f",
+        "Thrill of the Hunt",
+        "{G}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Pump {
+                    power: 1,
+                    toughness: 2,
+                    target: TargetKind::Creature,
+                }],
+            },
+            Ability::Flashback { cost: "{W}" },
+        ],
+    ),
 ];
