@@ -8051,4 +8051,87 @@ pub static CARDS: &[CardDef] = &[
             Ability::Flashback { cost: "{W}" },
         ],
     ),
+    CardDef::spell(
+        "84ec79d8-c8de-46be-9d82-5e6bd5de9cad",
+        "Angelfire Ignition",
+        "{1}{R}{W}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[
+                    Effect::AddCounter {
+                        count: 2,
+                        target: TargetKind::Creature,
+                    },
+                    Effect::GrantKeyword {
+                        keyword: Keyword::Vigilance,
+                        target: TargetKind::Creature,
+                    },
+                    Effect::GrantKeyword {
+                        keyword: Keyword::Trample,
+                        target: TargetKind::Creature,
+                    },
+                    Effect::GrantKeyword {
+                        keyword: Keyword::Lifelink,
+                        target: TargetKind::Creature,
+                    },
+                    Effect::GrantKeyword {
+                        keyword: Keyword::Indestructible,
+                        target: TargetKind::Creature,
+                    },
+                    Effect::GrantKeyword {
+                        keyword: Keyword::Haste,
+                        target: TargetKind::Creature,
+                    },
+                ],
+            },
+            Ability::Flashback { cost: "{2}{R}{W}" },
+        ],
+    ),
+    CardDef::spell(
+        "011f805f-3ebb-4748-a5de-8a10b5f47dcd",
+        "Beast Attack",
+        "{2}{G}{G}{G}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[Effect::CreateToken {
+                    power: 4,
+                    toughness: 4,
+                    count: 1,
+                    keywords: &[],
+                }],
+            },
+            Ability::Flashback { cost: "{2}{G}{G}{G}" },
+        ],
+    ),
+    CardDef::spell(
+        "7c6466cb-d1d0-4461-b48d-7497bdc9c474",
+        "Scour All Possibilities",
+        "{1}{U}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Scry(2), Effect::Draw(1)],
+            },
+            Ability::Flashback { cost: "{4}{U}" },
+        ],
+    ),
+    CardDef::spell(
+        "32a924b3-3bd6-43ad-acbd-1303dd670db4",
+        "Crush of Wurms",
+        "{6}{G}{G}{G}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::CreateToken {
+                    power: 6,
+                    toughness: 6,
+                    count: 3,
+                    keywords: &[],
+                }],
+            },
+            Ability::Flashback { cost: "{9}{G}{G}{G}" },
+        ],
+    ),
 ];

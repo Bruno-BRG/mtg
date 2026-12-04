@@ -6,8 +6,9 @@ agent needs to continue the card work is here or in the linked files.
 ## 1. Current state
 
 Run `node database/card-rules/check-coverage.mjs` for live totals; the ledger is the
-source of truth. At the last snapshot the ledger held roughly **2,920 implemented**,
-**960 audited**, **30,200 pending**, 0 verified and 0 complete batches.
+source of truth. At the 2026-12-04 snapshot the ledger held **3,217 implemented**, **954
+audited**, **29,899 pending**, 0 verified and 0 complete batches. That is about 9% of the
+34,070 printings; the rest are blocked by the mechanics listed in section 6.
 
 - `cargo test` passes (83 engine tests plus the mechanic suites: protection, cycling,
   vehicles, amounts, costs, flash, scry, planeswalkers when merged), `cargo clippy
@@ -107,6 +108,14 @@ All engine code is in `src/game/mod.rs` unless noted; the data-side enums are in
 - **Bot and views** — `choose_bot_action` and `view_for` (hidden-info projection).
 - **Game over** — life `<= 0` or drawing from an empty library ends the game.
 
+- **Flashback** (`Ability::Flashback { cost }`, `CardDefinition::Flashback`): a card cast from
+  hand keeps the wrapper through the stack into the graveyard, where `CastFlashback` offers it
+  for the flashback cost. A flashback cast is exiled instead of going to the graveyard. Only
+  instants and sorceries qualify.
+- **X counters** (`Ability::EntersWithXCounters`, `CardDefinition::XCounters`): a creature with
+  `{X}` in its cost is offered for every affordable X, and enters with the X paid. Only one
+  `{X}` per cost is supported; `{X}{X}` costs and artifact creatures are not.
+
 ## 4. Workflow
 
 - **Catalog**: `storage/app/database.sqlite`, table `cards` (34,070 printings).
@@ -178,13 +187,32 @@ Known gaps and risks:
   changing or aura-granted mana/life-costed abilities.
 - The legacy tabletop remains client-owned; do not add rules there.
 
-Next candidate blocks, roughly by yield: remaining audited entries across the existing
-pools (dies, ETB, cast triggers, bounce, exile, discard, tokens, destroy, life loss, mill),
-then planeswalker cards (the engine block is merged), attack/upkeep triggers, sacrifice
-payoffs, modal spells, counter-trigger payoffs, for-each scaled effects, untap/shuffle/search
-effects. Each new pool yields tens of cards; the remaining catalog is dominated by
-conditions, replacement effects, copy/control, multi-target or modal text, and mechanics the
-engine still lacks (subtypes, cost reduction, type-changing layers).
+Next engine primitives, ranked by how many open printings each would unlock on its own
+(every other sentence already implemented). Counted with a scan of the open catalog on
+2026-12-04; the counts for type-based mechanics such as sagas are estimates:
+
+- Kicker on creatures and permanents: about 145. Spells already support kicked costs
+  (`CastSpellWithCosts`); creature and permanent kicker do not.
+- Sagas (chapter abilities, lore counters, sacrifice after the last chapter): about 250 saga
+  printings. Needs a precombat-main trigger; check `TriggerEvent` first.
+- Leaves-the-battlefield triggers: about 53 (Thragtusk, Brandywine Farmer).
+- Convoke: about 46. Infect/toxic: about 50. Proliferate: about 39. Cascade: about 31.
+- Morph, megamorph and manifest: about 74 (face-down state). Madness: about 23.
+- "Activate only once each turn": about 20. Escape: about 8 alone, and it can reuse the
+  graveyard cast path that flashback added.
+- Two-X costs (`{X}{X}`, Walking Ballista, Marketback Walker) and artifact creatures with
+  X counters.
+
+Mechanics the DSL already expresses can be aimed at with
+`pick-batch.mjs --pool=all --contains=<regex>`, ranked by known coverage. Good targets
+include cycling, Clue/Investigate, Treasure/Food, surveil, mill, equip, crew, fixed
+"enters with N counters", modal spells, and the flashback and X-counter wording above.
+
+The remaining catalog is also dominated by conditions, replacement effects, copy and control,
+multi-target text, and mechanics the engine still lacks (subtypes, cost reduction, type-changing
+layers). About 300 ledger rows are non-deck objects (planes, schemes, emblems, stickers,
+dungeons, vanguard, conspiracy, phenomena, battles, heroes). They have no "not applicable"
+status, so they count as pending and cannot reach implemented.
 
 ## 7. Commands
 

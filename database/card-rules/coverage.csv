@@ -5595,7 +5595,7 @@ batch,scryfall_id,name,status
 56,219d9bf5-2145-4805-8128-eda990c97739,"Goblin Secret Agent",pending
 56,beb04702-5cb2-4590-b675-9409ba52a395,"Angelic Skirmisher",pending
 56,235f15f5-1a5a-4eff-b0db-262f777e2b66,"Withered Wretch",pending
-56,84ec79d8-c8de-46be-9d82-5e6bd5de9cad,"Angelfire Ignition",pending
+56,84ec79d8-c8de-46be-9d82-5e6bd5de9cad,"Angelfire Ignition",implemented
 56,35add85f-a70a-497d-9a11-593325a1a4ef,"Otaria",pending
 56,1f463c55-39a0-4f2f-aae3-0c5540bde5b7,"Revenge of the Rats",pending
 56,9c34c1f5-d509-4c66-ba41-c7958ef5ee44,"Selesnya Sentry",pending
@@ -8426,7 +8426,7 @@ batch,scryfall_id,name,status
 85,dd1452ff-cec6-4df3-8bdc-bfb7869553a1,"Bloodcurdler",pending
 85,7c44cc99-eb71-4be3-89f2-74473f2717d3,"Havi, the All-Father",pending
 85,ab62382d-2dc9-4a60-b031-c845ebad0357,"Cragplate Baloth",pending
-85,011f805f-3ebb-4748-a5de-8a10b5f47dcd,"Beast Attack",pending
+85,011f805f-3ebb-4748-a5de-8a10b5f47dcd,"Beast Attack",implemented
 85,9aa1869b-4a5a-4f95-8a45-7a671be1c127,"Grizzlegom, Hurloon Hero",pending
 85,6a52b952-6e3b-403b-b355-2af47a282ab6,"Balduvian Fallen",pending
 85,6f8fc0b0-4a23-47ed-b61b-a4505fcfc5d2,"Alexi, Zephyr Mage",pending
@@ -8477,7 +8477,7 @@ batch,scryfall_id,name,status
 85,3caddc44-35c1-4171-a4a1-060df29d4da9,"Knight in _____ Armor",pending
 85,7f93ad17-b655-4a10-990e-b26ead90d221,"Gollum, Scheming Guide",pending
 85,5d7fcd03-fffe-467a-88a5-e583e32afd7a,"Garna, Bloodfist of Keld",pending
-85,7c6466cb-d1d0-4461-b48d-7497bdc9c474,"Scour All Possibilities",pending
+85,7c6466cb-d1d0-4461-b48d-7497bdc9c474,"Scour All Possibilities",implemented
 85,d7c6614c-cc2b-4e5b-9c0d-ce8e4b2d8ea7,"Tezzeret, Master of Metal",pending
 85,4b8a22b8-368f-41e4-8d49-432c6c2ed11e,"Undergrowth Recon",pending
 85,203c69fe-2ca5-45b2-9be8-e0443733c821,"Reality Shaping",pending
@@ -14352,7 +14352,7 @@ batch,scryfall_id,name,status
 144,e9aa78fd-d16a-4238-828e-c2a2e5b4be9d,"Under the Sea",pending
 144,b540c7c6-5b9e-4606-ac84-e583a62a3647,"Yidaro, Wandering Monster",pending
 144,cbf593a7-d4ae-4771-926a-3c1b2c8c901a,"Wanderwine Distracter",pending
-144,32a924b3-3bd6-43ad-acbd-1303dd670db4,"Crush of Wurms",pending
+144,32a924b3-3bd6-43ad-acbd-1303dd670db4,"Crush of Wurms",implemented
 144,ac86055d-ce08-4b05-a92c-45e007ca0ba4,"Spreading Plague",pending
 144,5dad63b5-ced3-4150-ad84-1ca05a892840,"Earsplitting Rats",pending
 144,86b790e6-3c99-4a95-8327-eb90ed9380f2,"Guidance Failure",pending
