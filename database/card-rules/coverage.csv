@@ -2105,7 +2105,7 @@ batch,scryfall_id,name,status
 22,67304269-c595-4cf0-8dbf-fcb2e9e01fe2,"Lake-town Toymaker",pending
 22,ad40ec4f-37e7-4e6d-b47b-8b13ea2c9157,"Susan Foreman",pending
 22,70c12e75-7e65-4706-b976-e47835910928,"Two-Headed Hunter // Twice the Rage",pending
-22,364dc091-3161-4cd7-838c-742b9325fc32,"S.H.I.E.L.D. Helicarrier",pending
+22,364dc091-3161-4cd7-838c-742b9325fc32,"S.H.I.E.L.D. Helicarrier",implemented
 22,ed8c028e-6656-47ef-97fb-de99f8833d5f,"Rabid Rats",pending
 22,eb7b9762-740b-4c1c-a411-20dbf023aea5,"Drown in the Loch",pending
 22,7f1af32a-dba2-4c2f-b0ee-9c83849fda53,"Cryptic Serpent",pending
@@ -5741,7 +5741,7 @@ batch,scryfall_id,name,status
 58,9653f159-3f56-4446-bb6d-b4b4ee0cd61d,"Lightning Reflexes",pending
 58,3e1f7334-658d-44da-a81c-26b258e44c26,"Drake Umbra",pending
 58,a3a271f3-ea5f-4947-aac3-b4cffdfa87ac,"Slag Strider",pending
-58,405e7900-f6df-4033-b70b-b1d2a8b6d7c8,"Debris Beetle",pending
+58,405e7900-f6df-4033-b70b-b1d2a8b6d7c8,"Debris Beetle",implemented
 58,a8cca2a2-69e3-4136-936c-7a2774c19351,"Crashing Footfalls",pending
 58,642f8fdd-6c58-49a3-904c-27f717cae980,"Run Over",pending
 58,43297ddd-276f-4d2d-9d9c-937603d0e376,"Abattoir Ghoul",pending
@@ -8179,7 +8179,7 @@ batch,scryfall_id,name,status
 82,5cf50d41-02ce-4a39-b3a0-82ddd7277fca,"Nylea's Colossus",pending
 82,7160bc31-bdfa-4654-9d69-95ee2a5fe870,"Vile Manifestation",pending
 82,4280a08a-90fe-445e-b49d-1a3b13d3c6e9,"Ghost-Lit Raider",pending
-82,51cef04a-fa47-4f82-8772-76d4bc82bada,"Luke Cage, Hero for Hire",pending
+82,51cef04a-fa47-4f82-8772-76d4bc82bada,"Luke Cage, Hero for Hire",implemented
 82,83e0b855-0259-4229-a6b9-d0faaf225355,"Wickerbough Elder",pending
 82,e7af88c9-70ca-484c-bddf-b705e0ea7bc7,"Phylath, World Sculptor",pending
 82,914a4923-18a6-4aa5-8510-b02e9dc7bb41,"Jedit Ojanen, Mercenary",pending

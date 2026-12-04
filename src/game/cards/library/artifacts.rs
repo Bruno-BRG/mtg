@@ -1657,4 +1657,37 @@ pub static CARDS: &[CardDef] = &[
             },
         ],
     },
+    CardDef {
+        rules_id: "364dc091-3161-4cd7-838c-742b9325fc32",
+        name: "S.H.I.E.L.D. Helicarrier",
+        cost: "{4}",
+        kind: Kind::Vehicle { power: 4, toughness: 5 },
+        keywords: &[Keyword::Flying],
+        abilities: &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::CreateToken {
+                    power: 1,
+                    toughness: 1,
+                    count: 2,
+                    keywords: &[],
+                }],
+            },
+            Ability::Crew { n: 6 },
+        ],
+    },
+    CardDef {
+        rules_id: "405e7900-f6df-4033-b70b-b1d2a8b6d7c8",
+        name: "Debris Beetle",
+        cost: "{2}{B}{G}",
+        kind: Kind::Vehicle { power: 6, toughness: 6 },
+        keywords: &[Keyword::Trample],
+        abilities: &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::EachOpponentLoses(3), Effect::GainLife(3)],
+            },
+            Ability::Crew { n: 2 },
+        ],
+    },
 ];

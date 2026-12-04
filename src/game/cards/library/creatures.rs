@@ -28569,4 +28569,19 @@ pub static CARDS: &[CardDef] = &[
         &[],
         &[Ability::Cycling { cost: "{3}" }],
     ),
+    CardDef::creature(
+        "51cef04a-fa47-4f82-8772-76d4bc82bada",
+        "Luke Cage, Hero for Hire",
+        "{2}{R}{R}",
+        4,
+        4,
+        &[Keyword::Trample],
+        &[Ability::Triggered {
+            when: Trigger::AtBeginCombat,
+            effect: &[Effect::CreateTreasure {
+                count: 1,
+                tapped: false,
+            }],
+        }],
+    ),
 ];
