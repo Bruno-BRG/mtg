@@ -232,8 +232,158 @@ pub enum Duration {
     UntilEndOfTurn,
 }
 
-/// The single effect an instant or sorcery can have in this subset.
+/// Restricts which permanents an [`Amount`] counts or a [`Condition`] inspects.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Filter {
+    Creature,
+    Artifact,
+    Enchantment,
+    Land,
+    Permanent,
+    TappedCreature,
+}
+
+impl Filter {
+    fn matches(self, definition: &CardDefinition, tapped: bool) -> bool {
+        match self {
+            Self::Creature => matches!(definition, CardDefinition::Creature { .. }),
+            Self::Artifact => matches!(
+                definition,
+                CardDefinition::Artifact { .. } | CardDefinition::Equipment { .. }
+            ),
+            Self::Enchantment => matches!(
+                definition,
+                CardDefinition::Aura { .. } | CardDefinition::Enchantment { .. }
+            ),
+            Self::Land => matches!(
+                definition,
+                CardDefinition::BasicLand { .. } | CardDefinition::Land { .. }
+            ),
+            Self::Permanent => is_permanent_card(definition),
+            Self::TappedCreature => matches!(definition, CardDefinition::Creature { .. }) && tapped,
+        }
+    }
+}
+
+/// A dynamic number a card refers to ("for each", "equal to", X). Resolution is
+/// deterministic and saturating: a life total below zero counts as zero and a value that
+/// cannot fit in `u16` clamps to it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Amount {
+    Fixed(u8),
+    /// The value chosen for the spell's `{X}` cost, or 0 outside a spell.
+    X,
+    CountControlled(Filter),
+    /// Like [`Amount::CountControlled`], but does not count the source permanent.
+    CountControlledOther(Filter),
+    CountOpponentControlled(Filter),
+    YourLife,
+    OpponentLife,
+    CardsInYourHand,
+    CardsInYourGraveyard,
+    TargetPower,
+    SourcePower,
+}
+
+impl Default for Amount {
+    fn default() -> Self {
+        Self::Fixed(0)
+    }
+}
+
+fn life_as_amount(life: i32) -> u16 {
+    u16::try_from(life.max(0)).unwrap_or(u16::MAX)
+}
+
+fn count_as_amount(count: usize) -> u16 {
+    u16::try_from(count).unwrap_or(u16::MAX)
+}
+
+fn amount_as_i16(amount: u16) -> i16 {
+    i16::try_from(amount).unwrap_or(i16::MAX)
+}
+
+impl Amount {
+    pub fn resolve(&self, game: &Game, controller: PlayerId, source: Option<ObjectId>, target: Option<Target>) -> u16 {
+        self.resolve_with_x(game, controller, source, target, 0)
+    }
+
+    /// Resolves the amount with an explicit X value. [`Amount::resolve`] passes X = 0.
+    pub fn resolve_with_x(
+        &self,
+        game: &Game,
+        controller: PlayerId,
+        source: Option<ObjectId>,
+        target: Option<Target>,
+        x: u8,
+    ) -> u16 {
+        match self {
+            Self::Fixed(value) => u16::from(*value),
+            Self::X => u16::from(x),
+            Self::CountControlled(filter) => game.count_controlled(controller, *filter, None),
+            Self::CountControlledOther(filter) => game.count_controlled(controller, *filter, source),
+            Self::CountOpponentControlled(filter) => game.count_opponent_controlled(controller, *filter),
+            Self::YourLife => life_as_amount(game.player_life(controller)),
+            Self::OpponentLife => game
+                .players
+                .iter()
+                .find(|player| player.id != controller)
+                .map_or(0, |player| life_as_amount(player.life)),
+            Self::CardsInYourHand => game
+                .players
+                .iter()
+                .find(|player| player.id == controller)
+                .map_or(0, |player| count_as_amount(player.hand.len())),
+            Self::CardsInYourGraveyard => count_as_amount(game.player_graveyard_len(controller)),
+            Self::TargetPower => match target {
+                Some(Target::Permanent(id)) => game.raw_power(id).map_or(0, life_as_amount),
+                _ => 0,
+            },
+            Self::SourcePower => source.and_then(|id| game.raw_power(id)).map_or(0, life_as_amount),
+        }
+    }
+}
+
+/// A board or state check used by conditional triggers, static bonuses and spell effects.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Condition {
+    YouControl(Filter, u8),
+    OpponentControls(Filter, u8),
+    YourLifeAtLeast(i16),
+    YourLifeAtMost(i16),
+    CardsInYourGraveyardAtLeast(u8),
+    ItIsYourTurn,
+    SourceTapped,
+    SourceUntapped,
+}
+
+impl Condition {
+    pub fn evaluate(&self, game: &Game, controller: PlayerId, source: Option<ObjectId>) -> bool {
+        match self {
+            Self::YouControl(filter, at_least) => {
+                game.count_controlled(controller, *filter, None) >= u16::from(*at_least)
+            }
+            Self::OpponentControls(filter, at_least) => {
+                game.count_opponent_controlled(controller, *filter) >= u16::from(*at_least)
+            }
+            Self::YourLifeAtLeast(amount) => game.player_life(controller) >= i32::from(*amount),
+            Self::YourLifeAtMost(amount) => game.player_life(controller) <= i32::from(*amount),
+            Self::CardsInYourGraveyardAtLeast(at_least) => {
+                game.player_graveyard_len(controller) >= usize::from(*at_least)
+            }
+            Self::ItIsYourTurn => game.active == controller,
+            Self::SourceTapped => source
+                .and_then(|id| game.battlefield_object(id))
+                .is_some_and(|object| object.tapped),
+            Self::SourceUntapped => source
+                .and_then(|id| game.battlefield_object(id))
+                .is_some_and(|object| !object.tapped),
+        }
+    }
+}
+
+/// The single effect an instant or sorcery can have in this subset.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SpellEffect {
     Damage {
         amount: u16,
@@ -382,6 +532,39 @@ pub enum SpellEffect {
     CopyCreatureToken {
         target: TargetKind,
     },
+    /// Deals a dynamically determined amount of damage to the target.
+    DamageAmount {
+        amount: Amount,
+        target: TargetKind,
+    },
+    /// Draws a dynamically determined number of cards.
+    DrawAmount {
+        amount: Amount,
+    },
+    /// Gains a dynamically determined amount of life.
+    GainLifeAmount {
+        amount: Amount,
+    },
+    /// Pumps the target by dynamically determined values.
+    PumpAmount {
+        power: Amount,
+        toughness: Amount,
+        target: TargetKind,
+    },
+    /// Each opponent loses and the controller gains the same dynamically determined amount.
+    DrainAmount {
+        amount: Amount,
+    },
+    /// Mills a dynamically determined number of cards.
+    MillAmount {
+        count: Amount,
+        scope: MillScope,
+    },
+    /// Resolves `then` only while `condition` holds at resolution.
+    Conditional {
+        condition: Condition,
+        then: Box<SpellEffect>,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -514,7 +697,7 @@ pub enum ArtifactTokenKind {
     Blood,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ChoiceKind {
     Draw {
         cards: u8,
@@ -611,6 +794,9 @@ pub enum TriggerEvent {
     YouDiscard,
     /// You activate a cycling ability from your hand.
     YouCycle,
+    /// Carrier for a conditional or per-count static bonus. It is never queued; static
+    /// bonus lookup reads it directly from the permanent's trigger list.
+    Static,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -621,7 +807,7 @@ pub struct TriggeredAbility {
 
 /// An effect a triggered ability can execute. Only the explicitly listed kinds are
 /// supported; a card that needs anything else stays `Unsupported`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TriggeredEffect {
     GainLife {
         amount: u16,
@@ -737,6 +923,26 @@ pub enum TriggeredEffect {
     ExileTargetUntilLeaves {
         target: TargetKind,
     },
+    /// Static anthem data carried on the permanent's trigger list. Never queued; see
+    /// [`static_bonus`]. `per_count` adds `(power, toughness)` once for each permanent the
+    /// amount counts.
+    StaticBonus {
+        anthem: Option<(i16, i16)>,
+        per_count: Option<(i16, i16, Amount)>,
+        keywords: Keywords,
+        include_self: bool,
+        condition: Option<Condition>,
+    },
+}
+
+impl TriggeredEffect {
+    /// The condition guarding this effect, if it is a conditional spell-like effect.
+    fn top_level_condition(&self) -> Option<Condition> {
+        match self {
+            Self::Spell(SpellEffect::Conditional { condition, .. }) => Some(*condition),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -1023,20 +1229,30 @@ struct SourceInfo {
     color_mask: u8,
     is_creature: bool,
     is_artifact: bool,
+    /// The source permanent's object id when it has one, used by dynamic amounts that
+    /// count "other" permanents.
+    object_id: Option<ObjectId>,
 }
 
 impl SourceInfo {
+    fn with_object(mut self, id: ObjectId) -> Self {
+        self.object_id = Some(id);
+        self
+    }
+
     fn from_definition(definition: &CardDefinition) -> Self {
         match definition {
             CardDefinition::Creature { cost, .. } => Self {
                 color_mask: cost.color_mask(),
                 is_creature: true,
                 is_artifact: false,
+                object_id: None,
             },
             CardDefinition::Artifact { cost, .. } | CardDefinition::Equipment { cost, .. } => Self {
                 color_mask: cost.color_mask(),
                 is_creature: false,
                 is_artifact: true,
+                object_id: None,
             },
             CardDefinition::Spell { cost, .. }
             | CardDefinition::CompoundSpell { cost, .. }
@@ -1046,6 +1262,7 @@ impl SourceInfo {
                 color_mask: cost.color_mask(),
                 is_creature: false,
                 is_artifact: false,
+                object_id: None,
             },
             _ => Self::default(),
         }
@@ -1161,7 +1378,7 @@ impl StackTrigger {
         Self {
             controller,
             source,
-            effect: ability.effect,
+            effect: ability.effect.clone(),
             target: None,
         }
     }
@@ -1787,10 +2004,18 @@ fn combatant_keywords(object: &CardObject) -> Option<Keywords> {
 }
 
 /// The continuous bonus a permanent contributes to creatures its controller controls.
-type StaticBonus = (Option<(i16, i16)>, Keywords, bool);
+/// `per_count` adds its bonus once per permanent the amount counts; `condition` gates the
+/// whole bonus.
+struct StaticBonus {
+    anthem: Option<(i16, i16)>,
+    per_count: Option<(i16, i16, Amount)>,
+    keywords: Keywords,
+    include_self: bool,
+    condition: Option<Condition>,
+}
 
 fn static_bonus(definition: &CardDefinition) -> Option<StaticBonus> {
-    match definition.base() {
+    let (anthem, keywords, include_self) = match definition.base() {
         CardDefinition::Creature {
             static_anthem,
             static_keywords,
@@ -1802,9 +2027,40 @@ fn static_bonus(definition: &CardDefinition) -> Option<StaticBonus> {
             static_keywords,
             static_include_self,
             ..
-        } => Some((*static_anthem, *static_keywords, *static_include_self)),
-        _ => None,
+        } => (*static_anthem, *static_keywords, *static_include_self),
+        _ => return None,
+    };
+    let mut bonus = StaticBonus {
+        anthem,
+        per_count: None,
+        keywords,
+        include_self,
+        condition: None,
+    };
+    for trigger in definition_triggers(definition) {
+        let TriggeredEffect::StaticBonus {
+            anthem,
+            per_count,
+            keywords,
+            include_self,
+            condition,
+        } = &trigger.effect
+        else {
+            continue;
+        };
+        if anthem.is_some() {
+            bonus.anthem = *anthem;
+        }
+        if per_count.is_some() {
+            bonus.per_count = *per_count;
+        }
+        bonus.keywords = bonus.keywords.union(*keywords);
+        bonus.include_self |= *include_self;
+        if condition.is_some() {
+            bonus.condition = *condition;
+        }
     }
+    Some(bonus)
 }
 
 /// The triggers a permanent on the battlefield can contribute.
@@ -1893,6 +2149,13 @@ fn spell_target_kind(effect: &SpellEffect) -> Option<TargetKind> {
         SpellEffect::CantBlock { target } => Some(*target),
         SpellEffect::CantBeBlocked { target } => Some(*target),
         SpellEffect::GainControl { target, .. } | SpellEffect::CopyCreatureToken { target } => Some(*target),
+        SpellEffect::DamageAmount { target, .. } | SpellEffect::PumpAmount { target, .. } => Some(*target),
+        SpellEffect::Conditional { then, .. } => spell_target_kind(then),
+        SpellEffect::MillAmount { scope, .. } => match scope {
+            MillScope::TargetPlayer => Some(TargetKind::Player),
+            MillScope::TargetOpponent => Some(TargetKind::Opponent),
+            MillScope::Controller | MillScope::EachPlayer | MillScope::EachOpponent => None,
+        },
         SpellEffect::Discard { scope, .. } => match scope {
             DiscardScope::TargetPlayer => Some(TargetKind::Player),
             DiscardScope::TargetOpponent => Some(TargetKind::Opponent),
@@ -3760,9 +4023,177 @@ impl Game {
                 };
                 self.copy_creature_token(controller, permanent, events)?;
             }
+            SpellEffect::DamageAmount { amount, .. } => {
+                let amount = amount.resolve_with_x(self, controller, source.object_id, target, x);
+                match target {
+                    Some(Target::Player(player)) => {
+                        let index = self
+                            .players
+                            .iter()
+                            .position(|seat| seat.id == player)
+                            .ok_or(GameError::InvalidState)?;
+                        self.players[index].life -= i32::from(amount);
+                        events.push(Event::DamagedPlayer { player, amount });
+                    }
+                    Some(Target::Permanent(permanent)) => {
+                        self.damage_creature(permanent, amount, false, source);
+                        events.push(Event::DamagedCreature {
+                            object: permanent,
+                            amount,
+                        });
+                    }
+                    None
+                    | Some(Target::GraveyardCard(_))
+                    | Some(Target::StackSpell(_))
+                    | Some(Target::ExileCard(_)) => {
+                        return Err(GameError::InvalidState);
+                    }
+                }
+            }
+            SpellEffect::DrawAmount { amount } => {
+                let count = amount.resolve_with_x(self, controller, source.object_id, target, x);
+                self.draw_for(controller, u8::try_from(count).unwrap_or(u8::MAX), events);
+            }
+            SpellEffect::GainLifeAmount { amount } => {
+                let amount = amount.resolve_with_x(self, controller, source.object_id, target, x);
+                self.gain_life(controller, amount, events);
+            }
+            SpellEffect::PumpAmount { power, toughness, .. } => {
+                let Some(Target::Permanent(permanent)) = target else {
+                    return Err(GameError::InvalidState);
+                };
+                let power = amount_as_i16(power.resolve_with_x(self, controller, source.object_id, target, x));
+                let toughness = amount_as_i16(toughness.resolve_with_x(self, controller, source.object_id, target, x));
+                for player in self.players.iter_mut() {
+                    if let Some(object) = player.battlefield.iter_mut().find(|object| object.id == permanent) {
+                        object.pump_power = object.pump_power.saturating_add(power);
+                        object.pump_toughness = object.pump_toughness.saturating_add(toughness);
+                        break;
+                    }
+                }
+            }
+            SpellEffect::DrainAmount { amount } => {
+                let amount = amount.resolve_with_x(self, controller, source.object_id, target, x);
+                for player in self.players.iter_mut() {
+                    if player.id != controller {
+                        player.life -= i32::from(amount);
+                        events.push(Event::LifeLost {
+                            player: player.id,
+                            amount,
+                        });
+                    }
+                }
+                self.gain_life(controller, amount, events);
+            }
+            SpellEffect::MillAmount { count, scope } => {
+                let count = u8::try_from(count.resolve_with_x(self, controller, source.object_id, target, x))
+                    .unwrap_or(u8::MAX);
+                let affected: Vec<usize> = match scope {
+                    MillScope::Controller => vec![
+                        self.players
+                            .iter()
+                            .position(|player| player.id == controller)
+                            .ok_or(GameError::InvalidState)?,
+                    ],
+                    MillScope::TargetPlayer | MillScope::TargetOpponent => {
+                        let Some(Target::Player(id)) = target else {
+                            return Err(GameError::InvalidState);
+                        };
+                        vec![
+                            self.players
+                                .iter()
+                                .position(|player| player.id == id)
+                                .ok_or(GameError::InvalidState)?,
+                        ]
+                    }
+                    MillScope::EachPlayer => (0..self.players.len()).collect(),
+                    MillScope::EachOpponent => (0..self.players.len())
+                        .filter(|index| self.players[*index].id != controller)
+                        .collect(),
+                };
+                for index in affected {
+                    let mut milled = 0_u8;
+                    for _ in 0..count {
+                        let Some(card) = self.players[index].library.pop() else {
+                            break;
+                        };
+                        self.players[index].graveyard.push(card);
+                        milled += 1;
+                    }
+                    events.push(Event::Milled {
+                        player: self.players[index].id,
+                        count: milled,
+                    });
+                }
+            }
+            SpellEffect::Conditional { condition, then } => {
+                if condition.evaluate(self, controller, source.object_id) {
+                    self.apply_spell_effect(controller, source, target, *then, x, events)?;
+                }
+            }
         }
         self.check_deaths(events);
         Ok(())
+    }
+
+    fn player_life(&self, id: PlayerId) -> i32 {
+        self.players
+            .iter()
+            .find(|player| player.id == id)
+            .map_or(0, |player| player.life)
+    }
+
+    fn player_graveyard_len(&self, id: PlayerId) -> usize {
+        self.players
+            .iter()
+            .find(|player| player.id == id)
+            .map_or(0, |player| player.graveyard.len())
+    }
+
+    fn battlefield_object(&self, id: ObjectId) -> Option<&CardObject> {
+        self.players
+            .iter()
+            .flat_map(|player| player.battlefield.iter())
+            .find(|object| object.id == id)
+    }
+
+    /// A creature's printed power plus marked pumping and counters. Static anthems are not
+    /// included, so an amount that scales with power cannot recurse through `creature_stats`.
+    fn raw_power(&self, id: ObjectId) -> Option<i32> {
+        for player in &self.players {
+            for object in &player.battlefield {
+                if object.id != id {
+                    continue;
+                }
+                let CardDefinition::Creature { power, .. } = &object.definition else {
+                    return None;
+                };
+                return Some(*power + i32::from(object.pump_power) + i32::from(object.plus_one));
+            }
+        }
+        None
+    }
+
+    fn count_controlled(&self, controller: PlayerId, filter: Filter, exclude: Option<ObjectId>) -> u16 {
+        let count = self
+            .players
+            .iter()
+            .filter(|player| player.id == controller)
+            .flat_map(|player| player.battlefield.iter())
+            .filter(|object| Some(object.id) != exclude && filter.matches(&object.definition, object.tapped))
+            .count();
+        count_as_amount(count)
+    }
+
+    fn count_opponent_controlled(&self, controller: PlayerId, filter: Filter) -> u16 {
+        let count = self
+            .players
+            .iter()
+            .filter(|player| player.id != controller)
+            .flat_map(|player| player.battlefield.iter())
+            .filter(|object| filter.matches(&object.definition, object.tapped))
+            .count();
+        count_as_amount(count)
     }
 
     /// A creature's controller, effective power and toughness, keywords, and marked damage.
@@ -3792,17 +4223,33 @@ impl Game {
                 let mut bonus_toughness = 0;
                 let mut effective_keywords = base_keywords.union(object.granted);
                 for source in player.battlefield.iter() {
-                    let Some((source_anthem, source_keywords, include_self)) = static_bonus(&source.definition) else {
+                    let Some(bonus) = static_bonus(&source.definition) else {
                         continue;
                     };
-                    if !include_self && source.id == id {
+                    if let Some(condition) = bonus.condition
+                        && !condition.evaluate(self, player.id, Some(source.id))
+                    {
                         continue;
                     }
-                    if let Some((p, t)) = source_anthem {
+                    if !bonus.include_self && source.id == id {
+                        continue;
+                    }
+                    if let Some((p, t)) = bonus.anthem {
                         bonus_power += i32::from(p);
                         bonus_toughness += i32::from(t);
                     }
-                    effective_keywords = effective_keywords.union(source_keywords);
+                    if let Some((p, t, amount)) = bonus.per_count {
+                        let count = i32::from(amount.resolve_with_x(
+                            self,
+                            player.id,
+                            Some(source.id),
+                            Some(Target::Permanent(id)),
+                            0,
+                        ));
+                        bonus_power = bonus_power.saturating_add(i32::from(p).saturating_mul(count));
+                        bonus_toughness = bonus_toughness.saturating_add(i32::from(t).saturating_mul(count));
+                    }
+                    effective_keywords = effective_keywords.union(bonus.keywords);
                 }
                 for aura_owner in self.players.iter() {
                     for source in aura_owner.battlefield.iter() {
@@ -3923,7 +4370,7 @@ impl Game {
         if !cards.is_empty() {
             self.pending_choices.push(PendingChoice {
                 player,
-                kind,
+                kind: kind.clone(),
                 cards,
                 decided: 0,
                 kept: 0,
@@ -3958,7 +4405,7 @@ impl Game {
         let mut kept = keep;
         if let Some(position) = position {
             let object = self.players[index].library.remove(position);
-            match (choice.kind, keep) {
+            match (&choice.kind, keep) {
                 (ChoiceKind::Surveil, false) => self.players[index].graveyard.push(object),
                 (_, true) => {
                     let at = self.players[index]
@@ -3977,7 +4424,7 @@ impl Game {
         if usize::from(decided) < choice.cards.len() {
             self.pending_choices.push(PendingChoice {
                 player,
-                kind: choice.kind,
+                kind: choice.kind.clone(),
                 cards: choice.cards.clone(),
                 decided,
                 kept: choice.kept.saturating_add(u8::from(kept)),
@@ -4025,6 +4472,19 @@ impl Game {
         }
     }
 
+    /// Puts a triggered ability on the stack, unless its intervening-if condition is false
+    /// right now. The condition is checked again at resolution by the conditional effect.
+    fn push_trigger(&mut self, controller: PlayerId, source: ObjectId, ability: &TriggeredAbility) {
+        if let Some(condition) = ability.effect.top_level_condition()
+            && !condition.evaluate(self, controller, Some(source))
+        {
+            return;
+        }
+        self.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
+            controller, source, ability,
+        )));
+    }
+
     /// Queues triggers on the other creatures the controller has for a creature event.
     fn queue_watchers(&mut self, controller: PlayerId, subject: ObjectId, event: TriggerEvent) {
         let Some(index) = self.players.iter().position(|player| player.id == controller) else {
@@ -4043,9 +4503,7 @@ impl Game {
             }
         }
         for (source, trigger) in found {
-            self.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
-                controller, source, &trigger,
-            )));
+            self.push_trigger(controller, source, &trigger);
         }
     }
 
@@ -4063,9 +4521,7 @@ impl Game {
             }
         }
         for (source, trigger) in found {
-            self.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
-                controller, source, &trigger,
-            )));
+            self.push_trigger(controller, source, &trigger);
         }
     }
 
@@ -4083,9 +4539,7 @@ impl Game {
             }
         }
         for (controller, source, trigger) in found {
-            self.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
-                controller, source, &trigger,
-            )));
+            self.push_trigger(controller, source, &trigger);
         }
     }
 
@@ -4106,9 +4560,7 @@ impl Game {
             }
         }
         for (controller, source, trigger) in found {
-            self.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
-                controller, source, &trigger,
-            )));
+            self.push_trigger(controller, source, &trigger);
         }
     }
 
@@ -4673,9 +5125,7 @@ impl Game {
             self.queue_triggers(controller, TriggerEvent::EnchantmentEnters);
         }
         for trigger in triggers {
-            self.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
-                controller, entered, &trigger,
-            )));
+            self.push_trigger(controller, entered, &trigger);
         }
         Ok(())
     }
@@ -4794,9 +5244,7 @@ impl Game {
             .iter()
             .filter(|trigger| trigger.when == TriggerEvent::Dies)
         {
-            self.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
-                controller, source, trigger,
-            )));
+            self.push_trigger(controller, source, trigger);
         }
         if is_creature {
             self.queue_watchers(controller, source, TriggerEvent::AnotherCreatureDies);
@@ -4804,9 +5252,7 @@ impl Game {
                 .iter()
                 .filter(|trigger| trigger.when == TriggerEvent::CreatureDiesAny)
             {
-                self.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
-                    controller, source, trigger,
-                )));
+                self.push_trigger(controller, source, trigger);
             }
         }
         let owner = object.owner.unwrap_or(controller);
@@ -4954,9 +5400,7 @@ impl Game {
             self.players[index].battlefield = kept;
         }
         for (controller, source, trigger) in dying_triggers {
-            self.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
-                controller, source, &trigger,
-            )));
+            self.push_trigger(controller, source, &trigger);
         }
     }
 
@@ -5149,9 +5593,7 @@ impl Game {
                 object.definition = object.definition.base().clone();
                 next.players[index].battlefield.push(object);
                 for trigger in triggers {
-                    next.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
-                        player, entered, &trigger,
-                    )));
+                    next.push_trigger(player, entered, &trigger);
                 }
                 next.queue_triggers(player, TriggerEvent::Landfall);
                 next.consecutive_passes = 0;
@@ -5271,7 +5713,7 @@ impl Game {
                 let mut object = next.players[index].hand.remove(pos);
                 let (cost, effect) = match object.definition.base() {
                     CardDefinition::ModalSpell { cost, modes, .. } => {
-                        let effect = modes.get(usize::from(mode)).copied().ok_or(GameError::IllegalAction)?;
+                        let effect = modes.get(usize::from(mode)).cloned().ok_or(GameError::IllegalAction)?;
                         (*cost, effect)
                     }
                     _ => return Err(GameError::IllegalAction),
@@ -5368,7 +5810,7 @@ impl Game {
                     .position(|state| state.id == player)
                     .ok_or(GameError::InvalidState)?;
                 if accept {
-                    match choice.kind {
+                    match choice.kind.clone() {
                         ChoiceKind::Draw { cards } => {
                             next.draw_for(player, cards, &mut events);
                         }
@@ -5407,10 +5849,10 @@ impl Game {
                         }
                     }
                 }
-                if let ChoiceKind::PayCounter { amount, spell } = choice.kind {
-                    let paid = accept && Cost::generic(amount).pay(&mut next.players[index].mana);
+                if let ChoiceKind::PayCounter { amount, spell } = &choice.kind {
+                    let paid = accept && Cost::generic(*amount).pay(&mut next.players[index].mana);
                     if !paid {
-                        next.counter_spell(spell, &mut events);
+                        next.counter_spell(*spell, &mut events);
                     }
                 }
                 if !accept {
@@ -5635,7 +6077,14 @@ impl Game {
                             });
                         }
                         ActivatedEffect::Spell(spell) => {
-                            next.apply_spell_effect(player, SourceInfo::default(), target, spell, 0, &mut events)?;
+                            next.apply_spell_effect(
+                                player,
+                                SourceInfo::default().with_object(permanent),
+                                target,
+                                spell,
+                                0,
+                                &mut events,
+                            )?;
                         }
                     }
                 }
@@ -5798,9 +6247,7 @@ impl Game {
                     target,
                 });
                 for (source, trigger) in attack_triggers {
-                    next.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
-                        player, source, &trigger,
-                    )));
+                    next.push_trigger(player, source, &trigger);
                 }
                 next.queue_triggers(player, TriggerEvent::YouAttack);
                 for _ in 0..next.combat.attackers.len() {
@@ -5891,11 +6338,11 @@ impl Game {
                     match resolved {
                         Some(StackEntry::Spell(spell)) => {
                             let spell_effects = match &spell.card.definition {
-                                CardDefinition::Spell { effect, .. } => Some(vec![*effect]),
+                                CardDefinition::Spell { effect, .. } => Some(vec![effect.clone()]),
                                 CardDefinition::CompoundSpell { effects, .. } => Some(effects.clone()),
                                 CardDefinition::ModalSpell { modes, .. } => spell
                                     .mode
-                                    .and_then(|mode| modes.get(usize::from(mode)).copied())
+                                    .and_then(|mode| modes.get(usize::from(mode)).cloned())
                                     .map(|effect| vec![effect]),
                                 _ => None,
                             };
@@ -5904,7 +6351,7 @@ impl Game {
                                 for effect in effects {
                                     next.apply_spell_effect(
                                         spell.controller,
-                                        spell_source,
+                                        spell_source.with_object(spell.card.id),
                                         spell.target,
                                         effect,
                                         spell.x,
@@ -5984,11 +6431,7 @@ impl Game {
                                     next.queue_triggers(spell.controller, TriggerEvent::EnchantmentEnters);
                                 }
                                 for trigger in triggers {
-                                    next.stack.push(StackEntry::Trigger(StackTrigger::from_ability(
-                                        spell.controller,
-                                        entered,
-                                        &trigger,
-                                    )));
+                                    next.push_trigger(spell.controller, entered, &trigger);
                                 }
                             }
                         }
@@ -6348,7 +6791,7 @@ impl Game {
                                 TriggeredEffect::Spell(effect) => {
                                     next.apply_spell_effect(
                                         trigger.controller,
-                                        SourceInfo::default(),
+                                        SourceInfo::default().with_object(trigger.source),
                                         trigger.target,
                                         effect,
                                         0,
@@ -6367,6 +6810,9 @@ impl Game {
                                     };
                                     next.copy_creature_token(trigger.controller, id, &mut events)?;
                                 }
+                                // Static bonus data lives on the trigger list only; it never
+                                // reaches the stack.
+                                TriggeredEffect::StaticBonus { .. } => {}
                             }
                             next.check_deaths(&mut events);
                         }

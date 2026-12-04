@@ -877,7 +877,7 @@ fn every_library_card_is_playable() {
             }
             CardDefinition::Vehicle { .. } => cast_one(card, runtime),
             CardDefinition::Equipment { .. } => cast_equipment(card, runtime),
-            CardDefinition::Spell { cost, effect, .. } => cast_spell_one(card.rules_id, *cost, *effect),
+            CardDefinition::Spell { cost, effect, .. } => cast_spell_one(card.rules_id, *cost, effect.clone()),
             CardDefinition::CompoundSpell { cost, effects, .. } => cast_compound(card.rules_id, *cost, effects),
             CardDefinition::ModalSpell { cost, modes, .. } => cast_modal(card.rules_id, *cost, modes),
             CardDefinition::Aura { .. } => cast_aura(card.rules_id, &runtime),
@@ -887,7 +887,7 @@ fn every_library_card_is_playable() {
                 | CardDefinition::Artifact { .. }
                 | CardDefinition::Enchantment { .. } => cast_one(card, inner.as_ref().clone()),
                 CardDefinition::Equipment { .. } => cast_equipment(card, inner.as_ref().clone()),
-                CardDefinition::Spell { cost, effect, .. } => cast_spell_one(card.rules_id, *cost, *effect),
+                CardDefinition::Spell { cost, effect, .. } => cast_spell_one(card.rules_id, *cost, effect.clone()),
                 CardDefinition::CompoundSpell { cost, effects, .. } => cast_compound(card.rules_id, *cost, effects),
                 CardDefinition::ModalSpell { cost, modes, .. } => cast_modal(card.rules_id, *cost, modes),
                 CardDefinition::Aura { .. } => cast_aura(card.rules_id, inner),

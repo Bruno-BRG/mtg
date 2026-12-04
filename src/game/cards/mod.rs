@@ -8,9 +8,9 @@
 pub mod library;
 
 use super::{
-    ActivatedAbility, ActivatedEffect, ArtifactTokenKind, AuraTarget, CardDefinition, Cost, CyclingKind, DiscardScope,
-    Duration, Keywords, LandDestination, LandFilter, LibraryFilter, ManaColor, ManaKind, MillScope, SpellEffect,
-    TargetKind, TriggerEvent, TriggeredAbility, TriggeredEffect,
+    ActivatedAbility, ActivatedEffect, Amount, ArtifactTokenKind, AuraTarget, CardDefinition, Condition, Cost,
+    CyclingKind, DiscardScope, Duration, Keywords, LandDestination, LandFilter, LibraryFilter, ManaColor, ManaKind,
+    MillScope, SpellEffect, TargetKind, TriggerEvent, TriggeredAbility, TriggeredEffect,
 };
 
 /// The data behind one card. `rules_id` starts as the printing's Scryfall id until a
@@ -130,7 +130,7 @@ pub enum Trigger {
 
 /// Effects the engine can resolve today. A card that needs anything else is exotic for
 /// now and must not be approximated with these.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Effect {
     GainLife(u16),
     GainLifeAndDraw {
@@ -319,6 +319,29 @@ pub enum Effect {
     CopyTarget {
         target: TargetKind,
     },
+    /// Deals a dynamic amount of damage, e.g. "equal to the number of creatures you control".
+    DamageAmount {
+        amount: Amount,
+        target: TargetKind,
+    },
+    /// Draws a dynamic number of cards, e.g. "for each artifact you control".
+    DrawAmount(Amount),
+    GainLifeAmount(Amount),
+    PumpAmount {
+        power: Amount,
+        toughness: Amount,
+        target: TargetKind,
+    },
+    DrainAmount(Amount),
+    MillAmount {
+        count: Amount,
+        scope: MillScope,
+    },
+    /// Resolves `then` only while `condition` holds.
+    Conditional {
+        condition: Condition,
+        then: &'static Effect,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -435,6 +458,23 @@ pub enum Ability {
     LandCycling {
         cost: &'static str,
     },
+    /// A triggered ability with an intervening-if condition, checked when it would be put
+    /// on the stack and again when it resolves.
+    TriggeredIf {
+        when: Trigger,
+        condition: Condition,
+        effect: &'static [Effect],
+    },
+    /// A static anthem that may be conditional and/or scale per counted permanent, e.g.
+    /// "as long as you control an artifact, creatures you control get +1/+1" or
+    /// "other creatures you control get +1/+1 for each creature you control".
+    StaticBonus {
+        anthem: Option<(i16, i16)>,
+        per_count: Option<(i16, i16, Amount)>,
+        keywords: &'static [Keyword],
+        include_self: bool,
+        condition: Option<Condition>,
+    },
 }
 
 impl CardDef {
@@ -462,12 +502,14 @@ impl CardDef {
                     matches!(
                         ability,
                         Ability::Triggered { .. }
+                            | Ability::TriggeredIf { .. }
                             | Ability::Activated { .. }
                             | Ability::SacrificeActivated { .. }
                             | Ability::DiscardActivated { .. }
                             | Ability::DiscardSacrificeActivated { .. }
                             | Ability::SacrificeOtherActivated { .. }
                             | Ability::Static { .. }
+                            | Ability::StaticBonus { .. }
                             | Ability::EntersWithCounters(_)
                     )
                 });
@@ -543,6 +585,7 @@ impl CardDef {
                     matches!(
                         ability,
                         Ability::Triggered { .. }
+                            | Ability::TriggeredIf { .. }
                             | Ability::Activated { .. }
                             | Ability::SacrificeActivated { .. }
                             | Ability::DiscardActivated { .. }
@@ -791,10 +834,15 @@ impl CardDef {
                         activated: Vec::new(),
                     });
                 }
-                let allowed = self
-                    .abilities
-                    .iter()
-                    .all(|ability| matches!(ability, Ability::Static { .. } | Ability::Triggered { .. }));
+                let allowed = self.abilities.iter().all(|ability| {
+                    matches!(
+                        ability,
+                        Ability::Static { .. }
+                            | Ability::StaticBonus { .. }
+                            | Ability::Triggered { .. }
+                            | Ability::TriggeredIf { .. }
+                    )
+                });
                 if !allowed {
                     return None;
                 }
@@ -991,55 +1039,90 @@ fn only_cast_keywords(keywords: &[Keyword]) -> bool {
         .all(|keyword| matches!(keyword, Keyword::Flash | Keyword::Cycling))
 }
 
+fn trigger_event(when: Trigger) -> TriggerEvent {
+    match when {
+        Trigger::EntersBattlefield => TriggerEvent::EntersBattlefield,
+        Trigger::Dies => TriggerEvent::Dies,
+        Trigger::Attacks => TriggerEvent::Attacks,
+        Trigger::Upkeep => TriggerEvent::Upkeep,
+        Trigger::Landfall => TriggerEvent::Landfall,
+        Trigger::SpellCast => TriggerEvent::SpellCast,
+        Trigger::CombatDamage => TriggerEvent::CombatDamage,
+        Trigger::AnotherCreatureEnters => TriggerEvent::AnotherCreatureEnters,
+        Trigger::AnotherCreatureDies => TriggerEvent::AnotherCreatureDies,
+        Trigger::YouGainLife => TriggerEvent::YouGainLife,
+        Trigger::CreatureEntersAny => TriggerEvent::CreatureEntersAny,
+        Trigger::CreatureEntersAnyOther => TriggerEvent::CreatureEntersAnyOther,
+        Trigger::ArtifactEnters => TriggerEvent::ArtifactEnters,
+        Trigger::EnchantmentEnters => TriggerEvent::EnchantmentEnters,
+        Trigger::CreatureAttacks => TriggerEvent::CreatureAttacks,
+        Trigger::YouAttack => TriggerEvent::YouAttack,
+        Trigger::CreatureDiesAny => TriggerEvent::CreatureDiesAny,
+        Trigger::YouDraw => TriggerEvent::YouDraw,
+        Trigger::CreatureSpellCast => TriggerEvent::CreatureSpellCast,
+        Trigger::InstantOrSorcerySpellCast => TriggerEvent::InstantOrSorcerySpellCast,
+        Trigger::ArtifactSpellCast => TriggerEvent::ArtifactSpellCast,
+        Trigger::EnchantmentSpellCast => TriggerEvent::EnchantmentSpellCast,
+        Trigger::NoncreatureSpellCast => TriggerEvent::NoncreatureSpellCast,
+        Trigger::MulticoloredSpellCast => TriggerEvent::MulticoloredSpellCast,
+        Trigger::AtUpkeep => TriggerEvent::Upkeep,
+        Trigger::AtBeginCombat => TriggerEvent::BeginningOfCombat,
+        Trigger::AtEndStep => TriggerEvent::EndStep,
+        Trigger::EachUpkeep => TriggerEvent::EachUpkeep,
+        Trigger::EachEndStep => TriggerEvent::EachEndStep,
+        Trigger::YouLoseLife => TriggerEvent::YouLoseLife,
+        Trigger::OpponentLosesLife => TriggerEvent::OpponentLosesLife,
+        Trigger::OpponentGainsLife => TriggerEvent::OpponentGainsLife,
+        Trigger::YouDiscard => TriggerEvent::YouDiscard,
+        Trigger::YouCycle => TriggerEvent::YouCycle,
+    }
+}
+
 /// The ETB effect the engine can run, if any. `None` (the inner one) means the card has
 /// no entry trigger; the outer `None` means its abilities are not runnable.
 fn runtime_triggers(abilities: &[Ability]) -> Option<Vec<TriggeredAbility>> {
     let mut triggers = Vec::new();
     for ability in abilities {
-        let Ability::Triggered { when, effect } = ability else {
-            if matches!(ability, Ability::Spell { .. }) {
-                return None;
+        let (when, effect) = match ability {
+            Ability::Triggered { when, effect } => (when, effect),
+            Ability::TriggeredIf {
+                when,
+                condition,
+                effect,
+            } => {
+                triggers.push(TriggeredAbility {
+                    when: trigger_event(*when),
+                    effect: TriggeredEffect::Spell(SpellEffect::Conditional {
+                        condition: *condition,
+                        then: Box::new(runtime_spell_effect(effect)?),
+                    }),
+                });
+                continue;
             }
-            continue;
-        };
-        let when = match when {
-            Trigger::EntersBattlefield => TriggerEvent::EntersBattlefield,
-            Trigger::Dies => TriggerEvent::Dies,
-            Trigger::Attacks => TriggerEvent::Attacks,
-            Trigger::Upkeep => TriggerEvent::Upkeep,
-            Trigger::Landfall => TriggerEvent::Landfall,
-            Trigger::SpellCast => TriggerEvent::SpellCast,
-            Trigger::CombatDamage => TriggerEvent::CombatDamage,
-            Trigger::AnotherCreatureEnters => TriggerEvent::AnotherCreatureEnters,
-            Trigger::AnotherCreatureDies => TriggerEvent::AnotherCreatureDies,
-            Trigger::YouGainLife => TriggerEvent::YouGainLife,
-            Trigger::CreatureEntersAny => TriggerEvent::CreatureEntersAny,
-            Trigger::CreatureEntersAnyOther => TriggerEvent::CreatureEntersAnyOther,
-            Trigger::ArtifactEnters => TriggerEvent::ArtifactEnters,
-            Trigger::EnchantmentEnters => TriggerEvent::EnchantmentEnters,
-            Trigger::CreatureAttacks => TriggerEvent::CreatureAttacks,
-            Trigger::YouAttack => TriggerEvent::YouAttack,
-            Trigger::CreatureDiesAny => TriggerEvent::CreatureDiesAny,
-            Trigger::YouDraw => TriggerEvent::YouDraw,
-            Trigger::CreatureSpellCast => TriggerEvent::CreatureSpellCast,
-            Trigger::InstantOrSorcerySpellCast => TriggerEvent::InstantOrSorcerySpellCast,
-            Trigger::ArtifactSpellCast => TriggerEvent::ArtifactSpellCast,
-            Trigger::EnchantmentSpellCast => TriggerEvent::EnchantmentSpellCast,
-            Trigger::NoncreatureSpellCast => TriggerEvent::NoncreatureSpellCast,
-            Trigger::MulticoloredSpellCast => TriggerEvent::MulticoloredSpellCast,
-            Trigger::AtUpkeep => TriggerEvent::Upkeep,
-            Trigger::AtBeginCombat => TriggerEvent::BeginningOfCombat,
-            Trigger::AtEndStep => TriggerEvent::EndStep,
-            Trigger::EachUpkeep => TriggerEvent::EachUpkeep,
-            Trigger::EachEndStep => TriggerEvent::EachEndStep,
-            Trigger::YouLoseLife => TriggerEvent::YouLoseLife,
-            Trigger::OpponentLosesLife => TriggerEvent::OpponentLosesLife,
-            Trigger::OpponentGainsLife => TriggerEvent::OpponentGainsLife,
-            Trigger::YouDiscard => TriggerEvent::YouDiscard,
-            Trigger::YouCycle => TriggerEvent::YouCycle,
+            Ability::StaticBonus {
+                anthem,
+                per_count,
+                keywords,
+                include_self,
+                condition,
+            } => {
+                triggers.push(TriggeredAbility {
+                    when: TriggerEvent::Static,
+                    effect: TriggeredEffect::StaticBonus {
+                        anthem: *anthem,
+                        per_count: *per_count,
+                        keywords: runtime_keywords(keywords)?,
+                        include_self: *include_self,
+                        condition: *condition,
+                    },
+                });
+                continue;
+            }
+            Ability::Spell { .. } => return None,
+            _ => continue,
         };
         triggers.push(TriggeredAbility {
-            when,
+            when: trigger_event(*when),
             effect: runtime_effect(effect)?,
         });
     }
@@ -1108,8 +1191,10 @@ fn spell_effects(abilities: &[Ability]) -> Option<Vec<SpellEffect>> {
                 found = Some(built);
             }
             Ability::Triggered { .. }
-            | Ability::Activated { .. }
+            | Ability::TriggeredIf { .. }
             | Ability::Static { .. }
+            | Ability::StaticBonus { .. }
+            | Ability::Activated { .. }
             | Ability::LandMana { .. }
             | Ability::Aura { .. }
             | Ability::LandAura { .. }
@@ -1142,7 +1227,10 @@ fn effect_target_kind(effect: &Effect) -> Option<TargetKind> {
         | Effect::Untap { target }
         | Effect::Flicker { target }
         | Effect::ReturnFromExile { target }
-        | Effect::GrantKeyword { target, .. } => Some(*target),
+        | Effect::GrantKeyword { target, .. }
+        | Effect::DamageAmount { target, .. }
+        | Effect::PumpAmount { target, .. } => Some(*target),
+        Effect::Conditional { then, .. } => effect_target_kind(then),
         Effect::DrawToTarget(_) | Effect::LifeToTarget { .. } => Some(TargetKind::Player),
         Effect::GainControl { target } | Effect::GainControlUntilEot { target } | Effect::CopyTarget { target } => {
             Some(*target)
@@ -1177,6 +1265,14 @@ fn effect_target_kind(effect: &Effect) -> Option<TargetKind> {
         } => Some(TargetKind::Player),
         Effect::ExileGraveyard {
             scope: MillScope::TargetOpponent,
+        } => Some(TargetKind::Opponent),
+        Effect::MillAmount {
+            scope: MillScope::TargetPlayer,
+            ..
+        } => Some(TargetKind::Player),
+        Effect::MillAmount {
+            scope: MillScope::TargetOpponent,
+            ..
         } => Some(TargetKind::Opponent),
         _ => None,
     }
@@ -1316,6 +1412,32 @@ fn runtime_spell_effect(effect: &[Effect]) -> Option<SpellEffect> {
         [Effect::SearchLibrary { count, filter }] => Some(SpellEffect::SearchLibrary {
             count: *count,
             filter: *filter,
+        }),
+        [Effect::DamageAmount { amount, target }] => Some(SpellEffect::DamageAmount {
+            amount: *amount,
+            target: *target,
+        }),
+        [Effect::DrawAmount(amount)] => Some(SpellEffect::DrawAmount { amount: *amount }),
+        [Effect::GainLifeAmount(amount)] => Some(SpellEffect::GainLifeAmount { amount: *amount }),
+        [
+            Effect::PumpAmount {
+                power,
+                toughness,
+                target,
+            },
+        ] => Some(SpellEffect::PumpAmount {
+            power: *power,
+            toughness: *toughness,
+            target: *target,
+        }),
+        [Effect::DrainAmount(amount)] => Some(SpellEffect::DrainAmount { amount: *amount }),
+        [Effect::MillAmount { count, scope }] => Some(SpellEffect::MillAmount {
+            count: *count,
+            scope: *scope,
+        }),
+        [Effect::Conditional { condition, then }] => Some(SpellEffect::Conditional {
+            condition: *condition,
+            then: Box::new(runtime_spell_effect(std::slice::from_ref(*then))?),
         }),
         _ => None,
     }
@@ -1594,7 +1716,7 @@ fn runtime_effect(effect: &[Effect]) -> Option<TriggeredEffect> {
         [Effect::MayDraw(cards)] => Some(TriggeredEffect::MayDraw { cards: *cards }),
         [Effect::MaySearchBasicLand] => Some(TriggeredEffect::MaySearchBasicLand),
         [Effect::MayTapTarget] => Some(TriggeredEffect::MayTapTarget),
-        [Effect::May(spell)] => Some(TriggeredEffect::MaySpell(*spell)),
+        [Effect::May(spell)] => Some(TriggeredEffect::MaySpell(spell.clone())),
         [Effect::MayGainLife(amount)] => Some(TriggeredEffect::MayGainLife { amount: *amount }),
         [Effect::Discard { count, scope }] => Some(TriggeredEffect::Discard {
             count: *count,
@@ -1648,6 +1770,19 @@ fn runtime_effect(effect: &[Effect]) -> Option<TriggeredEffect> {
         }),
         [Effect::CopyTarget { target }] => Some(TriggeredEffect::CopyCreatureToken { target: *target }),
         [Effect::ExileUntilLeaves { target }] => Some(TriggeredEffect::ExileTargetUntilLeaves { target: *target }),
+        [Effect::DrawAmount(amount)] => Some(TriggeredEffect::Spell(SpellEffect::DrawAmount { amount: *amount })),
+        [Effect::GainLifeAmount(amount)] => {
+            Some(TriggeredEffect::Spell(SpellEffect::GainLifeAmount { amount: *amount }))
+        }
+        [Effect::DrainAmount(amount)] => Some(TriggeredEffect::Spell(SpellEffect::DrainAmount { amount: *amount })),
+        [Effect::MillAmount { count, scope }] => Some(TriggeredEffect::Spell(SpellEffect::MillAmount {
+            count: *count,
+            scope: *scope,
+        })),
+        [Effect::Conditional { condition, then }] => Some(TriggeredEffect::Spell(SpellEffect::Conditional {
+            condition: *condition,
+            then: Box::new(runtime_spell_effect(std::slice::from_ref(*then))?),
+        })),
         [one] if effect_target_kind(one).is_some() => {
             Some(TriggeredEffect::Spell(runtime_spell_effect(std::slice::from_ref(one))?))
         }

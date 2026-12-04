@@ -383,6 +383,86 @@ CardDef::creature("scryfall-id", "Name", "{2}{G}", 3, 3, &[], &[
 - A card with cycling may trigger `Trigger::YouCycle` and `Trigger::YouDiscard` watchers,
   and any discard fires `Trigger::YouDiscard`.
 
+## Dynamic amounts and conditions
+
+Dynamic numbers use `Amount`, and state checks use `Condition`. Amounts resolve at
+resolution time and saturate (negative life counts as 0, values above `u16::MAX` clamp).
+`Amount::X` only has a value while a spell with an `{X}` cost is resolving.
+
+```rust
+// Deals damage equal to the number of creatures you control.
+Ability::Spell { effect: &[Effect::DamageAmount {
+    amount: Amount::CountControlled(Filter::Creature),
+    target: TargetKind::Any,
+}] }
+
+// Draw a card for each artifact you control.
+Ability::Spell { effect: &[Effect::DrawAmount(Amount::CountControlled(Filter::Artifact))] }
+
+// "If you control a creature, draw a card" as a conditional spell or trigger.
+Effect::Conditional {
+    condition: Condition::YouControl(Filter::Creature, 1),
+    then: &Effect::Draw(1),
+}
+```
+
+Supported `Amount` values: `Fixed(N)`, `X`, `CountControlled(Filter)`,
+`CountControlledOther(Filter)` (excludes the source, for "each other creature"),
+`CountOpponentControlled(Filter)`, `YourLife`, `OpponentLife` (first opponent),
+`CardsInYourHand`, `CardsInYourGraveyard`, `TargetPower`, `SourcePower`. `Filter` is
+`Creature`, `Artifact`, `Enchantment`, `Land`, `Permanent` or `TappedCreature`.
+
+`Condition` supports `YouControl(Filter, at_least)`, `OpponentControls(Filter, at_least)`,
+`YourLifeAtLeast(N)`, `YourLifeAtMost(N)`, `CardsInYourGraveyardAtLeast(N)`,
+`ItIsYourTurn`, `SourceTapped` and `SourceUntapped`.
+
+Conditional triggers use `Ability::TriggeredIf`. The condition is checked when the trigger
+would be put on the stack and again when it resolves; if either check fails nothing happens.
+
+```rust
+Ability::TriggeredIf {
+    when: Trigger::EntersBattlefield,
+    condition: Condition::YouControl(Filter::Creature, 1),
+    effect: &[Effect::Draw(1)],
+}
+```
+
+Conditional or scaled static bonuses use `Ability::StaticBonus`. `per_count` adds its
+`(power, toughness)` once per counted permanent; `include_self` controls whether the source
+receives its own bonus. The condition is evaluated continuously, so the bonus appears and
+disappears as permanents enter and leave.
+
+```rust
+// "As long as you control an artifact, creatures you control get +1/+1."
+Ability::StaticBonus {
+    anthem: Some((1, 1)),
+    per_count: None,
+    keywords: &[],
+    include_self: true,
+    condition: Some(Condition::YouControl(Filter::Artifact, 1)),
+}
+
+// "Other creatures you control get +1/+1 for each creature you control."
+Ability::StaticBonus {
+    anthem: None,
+    per_count: Some((1, 1, Amount::CountControlledOther(Filter::Creature))),
+    keywords: &[],
+    include_self: false,
+    condition: None,
+}
+```
+
+`Amount` also powers `Effect::GainLifeAmount`, `Effect::PumpAmount { power, toughness,
+target }`, `Effect::DrainAmount` and `Effect::MillAmount { count, scope }`. These may be
+used as spell effects, triggered effects (via `Ability::Triggered`/`Ability::TriggeredIf`)
+or inside `Effect::Conditional`.
+
+Limits: creature types are not modelled, so "for each Elf" cannot be expressed yet; power
+amounts use printed power plus counters and temporary pumps, not static anthems; and
+`OpponentLife` reads the first opponent in a multiplayer game. Conditional trigger effects
+must convert to a spell effect (`SpellEffect`).
+
+
 ## Rules
 - Exact ids/names/costs/P-T/colors from the catalog.
 - Do not approximate, do not encode partial cards.
