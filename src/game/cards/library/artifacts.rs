@@ -1859,4 +1859,49 @@ pub static CARDS: &[CardDef] = &[
             Ability::Crew { n: 2 },
         ],
     },
+    CardDef {
+        rules_id: "20c0e608-0208-408a-b473-1e54caa96cea",
+        name: "Sisay's Ring",
+        cost: "{4}",
+        kind: Kind::Artifact,
+        keywords: &[],
+        abilities: &[Ability::Activated {
+            tap: true,
+            mana: "",
+            effect: &[Effect::AddMana {
+                amount: 2,
+                color: Some(ManaColor::Colorless),
+            }],
+        }],
+    },
+    CardDef {
+        rules_id: "7a2ea921-8ef9-4a31-b484-73375e828d34",
+        name: "Ur-Golem's Eye",
+        cost: "{4}",
+        kind: Kind::Artifact,
+        keywords: &[],
+        abilities: &[Ability::Activated {
+            tap: true,
+            mana: "",
+            effect: &[Effect::AddMana {
+                amount: 2,
+                color: Some(ManaColor::Colorless),
+            }],
+        }],
+    },
+    CardDef {
+        rules_id: "46ca0b66-a000-4483-b916-f5b89e710244",
+        name: "Sol Ring",
+        cost: "{1}",
+        kind: Kind::Artifact,
+        keywords: &[],
+        abilities: &[Ability::Activated {
+            tap: true,
+            mana: "",
+            effect: &[Effect::AddMana {
+                amount: 2,
+                color: Some(ManaColor::Colorless),
+            }],
+        }],
+    },
 ];

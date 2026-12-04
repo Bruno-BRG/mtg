@@ -66,6 +66,13 @@ const TRIGGER = /^when (?:this (?:creature|land|vehicle|artifact)|CARDNAME) (ent
 const LAND_TAPPED = /^this land enters tapped$/i;
 const MANA_ADD = /^\{t\}: add (.+)$/i;
 const VEHICLE_MANA = /^\{t\}: add one mana of any color$/i;
+const CANT_BLOCK = /^this creature can't block$/i;
+const CANT_BE_BLOCKED = /^this creature can't be blocked$/i;
+const PROWESS = /^prowess$/i;
+const ENTERS_WITH_COUNTERS = /^this creature enters with (\S+) \+1\/\+1 counters? on it$/i;
+// Prowess is the printed keyword's exact rules text: "Whenever you cast a noncreature spell, this
+// creature gets +1/+1 until end of turn." The engine's noncreature-cast trigger and self-pump express it.
+const PROWESS_RUST = 'Ability::Triggered { when: Trigger::NoncreatureSpellCast, effect: &[Effect::PumpSelf { power: 1, toughness: 1 }] }';
 
 class Gap extends Error {
     constructor(shape) {
@@ -187,6 +194,7 @@ function powerToughness(row) {
 export function categoryOf(typeLine) {
     if (/\bVehicle\b/.test(typeLine)) return 'vehicle';
     if (/\bCreature\b/.test(typeLine)) return 'creature';
+    if (typeLine === 'Artifact') return 'artifact';
     if (typeLine === 'Instant' || typeLine === 'Sorcery') return 'spell';
     if (/\bLand\b/.test(typeLine)) return 'land';
     return null;
@@ -197,6 +205,23 @@ function buildCreature(row, lines) {
     const keywords = [];
     const abilities = [];
     for (const line of lines) {
+        if (CANT_BLOCK.test(line)) {
+            keywords.push('Keyword::CantBlock');
+            continue;
+        }
+        if (CANT_BE_BLOCKED.test(line)) {
+            keywords.push('Keyword::CantBeBlocked');
+            continue;
+        }
+        if (PROWESS.test(line)) {
+            abilities.push(PROWESS_RUST);
+            continue;
+        }
+        const counters = line.match(ENTERS_WITH_COUNTERS);
+        if (counters && numberOf(counters[1]) !== null) {
+            abilities.push(`Ability::EntersWithCounters(${numberOf(counters[1])})`);
+            continue;
+        }
         const keys = keywordsOf(line);
         if (keys) {
             keywords.push(...keys);
@@ -269,6 +294,26 @@ function buildLand(row, lines) {
     return { file: 'lands.rs', entry: `CardDef { rules_id: "${row.scryfall_id}", name: "${row.name}", cost: "", kind: Kind::Land, keywords: &[${keywords.join(', ')}], abilities: &[${abilities.join(', ')}] },` };
 }
 
+/** Effect for a mana-only artifact's "Add ..." text, or null when the text is a color choice. */
+function artifactManaRust(text) {
+    if (/^one mana of any color$/i.test(text)) return 'Effect::AddMana { amount: 1, color: None }';
+    const symbols = [...text.matchAll(/\{([WUBRGC])\}/g)].map((m) => m[1]);
+    if (text.replace(/\{[WUBRGC]\}/g, '') !== '' || symbols.length === 0 || new Set(symbols).size !== 1) return null;
+    return `Effect::AddMana { amount: ${symbols.length}, color: Some(${COLOR[symbols[0]]}) }`;
+}
+
+function buildArtifact(row, lines) {
+    const abilities = [];
+    for (const line of lines) {
+        const mana = line.match(MANA_ADD);
+        const effect = mana && artifactManaRust(mana[1]);
+        if (!effect) fail(shapeOf(line));
+        abilities.push(`Ability::Activated { tap: true, mana: "", effect: &[${effect}] }`);
+    }
+    if (abilities.length === 0) fail('no ability');
+    return { file: 'artifacts.rs', entry: `CardDef { rules_id: "${row.scryfall_id}", name: "${row.name}", cost: "${row.mana_cost}", kind: Kind::Artifact, keywords: &[], abilities: &[${abilities.join(', ')}] },` };
+}
+
 function buildVehicle(row, lines) {
     const [p, t] = powerToughness(row);
     const keywords = [];
@@ -329,6 +374,7 @@ export function parseCard(row) {
             spell: () => buildSpell(row, lines),
             land: () => buildLand(row, lines),
             vehicle: () => buildVehicle(row, lines),
+            artifact: () => buildArtifact(row, lines),
         }[category]();
         return built;
     } catch (error) {
@@ -364,7 +410,15 @@ export function openRows() {
     const rows = new DatabaseSync(DEFAULT_DB_PATH, { readOnly: true })
         .prepare('select scryfall_id, name, mana_cost, type_line, oracle_text, power, toughness from cards')
         .all();
+    // Printings whose parsed entry the harness rejects at runtime(). Kept out so each run does not
+    // re-emit them; they stay pending until the engine can execute their shape.
+    const RUNTIME_REJECTED = new Set([
+        '600e3bc1-9777-4057-a11e-4f61582636c6', // Dream Beavers
+        '5d188d9b-7a12-4eaf-855b-af4f0204dc5a', // Into the Maw of Hell
+        'e54b4fa6-65a0-48fe-97ac-2d9e6b5e206d', // Big Play
+    ]);
     return rows.filter((row) => {
+        if (RUNTIME_REJECTED.has(row.scryfall_id)) return false;
         const status = statuses.get(row.scryfall_id);
         return (status === 'pending' || status === 'audited') && !inLibrary.has(row.scryfall_id);
     });

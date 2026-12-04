@@ -78,6 +78,10 @@ pub enum Keyword {
     /// "This creature enters the battlefield tapped." The permanent enters tapped whenever it
     /// comes into play from any zone.
     EntersTapped,
+    /// "This creature can't block."
+    CantBlock,
+    /// "This creature can't be blocked."
+    CantBeBlocked,
 }
 
 /// The qualities a protection ability names.
@@ -2174,6 +2178,8 @@ fn runtime_keywords(keywords: &[Keyword]) -> Option<Keywords> {
             // Cycling is not a combat keyword; its cost lives in `Ability::Cycling`.
             Keyword::Cycling => Keywords::default(),
             Keyword::EntersTapped => Keywords::ENTERS_TAPPED,
+            Keyword::CantBlock => Keywords::CANT_BLOCK,
+            Keyword::CantBeBlocked => Keywords::CANT_BE_BLOCKED,
         });
     }
     Some(set)
