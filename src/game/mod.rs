@@ -120,7 +120,10 @@ pub enum CardDefinition {
     ModalSpell {
         oracle_id: String,
         cost: Cost,
-        modes: Vec<SpellEffect>,
+        /// One entry per mode; each mode resolves its effects in order. Every mode keeps
+        /// the compound-spell invariant: all of its targeting effects want the same target.
+        #[serde(deserialize_with = "deserialize_modal_modes", default = "Vec::new")]
+        modes: Vec<Vec<SpellEffect>>,
     },
     Aura {
         oracle_id: String,
@@ -2826,6 +2829,28 @@ fn spell_targets(effects: &[SpellEffect]) -> Option<TargetKind> {
     kinds.all(|kind| kind == first).then_some(first)
 }
 
+/// Normalizes stored modal modes. Saves written before multi-effect modes hold one
+/// effect per mode; modes written since hold a list per mode.
+fn deserialize_modal_modes<'de, D>(deserializer: D) -> Result<Vec<Vec<SpellEffect>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum StoredMode {
+        Single(SpellEffect),
+        Multi(Vec<SpellEffect>),
+    }
+    let stored = Vec::<StoredMode>::deserialize(deserializer)?;
+    Ok(stored
+        .into_iter()
+        .map(|mode| match mode {
+            StoredMode::Single(effect) => vec![effect],
+            StoredMode::Multi(effects) => effects,
+        })
+        .collect())
+}
+
 /// The target an activated ability needs, if any of its effects targets.
 fn activated_target_kind(ability: &ActivatedAbility) -> Option<TargetKind> {
     for effect in &ability.effects {
@@ -3390,9 +3415,14 @@ impl Game {
                         continue;
                     }
                     for (index, mode) in modes.iter().enumerate() {
-                        let kind = match mode {
-                            SpellEffect::Counter { .. } => TargetKind::Spell,
-                            SpellEffect::CounterUnlessPays { target, .. } => *target,
+                        let counters = mode.iter().any(|effect| {
+                            matches!(
+                                effect,
+                                SpellEffect::Counter { .. } | SpellEffect::CounterUnlessPays { .. }
+                            )
+                        });
+                        let kind = match (counters, spell_targets(mode)) {
+                            (true, Some(kind)) => kind,
                             _ => continue,
                         };
                         let Ok(mode_index) = u8::try_from(index) else {
@@ -3406,6 +3436,7 @@ impl Game {
                                 target: Some(target),
                             });
                         }
+                        continue;
                     }
                     continue;
                 }
@@ -3602,7 +3633,10 @@ impl Game {
                             let Ok(mode_index) = u8::try_from(index) else {
                                 continue;
                             };
-                            match spell_target_kind(mode) {
+                            match spell_targets(mode) {
+                                None if mode.iter().any(|effect| spell_target_kind(effect).is_some()) => {
+                                    continue;
+                                }
                                 None => actions.push(Command::CastModal {
                                     card: card.id,
                                     mode: mode_index,
@@ -7290,15 +7324,18 @@ impl Game {
                     .position(|c| c.id == card)
                     .ok_or(GameError::InvalidState)?;
                 let mut object = next.players[index].hand.remove(pos);
-                let (cost, effect) = match object.definition.base() {
+                let (cost, effects) = match object.definition.base() {
                     CardDefinition::ModalSpell { cost, modes, .. } => {
-                        let effect = modes.get(usize::from(mode)).cloned().ok_or(GameError::IllegalAction)?;
-                        (*cost, effect)
+                        let effects = modes.get(usize::from(mode)).cloned().ok_or(GameError::IllegalAction)?;
+                        (*cost, effects)
                     }
                     _ => return Err(GameError::IllegalAction),
                 };
                 let cast_source = SourceInfo::from_definition(&object.definition);
-                match spell_target_kind(&effect) {
+                match spell_targets(&effects) {
+                    None if effects.iter().any(|effect| spell_target_kind(effect).is_some()) => {
+                        return Err(GameError::IllegalAction);
+                    }
                     None => {
                         if target.is_some() {
                             return Err(GameError::IllegalAction);
@@ -7982,10 +8019,9 @@ impl Game {
                                     })
                                 }
                                 CardDefinition::CompoundSpell { effects, .. } => Some(effects.clone()),
-                                CardDefinition::ModalSpell { modes, .. } => spell
-                                    .mode
-                                    .and_then(|mode| modes.get(usize::from(mode)).cloned())
-                                    .map(|effect| vec![effect]),
+                                CardDefinition::ModalSpell { modes, .. } => {
+                                    spell.mode.and_then(|mode| modes.get(usize::from(mode)).cloned())
+                                }
                                 _ => None,
                             };
                             if let Some(effects) = spell_effects {

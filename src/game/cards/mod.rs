@@ -1416,7 +1416,7 @@ fn static_ability(abilities: &[Ability]) -> Option<StaticAbility> {
     Some(found.unwrap_or((None, Keywords::default(), false)))
 }
 
-fn modal_effects(abilities: &[Ability]) -> Option<Vec<SpellEffect>> {
+fn modal_effects(abilities: &[Ability]) -> Option<Vec<Vec<SpellEffect>>> {
     let mut modes = None;
     for ability in abilities {
         match ability {
@@ -1426,7 +1426,18 @@ fn modal_effects(abilities: &[Ability]) -> Option<Vec<SpellEffect>> {
                 }
                 let mut built = Vec::with_capacity(raw.len());
                 for mode in *raw {
-                    built.push(runtime_spell_effect(mode)?);
+                    let mut effects = Vec::with_capacity(mode.len());
+                    for one in *mode {
+                        effects.push(runtime_spell_effect(std::slice::from_ref(one))?);
+                    }
+                    if effects.is_empty() {
+                        return None;
+                    }
+                    let kinds: Vec<TargetKind> = effects.iter().filter_map(super::spell_target_kind).collect();
+                    if kinds.windows(2).any(|pair| pair[0] != pair[1]) {
+                        return None;
+                    }
+                    built.push(effects);
                 }
                 modes = Some(built);
             }

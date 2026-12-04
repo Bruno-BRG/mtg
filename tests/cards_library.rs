@@ -844,12 +844,14 @@ fn cast_compound(rules_id: &str, cost: Cost, effects: &[SpellEffect]) {
     );
 }
 
-fn cast_modal(rules_id: &str, cost: Cost, modes: &[SpellEffect]) {
+fn cast_modal(rules_id: &str, cost: Cost, modes: &[Vec<SpellEffect>]) {
     for (index, mode) in modes.iter().enumerate() {
         let mut state = game_with(rules_id);
         state.players[0].mana = mana_for(cost);
-        seed_target(&mut state, mode);
-        seed_counter_spell(&mut state, mode);
+        for effect in mode {
+            seed_target(&mut state, effect);
+            seed_counter_spell(&mut state, effect);
+        }
         let action = state
             .legal_actions(1)
             .unwrap()

@@ -1334,11 +1334,11 @@ fn modal_spell_applies_the_chosen_mode() {
             oracle_id: "modal".into(),
             cost: Cost::generic(0),
             modes: vec![
-                SpellEffect::Damage {
+                vec![SpellEffect::Damage {
                     amount: 3,
                     target: TargetKind::Any,
-                },
-                SpellEffect::Draw { cards: 2 },
+                }],
+                vec![SpellEffect::Draw { cards: 2 }],
             ],
         },
     ));
