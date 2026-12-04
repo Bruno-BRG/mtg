@@ -9911,4 +9911,43 @@ pub static CARDS: &[CardDef] = &[
             ],
         }],
     ),
+    CardDef::spell(
+        "16998689-345d-41e3-a368-e97b696ed689",
+        "Ready to Rumble",
+        "{4}{R}",
+        Kind::Sorcery,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::Damage {
+                    amount: 5,
+                    target: TargetKind::CreatureOrPlaneswalker,
+                }],
+                &[Effect::Destroy {
+                    target: TargetKind::Artifact,
+                }],
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "0bef3905-24f8-419b-aeca-396adfc6d0dc",
+        "Unforgiving Aim",
+        "{2}{G}",
+        Kind::Instant,
+        &[Ability::Modal {
+            modes: &[
+                &[Effect::Destroy {
+                    target: TargetKind::FlyingCreature,
+                }],
+                &[Effect::Destroy {
+                    target: TargetKind::Enchantment,
+                }],
+                &[Effect::CreateToken {
+                    power: 2,
+                    toughness: 2,
+                    count: 1,
+                    keywords: &[],
+                }],
+            ],
+        }],
+    ),
 ];

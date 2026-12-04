@@ -786,7 +786,7 @@ batch,scryfall_id,name,status
 8,9d504a87-f782-4b70-91da-c1944925e86a,"Twice Upon a Time // Unlikely Meeting",audited
 8,9bdb58b7-e1ef-496b-b8dd-d1fabf3d2e7a,"Gallant Strike",audited
 8,79543a40-2943-41c0-8def-773dbf4ce196,"Flora Colossus",audited
-8,16998689-345d-41e3-a368-e97b696ed689,"Ready to Rumble",audited
+8,16998689-345d-41e3-a368-e97b696ed689,"Ready to Rumble",implemented
 8,7be5b866-d479-4698-98b2-87a973f6b8f6,"Zariel, Archduke of Avernus",audited
 8,0c93f458-ed86-4b48-99dd-32801566e2e7,"Efteekay, Flame of the Kav",audited
 8,3876aa0f-b199-43f5-8a91-c2d620b8ef84,"Deadly Cover-Up",audited
@@ -25248,7 +25248,7 @@ batch,scryfall_id,name,status
 253,bd7308e6-4303-4f01-928b-f154b376e1a5,"Forge Devil",pending
 253,d69a1a58-6aab-4feb-850c-31fd2220bbc0,"Dirge of Dread",pending
 253,3e809799-ce47-4eaf-b2c2-2c8807182532,"Wear Away",pending
-253,0bef3905-24f8-419b-aeca-396adfc6d0dc,"Unforgiving Aim",pending
+253,0bef3905-24f8-419b-aeca-396adfc6d0dc,"Unforgiving Aim",implemented
 253,19336e3a-2242-4a30-a563-32f2e4fc18e9,"Castle Locthwain",pending
 253,7e5d19fa-0f12-41cb-90a8-c027edbc893b,"Consuming Rage",pending
 253,02a992ad-8f34-41c5-b66e-d4ca659d0e27,"Prismatic Geoscope",pending
