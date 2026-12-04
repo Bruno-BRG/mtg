@@ -1359,4 +1359,36 @@ pub static CARDS: &[CardDef] = &[
             ],
         }],
     ),
+    CardDef::artifact(
+        "f8c54d41-683e-42fd-8aa4-371dddf3bcb3",
+        "Mana Geode",
+        "{3}",
+        &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Scry(1)],
+            },
+            Ability::Activated {
+                tap: true,
+                mana: "",
+                effect: &[Effect::AddMana { amount: 1, color: None }],
+            },
+        ],
+    ),
+    CardDef::artifact(
+        "261d621b-4dc3-49a0-a08b-40618270bec6",
+        "Prophetic Prism",
+        "{2}",
+        &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Draw(1)],
+            },
+            Ability::Activated {
+                tap: true,
+                mana: "{1}",
+                effect: &[Effect::AddMana { amount: 1, color: None }],
+            },
+        ],
+    ),
 ];
