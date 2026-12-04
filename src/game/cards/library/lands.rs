@@ -1884,4 +1884,510 @@ pub static CARDS: &[CardDef] = &[
             Ability::Cycling { cost: "{2}" },
         ],
     },
+    CardDef {
+        rules_id: "d9a7b0f6-97f9-4937-865c-e25c142c3ed7",
+        name: "Ancient Den",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[Ability::LandMana {
+            colors: &[ManaColor::White],
+            enters_tapped: false,
+        }],
+    },
+    CardDef {
+        rules_id: "c781e932-4605-47aa-add1-4ee62f4e7ead",
+        name: "Sandstone Bridge",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::White],
+                enters_tapped: true,
+            },
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[
+                    Effect::Pump {
+                        power: 1,
+                        toughness: 1,
+                        target: TargetKind::Creature,
+                    },
+                    Effect::GrantKeyword {
+                        keyword: Keyword::Vigilance,
+                        target: TargetKind::Creature,
+                    },
+                ],
+            },
+        ],
+    },
+    CardDef {
+        rules_id: "62d35729-de2c-44d8-b274-3eb2394563f3",
+        name: "Vault of Whispers",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[Ability::LandMana {
+            colors: &[ManaColor::Black],
+            enters_tapped: false,
+        }],
+    },
+    CardDef {
+        rules_id: "04a19aea-209d-4354-8c59-d08244185eb8",
+        name: "Desert of the Glorified",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[Keyword::Cycling],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Black],
+                enters_tapped: true,
+            },
+            Ability::Cycling { cost: "{1}{B}" },
+        ],
+    },
+    CardDef {
+        rules_id: "8d8c5284-7f56-46e5-8226-1e5cedf2aeb9",
+        name: "Desert of the True",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[Keyword::Cycling],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::White],
+                enters_tapped: true,
+            },
+            Ability::Cycling { cost: "{1}{W}" },
+        ],
+    },
+    CardDef {
+        rules_id: "af1a1c41-2cdf-4ba9-83ad-989eb8717641",
+        name: "Desert of the Fervent",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[Keyword::Cycling],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Red],
+                enters_tapped: true,
+            },
+            Ability::Cycling { cost: "{1}{R}" },
+        ],
+    },
+    CardDef {
+        rules_id: "e18748ce-e52e-4cd1-89d4-cd2578a0d574",
+        name: "Temple of Deceit",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Blue, ManaColor::Black],
+                enters_tapped: true,
+            },
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Scry(1)],
+            },
+        ],
+    },
+    CardDef {
+        rules_id: "57a194b3-2899-4dee-977a-c77df0b94dfe",
+        name: "Seat of the Synod",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[Ability::LandMana {
+            colors: &[ManaColor::Blue],
+            enters_tapped: false,
+        }],
+    },
+    CardDef {
+        rules_id: "d2ce0759-6b24-41a6-8a24-16cf44dfc162",
+        name: "Temple of Abandon",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Red, ManaColor::Green],
+                enters_tapped: true,
+            },
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Scry(1)],
+            },
+        ],
+    },
+    CardDef {
+        rules_id: "e56aca36-bb51-45e3-9ef9-9f9f2aa1e088",
+        name: "Teetering Peaks",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Red],
+                enters_tapped: true,
+            },
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Pump {
+                    power: 2,
+                    toughness: 0,
+                    target: TargetKind::Creature,
+                }],
+            },
+        ],
+    },
+    CardDef {
+        rules_id: "517f71a7-ec5b-46a6-b5ff-8c06abf0a630",
+        name: "Desert of the Mindful",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[Keyword::Cycling],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Blue],
+                enters_tapped: true,
+            },
+            Ability::Cycling { cost: "{1}{U}" },
+        ],
+    },
+    CardDef {
+        rules_id: "d0c5c07b-df81-4941-ae7e-2d38e317059d",
+        name: "Turntimber Grove",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Green],
+                enters_tapped: true,
+            },
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Pump {
+                    power: 1,
+                    toughness: 1,
+                    target: TargetKind::Creature,
+                }],
+            },
+        ],
+    },
+    CardDef {
+        rules_id: "a11a0f9c-2253-468f-a9c0-42e1e38aad96",
+        name: "New Benalia",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::White],
+                enters_tapped: true,
+            },
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Scry(1)],
+            },
+        ],
+    },
+    CardDef {
+        rules_id: "d0e763f7-25b8-444f-8722-614297d0663f",
+        name: "Temple of Triumph",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Red, ManaColor::White],
+                enters_tapped: true,
+            },
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Scry(1)],
+            },
+        ],
+    },
+    CardDef {
+        rules_id: "42f8591e-df30-49ec-962c-a75d32e6d9f5",
+        name: "Lonely Sandbar",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[Keyword::Cycling],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Blue],
+                enters_tapped: true,
+            },
+            Ability::Cycling { cost: "{U}" },
+        ],
+    },
+    CardDef {
+        rules_id: "cc63cd97-de9e-4d31-babb-aaad1277169e",
+        name: "Temple of Epiphany",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Blue, ManaColor::Red],
+                enters_tapped: true,
+            },
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Scry(1)],
+            },
+        ],
+    },
+    CardDef {
+        rules_id: "33d15edb-8d85-4fb4-a9e8-957105ca4511",
+        name: "Temple of Malice",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Black, ManaColor::Red],
+                enters_tapped: true,
+            },
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Scry(1)],
+            },
+        ],
+    },
+    CardDef {
+        rules_id: "b88177a2-de41-417d-a8f1-07edf005b453",
+        name: "Looming Spires",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Red],
+                enters_tapped: true,
+            },
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[
+                    Effect::Pump {
+                        power: 1,
+                        toughness: 1,
+                        target: TargetKind::Creature,
+                    },
+                    Effect::GrantKeyword {
+                        keyword: Keyword::FirstStrike,
+                        target: TargetKind::Creature,
+                    },
+                ],
+            },
+        ],
+    },
+    CardDef {
+        rules_id: "d6389dee-0095-4e35-98fb-ba36aec8b8c4",
+        name: "Temple of Mystery",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Green, ManaColor::Blue],
+                enters_tapped: true,
+            },
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Scry(1)],
+            },
+        ],
+    },
+    CardDef {
+        rules_id: "5728f3ec-62bc-4c56-9242-bc2a5fa175ee",
+        name: "Desert of the Indomitable",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[Keyword::Cycling],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Green],
+                enters_tapped: true,
+            },
+            Ability::Cycling { cost: "{1}{G}" },
+        ],
+    },
+    CardDef {
+        rules_id: "f8509382-b2f1-4b1d-98e5-4f622bebd9a4",
+        name: "Temple of Enlightenment",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::White, ManaColor::Blue],
+                enters_tapped: true,
+            },
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Scry(1)],
+            },
+        ],
+    },
+    CardDef {
+        rules_id: "3b3134b3-1bad-4b41-9e56-700125ff31fa",
+        name: "Tree of Tales",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[Ability::LandMana {
+            colors: &[ManaColor::Green],
+            enters_tapped: false,
+        }],
+    },
+    CardDef {
+        rules_id: "aaa5bee9-3f6a-45b0-a282-6b23222e948f",
+        name: "Secluded Steppe",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[Keyword::Cycling],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::White],
+                enters_tapped: true,
+            },
+            Ability::Cycling { cost: "{W}" },
+        ],
+    },
+    CardDef {
+        rules_id: "7aed7d9d-d796-493e-98fd-c5b1a26621ed",
+        name: "Tranquil Thicket",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[Keyword::Cycling],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Green],
+                enters_tapped: true,
+            },
+            Ability::Cycling { cost: "{G}" },
+        ],
+    },
+    CardDef {
+        rules_id: "651a1a4f-bdaa-44d6-ac45-050894788063",
+        name: "Soaring Seacliff",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Blue],
+                enters_tapped: true,
+            },
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::GrantKeyword {
+                    keyword: Keyword::Flying,
+                    target: TargetKind::Creature,
+                }],
+            },
+        ],
+    },
+    CardDef {
+        rules_id: "3e0f6ae6-b303-405a-8efa-91de9692768e",
+        name: "Khalni Garden",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Green],
+                enters_tapped: true,
+            },
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::CreateToken {
+                    power: 0,
+                    toughness: 1,
+                    count: 1,
+                    keywords: &[],
+                }],
+            },
+        ],
+    },
+    CardDef {
+        rules_id: "8cb024fa-2df1-4414-b0d7-6f700d152c51",
+        name: "Drifting Meadow",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[Keyword::Cycling],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::White],
+                enters_tapped: true,
+            },
+            Ability::Cycling { cost: "{2}" },
+        ],
+    },
+    CardDef {
+        rules_id: "1ca36218-db87-4e44-8606-2a516504ed20",
+        name: "Temple of Malady",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Black, ManaColor::Green],
+                enters_tapped: true,
+            },
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Scry(1)],
+            },
+        ],
+    },
+    CardDef {
+        rules_id: "ee59cd8e-490f-4382-a4e9-c6e2341897f1",
+        name: "Temple of Plenty",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::Green, ManaColor::White],
+                enters_tapped: true,
+            },
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Scry(1)],
+            },
+        ],
+    },
+    CardDef {
+        rules_id: "f7d3770f-cde6-4e29-8cbf-fe841634a5d7",
+        name: "Temple of Silence",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[
+            Ability::LandMana {
+                colors: &[ManaColor::White, ManaColor::Black],
+                enters_tapped: true,
+            },
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Scry(1)],
+            },
+        ],
+    },
+    CardDef {
+        rules_id: "74c5bb44-d72c-4c1a-a38f-86b4a8f49ae1",
+        name: "Great Furnace",
+        cost: "",
+        kind: Kind::Land,
+        keywords: &[],
+        abilities: &[Ability::LandMana {
+            colors: &[ManaColor::Red],
+            enters_tapped: false,
+        }],
+    },
 ];

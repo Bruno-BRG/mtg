@@ -1690,4 +1690,173 @@ pub static CARDS: &[CardDef] = &[
             Ability::Crew { n: 2 },
         ],
     },
+    CardDef {
+        rules_id: "59c4a1a2-623c-43b2-8005-ecb5c6436c10",
+        name: "Magitek Armor",
+        cost: "{3}{W}",
+        kind: Kind::Vehicle { power: 4, toughness: 4 },
+        keywords: &[],
+        abilities: &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::CreateToken {
+                    power: 1,
+                    toughness: 1,
+                    count: 1,
+                    keywords: &[],
+                }],
+            },
+            Ability::Crew { n: 1 },
+        ],
+    },
+    CardDef {
+        rules_id: "f0489108-75b7-441c-888d-12987c0c1080",
+        name: "Spotcycle Scouter",
+        cost: "{1}{W}",
+        kind: Kind::Vehicle { power: 3, toughness: 2 },
+        keywords: &[],
+        abilities: &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Scry(2)],
+            },
+            Ability::Crew { n: 1 },
+        ],
+    },
+    CardDef {
+        rules_id: "767e2bfb-bcf5-442c-b092-bdb1f4f13561",
+        name: "Sleek Schooner",
+        cost: "{3}",
+        kind: Kind::Vehicle { power: 4, toughness: 3 },
+        keywords: &[],
+        abilities: &[Ability::Crew { n: 1 }],
+    },
+    CardDef {
+        rules_id: "0057c2ae-ea4f-404a-ab95-f3979efd1b3b",
+        name: "Enchanted Carriage",
+        cost: "{5}",
+        kind: Kind::Vehicle { power: 4, toughness: 4 },
+        keywords: &[],
+        abilities: &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::CreateToken {
+                    power: 1,
+                    toughness: 1,
+                    count: 2,
+                    keywords: &[],
+                }],
+            },
+            Ability::Crew { n: 2 },
+        ],
+    },
+    CardDef {
+        rules_id: "cd2fa92d-5521-421c-b3f8-7c14bbef3080",
+        name: "Thundering Chariot",
+        cost: "{4}",
+        kind: Kind::Vehicle { power: 3, toughness: 3 },
+        keywords: &[Keyword::FirstStrike, Keyword::Trample, Keyword::Haste],
+        abilities: &[Ability::Crew { n: 1 }],
+    },
+    CardDef {
+        rules_id: "aec26144-9acf-43b7-8614-1a2952df613d",
+        name: "Dusk Legion Dreadnought",
+        cost: "{5}",
+        kind: Kind::Vehicle { power: 4, toughness: 6 },
+        keywords: &[Keyword::Vigilance],
+        abilities: &[Ability::Crew { n: 2 }],
+    },
+    CardDef {
+        rules_id: "8672f626-3e46-447b-841f-6a04cd380653",
+        name: "Futurist Sentinel",
+        cost: "{3}{U}",
+        kind: Kind::Vehicle { power: 6, toughness: 6 },
+        keywords: &[],
+        abilities: &[Ability::Crew { n: 3 }],
+    },
+    CardDef {
+        rules_id: "41ecc1de-353e-4131-b735-d2ce18c9c2d5",
+        name: "Fire Nation Warship",
+        cost: "{3}",
+        kind: Kind::Vehicle { power: 4, toughness: 4 },
+        keywords: &[Keyword::Reach],
+        abilities: &[
+            Ability::Triggered {
+                when: Trigger::Dies,
+                effect: &[Effect::CreateClue(1)],
+            },
+            Ability::Crew { n: 2 },
+        ],
+    },
+    CardDef {
+        rules_id: "6e118fc5-b0ae-4592-8292-d611856ae203",
+        name: "Turtle Blimp",
+        cost: "{5}",
+        kind: Kind::Vehicle { power: 3, toughness: 4 },
+        keywords: &[Keyword::Flying],
+        abilities: &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::CreateToken {
+                    power: 2,
+                    toughness: 2,
+                    count: 1,
+                    keywords: &[],
+                }],
+            },
+            Ability::Crew { n: 2 },
+        ],
+    },
+    CardDef {
+        rules_id: "11eff338-1940-4684-94c7-ef90e56dea99",
+        name: "Consulate Dreadnought",
+        cost: "{1}",
+        kind: Kind::Vehicle {
+            power: 7,
+            toughness: 11,
+        },
+        keywords: &[],
+        abilities: &[Ability::Crew { n: 6 }],
+    },
+    CardDef {
+        rules_id: "0f32be75-979d-43a9-9132-2cf013ddaf3b",
+        name: "Bomat Bazaar Barge",
+        cost: "{4}",
+        kind: Kind::Vehicle { power: 5, toughness: 5 },
+        keywords: &[],
+        abilities: &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::Draw(1)],
+            },
+            Ability::Crew { n: 3 },
+        ],
+    },
+    CardDef {
+        rules_id: "81873223-29c7-466b-b922-6717ec84afff",
+        name: "Irontread Crusher",
+        cost: "{4}",
+        kind: Kind::Vehicle { power: 6, toughness: 6 },
+        keywords: &[],
+        abilities: &[Ability::Crew { n: 3 }],
+    },
+    CardDef {
+        rules_id: "85edde1a-f05c-4ce8-bedd-88359647aa0d",
+        name: "Veloheart Bike",
+        cost: "{2}{G}",
+        kind: Kind::Vehicle { power: 4, toughness: 2 },
+        keywords: &[],
+        abilities: &[
+            Ability::Triggered {
+                when: Trigger::EntersBattlefield,
+                effect: &[Effect::GainLife(2)],
+            },
+            Ability::Activated {
+                tap: true,
+                mana: "",
+                effect: &[Effect::AddMana { amount: 1, color: None }],
+            },
+            Ability::Crew { n: 2 },
+        ],
+    },
 ];
