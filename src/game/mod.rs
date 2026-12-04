@@ -394,6 +394,8 @@ pub enum TargetKind {
     NonblackCreature,
     /// An artifact or a creature.
     ArtifactOrCreature,
+    /// A player or a planeswalker.
+    PlayerOrPlaneswalker,
     FlyingCreature,
     TappedCreature,
     GraveyardCard,
@@ -3973,6 +3975,14 @@ impl Game {
                             object.id == id && definition_cost(&object.definition).is_some_and(|cost| cost.black == 0)
                         })
             }
+            (TargetKind::PlayerOrPlaneswalker, Target::Player(id)) => self.players.iter().any(|player| player.id == id),
+            (TargetKind::PlayerOrPlaneswalker, Target::Permanent(id)) => self
+                .players
+                .iter()
+                .flat_map(|player| player.battlefield.iter())
+                .any(|object| {
+                    object.id == id && matches!(object.definition.base(), CardDefinition::Planeswalker { .. })
+                }),
             (TargetKind::AttackingCreature, Target::Permanent(id)) => {
                 self.creature_stats(id).is_some() && self.combat.attackers.contains(&id)
             }
@@ -4132,6 +4142,17 @@ impl Game {
                 .filter(|player| player.id != caster)
                 .map(|player| Target::Player(player.id))
                 .collect();
+        }
+        if matches!(kind, TargetKind::PlayerOrPlaneswalker) {
+            let mut targets: Vec<Target> = self.players.iter().map(|player| Target::Player(player.id)).collect();
+            for player in &self.players {
+                for object in &player.battlefield {
+                    if matches!(object.definition.base(), CardDefinition::Planeswalker { .. }) {
+                        targets.push(Target::Permanent(object.id));
+                    }
+                }
+            }
+            return targets;
         }
         if matches!(
             kind,

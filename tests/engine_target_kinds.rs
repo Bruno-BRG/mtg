@@ -140,6 +140,29 @@ fn only_attacking_creatures_are_offered_for_an_attacking_creature_restriction() 
 }
 
 #[test]
+fn players_and_planeswalkers_are_offered_but_not_artifacts() {
+    let artifact = CardDefinition::Artifact {
+        oracle_id: "rock".into(),
+        cost: Cost::parse("{2}").unwrap(),
+        activated: vec![],
+        triggers: vec![],
+    };
+    let state = game(
+        TargetKind::PlayerOrPlaneswalker,
+        vec![permanent(12, planeswalker()), permanent(13, artifact)],
+        vec![],
+    );
+    let legal = state.legal_actions(1).unwrap();
+    assert!(legal.contains(&Command::CastSpell {
+        card: SPELL,
+        target: Some(Target::Player(2)),
+        x: None,
+    }));
+    assert!(offered(&state, 12));
+    assert!(!offered(&state, 13));
+}
+
+#[test]
 fn artifacts_and_creatures_are_offered_but_not_enchantments() {
     let artifact = CardDefinition::Artifact {
         oracle_id: "rock".into(),
