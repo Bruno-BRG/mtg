@@ -6,9 +6,23 @@ agent needs to continue the card work is here or in the linked files.
 ## 1. Current state
 
 Run `node database/card-rules/check-coverage.mjs` for live totals; the ledger is the
-source of truth. At the 2026-12-04 snapshot the ledger held **3,281 implemented**, **952
-audited**, **29,837 pending**, 0 verified and 0 complete batches. That is about 9.6% of the
+source of truth. At the 2026-12-04 snapshot the ledger held **3,286 implemented**, **952
+audited**, **29,832 pending**, 0 verified and 0 complete batches. That is about 9.6% of the
 34,070 printings; the rest are blocked by the mechanics listed in section 6.
+
+Primitives built in this stretch, each with a focused test in `tests/`:
+- Flashback (`engine_flashback.rs`): cast from graveyard, exiled after. Casting from hand keeps
+  the flashback wrapper into the graveyard.
+- X counters (`engine_xcounters.rs`): any `{X}` creature is castable for any affordable X and
+  enters with X counters (`Ability::EntersWithXCounters`).
+- Creature kicker (`engine_kicker.rs`): `Ability::Kicker { cost, counters }` and
+  `Ability::KickedTriggered { when, effect }` for "enters, if it was kicked" triggers.
+- Leaves-the-battlefield (`engine_leaves_battlefield.rs`): `Trigger::LeavesBattlefield`,
+  queued from a watch in `apply` that covers every removal path.
+
+Yields per 20-candidate worker slice are low even for built primitives (about 0 to 10). The
+leave-trigger wave returned 6 cards from 100 candidates. Most candidates need a second
+unmodelled mechanic (evoke, convoke, champion, ward on non-creatures, multi-target).
 
 - `cargo test` passes (83 engine tests plus the mechanic suites: protection, cycling,
   vehicles, amounts, costs, flash, scry, planeswalkers when merged), `cargo clippy
@@ -196,7 +210,9 @@ Next engine primitives, ranked by how many open printings each would unlock on i
   "and/or" kickers, and kicked non-creature permanents.
 - Sagas (chapter abilities, lore counters, sacrifice after the last chapter): about 250 saga
   printings. Needs a precombat-main trigger; check `TriggerEvent` first.
-- Leaves-the-battlefield triggers: about 53 (Thragtusk, Brandywine Farmer).
+- Leaves-the-battlefield triggers: built for a permanent's own leave. Still open: "whenever
+  another creature leaves", and evoke, convoke, champion, and ward on non-creatures, which
+  block many leave-trigger cards.
 - Convoke: about 46. Infect/toxic: about 50. Proliferate: about 39. Cascade: about 31.
 - Morph, megamorph and manifest: about 74 (face-down state). Madness: about 23.
 - "Activate only once each turn": about 20. Escape: about 8 alone, and it can reuse the
