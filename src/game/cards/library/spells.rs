@@ -10177,4 +10177,23 @@ pub static CARDS: &[CardDef] = &[
             ],
         }],
     ),
+    CardDef::spell(
+        "396bdd5f-2aad-48ba-a4b1-f2b2365a1a53",
+        "Beckon Apparition",
+        "{W/B}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Exile {
+                    target: TargetKind::GraveyardCard,
+                },
+                Effect::CreateToken {
+                    power: 1,
+                    toughness: 1,
+                    count: 1,
+                    keywords: &[Keyword::Flying],
+                },
+            ],
+        }],
+    ),
 ];
