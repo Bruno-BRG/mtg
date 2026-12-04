@@ -718,4 +718,48 @@ pub static CARDS: &[CardDef] = &[
             equip: "{4}",
         }],
     },
+    CardDef {
+        rules_id: "c2dd03d2-05ef-4929-b973-3dbe49fc7592",
+        name: "Chariot of Victory",
+        cost: "{3}",
+        kind: Kind::Artifact,
+        keywords: &[],
+        abilities: &[Ability::Equipment {
+            pump_power: 0,
+            pump_toughness: 0,
+            keywords: &[Keyword::FirstStrike, Keyword::Trample, Keyword::Haste],
+            equip: "{1}",
+        }],
+    },
+    CardDef {
+        rules_id: "abffd0a3-ea7a-43cf-b92d-d9f436bef58e",
+        name: "Haunted Cloak",
+        cost: "{3}",
+        kind: Kind::Artifact,
+        keywords: &[],
+        abilities: &[Ability::Equipment {
+            pump_power: 0,
+            pump_toughness: 0,
+            keywords: &[Keyword::Vigilance, Keyword::Trample, Keyword::Haste],
+            equip: "{1}",
+        }],
+    },
+    CardDef {
+        rules_id: "f21b5fc1-7611-44ac-ad8d-1f0c6d4fc9a3",
+        name: "Sword of Vengeance",
+        cost: "{3}",
+        kind: Kind::Artifact,
+        keywords: &[],
+        abilities: &[Ability::Equipment {
+            pump_power: 2,
+            pump_toughness: 0,
+            keywords: &[
+                Keyword::FirstStrike,
+                Keyword::Vigilance,
+                Keyword::Trample,
+                Keyword::Haste,
+            ],
+            equip: "{3}",
+        }],
+    },
 ];
