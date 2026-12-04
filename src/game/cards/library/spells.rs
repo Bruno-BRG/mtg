@@ -10063,4 +10063,70 @@ pub static CARDS: &[CardDef] = &[
             ],
         }],
     ),
+    CardDef::spell(
+        "a370375c-14bf-4381-9359-f2e600867e7c",
+        "Feedback Bolt",
+        "{4}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::DamageAmount {
+                amount: Amount::CountControlled(Filter::Artifact),
+                target: TargetKind::PlayerOrPlaneswalker,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "c3dab325-8f4f-4288-9f3f-960e52b4335b",
+        "Lava Axe",
+        "{4}{R}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 5,
+                target: TargetKind::PlayerOrPlaneswalker,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "2f4b6f26-c66b-4048-9503-af0a886ef14f",
+        "Sarkhan's Catharsis",
+        "{4}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::Damage {
+                amount: 5,
+                target: TargetKind::PlayerOrPlaneswalker,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "2cb62846-c5da-4c7c-b0d7-9b677dce68d1",
+        "Sorin's Vengeance",
+        "{4}{B}{B}{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Damage {
+                    amount: 10,
+                    target: TargetKind::PlayerOrPlaneswalker,
+                },
+                Effect::GainLife(10),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "29268cef-da18-4c1d-9066-e0d513a61bf9",
+        "Taste of Blood",
+        "{B}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Damage {
+                    amount: 1,
+                    target: TargetKind::PlayerOrPlaneswalker,
+                },
+                Effect::GainLife(1),
+            ],
+        }],
+    ),
 ];

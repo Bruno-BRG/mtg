@@ -6345,7 +6345,7 @@ batch,scryfall_id,name,status
 64,b92ab617-2b06-4030-a15b-5a6db3e5b1fb,"Graphic Violence",pending
 64,46bde162-3737-4b93-a27a-63b909a4183d,"Fight or Flight",pending
 64,3d9ffb14-ff9d-4caf-a6ab-1d4d601555e8,"Bob the Claymore",pending
-64,a370375c-14bf-4381-9359-f2e600867e7c,"Feedback Bolt",pending
+64,a370375c-14bf-4381-9359-f2e600867e7c,"Feedback Bolt",implemented
 64,5e9b3794-d0f0-4d28-85cb-22492e195ae1,"Yuan Shao, the Indecisive",pending
 64,c93dd6cc-53e8-4c67-8838-180b19f02088,"Avatar of Slaughter",pending
 64,8e30deb6-9e1f-4545-ae30-c30ba6c7b3a0,"Contentious Plan",pending
@@ -7484,7 +7484,7 @@ batch,scryfall_id,name,status
 75,1916a2d9-4747-4118-b1b2-7a5ce492e3fc,"Smoke Teller",pending
 75,20332354-a294-4448-a66f-533e6b546df6,"Grixis Charm",implemented
 75,b98ecc96-f557-479a-8685-2b5487d5b407,"Dusyut Earthcarver",pending
-75,c3dab325-8f4f-4288-9f3f-960e52b4335b,"Lava Axe",pending
+75,c3dab325-8f4f-4288-9f3f-960e52b4335b,"Lava Axe",implemented
 75,e248204c-865d-42d9-b745-8ff73225b4a1,"Fortified Beachhead",pending
 75,ed0ace28-9a33-4f0d-b8c8-f5517f20ccf1,"Ayara, First of Locthwain",pending
 75,c3cb0fff-da50-40b9-9839-68cdf25a0193,"Bane of Bala Ged",pending
@@ -15648,7 +15648,7 @@ batch,scryfall_id,name,status
 157,b46b0818-cd87-41b4-85d2-c474b995d4c0,"Army of the Damned",pending
 157,5b00ba77-e409-4410-a47a-7fd0a81b27f1,"Miss Highwater",pending
 157,a23c757e-5944-47ce-b06f-27b4c403044c,"Great Hall of Starnheim",pending
-157,2cb62846-c5da-4c7c-b0d7-9b677dce68d1,"Sorin's Vengeance",pending
+157,2cb62846-c5da-4c7c-b0d7-9b677dce68d1,"Sorin's Vengeance",implemented
 157,3ab5e71e-dc8d-4ed8-bcef-6497177c4a9d,"Unburied Earthcarver",implemented
 157,490994c6-9fef-482b-835d-a64350bfaa8d,"Yasova Dragonclaw",pending
 157,341a70be-2dbf-4365-9c7a-e52cb62a74fa,"Coiling Woodworm",pending
@@ -16003,7 +16003,7 @@ batch,scryfall_id,name,status
 161,f9b3ad9c-ef51-4ba6-a126-ec25d8f25b78,"Ancient Craving",pending
 161,0200a8c5-3293-48d0-a523-ba148680f588,"Dragonback Lancer",pending
 161,aaa1e6be-08cc-4ccc-b2de-3511613e4fd0,"Pestilent Cauldron // Restorative Burst",pending
-161,2f4b6f26-c66b-4048-9503-af0a886ef14f,"Sarkhan's Catharsis",pending
+161,2f4b6f26-c66b-4048-9503-af0a886ef14f,"Sarkhan's Catharsis",implemented
 161,921011ff-1696-4575-9198-abe993a0ee7a,"Blazing Effigy",pending
 161,5d35e2c5-1871-4749-aefa-4a7a69645c03,"Symbiosis",pending
 161,f666e211-0d80-4f01-b206-dac19bcbcfa7,"Jocasta, Automaton Avenger",pending
@@ -18917,7 +18917,7 @@ batch,scryfall_id,name,status
 190,98b39bdf-445c-40a8-8999-1e8fbbda4ae9,"Zof Shade",implemented
 190,d4d379b5-7f56-4a7d-a4ac-131fc3d579c6,"Primal Amulet // Primal Wellspring",pending
 190,cd02ae80-4af6-4da1-ba3b-b56068c49785,"Stampeding Rhino",implemented
-190,29268cef-da18-4c1d-9066-e0d513a61bf9,"Taste of Blood",pending
+190,29268cef-da18-4c1d-9066-e0d513a61bf9,"Taste of Blood",implemented
 190,42f77f9e-5e56-45ac-aa93-36353c92bca9,"Scotty, Miracle Worker",pending
 190,3c28ae5c-e773-43bd-a328-c3d6046d24be,"Phantasmal Shieldback",pending
 190,667871d3-0d1b-496b-afbd-7504989798e4,"Smog Elemental",pending
