@@ -86,6 +86,9 @@ pub enum Keyword {
     AttacksEachCombatIfAble,
     /// "This creature can't attack."
     CantAttack,
+    /// "Convoke (Your creatures can help cast this spell. Each creature you tap while
+    /// casting this spell pays for {1} or one mana of that creature's color.)"
+    Convoke,
 }
 
 /// The qualities a protection ability names.
@@ -646,7 +649,7 @@ impl CardDef {
                 if !allowed {
                     return None;
                 }
-                let cost = flash_cost(Cost::parse(self.cost)?, self.keywords);
+                let cost = cast_cost(Cost::parse(self.cost)?, self.keywords);
                 let keywords = runtime_keywords(self.keywords)?;
                 let triggers = runtime_triggers(abilities)?;
                 let activated = activated_abilities(abilities)?;
@@ -675,7 +678,7 @@ impl CardDef {
                 })
             }
             Kind::Artifact if only_cast_keywords(self.keywords) => {
-                let cost = flash_cost(Cost::parse(self.cost)?, self.keywords);
+                let cost = cast_cost(Cost::parse(self.cost)?, self.keywords);
                 if let [
                     Ability::Equipment {
                         pump_power,
@@ -735,7 +738,7 @@ impl CardDef {
                 })
             }
             Kind::Vehicle { power, toughness } => {
-                let cost = Cost::parse(self.cost)?;
+                let cost = cast_cost(Cost::parse(self.cost)?, self.keywords);
                 let mut crew = None;
                 for ability in self.abilities {
                     if let Ability::Crew { n } = ability {
@@ -773,7 +776,7 @@ impl CardDef {
                 })
             }
             Kind::Enchantment if only_cast_keywords(self.keywords) => {
-                let cost = flash_cost(Cost::parse(self.cost)?, self.keywords);
+                let cost = cast_cost(Cost::parse(self.cost)?, self.keywords);
                 if let [
                     Ability::Aura {
                         pump_power,
@@ -991,7 +994,7 @@ impl CardDef {
                 })
             }
             Kind::Instant | Kind::Sorcery => {
-                let cost = Cost::parse(self.cost)?;
+                let cost = cast_cost(Cost::parse(self.cost)?, self.keywords);
                 if self
                     .abilities
                     .iter()
@@ -1303,11 +1306,12 @@ fn split_cycling(abilities: &[Ability]) -> Option<CyclingSplit> {
 }
 
 /// Whether a card's keyword list carries only markers the engine tracks outside the
-/// printed keyword line (Flash for cast timing, Cycling for the hand ability).
+/// printed keyword line (Flash for cast timing, Cycling for the hand ability, Convoke for
+/// the cast-cost payment).
 fn only_cast_keywords(keywords: &[Keyword]) -> bool {
     keywords
         .iter()
-        .all(|keyword| matches!(keyword, Keyword::Flash | Keyword::Cycling))
+        .all(|keyword| matches!(keyword, Keyword::Flash | Keyword::Cycling | Keyword::Convoke))
 }
 
 fn trigger_event(when: Trigger) -> TriggerEvent {
@@ -2206,6 +2210,8 @@ fn runtime_keywords(keywords: &[Keyword]) -> Option<Keywords> {
             Keyword::Ward(_) => Keywords::default(),
             // Cycling is not a combat keyword; its cost lives in `Ability::Cycling`.
             Keyword::Cycling => Keywords::default(),
+            // Convoke is a cast-cost option recorded on `Cost`, not a permanent keyword.
+            Keyword::Convoke => Keywords::default(),
             Keyword::EntersTapped => Keywords::ENTERS_TAPPED,
             Keyword::CantBlock => Keywords::CANT_BLOCK,
             Keyword::CantBeBlocked => Keywords::CANT_BE_BLOCKED,
@@ -2216,13 +2222,16 @@ fn runtime_keywords(keywords: &[Keyword]) -> Option<Keywords> {
     Some(set)
 }
 
-/// Records flash on the printed cost, where the engine reads cast timing.
-fn flash_cost(cost: Cost, keywords: &[Keyword]) -> Cost {
+/// Records cast-time keyword abilities (flash, convoke) on the printed cost, where the
+/// engine reads cast timing and the convoke payment option.
+fn cast_cost(mut cost: Cost, keywords: &[Keyword]) -> Cost {
     if keywords.contains(&Keyword::Flash) {
-        cost.with_flash()
-    } else {
-        cost
+        cost = cost.with_flash();
     }
+    if keywords.contains(&Keyword::Convoke) {
+        cost.convoke = true;
+    }
+    cost
 }
 
 fn basic_land_mana(name: &str) -> Option<ManaColor> {

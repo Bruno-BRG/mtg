@@ -286,6 +286,23 @@ impl CardDefinition {
     }
 }
 
+/// The printed cost of a card cast with `CastSpell`/`CastConvoke`. Spells with a kicker or
+/// modes have their own commands and are excluded here.
+fn cast_cost_of(definition: &CardDefinition) -> Option<Cost> {
+    match definition {
+        CardDefinition::Creature { cost, .. }
+        | CardDefinition::Artifact { cost, .. }
+        | CardDefinition::Vehicle { cost, .. }
+        | CardDefinition::Spell { cost, .. }
+        | CardDefinition::CompoundSpell { cost, .. }
+        | CardDefinition::Equipment { cost, .. }
+        | CardDefinition::Enchantment { cost, .. }
+        | CardDefinition::Planeswalker { cost, .. }
+        | CardDefinition::Aura { cost, .. } => Some(*cost),
+        _ => None,
+    }
+}
+
 /// The mana cost of a creature, artifact or enchantment: the permanents that can be kicked.
 fn permanent_cost(definition: &CardDefinition) -> Option<Cost> {
     match definition {
@@ -1417,6 +1434,10 @@ pub struct Cost {
     /// Colorless pips `{C}`, payable only with colorless mana.
     #[serde(default)]
     pub colorless: u8,
+    /// Set when the spell has convoke: untapped creatures the caster controls may be
+    /// tapped to pay for it, each paying `{1}` or one mana of its color.
+    #[serde(default)]
+    pub convoke: bool,
 }
 
 impl Cost {
@@ -1434,6 +1455,7 @@ impl Cost {
             twobrid: [None; SYMBOL_SLOTS],
             phyrexian: [None; SYMBOL_SLOTS],
             colorless: 0,
+            convoke: false,
         }
     }
 
@@ -1847,6 +1869,289 @@ fn apply_payment(pool: &mut Vec<ManaColor>, payment: &Payment) {
     pool.truncate(pool.len().saturating_sub(generic));
 }
 
+/// One colored symbol a convoke payment must satisfy.
+#[derive(Clone, Copy)]
+enum ConvokeRequirement {
+    Color(ManaColor),
+    Hybrid(ManaColor, ManaColor),
+    Twobrid(ManaColor),
+    Phyrexian(ManaColor),
+}
+
+/// The outcome of planning a convoke payment.
+struct ConvokePayment {
+    /// Mana removed from the caster's pool, one count per color.
+    remove: [u8; 6],
+    /// Life paid for Phyrexian symbols.
+    life: i32,
+    /// The creatures the payment uses, as indexes into the convoke creature list.
+    creatures: Vec<usize>,
+}
+
+/// Plans paying `cost` with the mana `pool` and the creatures `masks` (one color mask per
+/// convoke creature, bit per WUBRG color it has). Colored symbols are matched to mana, then
+/// to a creature of that color; remaining creatures pay `{1}` generic. With `exact`, every
+/// listed creature must contribute, which is how a client's tap choice is validated; without
+/// it a canonical subset is chosen so legal actions can offer one concrete payment.
+fn plan_convoke(
+    cost: &Cost,
+    pool: &[ManaColor],
+    x: u8,
+    life: i32,
+    masks: &[u8],
+    exact: bool,
+) -> Option<ConvokePayment> {
+    let mut initial = [0_u8; 6];
+    for mana in pool {
+        initial[mana.index()] = initial[mana.index()].saturating_add(1);
+    }
+    let mut counts = initial;
+    let colorless = ManaColor::Colorless.index();
+    if counts[colorless] < cost.colorless {
+        return None;
+    }
+    counts[colorless] -= cost.colorless;
+    let generic = u32::from(cost.generic) + u32::from(cost.x) * u32::from(x);
+    let mut requirements = Vec::new();
+    for (color, need) in cost.pips() {
+        for _ in 0..need {
+            requirements.push(ConvokeRequirement::Color(color));
+        }
+    }
+    for (first, second) in cost.hybrid.iter().flatten() {
+        requirements.push(ConvokeRequirement::Hybrid(*first, *second));
+    }
+    for color in cost.twobrid.iter().flatten() {
+        requirements.push(ConvokeRequirement::Twobrid(*color));
+    }
+    for color in cost.phyrexian.iter().flatten() {
+        requirements.push(ConvokeRequirement::Phyrexian(*color));
+    }
+    let mut used = vec![false; masks.len()];
+    solve_convoke(
+        &requirements,
+        0,
+        &mut counts,
+        &mut used,
+        masks,
+        generic,
+        life,
+        0,
+        &initial,
+        exact,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn solve_convoke(
+    requirements: &[ConvokeRequirement],
+    index: usize,
+    counts: &mut [u8; 6],
+    used: &mut [bool],
+    masks: &[u8],
+    generic: u32,
+    life: i32,
+    life_spent: i32,
+    initial: &[u8; 6],
+    exact: bool,
+) -> Option<ConvokePayment> {
+    if index == requirements.len() {
+        let unused: Vec<usize> = (0..masks.len()).filter(|creature| !used[*creature]).collect();
+        let available: u32 = counts.iter().map(|count| u32::from(*count)).sum();
+        let (generic_creatures, generic_from_pool) = if exact {
+            let creatures = u32::try_from(unused.len()).ok()?;
+            if creatures > generic || available + creatures < generic {
+                return None;
+            }
+            (creatures, generic - creatures)
+        } else {
+            if available + u32::try_from(unused.len()).ok()? < generic {
+                return None;
+            }
+            let from_creatures = generic.saturating_sub(available);
+            (from_creatures, generic - from_creatures)
+        };
+        let mut after = *counts;
+        let mut from_pool = generic_from_pool;
+        for count in &mut after {
+            if from_pool == 0 {
+                break;
+            }
+            let take = u32::from(*count).min(from_pool) as u8;
+            *count -= take;
+            from_pool -= u32::from(take);
+        }
+        if from_pool != 0 {
+            return None;
+        }
+        let mut remove = [0_u8; 6];
+        for color in 0..6 {
+            remove[color] = initial[color] - after[color];
+        }
+        let mut creatures: Vec<usize> = (0..masks.len()).filter(|creature| used[*creature]).collect();
+        creatures.extend(unused.into_iter().take(generic_creatures as usize));
+        creatures.sort_unstable();
+        return Some(ConvokePayment {
+            remove,
+            life: life_spent,
+            creatures,
+        });
+    }
+    match requirements[index] {
+        ConvokeRequirement::Color(color) => solve_convoke_color(
+            color,
+            requirements,
+            index,
+            counts,
+            used,
+            masks,
+            generic,
+            life,
+            life_spent,
+            initial,
+            exact,
+        ),
+        ConvokeRequirement::Hybrid(first, second) => {
+            for color in [first, second] {
+                if let Some(payment) = solve_convoke_color(
+                    color,
+                    requirements,
+                    index,
+                    counts,
+                    used,
+                    masks,
+                    generic,
+                    life,
+                    life_spent,
+                    initial,
+                    exact,
+                ) {
+                    return Some(payment);
+                }
+            }
+            None
+        }
+        ConvokeRequirement::Twobrid(color) => {
+            if let Some(payment) = solve_convoke_color(
+                color,
+                requirements,
+                index,
+                counts,
+                used,
+                masks,
+                generic,
+                life,
+                life_spent,
+                initial,
+                exact,
+            ) {
+                return Some(payment);
+            }
+            solve_convoke(
+                requirements,
+                index + 1,
+                counts,
+                used,
+                masks,
+                generic.saturating_add(2),
+                life,
+                life_spent,
+                initial,
+                exact,
+            )
+        }
+        ConvokeRequirement::Phyrexian(color) => {
+            if let Some(payment) = solve_convoke_color(
+                color,
+                requirements,
+                index,
+                counts,
+                used,
+                masks,
+                generic,
+                life,
+                life_spent,
+                initial,
+                exact,
+            ) {
+                return Some(payment);
+            }
+            if life > 2 {
+                return solve_convoke(
+                    requirements,
+                    index + 1,
+                    counts,
+                    used,
+                    masks,
+                    generic,
+                    life - 2,
+                    life_spent + 2,
+                    initial,
+                    exact,
+                );
+            }
+            None
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn solve_convoke_color(
+    color: ManaColor,
+    requirements: &[ConvokeRequirement],
+    index: usize,
+    counts: &mut [u8; 6],
+    used: &mut [bool],
+    masks: &[u8],
+    generic: u32,
+    life: i32,
+    life_spent: i32,
+    initial: &[u8; 6],
+    exact: bool,
+) -> Option<ConvokePayment> {
+    let slot = color.index();
+    if counts[slot] > 0 {
+        counts[slot] -= 1;
+        if let Some(payment) = solve_convoke(
+            requirements,
+            index + 1,
+            counts,
+            used,
+            masks,
+            generic,
+            life,
+            life_spent,
+            initial,
+            exact,
+        ) {
+            return Some(payment);
+        }
+        counts[slot] += 1;
+    }
+    let bit = 1_u8 << slot;
+    for creature in 0..masks.len() {
+        if !used[creature] && masks[creature] & bit != 0 {
+            used[creature] = true;
+            if let Some(payment) = solve_convoke(
+                requirements,
+                index + 1,
+                counts,
+                used,
+                masks,
+                generic,
+                life,
+                life_spent,
+                initial,
+                exact,
+            ) {
+                return Some(payment);
+            }
+            used[creature] = false;
+        }
+    }
+    None
+}
+
 fn pay_costs_for(
     player: &mut Player,
     player_id: PlayerId,
@@ -2211,6 +2516,18 @@ pub enum Command {
     },
     EndTurn,
     PassPriority,
+    /// Casts a spell that has convoke, tapping the listed untapped creatures you control.
+    /// Each tapped creature pays `{1}` or one mana of its color toward the cost.
+    CastConvoke {
+        card: ObjectId,
+        target: Option<Target>,
+        /// The chosen value of X for a spell with an `{X}` cost.
+        #[serde(default)]
+        x: Option<u8>,
+        /// The creatures tapped for convoke; each must be an untapped creature you control.
+        #[serde(default)]
+        creatures: Vec<ObjectId>,
+    },
 }
 
 /// Bot policy for cycling: once it already controls five or more lands and has used its
@@ -2411,6 +2728,11 @@ pub fn choose_bot_action(view: &GameView, legal: &[Command]) -> Option<Command> 
         .iter()
         .find(|action| matches!(action, Command::PlayLand { .. }))
         .or_else(|| legal.iter().find(|action| matches!(action, Command::CastSpell { .. })))
+        .or_else(|| {
+            legal
+                .iter()
+                .find(|action| matches!(action, Command::CastConvoke { .. }))
+        })
         .or_else(|| {
             legal
                 .iter()
@@ -3657,6 +3979,7 @@ impl Game {
                 }
             }
             for card in &p.hand {
+                actions.extend(self.convoke_actions(player, card, p));
                 match card.definition.base() {
                     CardDefinition::BasicLand { .. } | CardDefinition::Land { .. } if !p.land_played => {
                         actions.push(Command::PlayLand { card: card.id })
@@ -3963,6 +4286,83 @@ impl Game {
                     }
                 }
             }
+        }
+        actions
+    }
+
+    /// Enumerates convoke casts of a hand card. A convoke spell may be paid partly with
+    /// untapped creatures; this offers one concrete tap set per legal target and X value.
+    fn convoke_actions(&self, player: PlayerId, card: &CardObject, state: &Player) -> Vec<Command> {
+        let base = card.definition.base();
+        let Some(cost) = cast_cost_of(base) else {
+            return Vec::new();
+        };
+        if !cost.convoke {
+            return Vec::new();
+        }
+        let creatures: Vec<(ObjectId, u8)> = state
+            .battlefield
+            .iter()
+            .filter(|object| !object.tapped && is_creature_object(object))
+            .map(|object| (object.id, SourceInfo::from_definition(&object.definition).color_mask))
+            .collect();
+        if creatures.is_empty() {
+            return Vec::new();
+        }
+        let masks: Vec<u8> = creatures.iter().map(|(_, mask)| *mask).collect();
+        let source = SourceInfo::from_definition(base);
+        let targets: Vec<Option<Target>> = match base {
+            CardDefinition::Aura {
+                target: aura_target, ..
+            } => {
+                let kind = match aura_target {
+                    AuraTarget::Creature => TargetKind::Creature,
+                    AuraTarget::Land => TargetKind::Land,
+                };
+                self.legal_targets_for(player, source, kind)
+                    .into_iter()
+                    .map(Some)
+                    .collect()
+            }
+            CardDefinition::Spell { effect, .. } => match spell_target_kind(effect) {
+                None => vec![None],
+                Some(kind) => {
+                    let mut options = Vec::new();
+                    if card.definition.up_to_one_target() {
+                        options.push(None);
+                    }
+                    options.extend(self.legal_targets_for(player, source, kind).into_iter().map(Some));
+                    options
+                }
+            },
+            CardDefinition::CompoundSpell { effects, .. } => match spell_targets(effects) {
+                None => vec![None],
+                Some(kind) => self
+                    .legal_targets_for(player, source, kind)
+                    .into_iter()
+                    .map(Some)
+                    .collect(),
+            },
+            _ => vec![None],
+        };
+        let mut actions = Vec::new();
+        let mut x = 0;
+        while let Some(plan) = plan_convoke(&cost, &state.mana, x, state.life, &masks, false) {
+            if !plan.creatures.is_empty() {
+                let tapped: Vec<ObjectId> = plan.creatures.iter().map(|index| creatures[*index].0).collect();
+                for target in &targets {
+                    actions.push(Command::CastConvoke {
+                        card: card.id,
+                        target: *target,
+                        x: (cost.x != 0).then_some(x),
+                        creatures: tapped.clone(),
+                    });
+                }
+            }
+            if cost.x == 0 || x == u8::MAX {
+                break;
+            }
+            x += 1;
         }
         actions
     }
@@ -7281,6 +7681,145 @@ impl Game {
                 // The stack holds the normal definition, except that a flashback card keeps its
                 // wrapper so it still has flashback once it is in the graveyard. An X creature's
                 // X is recorded as its counters now, because the X wrapper does not survive the cast.
+                object.definition = match &object.definition {
+                    CardDefinition::Flashback { .. } => object.definition.clone(),
+                    _ => cast_base.clone(),
+                };
+                object.plus_one = if x_counters { x } else { 0 };
+                object.id = next.next_object_id;
+                next.next_object_id += 1;
+                let spell_object = object.id;
+                events.push(Event::SpellCast {
+                    player,
+                    object: spell_object,
+                });
+                next.stack.push(StackEntry::Spell(StackSpell {
+                    controller: player,
+                    card: object,
+                    target,
+                    mode: None,
+                    x,
+                    flashback: false,
+                }));
+                next.queue_triggers(player, TriggerEvent::SpellCast);
+                next.queue_spell_cast_triggers(player, &cast_base);
+                next.queue_ward_trigger(player, spell_object, target);
+                next.consecutive_passes = 0;
+            }
+            Command::CastConvoke {
+                card,
+                target,
+                x,
+                creatures,
+            } => {
+                let position = next.players[index]
+                    .hand
+                    .iter()
+                    .position(|held| held.id == card)
+                    .ok_or(GameError::InvalidState)?;
+                let mut object = next.players[index].hand.remove(position);
+                let base = object.definition.base().clone();
+                let cost = cast_cost_of(&base).ok_or(GameError::IllegalAction)?;
+                if !cost.convoke {
+                    return Err(GameError::IllegalAction);
+                }
+                let cast_source = SourceInfo::from_definition(&base);
+                let optional = object.definition.up_to_one_target();
+                match &base {
+                    CardDefinition::Aura {
+                        target: aura_target, ..
+                    } => {
+                        let Some(Target::Permanent(host)) = target else {
+                            return Err(GameError::IllegalAction);
+                        };
+                        let kind = match aura_target {
+                            AuraTarget::Creature => TargetKind::Creature,
+                            AuraTarget::Land => TargetKind::Land,
+                        };
+                        if !self.can_target(player, cast_source, kind, Target::Permanent(host)) {
+                            return Err(GameError::IllegalAction);
+                        }
+                    }
+                    CardDefinition::Spell { effect, .. } => {
+                        let kind = spell_target_kind(effect);
+                        match (kind, target) {
+                            (None, None) => {}
+                            (Some(_), None) if optional => {}
+                            (Some(kind), Some(target)) if self.can_target(player, cast_source, kind, target) => {}
+                            _ => return Err(GameError::IllegalAction),
+                        }
+                    }
+                    CardDefinition::CompoundSpell { effects, .. } => {
+                        let kind = spell_targets(effects);
+                        match (kind, target) {
+                            (None, None) => {}
+                            (Some(kind), Some(target)) if self.can_target(player, cast_source, kind, target) => {}
+                            _ => return Err(GameError::IllegalAction),
+                        }
+                    }
+                    _ if target.is_some() => return Err(GameError::IllegalAction),
+                    _ => {}
+                }
+                let x = match (cost.x, x) {
+                    (0, None) => 0,
+                    (1, Some(value)) => value,
+                    _ => return Err(GameError::IllegalAction),
+                };
+                let mut masks = Vec::with_capacity(creatures.len());
+                let mut seen = Vec::with_capacity(creatures.len());
+                for id in &creatures {
+                    if seen.contains(id) {
+                        return Err(GameError::IllegalAction);
+                    }
+                    seen.push(*id);
+                    let Some(creature) = next.players[index].battlefield.iter().find(|object| object.id == *id) else {
+                        return Err(GameError::IllegalAction);
+                    };
+                    if creature.tapped || !is_creature_object(creature) {
+                        return Err(GameError::IllegalAction);
+                    }
+                    masks.push(SourceInfo::from_definition(&creature.definition).color_mask);
+                }
+                // A convoke cast taps at least one creature; otherwise it is an ordinary cast.
+                if masks.is_empty() {
+                    return Err(GameError::IllegalAction);
+                }
+                let Some(payment) = plan_convoke(
+                    &cost,
+                    &next.players[index].mana,
+                    x,
+                    next.players[index].life,
+                    &masks,
+                    true,
+                ) else {
+                    return Err(GameError::IllegalAction);
+                };
+                apply_payment(
+                    &mut next.players[index].mana,
+                    &Payment {
+                        remove: payment.remove,
+                        generic: 0,
+                        life: 0,
+                    },
+                );
+                for id in &creatures {
+                    if let Some(creature) = next.players[index]
+                        .battlefield
+                        .iter_mut()
+                        .find(|object| object.id == *id)
+                    {
+                        creature.tapped = true;
+                    }
+                }
+                if payment.life > 0 {
+                    next.players[index].life -= payment.life;
+                    events.push(Event::LifeLost {
+                        player,
+                        amount: u16::try_from(payment.life).unwrap_or(u16::MAX),
+                    });
+                }
+                let x_counters = object.definition.enters_with_x_counters();
+                let cast_base = object.definition.base().clone();
                 object.definition = match &object.definition {
                     CardDefinition::Flashback { .. } => object.definition.clone(),
                     _ => cast_base.clone(),
