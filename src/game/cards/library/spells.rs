@@ -8343,4 +8343,154 @@ pub static CARDS: &[CardDef] = &[
             Ability::Flashback { cost: "{3}{U}" },
         ],
     ),
+    CardDef::spell(
+        "de6ce6aa-e19f-4299-9807-e68920e63c73",
+        "Artful Dodge",
+        "{U}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::CantBeBlocked {
+                    target: TargetKind::Creature,
+                }],
+            },
+            Ability::Flashback { cost: "{U}" },
+        ],
+    ),
+    CardDef::spell(
+        "694b24de-d7f8-49c6-8ab3-d5fab13b6a8f",
+        "Bash to Bits",
+        "{3}{R}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Destroy {
+                    target: TargetKind::Artifact,
+                }],
+            },
+            Ability::Flashback { cost: "{4}{R}{R}" },
+        ],
+    ),
+    CardDef::spell(
+        "148ce683-3911-4b77-9e07-3985766a3777",
+        "Deep Reconnaissance",
+        "{2}{G}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::SearchLand {
+                    count: 1,
+                    tapped: true,
+                    filter: LandFilter::Basic,
+                    destination: LandDestination::Battlefield,
+                }],
+            },
+            Ability::Flashback { cost: "{4}{G}" },
+        ],
+    ),
+    CardDef::spell(
+        "5c0aa3eb-0aa8-42da-b437-a3f336df585d",
+        "Dryad's Revival",
+        "{2}{G}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::ReturnFromGraveyard {
+                    target: TargetKind::GraveyardCard,
+                }],
+            },
+            Ability::Flashback { cost: "{4}{G}" },
+        ],
+    ),
+    CardDef::spell(
+        "e2e10742-77c9-4f91-81b2-37b2ac910f09",
+        "Earth Rift",
+        "{3}{R}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Destroy {
+                    target: TargetKind::Land,
+                }],
+            },
+            Ability::Flashback { cost: "{5}{R}{R}" },
+        ],
+    ),
+    CardDef::spell(
+        "806e5536-103b-4d6c-83b4-8659a55b25b5",
+        "Mystic Retrieval",
+        "{3}{U}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::ReturnFromGraveyard {
+                    target: TargetKind::GraveyardInstantOrSorceryCard,
+                }],
+            },
+            Ability::Flashback { cost: "{2}{R}" },
+        ],
+    ),
+    CardDef::spell(
+        "40bafd2b-acd4-46f0-abb2-139e2918ae99",
+        "Otherworldly Gaze",
+        "{U}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Surveil(3)],
+            },
+            Ability::Flashback { cost: "{1}{U}" },
+        ],
+    ),
+    CardDef::spell(
+        "4d1552e7-20b2-42b0-af47-6618ab163115",
+        "Silent Departure",
+        "{U}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::Bounce {
+                    target: TargetKind::Creature,
+                }],
+            },
+            Ability::Flashback { cost: "{4}{U}" },
+        ],
+    ),
+    CardDef::spell(
+        "1c7c2814-a617-4123-acdf-1b01b2768210",
+        "Strike It Rich",
+        "{R}",
+        Kind::Sorcery,
+        &[
+            Ability::Spell {
+                effect: &[Effect::CreateTreasure {
+                    count: 1,
+                    tapped: false,
+                }],
+            },
+            Ability::Flashback { cost: "{2}{R}" },
+        ],
+    ),
+    CardDef::spell(
+        "5d42861d-4dff-41c6-83bb-d599230f7ed1",
+        "Wild Hunger",
+        "{2}{G}",
+        Kind::Instant,
+        &[
+            Ability::Spell {
+                effect: &[
+                    Effect::Pump {
+                        power: 3,
+                        toughness: 1,
+                        target: TargetKind::Creature,
+                    },
+                    Effect::GrantKeyword {
+                        keyword: Keyword::Trample,
+                        target: TargetKind::Creature,
+                    },
+                ],
+            },
+            Ability::Flashback { cost: "{3}{R}" },
+        ],
+    ),
 ];
