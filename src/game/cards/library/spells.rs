@@ -10372,4 +10372,37 @@ pub static CARDS: &[CardDef] = &[
             }],
         }],
     ),
+    CardDef::spell(
+        "61bdfefb-f2e2-409c-b5e1-66d24ab3ee5d",
+        "False Mourning",
+        "{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::PutOnLibraryTop {
+                target: TargetKind::GraveyardCard,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "88f3c600-66f1-4a5e-ba4f-61e9f7f7a1d9",
+        "Reclaim",
+        "{G}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[Effect::PutOnLibraryTop {
+                target: TargetKind::GraveyardCard,
+            }],
+        }],
+    ),
+    CardDef::spell(
+        "f3012e10-566b-447c-bb0a-dfc38c8e0fdf",
+        "Salvage",
+        "{G}",
+        Kind::Sorcery,
+        &[Ability::Spell {
+            effect: &[Effect::PutOnLibraryTop {
+                target: TargetKind::GraveyardCard,
+            }],
+        }],
+    ),
 ];

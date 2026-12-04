@@ -6585,7 +6585,7 @@ batch,scryfall_id,name,status
 66,0aec4d0f-ba1e-45f8-9764-9bcc3fa50e51,"Stern Dismissal",pending
 66,e9387e8f-0e72-4212-81c8-e64050700c52,"Workshop Assistant",pending
 66,e7f7541a-5910-4f33-8c1d-3507ce3a426e,"Brightspear Zealot",pending
-66,61bdfefb-f2e2-409c-b5e1-66d24ab3ee5d,"False Mourning",pending
+66,61bdfefb-f2e2-409c-b5e1-66d24ab3ee5d,"False Mourning",implemented
 66,df0b6c7a-0891-492d-8e07-6a198bf2ccc4,"Essence Fracture",pending
 66,8af84fcb-ab30-4638-9082-f83a6193b3d1,"Vampires",pending
 66,23422e75-e1c7-484b-aa1f-155ef9a998ec,"Jacob Frye",pending
@@ -16140,7 +16140,7 @@ batch,scryfall_id,name,status
 162,06541200-fa4c-4b98-bdc4-44708fd2ddf6,"Ranger's Firebrand",pending
 162,e72f4329-db6f-4284-b63e-55f22a0a0f6e,"Basilica Bell-Haunt",pending
 162,002fe870-eae5-42cc-a44c-32906f60719e,"Ulasht, the Hate Seed",pending
-162,88f3c600-66f1-4a5e-ba4f-61e9f7f7a1d9,"Reclaim",pending
+162,88f3c600-66f1-4a5e-ba4f-61e9f7f7a1d9,"Reclaim",implemented
 162,11a18883-8990-40a0-bcb2-e01d0e82bfad,"Curse of Stalked Prey",pending
 162,1a3ae384-7b60-4264-9dc1-1613917168ca,"Soltari Visionary",pending
 162,01084157-60e5-4693-bbec-be60b0b4e04f,"Jolrael, Empress of Beasts",pending
@@ -25461,7 +25461,7 @@ batch,scryfall_id,name,status
 255,f5360880-2849-45d6-b1aa-08c7e01083af,"The Dominion Bracelet",pending
 255,c84db1e2-855c-4169-a9cc-a54c73c14e0c,"Oni-Cult Anvil",pending
 255,0aaa2d10-3725-4b3a-94fe-3c6648db9a2a,"Force of Rage",pending
-255,f3012e10-566b-447c-bb0a-dfc38c8e0fdf,"Salvage",pending
+255,f3012e10-566b-447c-bb0a-dfc38c8e0fdf,"Salvage",implemented
 255,c6548a30-577a-47e7-aa6e-8f6db1f7b78e,"Champion's Helm",pending
 255,3b087bd4-bbb7-4963-bdb6-0a700ff19a04,"Gleaming Splendor",pending
 255,e5b6221e-cb22-45e4-bb98-2b960afc614c,"Sunderflock",pending
