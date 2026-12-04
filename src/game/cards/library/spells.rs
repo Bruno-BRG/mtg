@@ -9566,4 +9566,186 @@ pub static CARDS: &[CardDef] = &[
             ],
         }],
     ),
+    CardDef::spell(
+        "7e22411c-11c1-4770-8491-7952dd406e01",
+        "Beaming Defiance",
+        "{1}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 2,
+                    toughness: 2,
+                    target: TargetKind::CreatureYouControl,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Hexproof,
+                    target: TargetKind::CreatureYouControl,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "f4ff3330-dcca-4435-87e7-871be91a68b0",
+        "Escape from Orthanc",
+        "{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 1,
+                    toughness: 3,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::Flying,
+                    target: TargetKind::Creature,
+                },
+                Effect::Untap {
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "4327fd85-eb89-4707-80f8-bdf41179eda5",
+        "Reckless Abandon",
+        "{R}",
+        Kind::Sorcery,
+        &[Ability::SpellWithCosts {
+            effect: &[Effect::Damage {
+                amount: 4,
+                target: TargetKind::Any,
+            }],
+            kicker: None,
+            bonus: &[],
+            additional: Some(Additional::SacrificeCreature),
+        }],
+    ),
+    CardDef::spell(
+        "24a5b025-4cdb-416d-aad6-0fc7e8da3df2",
+        "Reckless Ransacking",
+        "{1}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 3,
+                    toughness: 2,
+                    target: TargetKind::Creature,
+                },
+                Effect::CreateTreasure {
+                    count: 1,
+                    tapped: false,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "3e2c5013-523f-42b2-b947-abe304a6cb84",
+        "Skywhaler's Shot",
+        "{2}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Destroy {
+                    target: TargetKind::CreaturePowerAtLeast(3),
+                },
+                Effect::Scry(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "9692fd8c-9eb0-459b-bd65-cd1018927d14",
+        "Soldier On",
+        "{2}{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::AddCounter {
+                    count: 2,
+                    target: TargetKind::Creature,
+                },
+                Effect::Untap {
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "6ee479c2-a115-450b-bc2e-b03d23b82f2d",
+        "Spark Jolt",
+        "{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Damage {
+                    amount: 1,
+                    target: TargetKind::Any,
+                },
+                Effect::Scry(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "8de24cba-545a-438b-9516-1c19a50ca78c",
+        "Storm Strike",
+        "{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 1,
+                    toughness: 0,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::FirstStrike,
+                    target: TargetKind::Creature,
+                },
+                Effect::Scry(1),
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "b011707a-471b-41c2-bc73-376a55d26bee",
+        "Sudden Breakthrough",
+        "{1}{R}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 2,
+                    toughness: 0,
+                    target: TargetKind::Creature,
+                },
+                Effect::GrantKeyword {
+                    keyword: Keyword::FirstStrike,
+                    target: TargetKind::Creature,
+                },
+                Effect::CreateTreasure {
+                    count: 1,
+                    tapped: false,
+                },
+            ],
+        }],
+    ),
+    CardDef::spell(
+        "783f220b-f860-4ebb-a424-22598bdd6fae",
+        "Veteran's Reflexes",
+        "{W}",
+        Kind::Instant,
+        &[Ability::Spell {
+            effect: &[
+                Effect::Pump {
+                    power: 1,
+                    toughness: 1,
+                    target: TargetKind::Creature,
+                },
+                Effect::Untap {
+                    target: TargetKind::Creature,
+                },
+            ],
+        }],
+    ),
 ];
