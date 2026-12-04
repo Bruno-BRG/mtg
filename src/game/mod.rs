@@ -258,6 +258,16 @@ impl CardDefinition {
     }
 }
 
+/// The mana cost of a creature, artifact or enchantment: the permanents that can be kicked.
+fn permanent_cost(definition: &CardDefinition) -> Option<Cost> {
+    match definition {
+        CardDefinition::Creature { cost, .. }
+        | CardDefinition::Artifact { cost, .. }
+        | CardDefinition::Enchantment { cost, .. } => Some(*cost),
+        _ => None,
+    }
+}
+
 /// The +1/+1 counters, or loyalty, a permanent's printing says it enters with.
 fn printed_counters(definition: &CardDefinition) -> u8 {
     match definition {
@@ -3372,12 +3382,12 @@ impl Game {
                 });
             }
             for card in &p.hand {
-                let (Some((kicker, _)), CardDefinition::Creature { cost, .. }) =
-                    (card.definition.kicker(), card.definition.base())
+                let (Some((kicker, _)), Some(cost)) =
+                    (card.definition.kicker(), permanent_cost(card.definition.base()))
                 else {
                     continue;
                 };
-                if Cost::is_affordable_costs_with_x_and_life(&[*cost, kicker], &p.mana, 0, p.life, 0) {
+                if Cost::is_affordable_costs_with_x_and_life(&[cost, kicker], &p.mana, 0, p.life, 0) {
                     actions.push(Command::CastKicked { card: card.id });
                 }
             }
@@ -6627,10 +6637,7 @@ impl Game {
                     .ok_or(GameError::InvalidState)?;
                 let mut object = next.players[index].hand.remove(position);
                 let (kicker, counters) = object.definition.kicker().ok_or(GameError::IllegalAction)?;
-                let cost = match object.definition.base() {
-                    CardDefinition::Creature { cost, .. } => *cost,
-                    _ => return Err(GameError::IllegalAction),
-                };
+                let cost = permanent_cost(object.definition.base()).ok_or(GameError::IllegalAction)?;
                 if !pay_costs_for(&mut next.players[index], player, &[cost, kicker], 0, 0, &mut events) {
                     return Err(GameError::IllegalAction);
                 }
