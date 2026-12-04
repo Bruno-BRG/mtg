@@ -718,7 +718,7 @@ impl ManaColor {
 
 /// Combat keywords the engine enforces. Anything not here is rejected at conversion.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Keywords(u32);
+pub struct Keywords(u64);
 
 impl Keywords {
     pub const FLYING: Self = Self(1 << 0);
@@ -740,6 +740,13 @@ impl Keywords {
     /// Changes when the card may be cast; it has no combat effect.
     pub const FLASH: Self = Self(1 << 16);
     pub const NONE: Self = Self(0);
+    pub const PROTECTION_WHITE: Self = Self(1 << 32);
+    pub const PROTECTION_BLUE: Self = Self(1 << 33);
+    pub const PROTECTION_BLACK: Self = Self(1 << 34);
+    pub const PROTECTION_RED: Self = Self(1 << 35);
+    pub const PROTECTION_GREEN: Self = Self(1 << 36);
+    pub const PROTECTION_CREATURES: Self = Self(1 << 37);
+    pub const PROTECTION_ARTIFACTS: Self = Self(1 << 38);
 
     pub const fn contains(self, other: Self) -> bool {
         self.0 & other.0 == other.0
@@ -751,6 +758,40 @@ impl Keywords {
 
     pub const fn is_empty(self) -> bool {
         self.0 == 0
+    }
+
+    pub const fn protection_from_color(color: ManaColor) -> Self {
+        match color {
+            ManaColor::White => Self::PROTECTION_WHITE,
+            ManaColor::Blue => Self::PROTECTION_BLUE,
+            ManaColor::Black => Self::PROTECTION_BLACK,
+            ManaColor::Red => Self::PROTECTION_RED,
+            ManaColor::Green => Self::PROTECTION_GREEN,
+            ManaColor::Colorless => Self(0),
+        }
+    }
+
+    /// True when a source carrying `color_mask` (one bit per WUBRG) is protected against.
+    pub const fn protects_from_color_mask(self, color_mask: u8) -> bool {
+        self.0 & ((color_mask as u64 & 0x1f) << 32) != 0
+    }
+
+    pub const fn protects_from_creatures(self) -> bool {
+        self.contains(Self::PROTECTION_CREATURES)
+    }
+
+    pub const fn protects_from_artifacts(self) -> bool {
+        self.contains(Self::PROTECTION_ARTIFACTS)
+    }
+
+    /// The generic mana an opponent must pay for this permanent's ward, or 0 when it has none.
+    pub const fn ward(self) -> u8 {
+        (self.0 >> 40) as u8
+    }
+
+    /// Sets the ward amount while preserving the other keyword and protection bits.
+    pub const fn with_ward(self, amount: u8) -> Self {
+        Self((self.0 & !(0xff_u64 << 40)) | ((amount as u64) << 40))
     }
 }
 
@@ -810,6 +851,15 @@ impl Cost {
             + (self.black > 0) as u8
             + (self.red > 0) as u8
             + (self.green > 0) as u8
+    }
+
+    /// One bit per colored symbol, in WUBRG order; colorless cards produce 0.
+    pub const fn color_mask(&self) -> u8 {
+        ((self.white > 0) as u8)
+            | (((self.blue > 0) as u8) << 1)
+            | (((self.black > 0) as u8) << 2)
+            | (((self.red > 0) as u8) << 3)
+            | (((self.green > 0) as u8) << 4)
     }
 
     const fn pips(&self) -> [(ManaColor, u8); 5] {
@@ -905,6 +955,51 @@ impl Cost {
         pool.truncate(pool.len().saturating_sub(generic));
         true
     }
+}
+
+/// The qualities of a spell, ability or permanent that a protection ability is checked
+/// against. A source is colored by its printed mana cost and is a creature/artifact by
+/// its card type; tokens are colorless.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct SourceInfo {
+    color_mask: u8,
+    is_creature: bool,
+    is_artifact: bool,
+}
+
+impl SourceInfo {
+    fn from_definition(definition: &CardDefinition) -> Self {
+        match definition {
+            CardDefinition::Creature { cost, .. } => Self {
+                color_mask: cost.color_mask(),
+                is_creature: true,
+                is_artifact: false,
+            },
+            CardDefinition::Artifact { cost, .. } | CardDefinition::Equipment { cost, .. } => Self {
+                color_mask: cost.color_mask(),
+                is_creature: false,
+                is_artifact: true,
+            },
+            CardDefinition::Spell { cost, .. }
+            | CardDefinition::CompoundSpell { cost, .. }
+            | CardDefinition::ModalSpell { cost, .. }
+            | CardDefinition::Aura { cost, .. }
+            | CardDefinition::Enchantment { cost, .. } => Self {
+                color_mask: cost.color_mask(),
+                is_creature: false,
+                is_artifact: false,
+            },
+            _ => Self::default(),
+        }
+    }
+}
+
+/// Whether `keywords` contains a protection ability that shields its permanent from
+/// `source`.
+fn keywords_protect_from(keywords: Keywords, source: SourceInfo) -> bool {
+    keywords.protects_from_color_mask(source.color_mask)
+        || (keywords.protects_from_creatures() && source.is_creature)
+        || (keywords.protects_from_artifacts() && source.is_artifact)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -2005,9 +2100,10 @@ impl Game {
             if trigger.controller != player {
                 return Ok(Vec::new());
             }
+            let source = self.source_info_for_permanent(trigger.source);
             let index = self.stack.len() - 1;
             return Ok(self
-                .legal_targets_for(player, kind)
+                .legal_targets_for(player, source, kind)
                 .into_iter()
                 .map(|target| Command::TargetTrigger { trigger: index, target })
                 .collect());
@@ -2111,7 +2207,8 @@ impl Game {
                         choices.push((Some(color), None));
                     }
                 } else if let Some(kind) = activated_target_kind(ability) {
-                    for target in self.legal_targets_for(player, kind) {
+                    let source = SourceInfo::from_definition(&object.definition);
+                    for target in self.legal_targets_for(player, source, kind) {
                         choices.push((None, Some(target)));
                     }
                 } else {
@@ -2149,7 +2246,8 @@ impl Game {
                         let Ok(mode_index) = u8::try_from(index) else {
                             continue;
                         };
-                        for target in self.legal_targets_for(player, kind) {
+                        let source = SourceInfo::from_definition(&card.definition);
+                        for target in self.legal_targets_for(player, source, kind) {
                             actions.push(Command::CastModal {
                                 card: card.id,
                                 mode: mode_index,
@@ -2185,7 +2283,8 @@ impl Game {
                 if cost.x != 0 || !cost.is_affordable(&p.mana) {
                     continue;
                 }
-                for target in self.legal_targets_for(player, kind) {
+                let source = SourceInfo::from_definition(&card.definition);
+                for target in self.legal_targets_for(player, source, kind) {
                     actions.push(Command::CastSpell {
                         card: card.id,
                         target: Some(target),
@@ -2222,7 +2321,9 @@ impl Game {
                             AuraTarget::Creature => TargetKind::Creature,
                             AuraTarget::Land => TargetKind::Land,
                         };
-                        for target in self.legal_targets_for(player, kind) {
+                        for target in
+                            self.legal_targets_for(player, SourceInfo::from_definition(&card.definition), kind)
+                        {
                             actions.push(Command::CastSpell {
                                 card: card.id,
                                 target: Some(target),
@@ -2274,7 +2375,8 @@ impl Game {
                             AuraTarget::Creature => TargetKind::Creature,
                             AuraTarget::Land => TargetKind::Land,
                         };
-                        for target in self.legal_targets_for(player, kind) {
+                        let source = SourceInfo::from_definition(&card.definition);
+                        for target in self.legal_targets_for(player, source, kind) {
                             actions.push(Command::CastSpell {
                                 card: card.id,
                                 target: Some(target),
@@ -2296,7 +2398,8 @@ impl Game {
                                     target: None,
                                 }),
                                 Some(kind) => {
-                                    for target in self.legal_targets_for(player, kind) {
+                                    let source = SourceInfo::from_definition(&card.definition);
+                                    for target in self.legal_targets_for(player, source, kind) {
                                         actions.push(Command::CastModal {
                                             card: card.id,
                                             mode: mode_index,
@@ -2320,7 +2423,11 @@ impl Game {
                                     x: None,
                                 }),
                                 Some(kind) => {
-                                    for target in self.legal_targets_for(player, kind) {
+                                    for target in self.legal_targets_for(
+                                        player,
+                                        SourceInfo::from_definition(&card.definition),
+                                        kind,
+                                    ) {
                                         actions.push(Command::CastSpell {
                                             card: card.id,
                                             target: Some(target),
@@ -2346,7 +2453,11 @@ impl Game {
                                     x: Some(x),
                                 }),
                                 Some(kind) => {
-                                    for target in self.legal_targets_for(player, kind) {
+                                    for target in self.legal_targets_for(
+                                        player,
+                                        SourceInfo::from_definition(&card.definition),
+                                        kind,
+                                    ) {
                                         actions.push(Command::CastSpell {
                                             card: card.id,
                                             target: Some(target),
@@ -2367,7 +2478,8 @@ impl Game {
                                 x: None,
                             }),
                             Some(kind) => {
-                                for target in self.legal_targets_for(player, kind) {
+                                let source = SourceInfo::from_definition(&card.definition);
+                                for target in self.legal_targets_for(player, source, kind) {
                                     actions.push(Command::CastSpell {
                                         card: card.id,
                                         target: Some(target),
@@ -2542,8 +2654,9 @@ impl Game {
         }
     }
 
-    /// Whether `caster` may choose `target` for a spell or ability of `kind`.
-    fn can_target(&self, caster: PlayerId, kind: TargetKind, target: Target) -> bool {
+    /// Whether `caster` may choose `target` for a spell or ability of `kind` whose source
+    /// has the given qualities.
+    fn can_target(&self, caster: PlayerId, source: SourceInfo, kind: TargetKind, target: Target) -> bool {
         if matches!(kind, TargetKind::Opponent) {
             return matches!(target, Target::Player(id) if id != caster);
         }
@@ -2612,20 +2725,20 @@ impl Game {
         let Target::Permanent(id) = target else {
             return true;
         };
-        let Some((index, _, _, keywords, _)) = self.creature_stats(id) else {
-            return true;
-        };
-        let controller = self.players[index].id;
-        if keywords.contains(Keywords::SHROUD) {
-            return false;
+        if let Some((index, _, _, keywords, _)) = self.creature_stats(id) {
+            let controller = self.players[index].id;
+            if keywords.contains(Keywords::SHROUD) {
+                return false;
+            }
+            if keywords.contains(Keywords::HEXPROOF) && controller != caster {
+                return false;
+            }
         }
-        if keywords.contains(Keywords::HEXPROOF) && controller != caster {
-            return false;
-        }
-        true
+        // Protection stops the color/type of the source, whoever controls it.
+        !keywords_protect_from(self.permanent_keywords(id), source)
     }
 
-    fn legal_targets_for(&self, caster: PlayerId, kind: TargetKind) -> Vec<Target> {
+    fn legal_targets_for(&self, caster: PlayerId, source: SourceInfo, kind: TargetKind) -> Vec<Target> {
         if matches!(
             kind,
             TargetKind::CreatureYouControl | TargetKind::CreatureOpponentControls
@@ -2643,7 +2756,7 @@ impl Game {
                 }
                 for object in &player.battlefield {
                     if matches!(object.definition, CardDefinition::Creature { .. })
-                        && self.can_target(caster, kind, Target::Permanent(object.id))
+                        && self.can_target(caster, source, kind, Target::Permanent(object.id))
                     {
                         targets.push(Target::Permanent(object.id));
                     }
@@ -2698,7 +2811,7 @@ impl Game {
                 for object in &player.battlefield {
                     if is_permanent_card(&object.definition)
                         && !is_land_card(&object.definition)
-                        && self.can_target(caster, kind, Target::Permanent(object.id))
+                        && self.can_target(caster, source, kind, Target::Permanent(object.id))
                     {
                         targets.push(Target::Permanent(object.id));
                     }
@@ -2714,13 +2827,103 @@ impl Game {
         }
         self.legal_targets(kind)
             .into_iter()
-            .filter(|target| self.can_target(caster, kind, *target))
+            .filter(|target| self.can_target(caster, source, kind, *target))
             .collect()
+    }
+
+    /// The keywords that matter for targeting and damage: a creature's effective keywords,
+    /// or a non-creature permanent's printed/granted keywords.
+    fn permanent_keywords(&self, id: ObjectId) -> Keywords {
+        if let Some((_, _, _, keywords, _)) = self.creature_stats(id) {
+            return keywords;
+        }
+        for player in &self.players {
+            if let Some(object) = player.battlefield.iter().find(|object| object.id == id) {
+                let base = match &object.definition {
+                    CardDefinition::Equipment { keywords, .. } | CardDefinition::Aura { keywords, .. } => *keywords,
+                    CardDefinition::Enchantment { static_keywords, .. } => *static_keywords,
+                    _ => Keywords::default(),
+                };
+                return base.union(object.granted);
+            }
+        }
+        Keywords::default()
+    }
+
+    /// The source qualities of a permanent currently on the battlefield.
+    fn source_info_for_permanent(&self, id: ObjectId) -> SourceInfo {
+        for player in &self.players {
+            if let Some(object) = player.battlefield.iter().find(|object| object.id == id) {
+                return SourceInfo::from_definition(&object.definition);
+            }
+        }
+        SourceInfo::default()
+    }
+
+    fn controller_of(&self, id: ObjectId) -> Option<PlayerId> {
+        self.players
+            .iter()
+            .find(|player| player.battlefield.iter().any(|object| object.id == id))
+            .map(|player| player.id)
+    }
+
+    /// The generic mana an opponent must pay when this permanent's ward triggers.
+    fn ward_amount(&self, id: ObjectId) -> u8 {
+        for player in &self.players {
+            if let Some(object) = player.battlefield.iter().find(|object| object.id == id) {
+                let base = match &object.definition {
+                    CardDefinition::Creature { keywords, .. }
+                    | CardDefinition::Equipment { keywords, .. }
+                    | CardDefinition::Aura { keywords, .. } => *keywords,
+                    CardDefinition::Enchantment { static_keywords, .. } => *static_keywords,
+                    _ => Keywords::default(),
+                };
+                return base.union(object.granted).ward();
+            }
+        }
+        0
+    }
+
+    /// Whether the attacker's protection stops `blocker` from blocking it.
+    fn protection_prevents_block(&self, attacker: ObjectId, blocker: ObjectId) -> bool {
+        let Some((_, _, _, keywords, _)) = self.creature_stats(attacker) else {
+            return false;
+        };
+        keywords_protect_from(keywords, self.source_info_for_permanent(blocker))
+    }
+
+    /// Puts a ward trigger above a just-cast spell that targeted an opponent's warded
+    /// permanent. Paying the generic cost stops the triggered counter; otherwise the
+    /// spell is countered when the trigger resolves.
+    fn queue_ward_trigger(&mut self, caster: PlayerId, spell: ObjectId, target: Option<Target>) {
+        let Some(Target::Permanent(permanent)) = target else {
+            return;
+        };
+        let Some(controller) = self.controller_of(permanent) else {
+            return;
+        };
+        if controller == caster {
+            return;
+        }
+        let amount = self.ward_amount(permanent);
+        if amount == 0 {
+            return;
+        }
+        self.stack.push(StackEntry::Trigger(StackTrigger {
+            controller,
+            source: permanent,
+            effect: TriggeredEffect::Spell(SpellEffect::CounterUnlessPays {
+                amount,
+                target: TargetKind::Spell,
+            }),
+            target: Some(Target::StackSpell(spell)),
+        }));
     }
 
     fn apply_spell_effect(
         &mut self,
         controller: PlayerId,
+        source: SourceInfo,
         target: Option<Target>,
         effect: SpellEffect,
         x: u8,
@@ -2739,11 +2942,12 @@ impl Game {
                     self.queue_life_loss_watchers(player);
                 }
                 Some(Target::Permanent(permanent)) => {
-                    self.damage_creature(permanent, amount, false);
-                    events.push(Event::DamagedCreature {
-                        object: permanent,
-                        amount,
-                    });
+                    if self.damage_creature(permanent, amount, false, source) {
+                        events.push(Event::DamagedCreature {
+                            object: permanent,
+                            amount,
+                        });
+                    }
                 }
                 None | Some(Target::GraveyardCard(_)) | Some(Target::StackSpell(_)) | Some(Target::ExileCard(_)) => {
                     return Err(GameError::InvalidState);
@@ -2764,7 +2968,7 @@ impl Game {
                     });
                 }
                 Some(Target::Permanent(permanent)) => {
-                    self.damage_creature(permanent, u16::from(x), false);
+                    self.damage_creature(permanent, u16::from(x), false, source);
                     events.push(Event::DamagedCreature {
                         object: permanent,
                         amount: u16::from(x),
@@ -3181,7 +3385,7 @@ impl Game {
                     .map(|object| object.id)
                     .collect();
                 for id in ids {
-                    self.damage_creature(id, amount, false);
+                    self.damage_creature(id, amount, false, source);
                 }
             }
             SpellEffect::DamageEachOpponent { amount } => {
@@ -3440,7 +3644,8 @@ impl Game {
                 break;
             }
             let controller = trigger.controller;
-            if self.legal_targets_for(controller, kind).is_empty() {
+            let source = self.source_info_for_permanent(trigger.source);
+            if self.legal_targets_for(controller, source, kind).is_empty() {
                 self.stack.pop();
                 continue;
             }
@@ -3990,16 +4195,22 @@ impl Game {
         Ok(events)
     }
 
-    fn damage_creature(&mut self, id: ObjectId, amount: u16, deathtouch: bool) {
+    /// Marks damage on a creature unless protection prevents it. Returns whether any
+    /// damage was actually dealt, so lifelink does not fire on prevented damage.
+    fn damage_creature(&mut self, id: ObjectId, amount: u16, deathtouch: bool, source: SourceInfo) -> bool {
+        if keywords_protect_from(self.permanent_keywords(id), source) {
+            return false;
+        }
         for player in self.players.iter_mut() {
             if let Some(object) = player.battlefield.iter_mut().find(|card| card.id == id) {
                 object.damage = object.damage.saturating_add(amount);
                 if deathtouch && let CardDefinition::Creature { toughness, .. } = &object.definition {
                     object.damage = object.damage.max(u16::try_from(*toughness).unwrap_or(0));
                 }
-                return;
+                return true;
             }
         }
+        false
     }
 
     /// Moves a permanent onto `controller`'s battlefield. Identity, counters, marked damage,
@@ -4516,6 +4727,7 @@ impl Game {
                 if !deals_now {
                     continue;
                 }
+                let attacker_source = self.source_info_for_permanent(*attacker_id);
                 let mut remaining = u16::try_from(power.max(0)).unwrap_or(0);
                 let assigned: Vec<ObjectId> = blocks
                     .iter()
@@ -4534,9 +4746,14 @@ impl Game {
                     if amount == 0 {
                         continue;
                     }
-                    self.damage_creature(*blocker_id, amount, keywords.contains(Keywords::DEATHTOUCH));
+                    let dealt = self.damage_creature(
+                        *blocker_id,
+                        amount,
+                        keywords.contains(Keywords::DEATHTOUCH),
+                        attacker_source,
+                    );
                     remaining -= amount;
-                    if keywords.contains(Keywords::LIFELINK) {
+                    if dealt && keywords.contains(Keywords::LIFELINK) {
                         let lifelink_player = self.players[controller].id;
                         self.gain_life(lifelink_player, amount, events);
                     }
@@ -4584,8 +4801,14 @@ impl Game {
                 if amount == 0 {
                     continue;
                 }
-                self.damage_creature(*attacker_id, amount, keywords.contains(Keywords::DEATHTOUCH));
-                if keywords.contains(Keywords::LIFELINK) {
+                let blocker_source = self.source_info_for_permanent(*blocker_id);
+                let dealt = self.damage_creature(
+                    *attacker_id,
+                    amount,
+                    keywords.contains(Keywords::DEATHTOUCH),
+                    blocker_source,
+                );
+                if dealt && keywords.contains(Keywords::LIFELINK) {
                     let lifelink_player = self.players[controller].id;
                     self.gain_life(lifelink_player, amount, events);
                 }
@@ -4718,6 +4941,7 @@ impl Game {
                     | CardDefinition::Aura { cost, .. } => *cost,
                     _ => return Err(GameError::IllegalAction),
                 };
+                let cast_source = SourceInfo::from_definition(&object.definition);
                 match &object.definition {
                     CardDefinition::Aura {
                         target: aura_target, ..
@@ -4729,7 +4953,7 @@ impl Game {
                             AuraTarget::Creature => TargetKind::Creature,
                             AuraTarget::Land => TargetKind::Land,
                         };
-                        if !self.can_target(player, kind, Target::Permanent(host)) {
+                        if !self.can_target(player, cast_source, kind, Target::Permanent(host)) {
                             return Err(GameError::IllegalAction);
                         }
                     }
@@ -4737,7 +4961,7 @@ impl Game {
                         let kind = spell_target_kind(effect);
                         match (kind, target) {
                             (None, None) => {}
-                            (Some(kind), Some(target)) if self.can_target(player, kind, target) => {}
+                            (Some(kind), Some(target)) if self.can_target(player, cast_source, kind, target) => {}
                             _ => return Err(GameError::IllegalAction),
                         }
                     }
@@ -4745,7 +4969,7 @@ impl Game {
                         let kind = spell_targets(effects);
                         match (kind, target) {
                             (None, None) => {}
-                            (Some(kind), Some(target)) if self.can_target(player, kind, target) => {}
+                            (Some(kind), Some(target)) if self.can_target(player, cast_source, kind, target) => {}
                             _ => return Err(GameError::IllegalAction),
                         }
                     }
@@ -4763,9 +4987,10 @@ impl Game {
                 let cast_definition = object.definition.clone();
                 object.id = next.next_object_id;
                 next.next_object_id += 1;
+                let spell_object = object.id;
                 events.push(Event::SpellCast {
                     player,
-                    object: object.id,
+                    object: spell_object,
                 });
                 next.stack.push(StackEntry::Spell(StackSpell {
                     controller: player,
@@ -4776,6 +5001,7 @@ impl Game {
                 }));
                 next.queue_triggers(player, TriggerEvent::SpellCast);
                 next.queue_spell_cast_triggers(player, &cast_definition);
+                next.queue_ward_trigger(player, spell_object, target);
                 next.consecutive_passes = 0;
             }
             Command::CastModal { card, mode, target } => {
@@ -4792,6 +5018,7 @@ impl Game {
                     }
                     _ => return Err(GameError::IllegalAction),
                 };
+                let cast_source = SourceInfo::from_definition(&object.definition);
                 match spell_target_kind(&effect) {
                     None => {
                         if target.is_some() {
@@ -4802,7 +5029,7 @@ impl Game {
                         let Some(target) = target else {
                             return Err(GameError::IllegalAction);
                         };
-                        if !self.can_target(player, kind, target) {
+                        if !self.can_target(player, cast_source, kind, target) {
                             return Err(GameError::IllegalAction);
                         }
                     }
@@ -4813,9 +5040,10 @@ impl Game {
                 let cast_definition = object.definition.clone();
                 object.id = next.next_object_id;
                 next.next_object_id += 1;
+                let spell_object = object.id;
                 events.push(Event::SpellCast {
                     player,
-                    object: object.id,
+                    object: spell_object,
                 });
                 next.stack.push(StackEntry::Spell(StackSpell {
                     controller: player,
@@ -4826,16 +5054,24 @@ impl Game {
                 }));
                 next.queue_triggers(player, TriggerEvent::SpellCast);
                 next.queue_spell_cast_triggers(player, &cast_definition);
+                next.queue_ward_trigger(player, spell_object, target);
                 next.consecutive_passes = 0;
             }
             Command::TargetTrigger { trigger, target } => {
+                let (kind, source) = match next.stack.get(trigger) {
+                    Some(StackEntry::Trigger(entry)) => (
+                        trigger_target_kind(&entry.effect).ok_or(GameError::IllegalAction)?,
+                        next.source_info_for_permanent(entry.source),
+                    ),
+                    _ => return Err(GameError::IllegalAction),
+                };
+                if !self.can_target(player, source, kind, target) {
+                    return Err(GameError::IllegalAction);
+                }
                 let Some(StackEntry::Trigger(entry)) = next.stack.get_mut(trigger) else {
                     return Err(GameError::IllegalAction);
                 };
-                let Some(kind) = trigger_target_kind(&entry.effect) else {
-                    return Err(GameError::IllegalAction);
-                };
-                if entry.target.is_some() || !self.can_target(player, kind, target) {
+                if entry.target.is_some() {
                     return Err(GameError::IllegalAction);
                 }
                 entry.target = Some(target);
@@ -4900,7 +5136,7 @@ impl Game {
                             events.push(Event::Tapped { object });
                         }
                         ChoiceKind::ResolveSpell { effect, target } => {
-                            next.apply_spell_effect(player, target, effect, 0, &mut events)?;
+                            next.apply_spell_effect(player, SourceInfo::default(), target, effect, 0, &mut events)?;
                         }
                         ChoiceKind::GainLife { amount } => {
                             next.gain_life(player, amount, &mut events);
@@ -4947,6 +5183,7 @@ impl Game {
                     .get(usize::from(ability))
                     .cloned()
                     .ok_or(GameError::IllegalAction)?;
+                let source = SourceInfo::from_definition(&next.players[index].battlefield[position].definition);
                 let sick = matches!(
                     next.players[index].battlefield[position].definition,
                     CardDefinition::Creature { .. }
@@ -4959,7 +5196,7 @@ impl Game {
                 }
                 if let Some(target) = target {
                     let kind = activated_target_kind(&ability).ok_or(GameError::IllegalAction)?;
-                    if !self.can_target(player, kind, target) {
+                    if !self.can_target(player, source, kind, target) {
                         return Err(GameError::IllegalAction);
                     }
                 }
@@ -5135,7 +5372,7 @@ impl Game {
                             });
                         }
                         ActivatedEffect::Spell(spell) => {
-                            next.apply_spell_effect(player, target, spell, 0, &mut events)?;
+                            next.apply_spell_effect(player, SourceInfo::default(), target, spell, 0, &mut events)?;
                         }
                     }
                 }
@@ -5267,6 +5504,9 @@ impl Game {
                     if attacker_keywords.contains(Keywords::CANT_BE_BLOCKED) {
                         return Err(GameError::IllegalAction);
                     }
+                    if next.protection_prevents_block(*attacker_id, *blocker_id) {
+                        return Err(GameError::IllegalAction);
+                    }
                     *blocked.entry(*attacker_id).or_insert(0_usize) += 1;
                 }
                 for (attacker_id, count) in blocked {
@@ -5310,9 +5550,11 @@ impl Game {
                                 _ => None,
                             };
                             if let Some(effects) = spell_effects {
+                                let spell_source = SourceInfo::from_definition(&spell.card.definition);
                                 for effect in effects {
                                     next.apply_spell_effect(
                                         spell.controller,
+                                        spell_source,
                                         spell.target,
                                         effect,
                                         spell.x,
@@ -5761,6 +6003,7 @@ impl Game {
                                 TriggeredEffect::Spell(effect) => {
                                     next.apply_spell_effect(
                                         trigger.controller,
+                                        SourceInfo::default(),
                                         trigger.target,
                                         effect,
                                         0,

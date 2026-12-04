@@ -56,6 +56,18 @@ pub enum Keyword {
     Hexproof,
     Shroud,
     Indestructible,
+    /// Protection from one color, from creatures, or from artifacts.
+    Protection(ProtectionFrom),
+    /// Ward {N}: the first opponent to target it must pay N generic or lose the spell.
+    Ward(u8),
+}
+
+/// The qualities a protection ability names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ProtectionFrom {
+    Color(ManaColor),
+    Creatures,
+    Artifacts,
 }
 
 /// The events the engine can trigger on today.
@@ -1522,6 +1534,10 @@ fn runtime_effect(effect: &[Effect]) -> Option<TriggeredEffect> {
 fn runtime_keywords(keywords: &[Keyword]) -> Option<Keywords> {
     let mut set = Keywords::default();
     for keyword in keywords {
+        if let Keyword::Ward(amount) = keyword {
+            set = set.with_ward(*amount);
+            continue;
+        }
         set = set.union(match keyword {
             Keyword::Flying => Keywords::FLYING,
             Keyword::Trample => Keywords::TRAMPLE,
@@ -1538,6 +1554,12 @@ fn runtime_keywords(keywords: &[Keyword]) -> Option<Keywords> {
             Keyword::Shroud => Keywords::SHROUD,
             Keyword::Hexproof => Keywords::HEXPROOF,
             Keyword::Flash => Keywords::FLASH,
+            Keyword::Protection(from) => match from {
+                ProtectionFrom::Color(color) => Keywords::protection_from_color(*color),
+                ProtectionFrom::Creatures => Keywords::PROTECTION_CREATURES,
+                ProtectionFrom::Artifacts => Keywords::PROTECTION_ARTIFACTS,
+            },
+            Keyword::Ward(_) => Keywords::default(),
         });
     }
     Some(set)

@@ -4,6 +4,8 @@ Normalize Oracle text before matching:
 1. Remove parenthetical reminder text: `\([^)]*\)`.
 2. A line that only names an enforceable keyword (Flying, Trample, First strike, Double strike, Vigilance, Haste, Deathtouch, Lifelink, Reach, Menace, Defender, Indestructible) is represented by the `keywords` argument; ignore that line. Map `First strike`→`Keyword::FirstStrike`, `Double strike`→`Keyword::DoubleStrike`. `Flash` is also allowed on permanents (see “Flash” below). Any other keyword (Hexproof, Shroud, Ward, Landwalk, etc.) makes the card unsupported.
 3. The remaining text must be exactly ONE supported form. Anything with targets not listed, "may", conditions, kicker, or a second sentence is unsupported. A single `{X}` cost is supported for the X spell forms below.
+2. A line that only names an enforceable keyword (Flying, Trample, First strike, Double strike, Vigilance, Haste, Deathtouch, Lifelink, Reach, Menace, Defender, Indestructible, Hexproof, Shroud) is represented by the `keywords` argument; ignore that line. Map `First strike`→`Keyword::FirstStrike`, `Double strike`→`Keyword::DoubleStrike`. `Protection from <color>`→`Keyword::Protection(ProtectionFrom::Color(ManaColor::X))`, `Protection from creatures`→`Keyword::Protection(ProtectionFrom::Creatures)`, `Protection from artifacts`→`Keyword::Protection(ProtectionFrom::Artifacts)`, and `Ward {N}`→`Keyword::Ward(N)`. Any other keyword (Flash, Landwalk, etc.) makes the card unsupported.
+3. The remaining text must be exactly ONE supported form. Anything with targets not listed, "may", conditions, X, kicker, or a second sentence is unsupported.
 
 ## Creature entries
 
@@ -327,6 +329,22 @@ Matching text:
 `When this permanent enters, exile target nonland permanent an opponent controls until this permanent leaves the battlefield.`,
 `Return target card you own from exile to your hand.`,
 `Exile target player's graveyard.` / `Exile each player's graveyard.`
+## Protection and ward
+
+Both are ordinary keywords on the card entry:
+
+```rust
+CardDef::creature("scryfall-id", "Name", "{1}{W}", 2, 2,
+    &[Keyword::Protection(ProtectionFrom::Color(ManaColor::Red)), Keyword::Ward(2)], &[])
+```
+
+Protection is checked against the source of the spell/ability: that color cannot target,
+damage from it is prevented, and creatures of it cannot block. The source's color is its
+mana cost, so a colorless source ignores protection from a color. Protection from
+creatures/artifacts uses the source's card type. Ward only supports a generic mana cost
+(`Ward {2}`); the opponent pays it or the targeting spell is countered. Ward is enforced
+for spells, not for triggered abilities or non-stack activated abilities, and an already
+attached aura/equipment is not removed when protection later appears.
 
 ## Rules
 - Exact ids/names/costs/P-T/colors from the catalog.
