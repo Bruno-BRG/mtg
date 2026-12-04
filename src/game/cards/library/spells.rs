@@ -7661,4 +7661,18 @@ pub static CARDS: &[CardDef] = &[
             effect: &[Effect::Draw(1), Effect::CreateClue(1)],
         }],
     ),
+    CardDef::spell(
+        "106b5c96-d1bd-433d-955e-ace0b60d3bc3",
+        "Bone Splinters",
+        "{B}",
+        Kind::Sorcery,
+        &[Ability::SpellWithCosts {
+            effect: &[Effect::Destroy {
+                target: TargetKind::Creature,
+            }],
+            kicker: None,
+            bonus: &[],
+            additional: Some(Additional::SacrificeCreature),
+        }],
+    ),
 ];
