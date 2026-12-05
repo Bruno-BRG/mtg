@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import type { DeckAnalyticsResult } from '../lib/deckAnalytics';
 import type { DeckCardWithCard } from '../types/mtg';
 import { DeckTuningGoals, type SuggestionPreferences } from './DeckTuningGoals';
@@ -10,7 +11,7 @@ interface DeckCompositionPanelProps {
     onPreferences: (preferences: SuggestionPreferences) => void;
 }
 
-export function DeckCompositionPanel({
+function DeckCompositionPanelView({
     cards,
     analytics,
     coverage,
@@ -105,3 +106,6 @@ export function DeckCompositionPanel({
         </section>
     );
 }
+
+// Memoized: the deck page re-renders on every search keystroke, and these props rarely change.
+export const DeckCompositionPanel = memo(DeckCompositionPanelView);

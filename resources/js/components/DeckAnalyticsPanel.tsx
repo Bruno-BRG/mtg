@@ -215,7 +215,7 @@ export const BracketSummaryCard: React.FC<{
     );
 };
 
-export const DeckAnalyticsPanel: React.FC<DeckAnalyticsPanelProps> = ({
+const DeckAnalyticsPanelView: React.FC<DeckAnalyticsPanelProps> = ({
     cards,
     format,
     activeRoleFilter = null,
@@ -512,3 +512,6 @@ export const DeckAnalyticsPanel: React.FC<DeckAnalyticsPanelProps> = ({
         </div>
     );
 };
+
+// Memoized: the deck page re-renders on every search keystroke, and these props rarely change.
+export const DeckAnalyticsPanel = React.memo(DeckAnalyticsPanelView);

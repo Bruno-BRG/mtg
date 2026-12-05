@@ -161,7 +161,6 @@ function MatchTable({
     const [inspected, setInspected] = useState<CardView | null>(null);
     const [zone, setZone] = useState<ZoneRef | null>(null);
     const [handPinned, setHandPinned] = useState(false);
-    const [handHovered, setHandHovered] = useState(false);
     const fieldRef = useRef<HTMLDivElement>(null);
     useTableMotion(fieldRef, view);
 
@@ -518,10 +517,8 @@ function MatchTable({
 
             <div className="arena-hand pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4">
                 <div
-                    onMouseEnter={() => setHandHovered(true)}
-                    onMouseLeave={() => setHandHovered(false)}
                     className={`pointer-events-auto max-w-full rounded-t-md px-4 pt-1 transition-transform duration-300 ease-out ${
-                        handHovered || handPinned ? 'translate-y-0' : 'translate-y-[52%]'
+                        handPinned ? 'translate-y-0' : 'translate-y-[52%] [&:hover]:translate-y-0'
                     }`}
                 >
                     <div className="mb-1 flex items-center justify-center">
