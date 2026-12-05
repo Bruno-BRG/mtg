@@ -30,7 +30,7 @@ The React app is the one in `resources/js`; the shapes below match `resources/js
 | --- | --- | --- |
 | GET | `/api/cards/search?q=&page=&per_page=` | `200 { data: Card[], meta: { page, per_page, total } }` |
 | GET | `/api/cards/{scryfall_id}` | `200 Card`, including `mana_cost`, `type_line`, `oracle_text`, `colors`. `404` if unknown. Used by the card inspector. |
-| GET | `/api/cards/{scryfall_id}/image?size=normal\|art_crop` | Image bytes, cached on disk. `404` if unknown. |
+| GET | `/api/cards/{scryfall_id}/image?size=normal\|art_crop` | Image bytes, cached on disk. `404` if the card is unknown or Scryfall has no such file. `502` if Scryfall cannot be reached or answers with an error. A printing with no stored URL uses Scryfall's file for its id. |
 
 `Card` is the interface in `types/mtg.ts`. `image_normal` and `image_art_crop` are API-relative URLs.
 
@@ -64,8 +64,9 @@ Deck legality (`legality: { legal, problems }`, in `DeckSummary` and `DeckDetail
 | PATCH | `/api/tables/{code}` | `{ name?, format?, starting_life? }` | `200 { table }` (host only) |
 | POST | `/api/tables/{code}/join` | `{ invite_token }` | `200` with the table detail. The caller takes the first open seat. `403` for an unknown token; `409` when the caller already has a seat, the table is full, or a match is open. |
 | POST | `/api/tables/{code}/invite` | — | `200` with the table detail and a new `invite_token`. The old link stops working. (host only) |
+| POST | `/api/tables/{code}/close` | — | `204`. The host closes the table: it leaves `GET /api/tables`, takes no more players or changes (`409`), and its matches stay in the journal. `409` while a match is open. Closing a closed table is harmless. `403` for anyone but the host. |
 | PUT | `/api/tables/{code}/seats/{seat}/deck` | `{ deck_id }` | `200 { table, seats }`. The person in the seat chooses it; the host chooses a bot seat's deck. The deck must be the caller's own or public (`403` otherwise). `409` while a match is open. |
-| POST | `/api/tables/{code}/seats/{seat}/bot` | — | `200 { table, seats }`. The host gives an open seat to the Forge bot. `409` when a person holds it. (host only) |
+| POST | `/api/tables/{code}/seats/{seat}/bot` | — | `200 { table, seats }`. The host gives an open seat to the Forge bot. The bot takes a ManaForge starter deck of the table's format, if one exists (`deck_id` is `null` otherwise). `409` when a person holds it. (host only) |
 | DELETE | `/api/tables/{code}/seats/{seat}` | — | `200 { table, seats }`. The host empties any seat but seat 0; a person may leave their own seat. `409` for seat 0 and while a match is open. |
 | POST | `/api/tables/{code}/start` | — | `201 { match: MatchView }` (host only). `422` unless every seat holds a person or the bot and has a deck, and the decks are all Commander or all without one. |
 

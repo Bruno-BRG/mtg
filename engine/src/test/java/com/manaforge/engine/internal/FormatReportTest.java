@@ -84,11 +84,12 @@ class FormatReportTest {
     }
 
     @Test
-    void cardsForgeDoesNotKnowAreLeftOutOfTheCheck() {
+    void cardsForgeDoesNotKnowAreNamedInsteadOfMiscounted() {
         FormatReport report = resolver.formatReport("modern", main(card("Mountain", 60), card("No Such Card", 10)));
 
         assertThat(report.cardProblems()).isEmpty();
-        assertThat(report.deckProblems()).isEmpty();
+        assertThat(report.deckProblems()).contains("Forge does not know No Such Card.");
+        assertThat(report.legal()).isFalse();
     }
 
     @Test
@@ -122,7 +123,8 @@ class FormatReportTest {
                 commanderDeck(card("Zurgo Helmsmasher", 1), card("Forest", 98)));
 
         assertThat(report.cardProblems()).isEmpty();
-        assertThat(report.deckProblems()).containsExactly("This deck should have at least 99 cards.");
+        assertThat(report.deckProblems())
+                .containsExactly("This deck has 98 cards in its main deck, and should have at least 99 (not counting commanders).");
     }
 
     @Test
@@ -131,7 +133,7 @@ class FormatReportTest {
 
         assertThat(report.deckProblems()).containsExactly(
                 "This deck doesn't have a commander.",
-                "This deck should have at least 99 cards.");
+                "This deck has 40 cards in its main deck, and should have at least 99 (not counting commanders).");
     }
 
     @Test

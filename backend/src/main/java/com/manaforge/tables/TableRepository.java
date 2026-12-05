@@ -40,8 +40,10 @@ class TableRepository {
                 .optional();
     }
 
+    /** Open tables, newest first. A closed table leaves the lobby list but keeps its matches. */
     List<GameTable> recent(int limit) {
-        return jdbc.sql("SELECT " + COLUMNS + " FROM game_tables ORDER BY updated_at DESC, id DESC LIMIT :limit")
+        return jdbc.sql("SELECT " + COLUMNS + " FROM game_tables WHERE status <> 'closed' "
+                        + "ORDER BY updated_at DESC, id DESC LIMIT :limit")
                 .param("limit", limit)
                 .query(TABLE)
                 .list();
@@ -93,6 +95,14 @@ class TableRepository {
                 .param("name", name)
                 .param("format", format)
                 .param("startingLife", startingLife)
+                .param("now", Times.utcNow())
+                .update();
+    }
+
+    /** Closes the table. Its seats and matches stay in place, so its history is kept. */
+    void close(long tableId) {
+        jdbc.sql("UPDATE game_tables SET status = 'closed', updated_at = :now WHERE id = :id")
+                .param("id", tableId)
                 .param("now", Times.utcNow())
                 .update();
     }

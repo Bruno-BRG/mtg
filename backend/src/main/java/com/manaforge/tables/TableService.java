@@ -1,6 +1,7 @@
 package com.manaforge.tables;
 
 import com.manaforge.auth.AuthPrincipal;
+import com.manaforge.decks.BotDecks;
 import com.manaforge.decks.DeckRecord;
 import com.manaforge.decks.DeckRepository;
 import com.manaforge.engine.api.EngineTypes.MatchRecord;
@@ -42,11 +43,13 @@ public class TableService {
     private final TableRepository tables;
     private final DeckRepository decks;
     private final MatchJournal journal;
+    private final BotDecks botDecks;
 
-    public TableService(TableRepository tables, DeckRepository decks, MatchJournal journal) {
+    public TableService(TableRepository tables, DeckRepository decks, MatchJournal journal, BotDecks botDecks) {
         this.tables = tables;
         this.decks = decks;
         this.journal = journal;
+        this.botDecks = botDecks;
     }
 
     public List<TableSummary> list() {
@@ -92,6 +95,7 @@ public class TableService {
     public TableDetail join(AuthPrincipal principal, String code, String inviteToken) {
         GameTable table = byCode(code);
         tables.lock(table.id());
+        requireOpen(tables.findById(table.id()).orElseThrow());
         if (tables.seatOfUser(table.id(), principal.id()).isPresent()) {
             throw ApiException.conflict("You already have a seat at this table.");
         }
@@ -107,6 +111,21 @@ public class TableService {
         return detail(principal, code);
     }
 
+    /**
+     * The host closes the table. It leaves the lobby list and takes no more players or changes. Its matches stay in
+     * the journal. A match that is still running must end first.
+     */
+    @Transactional
+    public void close(AuthPrincipal principal, String code) {
+        GameTable table = byCode(code);
+        if (!isHost(table, principal)) {
+            throw ApiException.forbidden("Only the host can close this table.");
+        }
+        tables.lock(table.id());
+        requireNoOpenMatch(code, "Finish the match on this table before you close it.");
+        tables.close(table.id());
+    }
+
     /** The host makes a new invite link. The link it replaces stops working. */
     @Transactional
     public TableDetail rotateInvite(AuthPrincipal principal, String code) {
@@ -120,6 +139,7 @@ public class TableService {
     public SeatsResponse setSeatDeck(AuthPrincipal principal, String code, int seat, long deckId) {
         GameTable table = byCode(code);
         tables.lock(table.id());
+        requireOpen(table);
         requireNoOpenMatch(code, "Decks cannot change while a match is running.");
         SeatRow row = seatRow(table, seat);
         boolean occupant = row.userId() != null && row.userId() == principal.id();
@@ -136,7 +156,7 @@ public class TableService {
         return seatsResponse(table);
     }
 
-    /** The host gives an open seat to the Forge bot. The bot's deck is chosen next. */
+    /** The host gives an open seat to the Forge bot. The bot takes a starter deck of the table's format, if one exists. */
     @Transactional
     public SeatsResponse fillWithBot(AuthPrincipal principal, String code, int seat) {
         GameTable table = hostedTable(principal, code);
@@ -148,6 +168,7 @@ public class TableService {
         }
         if (!row.bot()) {
             tables.makeBot(table.id(), seat);
+            botDecks.deckFor(table.format(), seat).ifPresent(deck -> tables.setSeatDeck(table.id(), seat, deck));
         }
         return seatsResponse(table);
     }
@@ -157,6 +178,7 @@ public class TableService {
     public SeatsResponse clearSeat(AuthPrincipal principal, String code, int seat) {
         GameTable table = byCode(code);
         tables.lock(table.id());
+        requireOpen(table);
         requireNoOpenMatch(code, "Seats cannot change while a match is running.");
         SeatRow row = seatRow(table, seat);
         boolean occupant = row.userId() != null && row.userId() == principal.id();
@@ -176,6 +198,7 @@ public class TableService {
         if (!isHost(table, principal)) {
             throw ApiException.forbidden("Only the host can do that.");
         }
+        requireOpen(table);
         return table;
     }
 
@@ -205,6 +228,13 @@ public class TableService {
                 .filter(row -> row.seat() == seat)
                 .findFirst()
                 .orElseThrow(() -> ApiException.notFound("This table has no such seat."));
+    }
+
+    /** A closed table takes no more changes. Its history stays readable. */
+    private static void requireOpen(GameTable table) {
+        if ("closed".equals(table.status())) {
+            throw ApiException.conflict("This table is closed.");
+        }
     }
 
     private static boolean isHost(GameTable table, AuthPrincipal principal) {

@@ -24,7 +24,7 @@ public interface EngineCatalog {
     /**
      * The official rules of a deck format ("commander", "standard", "pioneer", "modern", "pauper"), checked
      * with Forge's own rules objects. "casual" has no rules and is always legal. Cards Forge does not know are
-     * left out; check() reports them. Throws EngineUnavailable while the card database loads and
+     * left out of the counts and named in deckProblems. Throws EngineUnavailable while the card database loads and
      * IllegalArgumentException for a format name this engine does not know.
      */
     FormatReport formatReport(String format, DeckLines deck);

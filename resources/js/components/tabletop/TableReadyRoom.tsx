@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
-import { ArrowLeft, Bot, Copy, RefreshCw, Swords, UserPlus, UserRound } from 'lucide-react';
+import { Link, useNavigate } from 'react-router';
+import { Archive, ArrowLeft, Bot, Copy, RefreshCw, Swords, UserPlus, UserRound } from 'lucide-react';
 import { api, ApiError, errorMessage } from '../../lib/api';
 import { analyzeDeck } from '../../lib/deckAnalytics';
 import { useApi } from '../../lib/useApi';
@@ -112,6 +112,7 @@ export function TableReadyRoom({
     const [problem, setProblem] = useState<StartProblem | null>(null);
     const [copied, setCopied] = useState(false);
     const defaulted = useRef(new Set<string>());
+    const navigate = useNavigate();
 
     async function run(action: () => Promise<unknown>, fallback: string) {
         setBusy(true);
@@ -122,6 +123,20 @@ export function TableReadyRoom({
         } catch (failure) {
             setProblem({ kind: 'message', text: errorMessage(failure, fallback) });
         } finally {
+            setBusy(false);
+        }
+    }
+
+    /** The host closes the table: it leaves the lobby list, and the lobby is where the host goes next. */
+    async function closeTable() {
+        if (!window.confirm('Close this table? It leaves the lobby list. Its past matches stay saved.')) return;
+        setBusy(true);
+        setProblem(null);
+        try {
+            await api.post(`${tablePath}/close`);
+            navigate('/');
+        } catch (failure) {
+            setProblem({ kind: 'message', text: errorMessage(failure, 'The table could not be closed.') });
             setBusy(false);
         }
     }
@@ -356,14 +371,24 @@ export function TableReadyRoom({
                     {isHost && !ready ? ' · every seat needs a player or a bot, and a deck' : ''}
                 </span>
                 {isHost ? (
-                    <button
-                        type="button"
-                        onClick={() => void startMatch()}
-                        disabled={!canStart}
-                        className="btn-primary inline-flex items-center gap-2 rounded px-5 py-2.5 text-sm font-semibold disabled:opacity-40"
-                    >
-                        <Swords size={16} /> {starting ? 'Starting…' : 'Ready up'}
-                    </button>
+                    <div className="flex items-center gap-3">
+                        <button
+                            type="button"
+                            onClick={() => void closeTable()}
+                            disabled={busy || starting}
+                            className="inline-flex items-center gap-2 rounded px-4 py-2.5 text-sm text-ink-muted transition-colors hover:text-ink disabled:opacity-40"
+                        >
+                            <Archive size={16} /> Close table
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => void startMatch()}
+                            disabled={!canStart}
+                            className="btn-primary inline-flex items-center gap-2 rounded px-5 py-2.5 text-sm font-semibold disabled:opacity-40"
+                        >
+                            <Swords size={16} /> {starting ? 'Starting…' : 'Ready up'}
+                        </button>
+                    </div>
                 ) : (
                     <span className="text-sm text-ink-muted">Waiting for the host</span>
                 )}

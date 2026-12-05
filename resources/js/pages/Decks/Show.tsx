@@ -37,7 +37,7 @@ import { analyzeDeck, type DeckRole } from '../../lib/deckAnalytics';
 import { FINISH_OPTIONS, PLAYMAT_OPTIONS, SLEEVE_OPTIONS } from '../../lib/cosmetics';
 import { playmatStyle } from '../../lib/cosmeticArt';
 import { ApiError, api, errorMessage } from '../../lib/api';
-import { catalogImageUrl } from '../../lib/cardArt';
+import { catalogImageUrl, fallBackToScryfallImage } from '../../lib/cardArt';
 import { useSession } from '../../lib/session';
 import { useForm } from '../../lib/useForm';
 import { useApi, usePageTitle } from '../../lib/useApi';
@@ -615,6 +615,9 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                             >
                                 <img
                                     src={catalogImageUrl(showcaseItem.card.scryfall_id, 'art_crop')}
+                                    onError={(event) =>
+                                        fallBackToScryfallImage(event, showcaseItem.card.scryfall_id, 'art_crop')
+                                    }
                                     alt=""
                                     aria-hidden="true"
                                     className="pointer-events-none absolute inset-6 h-[calc(100%-3rem)] w-[calc(100%-3rem)] scale-110 rounded-full object-cover opacity-60 blur-3xl"
@@ -1101,6 +1104,13 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                                                                 item.card.scryfall_id,
                                                                                 'art_crop',
                                                                             )}
+                                                                            onError={(event) =>
+                                                                                fallBackToScryfallImage(
+                                                                                    event,
+                                                                                    item.card.scryfall_id,
+                                                                                    'art_crop',
+                                                                                )
+                                                                            }
                                                                             alt=""
                                                                             loading="lazy"
                                                                             className="h-8 w-11 shrink-0 rounded-[3px] border border-line object-cover"
@@ -1212,6 +1222,9 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                     >
                                         <img
                                             src={catalogImageUrl(item.card.scryfall_id, 'art_crop')}
+                                            onError={(event) =>
+                                                fallBackToScryfallImage(event, item.card.scryfall_id, 'art_crop')
+                                            }
                                             alt=""
                                             loading="lazy"
                                             className="h-9 w-12 shrink-0 rounded-[3px] object-cover"
@@ -1354,7 +1367,10 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                         <select
                                             value={selectedItem.zone}
                                             disabled={!canEdit}
-                                            onChange={(e) => isDeckZone(e.target.value) && updateCardZone(selectedItem, e.target.value)}
+                                            onChange={(e) =>
+                                                isDeckZone(e.target.value) &&
+                                                updateCardZone(selectedItem, e.target.value)
+                                            }
                                             aria-label="Card Zone"
                                             className="cursor-pointer bg-transparent font-medium text-ink focus:outline-none disabled:cursor-default disabled:opacity-70"
                                         >
