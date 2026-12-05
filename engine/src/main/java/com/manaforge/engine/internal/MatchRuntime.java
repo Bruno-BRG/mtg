@@ -74,6 +74,13 @@ final class MatchRuntime {
         }
     }
 
+    /**
+     * Whether bots run Forge's flat Monte Carlo search. Forge only turns it on when a desktop host does, so without
+     * this the bots play on their heuristics alone and the difficulty levels barely differ. Off in the product until
+     * the benchmark shows what the search costs in turn time. Only the benchmark sets it.
+     */
+    static boolean botSearch;
+
     private final String matchId;
     private final long seed;
     private final List<SeatSpec> seats;
@@ -149,6 +156,9 @@ final class MatchRuntime {
         try {
             Match match = newMatch();
             game = match.createGame();
+            // The desktop host also sets the "maximum" flag, which raises every level to the same budget. Leaving it
+            // off keeps each level's own search settings from its profile.
+            game.AI_FLAT_MONTE_CARLO = botSearch;
             projector.bind(game);
             if (fixture == null) {
                 match.startGame(game);
