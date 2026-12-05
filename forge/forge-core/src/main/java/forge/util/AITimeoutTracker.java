@@ -57,6 +57,26 @@ public final class AITimeoutTracker {
 
     private AITimeoutTracker() { }
 
+    private static volatile boolean fixedWork;
+
+    /**
+     * Fixed-work mode: no AI decision reads the clock. Deadlines never pass, so the same position and seed always give the
+     * same decision, however fast the machine is. Searches are then bounded by their counts (rollouts, nodes). A host that
+     * replays games from a log of the human choices needs this; it is off by default.
+     */
+    public static void setFixedWork(final boolean on) {
+        fixedWork = on;
+    }
+
+    public static boolean isFixedWork() {
+        return fixedWork;
+    }
+
+    /** The AI's clock: System.nanoTime(), or always 0 in fixed-work mode. */
+    public static long now() {
+        return fixedWork ? 0L : System.nanoTime();
+    }
+
     /** UI registers this so a repaint is requested when the bar is due to appear (non-continuous rendering). */
     public static void setRepaintHook(final Runnable hook) {
         repaintHook = hook;
@@ -139,6 +159,9 @@ public final class AITimeoutTracker {
 
     /** Absolute System.nanoTime() deadline of the active session, or fallbackNanos from now when none is active. */
     public static long deadlineNanos(final long key, final long fallbackTimeoutNanos) {
+        if (fixedWork) {
+            return Long.MAX_VALUE;
+        }
         final long now = System.nanoTime();
         final Slot s = SLOTS.get(key);
         if (s != null && s.depth > 0 && !isStale(s, now)) {
@@ -210,7 +233,7 @@ public final class AITimeoutTracker {
     /** Cheap: call it inside AI loops. Throws {@link Expired} once the armed deadline passed (no-op when not armed). */
     public static void check() {
         final Limit l = LIMIT.get();
-        if (l.armed && (System.nanoTime() - l.deadlineNanos >= 0 || (l.honourInterrupt && Thread.currentThread().isInterrupted()))) {
+        if (l.armed && (!fixedWork && System.nanoTime() - l.deadlineNanos >= 0 || (l.honourInterrupt && Thread.currentThread().isInterrupted()))) {
             throw new Expired();
         }
     }
@@ -218,7 +241,7 @@ public final class AITimeoutTracker {
     /** Nanoseconds left of this thread's armed deadline (Long.MAX_VALUE when not armed). */
     public static long remainingNanos() {
         final Limit l = LIMIT.get();
-        return l.armed ? l.deadlineNanos - System.nanoTime() : Long.MAX_VALUE;
+        return l.armed && !fixedWork ? l.deadlineNanos - System.nanoTime() : Long.MAX_VALUE;
     }
 
     /**
@@ -227,6 +250,9 @@ public final class AITimeoutTracker {
      * Use this instead of {@link #remainingNanos()} for waits - an unarmed caller must not wait "forever".
      */
     public static long remainingNanos(final long key, final long fallbackTimeoutNanos) {
+        if (fixedWork) {
+            return Long.MAX_VALUE;
+        }
         return Math.min(remainingNanos(), deadlineNanos(key, fallbackTimeoutNanos) - System.nanoTime());
     }
 }

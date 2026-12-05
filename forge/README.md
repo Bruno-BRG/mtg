@@ -9,13 +9,14 @@ A trimmed copy of [Forge](https://github.com/Card-Forge/forge), the Magic: The G
 | Licence | GPL-3.0 (`LICENSE`, unchanged) |
 | Maven coordinates | Unchanged. Parent `forge:forge:2.0.17-SNAPSHOT`; modules `forge:forge-core`, `forge:forge-game`, `forge:forge-ai`, `forge:forge-gui`, all `2.0.17-SNAPSHOT`. |
 
-Only tracked files from the pinned commit were copied (`git archive`). The Java sources and module POMs of the four modules match upstream file for file.
+Only tracked files from the pinned commit were copied (`git archive`). The Java sources and module POMs of the four modules match upstream file for file, except for the changes listed below.
 
 ## Changes from upstream
 
 - **Parent POM** (`pom.xml`): modules reduced to the four above. The `ios` profile is removed because it references `forge-gui-ios`, which is not vendored. The `flatten` execution moves from `deploy` to `process-resources`, so `install` writes resolved versions (`2.0.17-SNAPSHOT`) into `~/.m2` instead of the `${revision}` placeholder, which consumers cannot resolve.
 - **Resources** (`forge-gui/res`): trimmed as described below.
 - `checkstyle.xml` is kept because the parent POM's checkstyle execution reads it.
+- **Fixed-work AI** (`forge-core` `AITimeoutTracker`, `forge-ai` `FlatMonteCarloPicker` and `StormSolver`): a switch, `AITimeoutTracker.setFixedWork(true)`, that stops every AI decision from reading the clock. AI deadlines never pass, the memory checks of the searches are skipped, and the Flat Monte Carlo budgets are counted in rollouts (15 ms of the profile's budget buys one rollout) instead of measured in time. Upstream, a slower or busier machine searches less and can choose differently; ManaForge replays matches from the human choices alone, so the bot must choose the same way every time. The engine switches it on at startup. Off, the code behaves as upstream.
 
 ## Removed, and why
 
