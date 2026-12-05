@@ -3382,7 +3382,7 @@ public class AiController {
         final long timeoutNanos = TimeUnit.SECONDS.toNanos(game.getAITimeout());
         AITimeoutTracker.begin(aiId, timeoutNanos);
         final long deadlineNanos = AITimeoutTracker.deadlineNanos(aiId, timeoutNanos);
-        FutureTask<List<SpellAbility>> future = new FutureTask<>(() -> {
+        final Supplier<List<SpellAbility>> evaluation = () -> {
             final List<SpellAbility> approvedPlays = new ArrayList<>();
             // the eval thread aborts itself at the shared deadline (or when cancelled) instead of running on as a zombie
             final Object evalLimit = AITimeoutTracker.arm(deadlineNanos, true);
@@ -3486,7 +3486,17 @@ public class AiController {
             } finally {
                 AITimeoutTracker.disarm(evalLimit); // matters as soon as this runs on a pooled thread
             }
-        });
+        };
+        if (AITimeoutTracker.isFixedWork()) {
+            // Fixed-work (the engine): the evaluation runs on this thread, so the backstop can stop it at its next check and
+            // no thread is left behind. A timed-out evaluation would return a partial answer, which a replay could not repeat.
+            try {
+                return evaluation.get();
+            } finally {
+                AITimeoutTracker.end(aiId);
+            }
+        }
+        FutureTask<List<SpellAbility>> future = new FutureTask<>(evaluation::get);
         Thread t = new Thread(future, "Game AI Eval");
         t.setDaemon(true);
         t.start();

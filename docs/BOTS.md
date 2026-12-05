@@ -21,6 +21,7 @@ ManaForge rebuilds a match from its journal by playing the same seed and the sam
 
 - **Fixed work.** Upstream Forge gives its search a time budget, so a busy server searches less and can choose differently. The engine turns on Forge's fixed-work mode at startup (a documented patch, see `forge/README.md`): every budget is counted in playouts, and no AI decision reads the clock.
 - **Slips.** The Easy bot draws its slips from the match's random stream, so a replay makes the same slips.
+- **Backstop.** No bot decision may run longer than 30 seconds. A decision that runs longer is stopped, and the match fails with an error instead of going on with a partial choice. A normal decision takes far less time. A loop that never checks for the stop cannot be ended from Java; the engine reports where it is stuck instead. That is why the engine fixes known loops (see `forge/README.md`).
 - **Tests.** `JournalRecoveryTest` replays an Easy and an Expert match from the journal and checks that the rebuilt view is the same.
 
 ## The learned position model

@@ -709,8 +709,8 @@ public class EffectAi extends SpellAbilityAi {
 
         // regenerate is a replace destroy, meaning either destroyed by effect
         // or destroyed by state based action, when dying by lethal damage
-        SpellAbility subAbility = stackSa;
-        while (subAbility != null) {
+        // a for loop, so that every continue below moves on to the next sub-ability (a while loop would spin forever there)
+        for (SpellAbility subAbility = stackSa; subAbility != null; subAbility = subAbility.getSubAbility()) {
             ApiType apiType = subAbility.getApi();
             if (apiType == null) {
                 continue;
@@ -835,7 +835,6 @@ public class EffectAi extends SpellAbilityAi {
                 }
             }
 
-            subAbility = subAbility.getSubAbility();
         }
 
         return false;

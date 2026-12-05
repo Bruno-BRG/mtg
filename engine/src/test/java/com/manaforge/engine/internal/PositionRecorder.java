@@ -13,6 +13,7 @@ import forge.game.phase.PhaseType;
 import forge.game.player.Player;
 import forge.item.PaperCard;
 import forge.model.FModel;
+import forge.util.AITimeoutTracker;
 import forge.util.MyRandom;
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -66,31 +67,17 @@ public final class PositionRecorder {
         try (var writer = new PrintWriter(Files.newBufferedWriter(out))) {
             writer.println("game,turn,seat,deck,opp_deck," + String.join(",", PositionFeatures.NAMES) + ",won");
             for (long seed = firstSeed; seed < firstSeed + games; seed++) {
-                Deck[] decks = new Deck[2];
-                String[] names = new String[2];
-                long s = seed;
-                EngineLock.runExclusive(() -> {
-                    MyRandom.setRandom(new Random(s * 7919 + 13));
-                    var pick = new Random(s * 31 + 7);
-                    var resolver = new DeckResolver(EngineTestKit.runtime());
-                    for (int i = 0; i < 2; i++) {
-                        if (random) {
-                            decks[i] = DeckgenUtil.getRandomColorDeck(filter, true);
-                            names[i] = "random-" + s + "-" + i;
-                        } else {
-                            names[i] = arenaDecks.get(pick.nextInt(arenaDecks.size()));
-                            List<CardRef> cards = BotArena.DECKS.get(names[i]);
-                            decks[i] = resolver.build(new DeckSpec("Seat " + i, cards, List.of()));
-                        }
-                    }
-                });
+                final String[] names = random
+                        ? new String[] {"random-" + seed + "-0", "random-" + seed + "-1"}
+                        : arenaNames(seed, arenaDecks);
+                final Deck[] decks = random ? randomDecks(seed, filter) : arenaDecks(names);
                 var recorder = new Recorder();
                 long start = System.nanoTime();
                 int winner;
                 try {
                     winner = BotArena.play(seed, setup, decks[0], setup, decks[1], recorder);
-                } catch (RuntimeException e) {
-                    // A Forge AI bug on some generated card; the game teaches nothing, the next one may.
+                } catch (RuntimeException | AITimeoutTracker.Aborted e) {
+                    // A Forge AI bug on some generated card, or a decision the backstop stopped: the game teaches nothing.
                     System.out.println("GAME seed=" + seed + " error=" + e);
                     skipped++;
                     continue;
@@ -110,8 +97,41 @@ public final class PositionRecorder {
                         + " " + BotArena.lastFingerprint + " rows=" + recorder.rows.size() + " ms=" + ms);
             }
         }
-        System.out.println("SUMMARY games=" + games + " rows=" + recorded + " noWinnerOrError=" + skipped);
+        System.out.println("SUMMARY games=" + games + " rows=" + recorded + " noWinnerOrError=" + skipped
+                + " longestDecisionMs=" + AITimeoutTracker.longestDecisionNanos() / 1_000_000);
         System.exit(0);
+    }
+
+    /**
+     * The two random decks of a seed: the same seed always gives the same decks, so a game can be replayed exactly.
+     * Used by the self-play recorder and by the regression test for a game that once spun forever.
+     */
+    static Deck[] randomDecks(long seed, Predicate<PaperCard> filter) {
+        Deck[] decks = new Deck[2];
+        EngineLock.runExclusive(() -> {
+            MyRandom.setRandom(new Random(seed * 7919 + 13));
+            for (int i = 0; i < 2; i++) {
+                decks[i] = DeckgenUtil.getRandomColorDeck(filter, true);
+            }
+        });
+        return decks;
+    }
+
+    /** The two hand-built decks of a seed, by name; the same seed always picks the same two. */
+    static String[] arenaNames(long seed, List<String> arenaDecks) {
+        var pick = new Random(seed * 31 + 7);
+        return new String[] {arenaDecks.get(pick.nextInt(arenaDecks.size())), arenaDecks.get(pick.nextInt(arenaDecks.size()))};
+    }
+
+    private static Deck[] arenaDecks(String[] names) {
+        Deck[] decks = new Deck[2];
+        EngineLock.runExclusive(() -> {
+            var resolver = new DeckResolver(EngineTestKit.runtime());
+            for (int i = 0; i < 2; i++) {
+                decks[i] = resolver.build(new DeckSpec("Seat " + i, BotArena.DECKS.get(names[i]), List.of()));
+            }
+        });
+        return decks;
     }
 
     private static String csv(double[] values) {
