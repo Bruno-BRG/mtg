@@ -35,6 +35,9 @@ export function cardFromView(view: CardView): Card {
         type_line: view.type_line,
         set_code: view.set_code,
         collector_number: view.collector_number,
+        mana_cost: view.mana_cost ?? '',
+        oracle_text: view.oracle_text ?? '',
+        colors: view.colors ?? '',
         power,
         toughness,
     });

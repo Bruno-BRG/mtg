@@ -68,6 +68,8 @@ public final class EngineTypes {
     /**
      * A card as one seat may see it. Hidden cards (opponent hand, face-down cards) are never built.
      * scryfallId is null when the printing is not in the catalog. The image is loaded by that id.
+     * oracleText, manaCost and colors are the printed face, for a proxy frame drawn from this view. Each is null when
+     * the card has none (a land has no cost) and for a face-down card. Colors is the catalog's form, such as "W,U".
      */
     public record CardView(
             int id,
@@ -80,7 +82,10 @@ public final class EngineTypes {
             boolean faceDown,
             String stats,
             List<String> counters,
-            int controllerSeat) {}
+            int controllerSeat,
+            String oracleText,
+            String manaCost,
+            String colors) {}
 
     /**
      * One player's public board plus, for the viewing seat only, its own hand.

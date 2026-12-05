@@ -135,7 +135,7 @@ final class ViewProjector {
         int controller = seatOf(card.getController());
         if (card.isFaceDown()) {
             return new CardView(card.getId(), FACE_DOWN_NAME, null, null, null, null,
-                    card.isTapped(), true, null, List.of(), controller);
+                    card.isTapped(), true, null, List.of(), controller, null, null, null);
         }
         IPaperCard printed = card.getPaperCard();
         String setCode = printed == null ? null : printed.getEdition();
@@ -143,7 +143,36 @@ final class ViewProjector {
         String stats = card.isCreature() ? card.getNetPower() + "/" + card.getNetToughness() : null;
         return new CardView(card.getId(), card.getName(), setCode, number,
                 scryfallId(card.getName(), setCode, number), card.getType().toString(),
-                card.isTapped(), false, stats, counters(card), controller);
+                card.isTapped(), false, stats, counters(card), controller,
+                oracleText(card), manaCost(card), colors(card));
+    }
+
+    /** The printed rules text, or null when the card has none. */
+    private static String oracleText(Card card) {
+        String text = card.getOracleText();
+        return text == null || text.isBlank() ? null : text;
+    }
+
+    /** The cost in the catalog's form, such as {1}{G}. Null for a card with no cost, such as a land. */
+    private static String manaCost(Card card) {
+        var cost = card.getManaCost();
+        if (cost == null || cost.isNoCost()) {
+            return null;
+        }
+        String text = cost.getSimpleString();
+        return text.isEmpty() ? null : text;
+    }
+
+    /** The colour letters in W, U, B, R, G order, joined by commas as the catalog stores them. Null when colourless. */
+    private static String colors(Card card) {
+        int mask = card.getColor().getColor();
+        var letters = new ArrayList<String>();
+        for (byte color : new byte[] {MagicColor.WHITE, MagicColor.BLUE, MagicColor.BLACK, MagicColor.RED, MagicColor.GREEN}) {
+            if ((mask & color) != 0) {
+                letters.add(MagicColor.toShortString(color));
+            }
+        }
+        return letters.isEmpty() ? null : String.join(",", letters);
     }
 
     private List<StackItem> stack(Game game) {

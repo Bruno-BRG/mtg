@@ -53,6 +53,12 @@ export interface CardView {
     stats: string | null;
     counters: string[];
     controller_seat: number;
+    /** The printed rules text. Null when the card has none, and for a face-down card. */
+    oracle_text: string | null;
+    /** The cost, e.g. "{1}{G}". Null for a card with no cost, such as a land, and for a face-down card. */
+    mana_cost: string | null;
+    /** Colours as the catalog writes them, e.g. "W,R". Null when colourless, and for a face-down card. */
+    colors: string | null;
 }
 
 export interface PlayerView {
