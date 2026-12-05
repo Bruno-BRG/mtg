@@ -68,8 +68,8 @@ public final class BotArena {
 
     /**
      * A setup: a Forge profile name ("basic" for none) or a level name (easy, medium, hard, expert), then flags:
-     * +search, +attack (search attacks too), +max (search with the largest settings), +learned (score rollouts with the learned model), +slipN (miss
-     * N percent of plays).
+     * +search, +attack (search attacks too), +max (search with the largest settings), +learned (score rollouts with the
+     * learned model), +slipN (miss N percent of plays), +lookN (count N percent of the opponent's next turn in rollouts).
      */
     static BotSettings parse(String setup) {
         String[] parts = setup.split("\\+");
@@ -84,6 +84,7 @@ public final class BotArena {
         boolean max = false;
         boolean learned = false;
         int slip = 0;
+        Integer lookahead = null;
         for (int i = 1; i < parts.length; i++) {
             switch (parts[i]) {
                 case "search" -> search = true;
@@ -97,14 +98,17 @@ public final class BotArena {
                 }
                 case "learned" -> learned = true;
                 default -> {
-                    if (!parts[i].startsWith("slip")) {
+                    if (parts[i].startsWith("slip")) {
+                        slip = Integer.parseInt(parts[i].substring(4));
+                    } else if (parts[i].startsWith("look")) {
+                        lookahead = Integer.parseInt(parts[i].substring(4));
+                    } else {
                         throw new IllegalArgumentException("Unknown setup flag: " + parts[i]);
                     }
-                    slip = Integer.parseInt(parts[i].substring(4));
                 }
             }
         }
-        return new BotSettings(profile, search, attack, max, learned, slip);
+        return new BotSettings(profile, search, attack, max, learned, slip, lookahead);
     }
 
     /**
@@ -205,6 +209,8 @@ public final class BotArena {
         System.out.println("SUMMARY a=" + options.getOrDefault("a", "Default+search") + " b="
                 + options.getOrDefault("b", "Default") + " games=" + games + " aWins=" + aWins + " bWins=" + bWins
                 + " draws=" + draws + " avgMs=" + (millis / Math.max(1, games)));
+        // Search statistics cover every searching seat in the run (a's decisions when b does not search).
+        System.out.println(forge.ai.simulation.FlatMonteCarloStats.summary());
         System.exit(0);
     }
 }

@@ -8,7 +8,7 @@ A bot seat is Forge's own AI. The host chooses one of four levels for each bot s
 | --- | --- |
 | Easy | Forge's AI, but each time it is about to cast a spell or activate an ability, it lets the chance go by 30% of the time, as a new player does. It always plays its land. |
 | Medium | Forge's AI as it is. Every bot played like this before levels existed. |
-| Hard | Thinks ahead. Before a main phase play or an attack, it plays the candidates out on copies of the game, then scores each end position with the learned model (below). |
+| Hard | Thinks ahead. Before a main phase play or an attack, it plays the candidates out on copies of the game, then scores each end position with the learned model (below). Each rollout also plays the opponent's next turn, and half of that turn's effect counts. |
 | Expert | As Hard, with Forge's largest search: more candidates, more playouts per candidate, and a wider set of plays to compare. |
 
 `BotSettings` in the engine maps a level to these switches. A bot seat with no level (a match journaled before levels existed) plays as Medium.
@@ -24,6 +24,7 @@ ManaForge rebuilds a match from its journal by playing the same seed and the sam
 - **Backstop.** No bot decision may run longer than 30 seconds. A decision that runs longer is stopped, and the match fails with an error instead of going on with a partial choice. The longest decision in one run of 332 self-play games took about 21 seconds, so 30 seconds leaves little room. A loop that never checks for the stop cannot be ended from Java; the engine reports where it is stuck instead. That is why the engine fixes known loops (see `forge/README.md`).
 - **Match budget.** One step of a match may hold the engine for 2 minutes at most, and a whole match for 10 minutes. A step runs from the start of the match, or from a human's answer, to the next wait for a human. Time spent waiting for a human does not count. Each bot decision checks the budget first. When the budget is spent, the bot stops its match, and the match fails with an error. Other matches keep running. The budget is wall-clock time, so a replay on a slower machine can reach it where the live game did not. A loop that makes no bot decision does not check the budget.
 - **Tests.** `JournalRecoveryTest` replays an Easy and an Expert match from the journal and checks that the rebuilt view is the same.
+- **Changes.** A change to a level's settings or to the learned model can change how a journaled Hard or Expert match replays. Such a match then ends with an error on restart. Ship such a change only when no live match uses the old settings. The lookahead for Hard (50%) was added this way: Hard matches journaled before it may not replay. Expert's settings did not change.
 
 ## The learned position model
 
@@ -55,14 +56,39 @@ The script needs numpy, xgboost and scikit-learn. It prints the model's scores a
 
 ## Strength
 
-`BotArena` (engine tests) plays bot against bot on the ten hand-built decks. Each deal is played twice, with the seats swapped, so the luck of the draw and of the decks cancels out. With 120 games, a 95% confidence interval is about ±9 points around a 50% rate.
+`BotArena` (engine tests) plays bot against bot on the ten hand-built decks. Each deal is played twice, with the seats swapped, so the luck of the draw and of the decks cancels out. A 95% confidence interval is about ±3.5 points for 800 games, and about ±9 points for 120 games.
 
-Bigger search budgets alone, with Forge's board score (120 games each):
+Win rate of the first-named bot. Each row is 800 games on the same deals (seeds 1 to 400):
 
-| Matchup | Win rate of the first |
+| Matchup | Win rate of the first | 95% range |
+| --- | --- | --- |
+| Easy against Medium | 32.8% | 29.5–36.0% |
+| Hard against Medium | 54.1% | 50.7–57.6% |
+| Expert against Medium | 55.0% | 51.6–58.5% |
+| Expert against Hard | 52.5% | 49.0–56.0% |
+
+Medium against Medium is 50% by construction. Hard without the opponent lookahead won 48.5% against Medium on seeds 1 to 100 (200 games). With the lookahead, the same deals gave 53%.
+
+Search changes that were tried and did not add strength (200 games each, seeds 1 to 100, against Medium). Each row except Expert's is compared with Hard with the lookahead (53%):
+
+| Change | Win rate against Medium |
 | --- | --- |
-| Search (Forge defaults) against no search | 51.7% |
-| Largest search against default search | 49.2% |
-| Largest search (Hardest profile) against no search | 53.3% |
+| Forge's Experimental profile | 52% |
+| Eight candidates, eight rollouts each, budget about three times larger | 52% |
+| Heuristic bonus 30 instead of 80 | 52% |
+| Playouts up to 10 plays per main phase | 53% |
+| Lookahead 100% instead of 50% | 53% |
+| Two turns of lookahead (the AI's own next turn too), 50% | 53% |
+| Two turns of lookahead, 100% | 54.5% |
+| Expert with 100% lookahead (Expert at 50%: 54.5%) | 56% |
+| Retrained learned model, fit AUC 0.761 instead of 0.729 | Hard 50%, Expert 55.8% (120 games; before: 47.5%, 57.5%) |
 
-None of these differences is significant. In a typical game the search keeps the heuristic's first choice in most decisions, so a bigger budget changes few plays.
+None of these differences is clearly significant. Why the gains stay small:
+
+- About 9% of Hard's decisions end with a play other than the heuristic's first choice.
+- Pruning stops most candidates after one or two rollouts, so a bigger budget rarely adds rollouts. Expert averages about 10 rollouts per decision, and Hard about 9.
+- The learned value is the limit. More training data and a better fit did not raise win rates.
+
+Speed on the development machine (four arenas running at once): an Expert decision averages about 150 ms, and its 95th percentile is about 0.4 s.
+
+A few rollouts (at most six in 800 games) end with a `NullPointerException` in `Game.getDamageLKI` on a copied game. The search counts that as a failed rollout and drops the line. The real game is not touched.

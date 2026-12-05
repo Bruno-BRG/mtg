@@ -13,13 +13,14 @@ import forge.game.player.Player;
  * attacks included. Budgets are counted in rollouts (see ForgeRuntime), so the same settings make the same choices on
  * any machine. learned scores the search's rollouts with the learned position model ({@link LearnedPositionValue})
  * instead of Forge's board score. slipPercent makes the bot miss plays now and then ({@link EngineBot}); every bot seat
- * is an EngineBot, which also keeps the match's time budget.
+ * is an EngineBot, which also keeps the match's time budget. lookaheadPercent is how much of the opponent's next turn
+ * the rollouts count (the search's {@code opponentLookaheadPercent}); null keeps the profile's value.
  */
 record BotSettings(String profile, boolean search, boolean attackSearch, boolean maxSearch, boolean learned,
-                   int slipPercent) {
+                   int slipPercent, Integer lookaheadPercent) {
 
     /** What every bot seat did before bot settings existed: default profile, no search. */
-    static final BotSettings BASIC = new BotSettings("", false, false, false, false, 0);
+    static final BotSettings BASIC = new BotSettings("", false, false, false, false, 0, null);
 
     /** The settings of a level; no level (a seat journaled before levels existed) gets the basic bot. */
     static BotSettings of(BotLevel level) {
@@ -27,10 +28,10 @@ record BotSettings(String profile, boolean search, boolean attackSearch, boolean
             return BASIC;
         }
         return switch (level) {
-            case EASY -> new BotSettings("", false, false, false, false, 30);
+            case EASY -> new BotSettings("", false, false, false, false, 30, null);
             case MEDIUM -> BASIC;
-            case HARD -> new BotSettings("", true, true, false, true, 0);
-            case EXPERT -> new BotSettings("", true, true, true, true, 0);
+            case HARD -> new BotSettings("", true, true, false, true, 0, 50);
+            case EXPERT -> new BotSettings("", true, true, true, true, 0, 50);
         };
     }
 
@@ -47,5 +48,6 @@ record BotSettings(String profile, boolean search, boolean attackSearch, boolean
         ai.setFlatMonteCarloAttackOverride(search && attackSearch ? Boolean.TRUE : null);
         ai.setFlatMonteCarloMaxOverride(search && maxSearch);
         ai.setFlatMonteCarloPositionValue(search && learned ? LearnedPositionValue.get() : null);
+        ai.setFlatMonteCarloLookahead(lookaheadPercent);
     }
 }

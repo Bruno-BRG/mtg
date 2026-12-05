@@ -120,6 +120,7 @@ public class AiController {
     private Boolean flatMcOverride;
     private Boolean flatMcMaxOverride;
     private FlatMonteCarloPicker.PositionValue flatMcPositionValue;
+    private Integer flatMcLookahead;
 
     /**
      * Casts and activations that could not be put on the stack this turn (illegal targets), by card and ability, to
@@ -2847,6 +2848,9 @@ public class AiController {
         } else if (game.getAIFlatMonteCarloLite()) {
             cfg.mobileLite();
         }
+        if (flatMcLookahead != null) {
+            cfg.opponentLookaheadPercent = flatMcLookahead;
+        }
         if (flatMcSlowTrips > 0) {
             // Back after a pause for slowness: a smaller search, and no look at the opponent's turn, which costs most.
             cfg.maxCandidates = Math.max(3, cfg.maxCandidates - 2 * flatMcSlowTrips);
@@ -3080,6 +3084,14 @@ public class AiController {
     /** Scores this player's search rollouts with the given value instead of the board score; null restores it. */
     public void setFlatMonteCarloPositionValue(final FlatMonteCarloPicker.PositionValue value) {
         flatMcPositionValue = value;
+    }
+
+    /**
+     * Sets how much of the opponent's next turn the rollouts of this player count (percent, see
+     * {@link FlatMonteCarloPicker.Config#opponentLookaheadPercent}); null follows the profile.
+     */
+    public void setFlatMonteCarloLookahead(final Integer percent) {
+        flatMcLookahead = percent;
     }
 
     void noteFlatMcOutcome(final String reason) {
