@@ -60,7 +60,7 @@ async function searchCards(q: string): Promise<Card[]> {
 
 const titleCase = (t: SubTier) => t.charAt(0).toUpperCase() + t.slice(1);
 
-export function BracketGoalPanel({ deck, cards, analytics, canEdit, preferences, onChanged }: Props) {
+function BracketGoalPanelView({ deck, cards, analytics, canEdit, preferences, onChanged }: Props) {
     const { showToast } = useSession();
     const now = currentPosition(analytics);
     const [goal, setGoal] = useState<BracketGoal>(now);
@@ -382,3 +382,6 @@ export function BracketGoalPanel({ deck, cards, analytics, canEdit, preferences,
         </section>
     );
 }
+
+// Memoized: the deck page re-renders on every search keystroke, and these props rarely change.
+export const BracketGoalPanel = React.memo(BracketGoalPanelView);

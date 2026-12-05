@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Card, CardArtMode } from '../types/mtg';
 import { cardMotionStrength } from '../lib/cardMotion';
 import { catalogImageUrl, scryfallImageUrl, useCardArtMode } from '../lib/cardArt';
@@ -183,6 +183,9 @@ function renderOracleWithSymbols(text: string, pipSize: 'xs' | 'sm' = 'xs'): Rea
     });
 }
 
+/** Finishes whose overlay animates (see app.css). Static finishes have no overlay animation to pause. */
+const ANIMATED_FINISHES: ReadonlySet<string> = new Set(['foil', 'gilded', 'ghost', 'nebula']);
+
 const SIZE_CLASSES: Record<NonNullable<ProxyCardProps['size']>, string> = {
     xs: 'w-[104px]',
     sm: 'w-[154px]',
@@ -191,7 +194,7 @@ const SIZE_CLASSES: Record<NonNullable<ProxyCardProps['size']>, string> = {
     xl: 'w-[340px]',
 };
 
-export const ProxyCard: React.FC<ProxyCardProps> = ({
+const ProxyCardBase: React.FC<ProxyCardProps> = ({
     card,
     finish = 'standard',
     artMode: artModeProp,
@@ -212,6 +215,20 @@ export const ProxyCard: React.FC<ProxyCardProps> = ({
     const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50, hovering: false });
     const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
     const [failedUrls, setFailedUrls] = useState<ReadonlySet<string>>(() => new Set());
+    // A finish overlay sweeps forever, so it only runs while its card is near the viewport. The sweep resumes
+    // where it stopped, so nothing visible changes; off-screen cards just stop costing frames.
+    const finishOverlay = useRef<HTMLDivElement>(null);
+    const [nearViewport, setNearViewport] = useState(true);
+    const animatesFinish = ANIMATED_FINISHES.has(finish) && !faceDown;
+    useEffect(() => {
+        const el = finishOverlay.current;
+        if (!animatesFinish || !el || typeof IntersectionObserver === 'undefined') return;
+        const observer = new IntersectionObserver(([entry]) => setNearViewport(entry.isIntersecting), {
+            rootMargin: '160px',
+        });
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, [animatesFinish]);
 
     const palette = useMemo(() => getPalette(card), [card]);
     const seed = useMemo(() => hashString(`${card.name}:${card.scryfall_id}`), [card.name, card.scryfall_id]);
@@ -665,7 +682,13 @@ export const ProxyCard: React.FC<ProxyCardProps> = ({
                 )}
 
                 {/* Animated Finish Shader Overlay */}
-                {finishClass && <div className={`pointer-events-none absolute inset-0 z-20 ${finishClass}`} />}
+                {finishClass && (
+                    <div
+                        ref={finishOverlay}
+                        data-paused={animatesFinish && !nearViewport ? '' : undefined}
+                        className={`pointer-events-none absolute inset-0 z-20 ${finishClass}`}
+                    />
+                )}
 
                 {/* Dynamic 3D Specular Glare */}
                 {interactive && tilt.hovering && (
@@ -693,3 +716,6 @@ export const ProxyCard: React.FC<ProxyCardProps> = ({
         </div>
     );
 };
+
+// Memoized: a deck grid re-renders on every filter or search keystroke, and most cards are unchanged.
+export const ProxyCard = React.memo(ProxyCardBase);
