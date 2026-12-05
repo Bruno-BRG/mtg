@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Bot, Play, Plus, Search, X } from 'lucide-react';
+import { Archive, Bot, Play, Plus, Search, X } from 'lucide-react';
 import { AppLayout } from '../../layouts/AppLayout';
 import { ColorIdentityPips } from '../../components/ManaSymbols';
 import { api, errorMessage } from '../../lib/api';
@@ -316,12 +316,38 @@ export default function LobbyIndex() {
 
                                 <div className="mt-auto flex items-center justify-between border-t border-line pt-4">
                                     <span className="font-mono text-xs text-ink-faint">{table.code}</span>
-                                    <Link
-                                        to={`/tables/${table.code}`}
-                                        className="btn-secondary rounded px-4 py-1.5 text-[13px] font-medium group-hover:border-gold/60"
-                                    >
-                                        Open table
-                                    </Link>
+                                    <div className="flex items-center gap-2">
+                                        {table.host_user_id === user?.id && (
+                                            <button
+                                                type="button"
+                                                aria-label={`Close table ${table.code}`}
+                                                onClick={() => {
+                                                    if (
+                                                        !window.confirm(
+                                                            'Close this table? It leaves the lobby list. Its past matches stay saved.',
+                                                        )
+                                                    )
+                                                        return;
+                                                    api.post(`/api/tables/${encodeURIComponent(table.code)}/close`)
+                                                        .then(() => tables.reload())
+                                                        .catch((failure: unknown) =>
+                                                            showToast(
+                                                                errorMessage(failure, 'The table could not be closed.'),
+                                                            ),
+                                                        );
+                                                }}
+                                                className="inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-[13px] text-ink-muted transition-colors hover:text-danger"
+                                            >
+                                                <Archive size={14} /> Close
+                                            </button>
+                                        )}
+                                        <Link
+                                            to={`/tables/${table.code}`}
+                                            className="btn-secondary rounded px-4 py-1.5 text-[13px] font-medium group-hover:border-gold/60"
+                                        >
+                                            Open table
+                                        </Link>
+                                    </div>
                                 </div>
                             </div>
                         );

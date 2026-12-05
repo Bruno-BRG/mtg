@@ -124,7 +124,7 @@ class FormatReportTest {
 
         assertThat(report.cardProblems()).isEmpty();
         assertThat(report.deckProblems())
-                .containsExactly("This deck has 98 cards in its main deck, and should have at least 99 (not counting commanders).");
+                .containsExactly("This deck has 98 cards besides its commander, and should have at least 99 (100 with the commander).");
     }
 
     @Test
@@ -133,7 +133,7 @@ class FormatReportTest {
 
         assertThat(report.deckProblems()).containsExactly(
                 "This deck doesn't have a commander.",
-                "This deck has 40 cards in its main deck, and should have at least 99 (not counting commanders).");
+                "This deck has 40 cards in its main deck, and should have at least 99.");
     }
 
     @Test

@@ -11,12 +11,17 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
 
 import static com.manaforge.engine.internal.EngineTestKit.card;
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** The bot decks the backend seeds from backend/src/main/resources/starter-decks must be legal Commander decks. */
+/**
+ * The bot decks the backend seeds from backend/src/main/resources/starter-decks must be legal in their format. The
+ * format is the file name's first word: commander-, standard-, pioneer-, modern-, pauper- or casual-.
+ */
 @Timeout(value = 15, unit = TimeUnit.MINUTES)
 class StarterDecksTest {
 
@@ -25,17 +30,21 @@ class StarterDecksTest {
     private final DeckResolver resolver = new DeckResolver(EngineTestKit.runtime());
 
     @Test
-    void everyStarterDeckIsALegalCommanderDeck() throws IOException {
+    void everyStarterDeckIsLegalInItsFormat() throws IOException {
         List<Path> decks;
         try (var files = Files.list(DIR)) {
             decks = files.filter(path -> path.toString().endsWith(".txt")).sorted().toList();
         }
 
-        assertThat(decks).hasSize(3);
+        Set<String> formats = new TreeSet<>();
         for (Path file : decks) {
-            FormatReport report = resolver.formatReport("commander", read(file));
-            assertThat(report.problems()).as(file.getFileName().toString()).isEmpty();
+            String name = file.getFileName().toString();
+            String format = name.substring(0, name.indexOf('-'));
+            formats.add(format);
+            FormatReport report = resolver.formatReport(format, read(file));
+            assertThat(report.problems()).as(name).isEmpty();
         }
+        assertThat(formats).containsExactly("casual", "commander", "modern", "pauper", "pioneer", "standard");
     }
 
     /** Reads the "Commander" and "Deck" sections, with one "N Name" line per card. */

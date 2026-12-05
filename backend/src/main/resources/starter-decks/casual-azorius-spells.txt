@@ -1,0 +1,12 @@
+Deck
+12 Island
+12 Plains
+4 Counterspell
+4 Mana Leak
+4 Swords to Plowshares
+4 Path to Exile
+4 Serra Angel
+4 Mulldrifter
+4 Brainstorm
+4 Wrath of God
+4 Jace, the Mind Sculptor

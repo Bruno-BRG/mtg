@@ -37,9 +37,27 @@ public class BotDecks {
     record Starter(String name, String format, String file) {}
 
     static final List<Starter> STARTERS = List.of(
-            new Starter("Zurgo Warband", "commander", "zurgo-warband.txt"),
-            new Starter("Ghalta Thicket", "commander", "ghalta-thicket.txt"),
-            new Starter("Lyra Skies", "commander", "lyra-skies.txt"));
+            new Starter("Zurgo Warband", "commander", "commander-zurgo-warband.txt"),
+            new Starter("Ghalta Thicket", "commander", "commander-ghalta-thicket.txt"),
+            new Starter("Lyra Skies", "commander", "commander-lyra-skies.txt"),
+            new Starter("Niv-Mizzet Spellstorm", "commander", "commander-niv-mizzet.txt"),
+            new Starter("Meren Reanimator", "commander", "commander-meren.txt"),
+            new Starter("Edgar Vampires", "commander", "commander-edgar-markov.txt"),
+            new Starter("Standard Mono-Red Aggro", "standard", "standard-mono-red-aggro.txt"),
+            new Starter("Standard Azorius Fliers", "standard", "standard-azorius-fliers.txt"),
+            new Starter("Standard Golgari Midrange", "standard", "standard-golgari-midrange.txt"),
+            new Starter("Standard Izzet Spells", "standard", "standard-izzet-spells.txt"),
+            new Starter("Pioneer Black Midrange", "pioneer", "pioneer-black-midrange.txt"),
+            new Starter("Pioneer Gruul Aggro", "pioneer", "pioneer-gruul-aggro.txt"),
+            new Starter("Pioneer Azorius Control", "pioneer", "pioneer-azorius-control.txt"),
+            new Starter("Modern Burn", "modern", "modern-burn.txt"),
+            new Starter("Modern Elves", "modern", "modern-elves.txt"),
+            new Starter("Modern Murktide Tempo", "modern", "modern-murktide.txt"),
+            new Starter("Pauper Red Burn", "pauper", "pauper-red-burn.txt"),
+            new Starter("Pauper Blue Control", "pauper", "pauper-blue-control.txt"),
+            new Starter("Pauper Golgari Rats", "pauper", "pauper-golgari-rats.txt"),
+            new Starter("Casual Gruul Stompy", "casual", "casual-gruul-stompy.txt"),
+            new Starter("Casual Azorius Spells", "casual", "casual-azorius-spells.txt"));
 
     private final SystemUsers systemUsers;
     private final DeckService deckService;
