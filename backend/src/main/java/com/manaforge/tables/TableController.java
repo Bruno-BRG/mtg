@@ -71,6 +71,13 @@ class TableController {
         return tables.join(principal, code, in.inviteToken());
     }
 
+    /** The host closes the table. It leaves the lobby list. */
+    @PostMapping("/{code}/close")
+    ResponseEntity<Void> close(@AuthenticationPrincipal AuthPrincipal principal, @PathVariable("code") String code) {
+        tables.close(principal, code);
+        return ResponseEntity.noContent().build();
+    }
+
     /** The host makes a new invite link. */
     @PostMapping("/{code}/invite")
     TableDetail invite(@AuthenticationPrincipal AuthPrincipal principal, @PathVariable("code") String code) {

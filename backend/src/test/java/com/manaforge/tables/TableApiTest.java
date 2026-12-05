@@ -397,6 +397,40 @@ class TableApiTest extends ApiTest {
         assertThat(body).contains("event:match").contains("\"finished\":true");
     }
 
+    @Test
+    void theHostClosesATableAndItLeavesTheLobbyButKeepsItsPage() throws Exception {
+        MockHttpSession host = register("Host");
+        MockHttpSession guest = register("Guest");
+        String code = createTable(host, "Closing");
+        String invite = token(host, code);
+
+        call(csrfPost("/api/tables/{code}/close", code), guest, 403);
+        call(csrfPost("/api/tables/{code}/close", code), host, 204);
+        call(csrfPost("/api/tables/{code}/close", code), host, 204);
+
+        assertThat(call(get("/api/tables"), host, 200).toString()).doesNotContain(code);
+        call(get("/api/tables/{code}", code), host, 200);
+        join(guest, code, invite, 409);
+        fillWithBot(host, code, 1, 409);
+        startMatch(host, code, 409);
+    }
+
+    @Test
+    void aTableWithAMatchRunningCannotBeClosedUntilTheMatchEnds() throws Exception {
+        MockHttpSession host = register("Host");
+        String card = unique("Forest");
+        insertCard(card);
+        long deck = importDeck(host, "Green", card);
+        String code = createTable(host, "Busy");
+        setSeatDeck(host, code, 0, deck, 200);
+        fillWithBot(host, code, 1, 200);
+        setSeatDeck(host, code, 1, deck, 200);
+        startMatch(host, code, 201);
+
+        call(csrfPost("/api/tables/{code}/close", code), host, 409);
+        assertThat(call(get("/api/tables"), host, 200).toString()).contains(code);
+    }
+
     private String token(MockHttpSession host, String code) throws Exception {
         return call(get("/api/tables/{code}", code), host, 200).get("invite_token").asText();
     }

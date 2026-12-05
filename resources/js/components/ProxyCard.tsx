@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import type { Card, CardArtMode } from '../types/mtg';
 import { cardMotionStrength } from '../lib/cardMotion';
-import { catalogImageUrl, useCardArtMode } from '../lib/cardArt';
+import { catalogImageUrl, scryfallImageUrl, useCardArtMode } from '../lib/cardArt';
 import { ManaCost, ManaPip } from './ManaSymbols';
 import { SleeveBack } from './SleeveBack';
 
@@ -211,16 +211,23 @@ export const ProxyCard: React.FC<ProxyCardProps> = ({
     const artMode = artModeProp ?? preferredArtMode;
     const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50, hovering: false });
     const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
-    const [failedUrl, setFailedUrl] = useState<string | null>(null);
+    const [failedUrls, setFailedUrls] = useState<ReadonlySet<string>>(() => new Set());
 
     const palette = useMemo(() => getPalette(card), [card]);
     const seed = useMemo(() => hashString(`${card.name}:${card.scryfall_id}`), [card.name, card.scryfall_id]);
     const hasValidScryfallId = useMemo(() => isScryfallUuid(card.scryfall_id), [card.scryfall_id]);
-    const artUrl = hasValidScryfallId
-        ? catalogImageUrl(card.scryfall_id, artMode === 'full' ? 'normal' : 'art_crop')
-        : null;
+    const artSize = artMode === 'full' ? 'normal' : 'art_crop';
+    // The backend's copy first. If it does not load, Scryfall's own file takes its place.
+    const artUrl =
+        [
+            hasValidScryfallId ? catalogImageUrl(card.scryfall_id, artSize) : null,
+            hasValidScryfallId ? scryfallImageUrl(card.scryfall_id, artSize) : null,
+        ].find((url): url is string => url !== null && !failedUrls.has(url)) ?? null;
+    const markFailed = (url: string | null) => {
+        if (url) setFailedUrls((previous) => new Set(previous).add(url));
+    };
     const imgLoaded = loadedUrl === artUrl;
-    const showRealArt = Boolean(artUrl) && failedUrl !== artUrl;
+    const showRealArt = Boolean(artUrl);
     const fullImageShown = artMode === 'full' && showRealArt && imgLoaded;
     const frameless = artMode === 'framed';
 
@@ -334,7 +341,7 @@ export const ProxyCard: React.FC<ProxyCardProps> = ({
                                     decoding="async"
                                     draggable={false}
                                     onLoad={() => setLoadedUrl(artUrl)}
-                                    onError={() => setFailedUrl(artUrl)}
+                                    onError={() => markFailed(artUrl)}
                                 />
                             )}
                         </div>
@@ -650,7 +657,7 @@ export const ProxyCard: React.FC<ProxyCardProps> = ({
                         decoding="async"
                         draggable={false}
                         onLoad={() => setLoadedUrl(artUrl)}
-                        onError={() => setFailedUrl(artUrl)}
+                        onError={() => markFailed(artUrl)}
                         className={`absolute inset-0 z-[15] h-full w-full object-cover transition-opacity duration-300 ${
                             imgLoaded ? 'opacity-100' : 'opacity-0'
                         }`}
