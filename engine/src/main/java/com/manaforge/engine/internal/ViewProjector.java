@@ -147,10 +147,15 @@ final class ViewProjector {
                 oracleText(card), manaCost(card), colors(card));
     }
 
-    /** The printed rules text, or null when the card has none. */
+    /** The printed rules text with real line breaks, or null when the card has none. */
     private static String oracleText(Card card) {
         String text = card.getOracleText();
-        return text == null || text.isBlank() ? null : text;
+        if (text == null) {
+            return null;
+        }
+        // Forge keeps each line break as the two characters backslash and n. The catalog and the table use real newlines.
+        String readable = text.replace("\\n", "\n").strip();
+        return readable.isEmpty() ? null : readable;
     }
 
     /** The cost in the catalog's form, such as {1}{G}. Null for a card with no cost, such as a land. */

@@ -59,6 +59,17 @@ class CardFaceViewTest {
         assertThat(card.manaCost()).contains("{R}").contains("{W}");
     }
 
+    @Test
+    void aMultiLineRulesTextKeepsItsLineBreaks() {
+        // Every card is a Thragtusk, so any opening hand holds one. Its printed text has two lines.
+        DeckSpec thragtusks = new DeckSpec("Thragtusks", List.of(card("Thragtusk", 24)), List.of());
+        MatchView view = toPriority(engine, engine.start(match("card-face-thragtusk", 7, thragtusks, basicDeck("Bot"))));
+
+        CardView thragtusk = cardNamed(human(view), "Thragtusk");
+        assertThat(thragtusk.oracleText()).contains("\n");
+        assertThat(thragtusk.oracleText()).doesNotContain("\\n");
+    }
+
     private static PlayerView human(MatchView view) {
         return view.players().get(0);
     }
