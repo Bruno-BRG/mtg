@@ -1,7 +1,6 @@
 package forge.ai.simulation;
 
 import forge.ai.*;
-import forge.ai.simulation.GameStateEvaluator.Score;
 import forge.game.Game;
 import forge.game.GameEntity;
 import forge.game.GameObject;
@@ -177,6 +176,16 @@ public final class FlatMonteCarloPicker {
         return rt.totalMemory() - rt.freeMemory() > rt.maxMemory() * 0.85;
     }
 
+    /**
+     * Scores the position at the end of a rollout in place of {@link GameStateEvaluator} and the strategic terms; the
+     * terms for held-up mana, the crack-back risk and card selection still apply on top. Null in {@link Config} (the
+     * default) keeps the board score.
+     */
+    public interface PositionValue {
+        /** The value of the position for ai, on the board score's scale, or null to use the board score. */
+        Long value(Game game, Player ai);
+    }
+
     /** Tunable parameters, normally read from the AI profile with {@link #fromProfile}. */
     public static final class Config implements Cloneable {
         /** How many of the heuristic-approved plays are compared (the hold option comes on top). */
@@ -262,6 +271,8 @@ public final class FlatMonteCarloPicker {
         }
         /** What the deck is for; tilts the valuation a little (see {@link DeckPlan}). */
         public DeckPlan plan = DeckPlan.NONE;
+        /** Replaces the board score of rollout positions when set (see {@link PositionValue}). */
+        public PositionValue positionValue;
         /** Compare the lands that can be played instead of taking the heuristic's land. */
         public boolean landChoice = true;
         /** Also decide on the opponent's turn: responses on the stack and instant-speed plays at their end step. */
@@ -2136,14 +2147,15 @@ public final class FlatMonteCarloPicker {
         if (simGame.isGameOver() || !simAi.isInGame()) {
             return simAi.hasWon() ? WIN_VALUE : LOSS_VALUE;
         }
+        final Long learned = cfg.positionValue == null ? null : cfg.positionValue.value(simGame, simAi);
         // At the second main phase the evaluator needs no further game copy for combat.
-        final Score score = new GameStateEvaluator().getScoreForGameState(simGame, simAi);
+        final long board = learned != null ? learned : new GameStateEvaluator().getScoreForGameState(simGame, simAi).value;
         // Ordinary positions stay strictly between the terminal values, so only a real win equals WIN_VALUE.
-        long value = (long) score.value + StrategicEvaluator.adjust(simAi, cfg);
+        long value = learned != null ? learned : board + StrategicEvaluator.adjust(simAi, cfg);
         if (TRACE) {
             final Player o = simAi.getWeakestOpponent();
             System.err.println("\t\t[flatmc value] " + (cand == null ? "?" : cand) + " turn=" + simGame.getPhaseHandler().getTurn() + " "
-                    + simGame.getPhaseHandler().getPhase() + " board=" + score.value + " strategic=" + StrategicEvaluator.adjust(simAi, cfg)
+                    + simGame.getPhaseHandler().getPhase() + " board=" + (learned != null ? "learned " : "") + board + " strategic=" + StrategicEvaluator.adjust(simAi, cfg)
                     + " myLife=" + simAi.getLife() + " oppLife=" + (o == null ? "-" : String.valueOf(o.getLife()))
                     + " oppBF=" + (o == null ? "-" : o.getCardsIn(ZoneType.Battlefield).toString()) + " oppHand=" + (o == null ? 0 : o.getCardsIn(ZoneType.Hand).size())
                     + " myHand=" + simAi.getCardsIn(ZoneType.Hand));

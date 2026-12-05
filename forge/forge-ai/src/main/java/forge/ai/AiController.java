@@ -119,6 +119,7 @@ public class AiController {
     /** Per player switch for comparisons and tests: null follows the game-wide setting. */
     private Boolean flatMcOverride;
     private Boolean flatMcMaxOverride;
+    private FlatMonteCarloPicker.PositionValue flatMcPositionValue;
 
     /**
      * Casts and activations that could not be put on the stack this turn (illegal targets), by card and ability, to
@@ -2840,6 +2841,7 @@ public class AiController {
             flatMcTurnSpentNanos = 0;
         }
         final FlatMonteCarloPicker.Config cfg = FlatMonteCarloPicker.Config.fromProfile(this, player);
+        cfg.positionValue = flatMcPositionValue;
         if (flatMcMaxOverride != null ? flatMcMaxOverride : game.getAIFlatMonteCarloMax()) {
             cfg.maximized();
         } else if (game.getAIFlatMonteCarloLite()) {
@@ -3073,6 +3075,11 @@ public class AiController {
     /** Forces maximum strength on or off for this player; null follows the game (on for desktop matches). */
     public void setFlatMonteCarloMaxOverride(final Boolean enabled) {
         flatMcMaxOverride = enabled;
+    }
+
+    /** Scores this player's search rollouts with the given value instead of the board score; null restores it. */
+    public void setFlatMonteCarloPositionValue(final FlatMonteCarloPicker.PositionValue value) {
+        flatMcPositionValue = value;
     }
 
     void noteFlatMcOutcome(final String reason) {

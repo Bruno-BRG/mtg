@@ -2,6 +2,7 @@ package com.manaforge.engine.internal;
 
 import static com.manaforge.engine.internal.EngineTestKit.card;
 
+import com.manaforge.engine.api.EngineTypes.BotLevel;
 import com.manaforge.engine.api.EngineTypes.CardRef;
 import com.manaforge.engine.api.EngineTypes.DeckSpec;
 import forge.deck.Deck;
@@ -25,8 +26,7 @@ import java.util.Random;
  * <pre>
  * java -cp ... com.manaforge.engine.internal.BotArena a=Default+search b=Default deals=50 firstSeed=1 decks=all
  * </pre>
- * A setup is a Forge profile name (or "basic" for no profile) followed by +search and/or +max. Prints one GAME line per
- * game and a SUMMARY line.
+ * See {@link #parse} for how a setup is written. Prints one GAME line per game and a SUMMARY line.
  */
 public final class BotArena {
 
@@ -66,22 +66,45 @@ public final class BotArena {
 
     private BotArena() {}
 
+    /**
+     * A setup: a Forge profile name ("basic" for none) or a level name (easy, medium, hard, expert), then flags:
+     * +search, +attack (search attacks too), +max (search with the largest settings), +learned (score rollouts with the learned model), +slipN (miss
+     * N percent of plays).
+     */
     static BotSettings parse(String setup) {
         String[] parts = setup.split("\\+");
+        for (BotLevel level : BotLevel.values()) {
+            if (parts[0].equalsIgnoreCase(level.name()) && parts.length == 1) {
+                return BotSettings.of(level);
+            }
+        }
         String profile = parts[0].equalsIgnoreCase("basic") ? "" : parts[0];
         boolean search = false;
+        boolean attack = false;
         boolean max = false;
+        boolean learned = false;
+        int slip = 0;
         for (int i = 1; i < parts.length; i++) {
             switch (parts[i]) {
                 case "search" -> search = true;
+                case "attack" -> {
+                    search = true;
+                    attack = true;
+                }
                 case "max" -> {
                     search = true;
                     max = true;
                 }
-                default -> throw new IllegalArgumentException("Unknown setup flag: " + parts[i]);
+                case "learned" -> learned = true;
+                default -> {
+                    if (!parts[i].startsWith("slip")) {
+                        throw new IllegalArgumentException("Unknown setup flag: " + parts[i]);
+                    }
+                    slip = Integer.parseInt(parts[i].substring(4));
+                }
             }
         }
-        return new BotSettings(profile, search, max);
+        return new BotSettings(profile, search, attack, max, learned, slip);
     }
 
     /**
@@ -90,14 +113,21 @@ public final class BotArena {
      */
     static int play(long seed, BotSettings setup0, List<CardRef> deck0, BotSettings setup1, List<CardRef> deck1,
                     GameObserver observer) {
-        int[] winner = {-1};
+        Deck[] decks = new Deck[2];
         EngineLock.runExclusive(() -> {
             var resolver = new DeckResolver(EngineTestKit.runtime());
-            Deck first = resolver.build(new DeckSpec("Seat 0", deck0, List.of()));
-            Deck second = resolver.build(new DeckSpec("Seat 1", deck1, List.of()));
+            decks[0] = resolver.build(new DeckSpec("Seat 0", deck0, List.of()));
+            decks[1] = resolver.build(new DeckSpec("Seat 1", deck1, List.of()));
+        });
+        return play(seed, setup0, decks[0], setup1, decks[1], observer);
+    }
+
+    static int play(long seed, BotSettings setup0, Deck deck0, BotSettings setup1, Deck deck1, GameObserver observer) {
+        int[] winner = {-1};
+        EngineLock.runExclusive(() -> {
             var players = new ArrayList<RegisteredPlayer>();
-            players.add(new RegisteredPlayer(first).setPlayer(setup0.lobby("Seat 0")));
-            players.add(new RegisteredPlayer(second).setPlayer(setup1.lobby("Seat 1")));
+            players.add(new RegisteredPlayer(deck0).setPlayer(setup0.lobby("Seat 0")));
+            players.add(new RegisteredPlayer(deck1).setPlayer(setup1.lobby("Seat 1")));
             MyRandom.setRandom(new Random(seed));
             Match match = new Match(new GameRules(GameType.Constructed), players, "arena " + seed);
             Game game = match.createGame();

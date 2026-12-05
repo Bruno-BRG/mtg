@@ -17,6 +17,7 @@ Only tracked files from the pinned commit were copied (`git archive`). The Java 
 - **Resources** (`forge-gui/res`): trimmed as described below.
 - `checkstyle.xml` is kept because the parent POM's checkstyle execution reads it.
 - **Fixed-work AI** (`forge-core` `AITimeoutTracker`, `forge-ai` `FlatMonteCarloPicker` and `StormSolver`): a switch, `AITimeoutTracker.setFixedWork(true)`, that stops every AI decision from reading the clock. AI deadlines never pass, the memory checks of the searches are skipped, and the Flat Monte Carlo budgets are counted in rollouts (15 ms of the profile's budget buys one rollout) instead of measured in time. Upstream, a slower or busier machine searches less and can choose differently; ManaForge replays matches from the human choices alone, so the bot must choose the same way every time. The engine switches it on at startup. Off, the code behaves as upstream.
+- **Rollout score hook** (`forge-ai` `FlatMonteCarloPicker.PositionValue`, `Config.positionValue`, `AiController.setFlatMonteCarloPositionValue`): lets a host score the position at the end of a search rollout in place of `GameStateEvaluator` and the strategic terms. The terms for held-up mana, crack-back risk and card selection still apply on top. ManaForge sets its learned model here for the hard and expert bots (see `docs/BOTS.md`). Unset, the code behaves as upstream.
 
 ## Removed, and why
 

@@ -9,7 +9,6 @@ import com.manaforge.engine.api.EngineTypes.MatchView;
 import com.manaforge.engine.api.EngineTypes.OptionView;
 import com.manaforge.engine.api.EngineTypes.PromptView;
 import com.manaforge.engine.api.MatchJournal;
-import forge.ai.LobbyPlayerAi;
 import forge.deck.Deck;
 import forge.game.Game;
 import forge.game.GameRules;
@@ -149,6 +148,12 @@ final class MatchRuntime {
         try {
             Match match = newMatch();
             game = match.createGame();
+            for (int seat = 0; seat < seats.size(); seat++) {
+                SeatSpec spec = seats.get(seat);
+                if (!spec.human()) {
+                    BotSettings.of(spec.botLevel()).applyTo(game.getPlayers().get(seat));
+                }
+            }
             projector.bind(game);
             if (fixture == null) {
                 match.startGame(game);
@@ -382,7 +387,7 @@ final class MatchRuntime {
             RegisteredPlayer registered = commander ? RegisteredPlayer.forCommander(deck) : new RegisteredPlayer(deck);
             players.add(registered.setPlayer(spec.human()
                     ? new HumanController.Seat(spec.name(), this, seat)
-                    : new LobbyPlayerAi(spec.name(), null)));
+                    : BotSettings.of(spec.botLevel()).lobby(spec.name())));
         }
         var rules = new GameRules(commander ? GameType.Commander : GameType.Constructed);
         if (commander) {

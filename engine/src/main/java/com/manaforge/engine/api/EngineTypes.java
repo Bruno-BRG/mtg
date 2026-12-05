@@ -44,10 +44,20 @@ public final class EngineTypes {
         }
     }
 
+    /** How strongly a bot seat plays, from EASY to EXPERT. */
+    public enum BotLevel { EASY, MEDIUM, HARD, EXPERT }
+
     /**
      * One seat at the table: a person (human) or a Forge bot, with the deck it plays and the name the table shows.
+     * botLevel is set for bot seats only. A bot seat journaled before levels existed has none, and replays as the
+     * bot of that time played.
      */
-    public record SeatSpec(String name, boolean human, DeckSpec deck) {}
+    public record SeatSpec(String name, boolean human, DeckSpec deck, BotLevel botLevel) {
+
+        public SeatSpec(String name, boolean human, DeckSpec deck) {
+            this(name, human, deck, null);
+        }
+    }
 
     /**
      * Everything needed to recreate a match deterministically: the RNG seed and every seat, in seat order.
