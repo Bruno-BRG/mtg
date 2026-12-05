@@ -37,7 +37,7 @@ services:
         ports:
             - '${APP_PORT:-8080}:8080'
         volumes:
-            - ./data:/app/data
+            - card-images:/app/data
 
     # Run once: docker compose --profile import run --rm catalog-import
     catalog-import:
@@ -58,4 +58,5 @@ services:
             - ./import/database.sqlite:/import/database.sqlite:ro
 
 volumes:
+    card-images:
     pgdata:
