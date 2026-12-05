@@ -46,10 +46,12 @@ class OverlappingMatchesTest {
         assertThat(atPriority(views[0])).isTrue();
         assertThat(atPriority(views[1])).isTrue();
         assertThat(atPriority(views[2])).isTrue();
-        assertThat(names(human(views[0]).hand())).hasSize(7).isEqualTo(solo);
+        // Seats with nothing to do pass by themselves, so the first stop may come after the draw: compare with the solo run.
+        assertThat(solo).hasSizeGreaterThanOrEqualTo(7);
+        assertThat(names(human(views[0]).hand())).hasSize(solo.size()).isEqualTo(solo);
         assertThat(names(human(views[1]).hand())).isEqualTo(solo);
         assertThat(names(human(views[2]).hand())).isNotEqualTo(solo);
-        assertThat(human(views[0]).handSize()).isEqualTo(7);
+        assertThat(human(views[0]).handSize()).isEqualTo(solo.size());
         assertThat(bot(views[0]).hand()).isEmpty();
 
         for (int i = 0; i < views.length; i++) {

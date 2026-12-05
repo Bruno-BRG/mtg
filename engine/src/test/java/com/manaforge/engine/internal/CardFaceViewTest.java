@@ -14,7 +14,7 @@ import static com.manaforge.engine.internal.EngineTestKit.basicDeck;
 import static com.manaforge.engine.internal.EngineTestKit.card;
 import static com.manaforge.engine.internal.EngineTestKit.engine;
 import static com.manaforge.engine.internal.EngineTestKit.match;
-import static com.manaforge.engine.internal.EngineTestKit.toPriority;
+import static com.manaforge.engine.internal.EngineTestKit.toOpeningHand;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** The printed face a seat's cards carry, which the table draws the proxy frame from. */
@@ -28,7 +28,7 @@ class CardFaceViewTest {
     void aSpellCarriesItsRulesTextCostAndColour() {
         // Four Mountains and twenty Lightning Bolts: any seven cards hold at least three bolts.
         DeckSpec bolts = new DeckSpec("Bolts", List.of(card("Mountain", 4), card("Lightning Bolt", 20)), List.of());
-        MatchView view = toPriority(engine, engine.start(match("card-face-bolt", 7, bolts, basicDeck("Bot"))));
+        MatchView view = toOpeningHand(engine, engine.start(match("card-face-bolt", 7, bolts, basicDeck("Bot"))));
 
         CardView bolt = cardNamed(human(view), "Lightning Bolt");
         assertThat(bolt.oracleText()).contains("deals 3 damage");
@@ -40,7 +40,7 @@ class CardFaceViewTest {
     void aLandHasItsReminderTextButNoCostAndNoColour() {
         // Every card is a Mountain, so the opening hand is all lands. A basic land's printed text is only its mana ability.
         DeckSpec mountains = new DeckSpec("Mountains", List.of(card("Mountain", 24)), List.of());
-        MatchView view = toPriority(engine, engine.start(match("card-face-land", 7, mountains, basicDeck("Bot"))));
+        MatchView view = toOpeningHand(engine, engine.start(match("card-face-land", 7, mountains, basicDeck("Bot"))));
 
         CardView mountain = cardNamed(human(view), "Mountain");
         assertThat(mountain.oracleText()).contains("Add {R}");
@@ -52,7 +52,7 @@ class CardFaceViewTest {
     void aTwoColourCardListsItsColoursInWubrgOrder() {
         // Lightning Helix is red and white; the catalog writes its colours as W,R.
         DeckSpec helix = new DeckSpec("Helix", List.of(card("Mountain", 4), card("Lightning Helix", 20)), List.of());
-        MatchView view = toPriority(engine, engine.start(match("card-face-helix", 7, helix, basicDeck("Bot"))));
+        MatchView view = toOpeningHand(engine, engine.start(match("card-face-helix", 7, helix, basicDeck("Bot"))));
 
         CardView card = cardNamed(human(view), "Lightning Helix");
         assertThat(card.colors()).isEqualTo("W,R");
@@ -63,7 +63,7 @@ class CardFaceViewTest {
     void aMultiLineRulesTextKeepsItsLineBreaks() {
         // Every card is a Thragtusk, so any opening hand holds one. Its printed text has two lines.
         DeckSpec thragtusks = new DeckSpec("Thragtusks", List.of(card("Thragtusk", 24)), List.of());
-        MatchView view = toPriority(engine, engine.start(match("card-face-thragtusk", 7, thragtusks, basicDeck("Bot"))));
+        MatchView view = toOpeningHand(engine, engine.start(match("card-face-thragtusk", 7, thragtusks, basicDeck("Bot"))));
 
         CardView thragtusk = cardNamed(human(view), "Thragtusk");
         assertThat(thragtusk.oracleText()).contains("\n");
