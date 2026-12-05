@@ -2,6 +2,7 @@ package com.manaforge.tables;
 
 import com.manaforge.auth.AuthPrincipal;
 import com.manaforge.engine.api.EngineTypes.MatchView;
+import com.manaforge.tables.TableRequests.BotSeatRequest;
 import com.manaforge.tables.TableRequests.CreateTableRequest;
 import com.manaforge.tables.TableRequests.JoinTableRequest;
 import com.manaforge.tables.TableRequests.SeatDeckRequest;
@@ -96,8 +97,9 @@ class TableController {
     SeatsResponse bot(
             @AuthenticationPrincipal AuthPrincipal principal,
             @PathVariable("code") String code,
-            @PathVariable("seat") int seat) {
-        return tables.fillWithBot(principal, code, seat);
+            @PathVariable("seat") int seat,
+            @Valid @RequestBody(required = false) BotSeatRequest in) {
+        return tables.fillWithBot(principal, code, seat, in == null ? null : in.level());
     }
 
     @DeleteMapping("/{code}/seats/{seat}")

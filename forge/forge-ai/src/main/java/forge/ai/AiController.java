@@ -119,6 +119,8 @@ public class AiController {
     /** Per player switch for comparisons and tests: null follows the game-wide setting. */
     private Boolean flatMcOverride;
     private Boolean flatMcMaxOverride;
+    private FlatMonteCarloPicker.PositionValue flatMcPositionValue;
+    private Integer flatMcLookahead;
 
     /**
      * Casts and activations that could not be put on the stack this turn (illegal targets), by card and ability, to
@@ -2840,10 +2842,14 @@ public class AiController {
             flatMcTurnSpentNanos = 0;
         }
         final FlatMonteCarloPicker.Config cfg = FlatMonteCarloPicker.Config.fromProfile(this, player);
+        cfg.positionValue = flatMcPositionValue;
         if (flatMcMaxOverride != null ? flatMcMaxOverride : game.getAIFlatMonteCarloMax()) {
             cfg.maximized();
         } else if (game.getAIFlatMonteCarloLite()) {
             cfg.mobileLite();
+        }
+        if (flatMcLookahead != null) {
+            cfg.opponentLookaheadPercent = flatMcLookahead;
         }
         if (flatMcSlowTrips > 0) {
             // Back after a pause for slowness: a smaller search, and no look at the opponent's turn, which costs most.
@@ -3073,6 +3079,19 @@ public class AiController {
     /** Forces maximum strength on or off for this player; null follows the game (on for desktop matches). */
     public void setFlatMonteCarloMaxOverride(final Boolean enabled) {
         flatMcMaxOverride = enabled;
+    }
+
+    /** Scores this player's search rollouts with the given value instead of the board score; null restores it. */
+    public void setFlatMonteCarloPositionValue(final FlatMonteCarloPicker.PositionValue value) {
+        flatMcPositionValue = value;
+    }
+
+    /**
+     * Sets how much of the opponent's next turn the rollouts of this player count (percent, see
+     * {@link FlatMonteCarloPicker.Config#opponentLookaheadPercent}); null follows the profile.
+     */
+    public void setFlatMonteCarloLookahead(final Integer percent) {
+        flatMcLookahead = percent;
     }
 
     void noteFlatMcOutcome(final String reason) {
@@ -3375,7 +3394,7 @@ public class AiController {
         final long timeoutNanos = TimeUnit.SECONDS.toNanos(game.getAITimeout());
         AITimeoutTracker.begin(aiId, timeoutNanos);
         final long deadlineNanos = AITimeoutTracker.deadlineNanos(aiId, timeoutNanos);
-        FutureTask<List<SpellAbility>> future = new FutureTask<>(() -> {
+        final Supplier<List<SpellAbility>> evaluation = () -> {
             final List<SpellAbility> approvedPlays = new ArrayList<>();
             // the eval thread aborts itself at the shared deadline (or when cancelled) instead of running on as a zombie
             final Object evalLimit = AITimeoutTracker.arm(deadlineNanos, true);
@@ -3479,7 +3498,17 @@ public class AiController {
             } finally {
                 AITimeoutTracker.disarm(evalLimit); // matters as soon as this runs on a pooled thread
             }
-        });
+        };
+        if (AITimeoutTracker.isFixedWork()) {
+            // Fixed-work (the engine): the evaluation runs on this thread, so the backstop can stop it at its next check and
+            // no thread is left behind. A timed-out evaluation would return a partial answer, which a replay could not repeat.
+            try {
+                return evaluation.get();
+            } finally {
+                AITimeoutTracker.end(aiId);
+            }
+        }
+        FutureTask<List<SpellAbility>> future = new FutureTask<>(evaluation::get);
         Thread t = new Thread(future, "Game AI Eval");
         t.setDaemon(true);
         t.start();

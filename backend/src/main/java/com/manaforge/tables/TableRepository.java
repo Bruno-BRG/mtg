@@ -134,7 +134,7 @@ class TableRepository {
 
     /** A person takes an open seat. Its deck is chosen afterwards. */
     void occupy(long tableId, int seat, long userId) {
-        jdbc.sql("UPDATE table_seats SET user_id = :userId, bot = FALSE, deck_id = NULL "
+        jdbc.sql("UPDATE table_seats SET user_id = :userId, bot = FALSE, bot_level = NULL, deck_id = NULL "
                         + "WHERE table_id = :tableId AND seat = :seat")
                 .param("tableId", tableId)
                 .param("seat", seat)
@@ -143,18 +143,29 @@ class TableRepository {
         touch(tableId);
     }
 
-    /** The Forge bot takes a seat. Its deck is chosen afterwards. */
-    void makeBot(long tableId, int seat) {
-        jdbc.sql("UPDATE table_seats SET user_id = NULL, bot = TRUE, deck_id = NULL "
+    /** The Forge bot takes a seat at the given level. Its deck is chosen afterwards. */
+    void makeBot(long tableId, int seat, String level) {
+        jdbc.sql("UPDATE table_seats SET user_id = NULL, bot = TRUE, bot_level = :level, deck_id = NULL "
                         + "WHERE table_id = :tableId AND seat = :seat")
                 .param("tableId", tableId)
                 .param("seat", seat)
+                .param("level", level)
+                .update();
+        touch(tableId);
+    }
+
+    /** A bot seat plays at another level. Its deck stays. */
+    void setBotLevel(long tableId, int seat, String level) {
+        jdbc.sql("UPDATE table_seats SET bot_level = :level WHERE table_id = :tableId AND seat = :seat AND bot = TRUE")
+                .param("tableId", tableId)
+                .param("seat", seat)
+                .param("level", level)
                 .update();
         touch(tableId);
     }
 
     void clearSeat(long tableId, int seat) {
-        jdbc.sql("UPDATE table_seats SET user_id = NULL, bot = FALSE, deck_id = NULL "
+        jdbc.sql("UPDATE table_seats SET user_id = NULL, bot = FALSE, bot_level = NULL, deck_id = NULL "
                         + "WHERE table_id = :tableId AND seat = :seat")
                 .param("tableId", tableId)
                 .param("seat", seat)
@@ -183,7 +194,7 @@ class TableRepository {
 
     /** Every seat with what it holds. The table's own rows are read in one pass. */
     List<SeatRow> seatRows(long tableId) {
-        return jdbc.sql("SELECT s.seat, s.user_id, s.bot, s.deck_id, d.name AS deck_name, u.name AS user_name "
+        return jdbc.sql("SELECT s.seat, s.user_id, s.bot, s.bot_level, s.deck_id, d.name AS deck_name, u.name AS user_name "
                         + "FROM table_seats s LEFT JOIN decks d ON d.id = s.deck_id "
                         + "LEFT JOIN users u ON u.id = s.user_id WHERE s.table_id = :tableId ORDER BY s.seat")
                 .param("tableId", tableId)
@@ -191,6 +202,7 @@ class TableRepository {
                         rs.getInt("seat"),
                         rs.getObject("user_id") == null ? null : rs.getLong("user_id"),
                         rs.getBoolean("bot"),
+                        rs.getString("bot_level"),
                         rs.getObject("deck_id") == null ? null : rs.getLong("deck_id"),
                         rs.getString("deck_name"),
                         rs.getString("user_name")))
@@ -198,10 +210,10 @@ class TableRepository {
     }
 
     /** One seat as the table's rows hold it: who sits there, if anyone, and the deck. */
-    record SeatRow(int seat, Long userId, boolean bot, Long deckId, String deckName, String userName) {
+    record SeatRow(int seat, Long userId, boolean bot, String botLevel, Long deckId, String deckName, String userName) {
 
         Seat view() {
-            return new Seat(seat, userId, deckId, deckName, bot ? Seat.BOT_NAME : userName, bot);
+            return new Seat(seat, userId, deckId, deckName, bot ? Seat.BOT_NAME : userName, bot, bot ? botLevel : null);
         }
     }
 

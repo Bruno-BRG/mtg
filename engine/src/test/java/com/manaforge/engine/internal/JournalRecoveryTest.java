@@ -1,17 +1,26 @@
 package com.manaforge.engine.internal;
 
 import com.manaforge.engine.api.EngineExceptions.EngineUnavailable;
+import com.manaforge.engine.api.EngineTypes.BotLevel;
+import com.manaforge.engine.api.EngineTypes.DeckSpec;
 import com.manaforge.engine.api.EngineTypes.JournalEntry;
 import com.manaforge.engine.api.EngineTypes.MatchView;
+import com.manaforge.engine.api.EngineTypes.SeatSpec;
+import forge.ai.simulation.FlatMonteCarloPicker;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import static com.manaforge.engine.internal.EngineTestKit.answerFirst;
 import static com.manaforge.engine.internal.EngineTestKit.basicDeck;
 import static com.manaforge.engine.internal.EngineTestKit.engine;
 import static com.manaforge.engine.internal.EngineTestKit.match;
+import static com.manaforge.engine.internal.EngineTestKit.matchSeats;
+import static com.manaforge.engine.internal.EngineTestKit.person;
 import static com.manaforge.engine.internal.EngineTestKit.toPriority;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -40,6 +49,27 @@ class JournalRecoveryTest {
 
         MatchView next = answerFirst(restarted, rebuilt);
         assertThat(next.revision()).isEqualTo(view.revision() + 1);
+    }
+
+    /** The easy bot's slips and the expert bot's search (scored by the learned model) must both replay exactly. */
+    @ParameterizedTest
+    @EnumSource(value = BotLevel.class, names = {"EASY", "EXPERT"})
+    void aBotOfEveryKindReplaysTheSameGameFromTheJournal(BotLevel level) {
+        DeckSpec deck = new DeckSpec("RG", BotArena.DECKS.get("rg-midrange"), List.of());
+        int rolloutsBefore = FlatMonteCarloPicker.getTotalRollouts();
+        var first = engine(journal);
+        MatchView view = toPriority(first, first.start(matchSeats(ID, 7,
+                List.of(person("You", deck), new SeatSpec("Forge bot", false, deck, level)))));
+        for (int i = 0; i < 20 && view.prompt() != null; i++) {
+            view = answerFirst(first, view);
+        }
+        if (level == BotLevel.EXPERT) {
+            assertThat(FlatMonteCarloPicker.getTotalRollouts()).isGreaterThan(rolloutsBefore);
+        }
+
+        MatchView rebuilt = engine(journal).view(ID, 0);
+
+        assertThat(rebuilt).isEqualTo(view);
     }
 
     @Test

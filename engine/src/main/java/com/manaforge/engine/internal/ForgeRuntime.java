@@ -3,6 +3,7 @@ package com.manaforge.engine.internal;
 import forge.gui.GuiBase;
 import forge.localinstance.properties.ForgePreferences.FPref;
 import forge.model.FModel;
+import forge.util.AITimeoutTracker;
 import org.springframework.stereotype.Component;
 
 import java.io.File;
@@ -72,6 +73,8 @@ final class ForgeRuntime {
         try {
             Path assets = assetDirectory();
             EngineLock.runExclusive(() -> {
+                // Journal replay needs the bot to choose the same way every time, whatever the machine's speed.
+                AITimeoutTracker.setFixedWork(true);
                 GuiBase.setInterface(new HeadlessGui(assets + File.separator));
                 FModel.initialize(null, preferences -> {
                     preferences.setPref(FPref.UI_LANGUAGE, "en-US");

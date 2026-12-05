@@ -19,6 +19,7 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.List;
+import java.util.Locale;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -156,9 +157,13 @@ public class TableService {
         return seatsResponse(table);
     }
 
-    /** The host gives an open seat to the Forge bot. The bot takes a starter deck of the table's format, if one exists. */
+    /**
+     * The host gives an open seat to the Forge bot, at level (medium when none is given). The bot takes a starter deck of
+     * the table's format, if one exists. For a seat the bot already holds, a level changes how it plays and keeps its deck.
+     */
     @Transactional
-    public SeatsResponse fillWithBot(AuthPrincipal principal, String code, int seat) {
+    public SeatsResponse fillWithBot(AuthPrincipal principal, String code, int seat, String level) {
+        String chosen = level == null ? null : botLevel(level);
         GameTable table = hostedTable(principal, code);
         tables.lock(table.id());
         requireNoOpenMatch(code, "Seats cannot change while a match is running.");
@@ -167,10 +172,25 @@ public class TableService {
             throw ApiException.conflict("A person holds this seat. Remove them first.");
         }
         if (!row.bot()) {
-            tables.makeBot(table.id(), seat);
+            tables.makeBot(table.id(), seat, chosen == null ? DEFAULT_BOT_LEVEL : chosen);
             botDecks.deckFor(table.format(), seat).ifPresent(deck -> tables.setSeatDeck(table.id(), seat, deck));
+        } else if (chosen != null && !chosen.equals(row.botLevel())) {
+            tables.setBotLevel(table.id(), seat, chosen);
         }
         return seatsResponse(table);
+    }
+
+    /** The levels a bot seat plays at, weakest first, as the API names them. */
+    public static final List<String> BOT_LEVELS = List.of("easy", "medium", "hard", "expert");
+
+    public static final String DEFAULT_BOT_LEVEL = "medium";
+
+    private static String botLevel(String requested) {
+        String level = requested.trim().toLowerCase(Locale.ROOT);
+        if (!BOT_LEVELS.contains(level)) {
+            throw ApiException.invalid("level", "The bot level must be easy, medium, hard or expert.");
+        }
+        return level;
     }
 
     /** Empties a seat. The host empties any seat but the first; a person may leave their own seat. */

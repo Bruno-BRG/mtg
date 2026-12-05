@@ -158,6 +158,8 @@ public final class AbilityFactory implements IHasForgeParams {
         }
         try {
             return getAbility(mapParams, type, state, sVarHolder);
+        } catch (forge.util.AITimeoutTracker.Aborted aborted) {
+            throw aborted; // the backstop's stop must reach the host unchanged
         } catch (Error | Exception ex) {
             String msg = "AbilityFactory:getAbility: crash when trying to create ability ";
 
