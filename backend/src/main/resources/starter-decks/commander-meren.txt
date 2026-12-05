@@ -9,7 +9,7 @@ Deck
 1 Reanimate
 1 Exhume
 1 Necromancy
-1 Dance of the Dead
+1 Dread Return
 1 Victimize
 1 Living Death
 1 Buried Alive
