@@ -163,6 +163,8 @@ function MatchTable({
     const [selection, setSelection] = useState<{ cardId: number; promptId: number | null } | null>(null);
     const [zone, setZone] = useState<ZoneRef | null>(null);
     const [handPinned, setHandPinned] = useState(false);
+    /** The card a finger is holding: a small preview that closes when the hold ends. */
+    const [peek, setPeek] = useState<CardView | null>(null);
     const fieldRef = useRef<HTMLDivElement>(null);
     useTableMotion(fieldRef, view);
 
@@ -177,12 +179,16 @@ function MatchTable({
     const finished = view.finished || view.status === 'finished';
     const inspectedOptions = inspected ? (optionsByCard.get(inspected.id) ?? []) : [];
     const selectedId = selection && selection.promptId === (prompt?.prompt_id ?? null) ? selection.cardId : null;
+    const selectedCard = selectedId === null ? null : findCard(view, selectedId);
+    const selectedOptions = selectedCard ? (optionsByCard.get(selectedCard.id) ?? []) : [];
     const handHint =
         optionsByCard.size === 0
-            ? 'Hold a card for details'
-            : selectedId === null
-              ? 'Tap to select · hold for details'
-              : 'Tap again to play · hold for details';
+            ? 'Hold a card to peek'
+            : selectedCard === null
+              ? 'Drag to play · hold to peek'
+              : selectedOptions.length === 0
+                ? 'Nothing to play with this card'
+                : 'Choose an action for the selected card';
 
     async function choose(option: OptionView) {
         if (!prompt || busy) return;
@@ -208,24 +214,36 @@ function MatchTable({
         }
     }
 
-    /** First tap picks a card, the next tap plays it. A card with nothing to do opens its details instead. */
+    /** A tap selects the card; its actions appear on the bar above the hand. A second tap acts on it. */
     function tapCard(card: CardView) {
         if (busy) return;
-        const options = optionsByCard.get(card.id) ?? [];
-        if (options.length === 0) {
-            setInspected(card);
-            return;
-        }
         if (selectedId !== card.id) {
             setSelection({ cardId: card.id, promptId: prompt?.prompt_id ?? null });
             return;
         }
+        playOrDetails(card);
+    }
+
+    /** One action plays at once. Several, or none, open the card's details, which list them. */
+    function playOrDetails(card: CardView) {
+        if (busy) return;
+        const options = optionsByCard.get(card.id) ?? [];
         if (options.length === 1) {
             void choose(options[0]);
             return;
         }
-        // Several things to do with one card: the details panel lists them.
         setInspected(card);
+    }
+
+    /** Dropping a hand card on the table plays it. Several actions leave it selected, so the bar lists them. */
+    function dropOnTable(card: CardView, zone: string) {
+        if (busy || zone !== 'battlefield') return;
+        const options = optionsByCard.get(card.id) ?? [];
+        if (options.length === 1) {
+            void choose(options[0]);
+        } else if (options.length > 1) {
+            setSelection({ cardId: card.id, promptId: prompt?.prompt_id ?? null });
+        }
     }
 
     function boardProps(card: CardView) {
@@ -233,6 +251,8 @@ function MatchTable({
             options: optionsByCard.get(card.id) ?? [],
             selected: selectedId === card.id,
             onTap: () => tapCard(card),
+            onHold: () => setPeek(card),
+            onHoldEnd: () => setPeek(null),
             onDetails: () => setInspected(card),
         };
     }
@@ -442,7 +462,7 @@ function MatchTable({
                         <ManaPoolBar manaPool={toManaPool(me.mana_pool)} />
                     </aside>
 
-                    <section className="arena-field flex min-w-0 flex-col gap-2">
+                    <section className="arena-field flex min-w-0 flex-col gap-2" data-drop-zone="battlefield">
                         <div className="arena-lane grid min-h-[150px] grid-cols-1 gap-3 p-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
                             <div className="min-w-0">
                                 <ZoneTitle label="Creatures & planeswalkers" count={creatures.length} />
@@ -587,7 +607,46 @@ function MatchTable({
                             </button>
                         </div>
                     </div>
-                    <div className="flex min-h-[200px] items-end justify-start overflow-x-auto px-4 pt-6 pb-2 sm:justify-center">
+                    <div className="mb-1 flex h-8 items-center justify-center">
+                        {selectedCard && (
+                            <div
+                                role="toolbar"
+                                aria-label={`Actions for ${selectedCard.name}`}
+                                className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-line-strong bg-surface-1 py-0.5 pr-1 pl-3 shadow-lg"
+                            >
+                                <span className="max-w-[9rem] truncate text-[11px] font-semibold text-gold-soft">
+                                    {selectedCard.name}
+                                </span>
+                                {selectedOptions.length > 0 && (
+                                    <button
+                                        type="button"
+                                        disabled={busy}
+                                        onClick={() => playOrDetails(selectedCard)}
+                                        className="btn-primary rounded-full px-3 py-1 text-[11px] font-semibold whitespace-nowrap disabled:opacity-40"
+                                    >
+                                        {playLabel(selectedOptions)}
+                                    </button>
+                                )}
+                                <button
+                                    type="button"
+                                    onClick={() => setInspected(selectedCard)}
+                                    className="rounded-full border border-line-strong bg-surface-2 px-3 py-1 text-[11px] font-semibold whitespace-nowrap text-ink hover:bg-surface-3"
+                                >
+                                    See details
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setSelection(null)}
+                                    aria-label="Clear selection"
+                                    title="Clear selection"
+                                    className="rounded-full p-1 text-ink-muted hover:text-ink"
+                                >
+                                    <X className="h-3 w-3" />
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                    <div className="hand-row flex min-h-[200px] items-end justify-start overflow-x-auto px-4 pt-6 pb-2 sm:justify-center">
                         {me.hand.length === 0 ? (
                             <p className="my-auto rounded border border-line bg-surface-1 px-4 py-1.5 text-xs text-ink-muted">
                                 Your hand is empty.
@@ -614,6 +673,7 @@ function MatchTable({
                                             width={140}
                                             zone={zoneOf(mySeat, 'hand')}
                                             {...boardProps(card)}
+                                            onDrop={(zone) => dropOnTable(card, zone)}
                                             sleeveId={sleeveId}
                                         />
                                     </div>
@@ -635,6 +695,8 @@ function MatchTable({
                     onInspect={setInspected}
                 />
             )}
+
+            {peek && <CardPeek card={peek} />}
 
             {inspected && (
                 <CardInspector
@@ -667,7 +729,10 @@ function BoardCard({
     selected,
     sleeveId,
     onTap,
+    onHold,
+    onHoldEnd,
     onDetails,
+    onDrop,
 }: {
     card: CardView;
     width: number;
@@ -676,7 +741,10 @@ function BoardCard({
     selected: boolean;
     sleeveId: string | null;
     onTap: () => void;
+    onHold: () => void;
+    onHoldEnd: () => void;
     onDetails: () => void;
+    onDrop?: (zone: string) => void;
 }) {
     const playable = options.length > 0;
     return (
@@ -693,15 +761,45 @@ function BoardCard({
             selected={selected}
             title={card.name}
             onClick={onTap}
-            onLongPress={onDetails}
-        >
-            {selected && playable && (
-                <span className="table-card-hint">
-                    {options.length === 1 ? options[0].label : options.length + ' actions'}
-                </span>
-            )}
-        </TableCard>
+            onHold={onHold}
+            onHoldEnd={onHoldEnd}
+            onDetails={onDetails}
+            onDrop={onDrop}
+        />
     );
+}
+
+/** The card, large, while a finger holds it. It takes no pointer events, so a drag passes straight through it. */
+function CardPeek({ card }: { card: CardView }) {
+    return (
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center">
+            <ProxyCard
+                card={cardFromView(card)}
+                size="xl"
+                interactive={false}
+                faceDown={card.face_down}
+                counters={card.counters.length}
+                className="!w-[min(280px,64vw)]"
+            />
+        </div>
+    );
+}
+
+/** The card with this engine id, wherever it sits on the table. */
+function findCard(view: MatchView, id: number): CardView | null {
+    for (const player of view.players) {
+        for (const cards of [player.hand, player.battlefield, player.graveyard, player.exile, player.command]) {
+            const found = cards.find((card) => card.id === id);
+            if (found) return found;
+        }
+    }
+    return null;
+}
+
+/** The label of the bar's main button: a single play reads as "Play card", several actions as a count. */
+function playLabel(options: OptionView[]): string {
+    if (options.length > 1) return `Actions (${options.length})`;
+    return /^(Play|Cast)\b/.test(options[0].label) ? 'Play card' : options[0].label;
 }
 
 function ZoneViewer({
