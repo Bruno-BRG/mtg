@@ -1,0 +1,7 @@
+# Local access on the host. The main compose file only exposes port 8080 inside Docker,
+# so Coolify (which deploys docker-compose.yml alone) does not clash with its proxy on host port 8080.
+# Use: docker compose -f docker-compose.yml -f docker-compose.local.yml up -d
+services:
+    app:
+        ports:
+            - '${APP_PORT:-8080}:8080'
