@@ -159,6 +159,8 @@ function MatchTable({
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState<string | null>(null);
     const [inspected, setInspected] = useState<CardView | null>(null);
+    // The card a first tap picked. It only counts for the prompt it was picked under.
+    const [selection, setSelection] = useState<{ cardId: number; promptId: number | null } | null>(null);
     const [zone, setZone] = useState<ZoneRef | null>(null);
     const [handPinned, setHandPinned] = useState(false);
     const fieldRef = useRef<HTMLDivElement>(null);
@@ -174,6 +176,13 @@ function MatchTable({
     const playmat = getPlaymat(playmatId);
     const finished = view.finished || view.status === 'finished';
     const inspectedOptions = inspected ? (optionsByCard.get(inspected.id) ?? []) : [];
+    const selectedId = selection && selection.promptId === (prompt?.prompt_id ?? null) ? selection.cardId : null;
+    const handHint =
+        optionsByCard.size === 0
+            ? 'Hold a card for details'
+            : selectedId === null
+              ? 'Tap to select · hold for details'
+              : 'Tap again to play · hold for details';
 
     async function choose(option: OptionView) {
         if (!prompt || busy) return;
@@ -186,6 +195,7 @@ function MatchTable({
             );
             apply(body.match);
             setInspected(null);
+            setSelection(null);
         } catch (failure) {
             if (failure instanceof ApiError && failure.status === 409) {
                 setNotice('The table moved on. Showing the latest decision.');
@@ -196,6 +206,35 @@ function MatchTable({
         } finally {
             setBusy(false);
         }
+    }
+
+    /** First tap picks a card, the next tap plays it. A card with nothing to do opens its details instead. */
+    function tapCard(card: CardView) {
+        if (busy) return;
+        const options = optionsByCard.get(card.id) ?? [];
+        if (options.length === 0) {
+            setInspected(card);
+            return;
+        }
+        if (selectedId !== card.id) {
+            setSelection({ cardId: card.id, promptId: prompt?.prompt_id ?? null });
+            return;
+        }
+        if (options.length === 1) {
+            void choose(options[0]);
+            return;
+        }
+        // Several things to do with one card: the details panel lists them.
+        setInspected(card);
+    }
+
+    function boardProps(card: CardView) {
+        return {
+            options: optionsByCard.get(card.id) ?? [],
+            selected: selectedId === card.id,
+            onTap: () => tapCard(card),
+            onDetails: () => setInspected(card),
+        };
     }
 
     if (!me) {
@@ -211,6 +250,10 @@ function MatchTable({
         <div
             ref={fieldRef}
             className="arena flex min-h-screen w-full flex-col text-ink"
+            onPointerDown={(event) => {
+                // A press on open table (not on a card or a panel) drops the current pick.
+                if (selection && !(event.target as Element).closest('.table-card, .fixed')) setSelection(null);
+            }}
             style={{
                 ['--mat-base' as string]: playmat.base,
                 ['--mat-ink' as string]: playmat.ink,
@@ -295,11 +338,24 @@ function MatchTable({
                     <div className="relative z-50 flex flex-wrap items-center justify-between gap-3 rounded-md border border-gold-deep/60 bg-gold-dim px-4 py-2.5">
                         <div className="text-xs text-gold-soft">
                             <span className="font-semibold">{prompt.title}</span>
-                            {plainOptions.length === 0 && (
-                                <span className="ml-2 text-ink-muted">Click a highlighted card to choose.</span>
+                            {plainOptions.length === 0 && optionsByCard.size > 0 && (
+                                <span className="ml-2 text-ink-muted">
+                                    {selectedId === null
+                                        ? 'Tap a highlighted card to select it. Hold it for details.'
+                                        : 'Tap the selected card again to play it. Hold it for details.'}
+                                </span>
                             )}
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
+                            {selectedId !== null && (
+                                <button
+                                    type="button"
+                                    onClick={() => setSelection(null)}
+                                    className="rounded border border-line-strong bg-surface-2 px-3 py-1.5 text-xs font-semibold text-ink hover:bg-surface-3"
+                                >
+                                    Clear selection
+                                </button>
+                            )}
                             {plainOptions.map((option) => (
                                 <button
                                     key={option.id}
@@ -400,9 +456,8 @@ function MatchTable({
                                                 card={card}
                                                 width={74}
                                                 zone={zoneOf(mySeat, 'creatures')}
-                                                playable={optionsByCard.has(card.id)}
+                                                {...boardProps(card)}
                                                 sleeveId={sleeveId}
-                                                onInspect={setInspected}
                                             />
                                         ))
                                     )}
@@ -417,9 +472,8 @@ function MatchTable({
                                             card={card}
                                             width={74}
                                             zone={zoneOf(mySeat, 'other')}
-                                            playable={optionsByCard.has(card.id)}
+                                            {...boardProps(card)}
                                             sleeveId={sleeveId}
-                                            onInspect={setInspected}
                                         />
                                     ))}
                                 </div>
@@ -434,9 +488,8 @@ function MatchTable({
                                         card={card}
                                         width={58}
                                         zone={zoneOf(mySeat, 'lands')}
-                                        playable={optionsByCard.has(card.id)}
+                                        {...boardProps(card)}
                                         sleeveId={sleeveId}
-                                        onInspect={setInspected}
                                     />
                                 ))}
                             </div>
@@ -459,9 +512,8 @@ function MatchTable({
                                     card={me.command[0]}
                                     zone={zoneOf(mySeat, 'command')}
                                     width={74}
-                                    playable={optionsByCard.has(me.command[0].id)}
+                                    {...boardProps(me.command[0])}
                                     sleeveId={sleeveId}
-                                    onInspect={setInspected}
                                 />
                             ) : (
                                 <div className="flex aspect-[5/7] w-[74px] items-center justify-center rounded border border-dashed border-line bg-void text-center text-ink-faint">
@@ -524,9 +576,7 @@ function MatchTable({
                     <div className="mb-1 flex items-center justify-center">
                         <div className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-1 px-3 py-1 text-[11px] text-ink shadow-lg">
                             <span className="font-semibold text-gold-soft">Hand ({me.hand.length})</span>
-                            <span className="hidden text-[10px] text-ink-muted sm:inline">
-                                Click a highlighted card to play it
-                            </span>
+                            <span className="whitespace-nowrap text-[10px] text-ink-muted">{handHint}</span>
                             <button
                                 type="button"
                                 onClick={() => setHandPinned((pinned) => !pinned)}
@@ -563,9 +613,8 @@ function MatchTable({
                                             card={card}
                                             width={140}
                                             zone={zoneOf(mySeat, 'hand')}
-                                            playable={optionsByCard.has(card.id)}
+                                            {...boardProps(card)}
                                             sleeveId={sleeveId}
-                                            onInspect={setInspected}
                                         />
                                     </div>
                                 );
@@ -590,7 +639,6 @@ function MatchTable({
             {inspected && (
                 <CardInspector
                     card={inspected}
-                    mySeat={mySeat}
                     options={inspectedOptions}
                     busy={busy}
                     onChoose={(option) => void choose(option)}
@@ -615,17 +663,22 @@ function BoardCard({
     card,
     width,
     zone,
-    playable,
+    options,
+    selected,
     sleeveId,
-    onInspect,
+    onTap,
+    onDetails,
 }: {
     card: CardView;
     width: number;
     zone: string;
-    playable: boolean;
+    options: OptionView[];
+    selected: boolean;
     sleeveId: string | null;
-    onInspect: (card: CardView) => void;
+    onTap: () => void;
+    onDetails: () => void;
 }) {
+    const playable = options.length > 0;
     return (
         <TableCard
             card={cardFromView(card)}
@@ -637,9 +690,17 @@ function BoardCard({
             faceDown={card.face_down}
             counters={card.counters.length}
             playable={playable}
+            selected={selected}
             title={card.name}
-            onClick={() => onInspect(card)}
-        />
+            onClick={onTap}
+            onLongPress={onDetails}
+        >
+            {selected && playable && (
+                <span className="table-card-hint">
+                    {options.length === 1 ? options[0].label : options.length + ' actions'}
+                </span>
+            )}
+        </TableCard>
     );
 }
 
@@ -689,27 +750,23 @@ function ZoneViewer({
     );
 }
 
+/**
+ * The card, large, on a dimmed table. Its printed image already carries the name, cost and rules text,
+ * so nothing is repeated beside it; the only extra is the actions, when there are any.
+ */
 function CardInspector({
     card,
-    mySeat,
     options,
     busy,
     onChoose,
     onClose,
 }: {
     card: CardView;
-    mySeat: number;
     options: OptionView[];
     busy: boolean;
     onChoose: (option: OptionView) => void;
     onClose: () => void;
 }) {
-    const state = [
-        card.tapped && 'Tapped',
-        card.face_down && 'Face down',
-        card.counters.length > 0 && card.counters.join(', '),
-    ].filter(Boolean);
-
     return (
         <div
             className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-4"
@@ -718,74 +775,44 @@ function CardInspector({
             <div
                 role="dialog"
                 aria-modal="true"
-                aria-labelledby="card-inspector-title"
+                aria-label={card.name}
                 onClick={(event) => event.stopPropagation()}
-                className="arena-inspector relative grid max-h-[calc(100dvh-2rem)] w-full max-w-4xl grid-cols-1 gap-6 overflow-y-auto p-6 md:grid-cols-[240px_minmax(0,1fr)] md:gap-8 md:p-8"
+                className="relative flex max-h-[calc(100dvh-2rem)] flex-col items-center gap-5"
             >
                 <button
                     type="button"
                     onClick={onClose}
                     autoFocus
-                    aria-label="Close card inspector"
-                    className="absolute top-4 right-4 rounded border border-line-strong bg-surface-2 p-1.5 text-ink-muted hover:bg-surface-3 hover:text-ink"
+                    aria-label="Close card"
+                    className="absolute -top-3 -right-3 z-10 rounded border border-line-strong bg-surface-2 p-1.5 text-ink-muted shadow-lg hover:bg-surface-3 hover:text-ink"
                 >
                     <X className="h-4 w-4" />
                 </button>
 
-                <div className="flex items-start justify-center md:items-center">
-                    <ProxyCard card={cardFromView(card)} size="md" interactive={false} />
-                </div>
+                <ProxyCard
+                    card={cardFromView(card)}
+                    size="xl"
+                    interactive={false}
+                    faceDown={card.face_down}
+                    counters={card.counters.length}
+                    className="!w-[min(340px,80vw)]"
+                />
 
-                <div className="flex min-w-0 flex-col justify-between gap-5">
-                    <div className="space-y-4">
-                        <div className="pr-8">
-                            {card.set_code && (
-                                <p className="text-xs font-medium uppercase tracking-wide text-gold">
-                                    {card.set_code.toUpperCase()}
-                                    {card.collector_number ? ` #${card.collector_number}` : ''}
-                                </p>
-                            )}
-                            <h2 id="card-inspector-title" className="mt-1.5 font-display text-3xl text-ink">
-                                {card.name}
-                            </h2>
-                            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                                <p className="text-sm font-medium text-ink-muted">{card.type_line}</p>
-                                {card.stats && (
-                                    <span className="rounded border border-line-strong bg-surface-2 px-2.5 py-0.5 text-xs font-bold tracking-wide text-ink">
-                                        {card.stats}
-                                    </span>
-                                )}
-                            </div>
-                            <p className="mt-2 text-xs text-ink-muted">
-                                {[
-                                    card.controller_seat === mySeat ? 'You control this' : 'Opponent controls this',
-                                    ...state,
-                                ].join(' · ')}
-                            </p>
-                        </div>
-                        <div className="rounded-md border border-line bg-void p-5 text-xs text-ink-faint">
-                            Card text is not part of the match view yet.
-                        </div>
+                {options.length > 0 && (
+                    <div className="flex flex-wrap justify-center gap-2">
+                        {options.map((option) => (
+                            <button
+                                key={option.id}
+                                type="button"
+                                disabled={busy}
+                                onClick={() => onChoose(option)}
+                                className="btn-primary rounded px-4 py-1.5 text-xs font-semibold disabled:opacity-40"
+                            >
+                                {option.label}
+                            </button>
+                        ))}
                     </div>
-
-                    <div className="flex flex-wrap gap-2">
-                        {options.length === 0 ? (
-                            <span className="text-xs text-ink-muted">No actions for this card right now.</span>
-                        ) : (
-                            options.map((option) => (
-                                <button
-                                    key={option.id}
-                                    type="button"
-                                    disabled={busy}
-                                    onClick={() => onChoose(option)}
-                                    className="btn-primary rounded px-4 py-1.5 text-xs font-semibold disabled:opacity-40"
-                                >
-                                    {option.label}
-                                </button>
-                            ))
-                        )}
-                    </div>
-                </div>
+                )}
             </div>
         </div>
     );
