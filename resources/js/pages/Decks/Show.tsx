@@ -693,6 +693,10 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                     </div>
 
                     <DeckCompositionPanel
+                        deckId={deck.id}
+                        identity={deck.color_identity}
+                        canEdit={canEdit}
+                        onChanged={reload}
                         cards={cards}
                         analytics={analytics}
                         coverage={coverage}

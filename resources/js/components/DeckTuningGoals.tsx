@@ -1,4 +1,7 @@
 import { useId, useState } from 'react';
+import type { AdjustInput } from '../lib/adjustDeck';
+import type { DeckCardWithCard } from '../types/mtg';
+import { DeckAdjustments } from './DeckAdjustments';
 
 export interface SuggestionPreferences {
     pace: number;
@@ -63,19 +66,30 @@ const BUDGETS = [25, 50, 100, 200, 500, null];
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
 
 export function DeckTuningGoals({
+    deckId,
+    identity,
+    cards,
+    canEdit,
     lands,
     landRange,
     tapped,
     coverage,
     preferences,
     onPreferences,
+    onChanged,
 }: {
+    deckId: number;
+    identity: string;
+    cards: DeckCardWithCard[];
+    canEdit: boolean;
     lands: number;
     landRange: { min: number; max: number };
     tapped: number;
-    coverage: { name: string; count: number }[];
+    coverage: { name: string; count: number; keyword: string }[];
     preferences: SuggestionPreferences;
     onPreferences: (preferences: SuggestionPreferences) => void;
+    /** Called after a proposal is applied to the deck, so the deck can be reloaded. */
+    onChanged?: () => void;
 }) {
     const [landGoal, setLandGoal] = useState<number | null>(null);
     const [themeGoals, setThemeGoals] = useState<Record<string, number>>({});
@@ -95,6 +109,21 @@ export function DeckTuningGoals({
             : gap < 0
               ? `${usd.format(-gap)} over budget.`
               : `${usd.format(gap)} left in the budget.`;
+
+    const adjustInput: AdjustInput = {
+        cards,
+        identity,
+        landTarget: targetLands,
+        themes: coverage,
+        themeGoals,
+        quality,
+        preferences,
+    };
+    const resetSliders = () => {
+        setLandGoal(null);
+        setThemeGoals({});
+        onPreferences(DEFAULT_SUGGESTION_PREFERENCES);
+    };
 
     return (
         <div className="mt-4 divide-y divide-line border-t border-line">
@@ -191,9 +220,16 @@ export function DeckTuningGoals({
                     onChange={(lean) => onPreferences({ ...preferences, lean })}
                 />
                 <p className="mt-2 text-xs text-ink-muted">
-                    Pace, table presence and theme influence the order of candidates the bracket tool finds.
+                    Pace, table presence and theme set the order of the cards proposed below and in the bracket tool.
                 </p>
             </section>
+            <DeckAdjustments
+                deckId={deckId}
+                input={adjustInput}
+                canEdit={canEdit}
+                onApplied={resetSliders}
+                onChanged={onChanged}
+            />
         </div>
     );
 }

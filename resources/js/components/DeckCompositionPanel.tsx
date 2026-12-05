@@ -4,19 +4,27 @@ import type { DeckCardWithCard } from '../types/mtg';
 import { DeckTuningGoals, type SuggestionPreferences } from './DeckTuningGoals';
 
 interface DeckCompositionPanelProps {
+    deckId: number;
+    identity: string;
+    canEdit: boolean;
     cards: DeckCardWithCard[];
     analytics: DeckAnalyticsResult;
-    coverage: { name: string; count: number }[];
+    coverage: { name: string; count: number; keyword: string }[];
     preferences: SuggestionPreferences;
     onPreferences: (preferences: SuggestionPreferences) => void;
+    onChanged?: () => void;
 }
 
 function DeckCompositionPanelView({
+    deckId,
+    identity,
+    canEdit,
     cards,
     analytics,
     coverage,
     preferences,
     onPreferences,
+    onChanged,
 }: DeckCompositionPanelProps) {
     let basics = 0;
     let fetches = 0;
@@ -96,12 +104,17 @@ function DeckCompositionPanelView({
                 ))}
             </div>
             <DeckTuningGoals
+                deckId={deckId}
+                identity={identity}
+                cards={cards}
+                canEdit={canEdit}
                 lands={landCount}
                 landRange={{ min: landTarget?.minTarget ?? landCount, max: landTarget?.maxTarget ?? landCount }}
                 tapped={tapped}
                 coverage={coverage}
                 preferences={preferences}
                 onPreferences={onPreferences}
+                onChanged={onChanged}
             />
         </section>
     );
