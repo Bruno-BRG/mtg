@@ -305,20 +305,35 @@ final class DeckResolver implements EngineCatalog {
             }
         }
         int size = deck.getMain().countAll();
-        // Commander's size counts the main deck only: the commander sits apart, so the message says so.
+        // Commander's size counts the cards beside the commander. The message also gives the total with the commander,
+        // because that total is what a player counts when the deck list is checked by hand.
+        int commanders = deck.getCommanders().size();
         if (size < min) {
             return format.hasCommander()
-                    ? "has " + size + " cards in its main deck, and should have at least " + min
-                            + " (not counting commanders)"
+                    ? "has " + size + cardsWhere(commanders) + ", and should have at least " + min
+                            + withCommanders(min, commanders)
                     : "should have at least " + min + " cards";
         }
         if (size > max) {
             return format.hasCommander()
-                    ? "has " + size + " cards in its main deck, and should have no more than " + max
-                            + " (not counting commanders)"
+                    ? "has " + size + cardsWhere(commanders) + ", and should have no more than " + max
+                            + withCommanders(max, commanders)
                     : "should have no more than " + max + " cards";
         }
         return null;
+    }
+
+    /** " cards besides its commander" once the deck has a commander, else " cards in its main deck". */
+    private static String cardsWhere(int commanders) {
+        return commanders > 0 ? " cards besides its commander" : " cards in its main deck";
+    }
+
+    /** " (100 with the commander)" for a Commander deck that has its commander; empty otherwise. */
+    private static String withCommanders(int cardsBesideCommanders, int commanders) {
+        if (commanders == 0) {
+            return "";
+        }
+        return " (" + (cardsBesideCommanders + commanders) + " with the commander" + (commanders > 1 ? "s" : "") + ")";
     }
 
     /** The official rules for a format name. Unknown names are rejected rather than checked as casual. */
