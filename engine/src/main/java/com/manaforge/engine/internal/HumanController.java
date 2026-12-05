@@ -79,6 +79,24 @@ final class HumanController extends PlayerControllerAi {
         return match.ask(seat, kind, title, offers);
     }
 
+    /** Declaring attackers is a choice only when some creature could attack. */
+    private static boolean hasAttackChoice(Combat combat) {
+        return !combat.getAttackConstraints().getLegalAttackers().getLeft().isEmpty();
+    }
+
+    /** Declaring blockers is a choice only when something attacks and the defender has an untapped creature. */
+    private static boolean hasBlockChoice(Combat combat, Player defender) {
+        if (combat.getAttackers().isEmpty()) {
+            return false;
+        }
+        for (Card blocker : defender.getCreaturesInPlay()) {
+            if (!blocker.isTapped()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private Integer cardId(GameObject object) {
         return object instanceof Card card && ViewProjector.visibleTo(card, player) ? card.getId() : null;
     }
@@ -106,6 +124,11 @@ final class HumanController extends PlayerControllerAi {
                 }
                 offers.add(new Offer(priorityKind(spell), priorityLabel(card, spell), cardId(card), spell));
             }
+        }
+        if (offers.size() == 2) {
+            // Nothing to play but the pass itself: the step moves on without asking the person.
+            assistedCast = false;
+            return null;
         }
         int choice = pick("priority", "You have priority", offers);
         Object payload = offers.get(choice).payload();
@@ -397,6 +420,10 @@ final class HumanController extends PlayerControllerAi {
     @Override
     public void declareAttackers(Player attacker, Combat combat) {
         if (live() && CombatUtil.validateAttackers(combat)) {
+            if (!hasAttackChoice(combat)) {
+                // No creature can attack, so there is nothing to declare and nothing to ask.
+                return;
+            }
             var offers = List.of(
                     new Offer("attack", "Let Forge declare attackers", null, null),
                     new Offer("no_attack", "Do not attack", null, null));
@@ -410,6 +437,10 @@ final class HumanController extends PlayerControllerAi {
     @Override
     public void declareBlockers(Player defender, Combat combat) {
         if (live() && CombatUtil.validateBlocks(combat, defender) == null) {
+            if (!hasBlockChoice(combat, defender)) {
+                // Nothing attacks, or every creature is tapped: there is no block to declare and nothing to ask.
+                return;
+            }
             var offers = List.of(
                     new Offer("block", "Let Forge declare blockers", null, null),
                     new Offer("no_block", "Do not block", null, null));

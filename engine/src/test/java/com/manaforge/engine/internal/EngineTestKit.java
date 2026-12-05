@@ -132,6 +132,16 @@ final class EngineTestKit {
         return current;
     }
 
+    /** Answers only the opening decisions (play or draw, keep hand) and stops at whatever comes next, priority or not. */
+    static MatchView toOpeningHand(MatchEngine engine, MatchView view) {
+        MatchView current = view;
+        for (int i = 0; i < 10 && current.prompt() != null
+                && List.of("play_or_draw", "mulligan").contains(current.prompt().kind()); i++) {
+            current = answerFirst(engine, current);
+        }
+        return current;
+    }
+
     static List<String> names(List<CardView> cards) {
         return cards.stream().map(CardView::name).toList();
     }
