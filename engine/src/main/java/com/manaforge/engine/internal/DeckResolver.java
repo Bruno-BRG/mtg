@@ -88,8 +88,27 @@ final class DeckResolver implements EngineCatalog {
         Rules rules = rulesFor(format);
         Deck deck = resolvedDeck(lines);
         List<String> cardProblems = cardProblems(rules, deck);
-        List<String> deckProblems = cardProblems.isEmpty() ? deckProblems(rules, deck) : List.of();
-        return new FormatReport(rules.label(), cardProblems, deckProblems);
+        var problems = new ArrayList<String>(unknownProblems(lines));
+        if (cardProblems.isEmpty()) {
+            problems.addAll(deckProblems(rules, deck));
+        }
+        return new FormatReport(rules.label(), cardProblems, List.copyOf(problems));
+    }
+
+    /**
+     * A card Forge cannot resolve is left out of the counts, so the size would be wrong by that card. Each one is
+     * named here, so the deck shows why its count is short.
+     */
+    private List<String> unknownProblems(DeckLines lines) {
+        var names = new LinkedHashSet<String>();
+        for (List<CardRef> zone : List.of(lines.mainboard(), lines.sideboard(), lines.commanders())) {
+            for (CardRef line : zone) {
+                if (line.quantity() > 0 && find(line).isEmpty()) {
+                    names.add(line.name());
+                }
+            }
+        }
+        return names.stream().map(name -> "Forge does not know " + name + ".").toList();
     }
 
     /** Builds the Forge deck for one seat. Every line must already resolve; check runs first. */
@@ -286,11 +305,18 @@ final class DeckResolver implements EngineCatalog {
             }
         }
         int size = deck.getMain().countAll();
+        // Commander's size counts the main deck only: the commander sits apart, so the message says so.
         if (size < min) {
-            return "should have at least " + min + " cards";
+            return format.hasCommander()
+                    ? "has " + size + " cards in its main deck, and should have at least " + min
+                            + " (not counting commanders)"
+                    : "should have at least " + min + " cards";
         }
         if (size > max) {
-            return "should have no more than " + max + " cards";
+            return format.hasCommander()
+                    ? "has " + size + " cards in its main deck, and should have no more than " + max
+                            + " (not counting commanders)"
+                    : "should have no more than " + max + " cards";
         }
         return null;
     }

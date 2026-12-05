@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
@@ -52,10 +53,9 @@ public class CardImageService {
 
         CardRecord card = cards.findByScryfallId(scryfallId)
                 .orElseThrow(() -> ApiException.notFound("No card with that id."));
-        String url = "normal".equals(kind) ? card.imageNormal() : card.imageArtCrop();
-        if (url == null || url.isBlank()) {
-            throw ApiException.notFound("This printing has no image.");
-        }
+        String stored = "normal".equals(kind) ? card.imageNormal() : card.imageArtCrop();
+        // A printing with no stored URL still has Scryfall's file, and its id names that file.
+        String url = stored == null || stored.isBlank() ? cdnUrl(card.scryfallId(), kind) : stored;
         byte[] bytes = fetch(url);
         store(cached, bytes);
         return bytes;
@@ -71,8 +71,12 @@ public class CardImageService {
                 .build();
         try {
             HttpResponse<byte[]> response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
-            if (response.statusCode() / 100 != 2) {
+            int status = response.statusCode();
+            if (status == 404) {
                 throw ApiException.notFound("The image is not available.");
+            }
+            if (status / 100 != 2) {
+                throw ApiException.of(HttpStatus.BAD_GATEWAY, "The image source answered " + status + ".");
             }
             return response.body();
         } catch (IOException ex) {
@@ -96,6 +100,15 @@ public class CardImageService {
         } catch (IOException ex) {
             throw ApiException.of(HttpStatus.INTERNAL_SERVER_ERROR, "The image could not be cached.");
         }
+    }
+
+    /** Scryfall's file for a printing: the first two characters of its id are two folders. */
+    static String cdnUrl(String scryfallId, String kind) {
+        String id = scryfallId.toLowerCase(Locale.ROOT);
+        if (id.length() < 2) {
+            throw ApiException.notFound("No card with that id.");
+        }
+        return "https://cards.scryfall.io/" + kind + "/front/" + id.charAt(0) + "/" + id.charAt(1) + "/" + id + ".jpg";
     }
 
     private static String kind(String size) {

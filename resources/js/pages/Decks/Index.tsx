@@ -5,7 +5,7 @@ import { AppLayout } from '../../layouts/AppLayout';
 import { ColorIdentityPips } from '../../components/ManaSymbols';
 import { SleeveBack } from '../../components/SleeveBack';
 import { api, errorMessage } from '../../lib/api';
-import { cardArtUrl, catalogImageUrl } from '../../lib/cardArt';
+import { cardArtUrl, catalogImageUrl, fallBackToScryfallImage } from '../../lib/cardArt';
 import { useSession } from '../../lib/session';
 import { useForm } from '../../lib/useForm';
 import { useApi, usePageTitle } from '../../lib/useApi';
@@ -368,6 +368,9 @@ export default function DecksIndex() {
                                     {item.cover ? (
                                         <img
                                             src={catalogImageUrl(item.cover.scryfall_id, 'normal')}
+                                            onError={(event) =>
+                                                fallBackToScryfallImage(event, item.cover!.scryfall_id, 'normal')
+                                            }
                                             alt={item.cover.name}
                                             loading="lazy"
                                             className="w-full rounded-[5px] shadow-[0_10px_24px_-8px_rgba(0,0,0,0.9)] ring-1 ring-black/60 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:-rotate-2"

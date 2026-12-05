@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, Check, Loader2, Target } from 'lucide-react';
 import { api, errorMessage } from '../lib/api';
-import { catalogImageUrl } from '../lib/cardArt';
+import { catalogImageUrl, fallBackToScryfallImage } from '../lib/cardArt';
 import { useSession } from '../lib/session';
 import {
     ROMAN,
@@ -334,6 +334,13 @@ export function BracketGoalPanel({ deck, cards, analytics, canEdit, preferences,
                                                     >
                                                         <img
                                                             src={catalogImageUrl(o.card.scryfall_id, 'art_crop')}
+                                                            onError={(event) =>
+                                                                fallBackToScryfallImage(
+                                                                    event,
+                                                                    o.card.scryfall_id,
+                                                                    'art_crop',
+                                                                )
+                                                            }
                                                             alt=""
                                                             loading="lazy"
                                                             className="h-7 w-9 shrink-0 rounded-[3px] object-cover"
