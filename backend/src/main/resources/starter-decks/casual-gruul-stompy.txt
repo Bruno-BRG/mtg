@@ -1,0 +1,12 @@
+Deck
+12 Mountain
+12 Forest
+4 Llanowar Elves
+4 Goblin Guide
+4 Lightning Bolt
+4 Chain Lightning
+4 Thragtusk
+4 Inferno Titan
+4 Thundermaw Hellkite
+4 Rampaging Baloths
+4 Glorybringer

@@ -33,9 +33,15 @@ class BotDecksApiTest extends ApiTest {
                         .anyMatch(starter -> starter.name().equals(entry.at("/deck/name").asText())))
                 .toList();
         assertThat(starters).hasSize(BotDecks.STARTERS.size());
-        for (JsonNode entry : starters) {
+        for (BotDecks.Starter starter : BotDecks.STARTERS) {
+            JsonNode entry = starters.stream()
+                    .filter(row -> row.at("/deck/name").asText().equals(starter.name()))
+                    .findFirst()
+                    .orElseThrow();
             assertThat(entry.get("owner_name").asText()).isEqualTo("ManaForge Bots");
-            assertThat(entry.get("total_cards").asLong()).isEqualTo(100);
+            assertThat(entry.get("total_cards").asLong())
+                    .as(starter.name())
+                    .isEqualTo(starter.format().equals("commander") ? 100 : 60);
         }
     }
 
@@ -83,22 +89,32 @@ class BotDecksApiTest extends ApiTest {
     }
 
     @Test
-    void aFormatWithNoStarterDeckLeavesTheBotSeatWithoutADeck() throws Exception {
+    void everyFormatTheAppOffersSeatsABotWithAStarterDeckOfThatFormat() throws Exception {
         MockHttpSession host = register("Host");
         insertStarterCards();
         botDecks.seed();
-        String code = call(send(post("/api/tables"), Map.of("name", "Modern", "format", "modern")), host, 201)
-                .at("/table/code")
-                .asText();
 
-        JsonNode bot = botSeat(fillWithBot(host, code, 1, 200), 1);
+        for (String format : List.of("commander", "standard", "pioneer", "modern", "pauper", "casual")) {
+            String code = call(send(post("/api/tables"), Map.of("name", format, "format", format)), host, 201)
+                    .at("/table/code")
+                    .asText();
 
-        assertThat(bot.get("is_bot").asBoolean()).isTrue();
-        assertThat(bot.get("deck_id").isNull()).isTrue();
+            JsonNode bot = botSeat(fillWithBot(host, code, 1, 200), 1);
+
+            assertThat(bot.get("is_bot").asBoolean()).as(format).isTrue();
+            assertThat(bot.get("deck_name").asText()).as(format).isIn(starterNames(format));
+        }
     }
 
     private List<String> starterNames() {
         return BotDecks.STARTERS.stream().map(BotDecks.Starter::name).toList();
+    }
+
+    private static List<String> starterNames(String format) {
+        return BotDecks.STARTERS.stream()
+                .filter(starter -> starter.format().equals(format))
+                .map(BotDecks.Starter::name)
+                .toList();
     }
 
     private List<JsonNode> publicDecks(MockHttpSession reader) throws Exception {

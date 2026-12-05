@@ -1,0 +1,11 @@
+Deck
+24 Island
+4 Counterspell
+4 Mana Leak
+4 Ponder
+4 Brainstorm
+4 Mulldrifter
+4 Spellstutter Sprite
+4 Snap
+4 Prohibit
+4 Essence Scatter
