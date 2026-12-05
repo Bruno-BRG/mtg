@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.manaforge.engine.api.EngineExceptions.StaleChoice;
+import com.manaforge.engine.api.EngineTypes.BotLevel;
 import com.manaforge.engine.api.EngineTypes.SeatSpec;
 import com.manaforge.engine.api.MatchJournal;
 import com.manaforge.support.ApiTest;
@@ -63,6 +64,53 @@ class TableApiTest extends ApiTest {
         assertThat(seats.at("/seats/0/deck_id").asLong()).isEqualTo(deck);
         assertThat(seats.at("/seats/1/is_bot").asBoolean()).isTrue();
         assertThat(seats.at("/seats/1/owner_name").asText()).isEqualTo("Forge bot");
+    }
+
+    @Test
+    void aBotSeatPlaysAtTheChosenLevelAndKeepsItsDeckWhenTheLevelChanges() throws Exception {
+        MockHttpSession host = register("Host");
+        String card = unique("Forest");
+        insertCard(card);
+        long deck = importDeck(host, "Green", card);
+        String code = createTable(host, "Levels");
+        setSeatDeck(host, code, 0, deck, 200);
+
+        JsonNode seats = fillWithBot(host, code, 1, 200);
+        assertThat(seats.at("/seats/1/bot_level").asText()).isEqualTo("medium");
+        assertThat(seats.at("/seats/0/bot_level").isNull()).isTrue();
+        setSeatDeck(host, code, 1, deck, 200);
+
+        seats = call(send(post("/api/tables/{code}/seats/{seat}/bot", code, 1), Map.of("level", "Hard")), host, 200);
+        assertThat(seats.at("/seats/1/bot_level").asText()).isEqualTo("hard");
+        assertThat(seats.at("/seats/1/deck_id").asLong()).isEqualTo(deck);
+        JsonNode refused = call(send(post("/api/tables/{code}/seats/{seat}/bot", code, 1), Map.of("level", "godlike")),
+                host, 422);
+        assertThat(refused.at("/errors/level").isMissingNode()).isFalse();
+
+        startMatch(host, code, 201);
+        List<SeatSpec> started = engine.started.get(0).seats();
+        assertThat(started.get(0).botLevel()).isNull();
+        assertThat(started.get(1).botLevel()).isEqualTo(BotLevel.HARD);
+        String matchId = engine.started.get(0).matchId();
+        assertThat(journal.find(matchId).orElseThrow().seats().get(1).botLevel()).isEqualTo(BotLevel.HARD);
+    }
+
+    @Test
+    void aMatchJournaledBeforeBotLevelsReplaysWithTheBasicBot() throws Exception {
+        MockHttpSession host = register("Host");
+        String code = createTable(host, "Old match");
+        String seatsJson = "[{\"name\":\"You\",\"human\":true,\"deck\":{\"name\":\"A\",\"mainboard\":[],"
+                + "\"commanders\":[]}},{\"name\":\"Forge bot\",\"human\":false,\"deck\":{\"name\":\"B\","
+                + "\"mainboard\":[],\"commanders\":[]}}]";
+        jdbc.sql("INSERT INTO matches (match_id, table_code, seed, seats_json, status, created_at, forge_revision) "
+                        + "VALUES ('m_old', :code, 1, :seats, 'finished', CURRENT_TIMESTAMP, 'b1eebd8c')")
+                .param("code", code)
+                .param("seats", seatsJson)
+                .update();
+
+        List<SeatSpec> seats = journal.find("m_old").orElseThrow().seats();
+        assertThat(seats.get(1).human()).isFalse();
+        assertThat(seats.get(1).botLevel()).isNull();
     }
 
     @Test

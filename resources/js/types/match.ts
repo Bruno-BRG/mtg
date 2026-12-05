@@ -113,9 +113,13 @@ export interface MatchView {
     prompt: PromptView | null;
 }
 
+/** How strongly a bot seat plays, weakest first. */
+export const BOT_LEVELS = ['easy', 'medium', 'hard', 'expert'] as const;
+export type BotLevel = (typeof BOT_LEVELS)[number];
+
 /**
  * One seat of a table. It holds a person (user_id and owner_name set), the Forge bot (is_bot), or nothing.
- * Seat 0 belongs to the host. A table has two to four seats.
+ * Seat 0 belongs to the host. A table has two to four seats. bot_level is set for a bot seat only.
  */
 export interface Seat {
     seat: number;
@@ -124,6 +128,7 @@ export interface Seat {
     deck_name: string | null;
     owner_name: string | null;
     is_bot: boolean;
+    bot_level: BotLevel | null;
 }
 
 /** A seat is filled when a person or the bot holds it. A match needs every seat filled and given a deck. */

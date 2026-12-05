@@ -27,4 +27,7 @@ public final class TableRequests {
     public record JoinTableRequest(@NotBlank @Size(max = 64) String inviteToken) {}
 
     public record SeatDeckRequest(@NotNull Long deckId) {}
+
+    /** level is easy, medium, hard or expert; it may be left out. */
+    public record BotSeatRequest(@Size(max = 16) String level) {}
 }

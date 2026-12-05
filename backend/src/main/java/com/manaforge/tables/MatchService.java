@@ -9,6 +9,7 @@ import com.manaforge.decks.DeckRepository;
 import com.manaforge.engine.api.EngineCatalog;
 import com.manaforge.engine.api.EngineExceptions.EngineUnavailable;
 import com.manaforge.engine.api.EngineExceptions.UnsupportedDeck;
+import com.manaforge.engine.api.EngineTypes.BotLevel;
 import com.manaforge.engine.api.EngineTypes.CardRef;
 import com.manaforge.engine.api.EngineTypes.DeckSpec;
 import com.manaforge.engine.api.EngineTypes.FormatReport;
@@ -26,6 +27,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -133,7 +135,7 @@ public class MatchService {
         var seats = new ArrayList<SeatSpec>();
         var taken = new HashMap<String, Integer>();
         for (SeatRow row : rows) {
-            seats.add(new SeatSpec(seatName(row, taken), !row.bot(), deckSpec(row.deckId())));
+            seats.add(new SeatSpec(seatName(row, taken), !row.bot(), deckSpec(row.deckId()), botLevel(row)));
         }
         checkPlayable(seats.stream().map(SeatSpec::deck).toList());
         for (SeatRow row : rows) {
@@ -150,6 +152,15 @@ public class MatchService {
                 null);
         journal.create(record);
         return record;
+    }
+
+    /** The engine level of a bot seat; null for a person. */
+    private static BotLevel botLevel(SeatRow row) {
+        if (!row.bot()) {
+            return null;
+        }
+        String level = row.botLevel() == null ? TableService.DEFAULT_BOT_LEVEL : row.botLevel();
+        return BotLevel.valueOf(level.toUpperCase(Locale.ROOT));
     }
 
     /** A seat's name at the table. Two seats never share a name, so the engine can tell them apart in its views. */

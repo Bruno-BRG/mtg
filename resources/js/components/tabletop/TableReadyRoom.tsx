@@ -4,7 +4,7 @@ import { ArrowLeft, Bot, Copy, RefreshCw, Swords, UserPlus, UserRound } from 'lu
 import { api, ApiError, errorMessage } from '../../lib/api';
 import { analyzeDeck } from '../../lib/deckAnalytics';
 import { useApi } from '../../lib/useApi';
-import { seatFilled, type MatchView, type Seat } from '../../types/match';
+import { BOT_LEVELS, seatFilled, type BotLevel, type MatchView, type Seat } from '../../types/match';
 import type { DeckDetail, DeckSummary, GameTable, LastMatch } from '../../types/mtg';
 import { ColorIdentityPips, ManaPip } from '../ManaSymbols';
 import { ProxyCard } from '../ProxyCard';
@@ -275,10 +275,24 @@ export function TableReadyRoom({
                                     {!canPick && (
                                         <small>
                                             {open ? 'Waiting for a player' : (seat.deck_name ?? 'No deck yet')}
+                                            {seat.is_bot && seat.bot_level && ` · ${LEVEL_NAMES[seat.bot_level]}`}
                                         </small>
                                     )}
                                 </div>
                                 <div className="flex w-full flex-wrap items-center justify-end gap-1.5">
+                                    {isHost && seat.is_bot && (
+                                        <LevelSelect
+                                            label={`Level for ${title} in seat ${seat.seat + 1}`}
+                                            value={seat.bot_level ?? 'medium'}
+                                            disabled={busy}
+                                            onChange={(level) =>
+                                                void run(
+                                                    () => api.post(`${tablePath}/seats/${seat.seat}/bot`, { level }),
+                                                    'The bot level could not be changed.',
+                                                )
+                                            }
+                                        />
+                                    )}
                                     {canPick && (
                                         <DeckSelect
                                             label={`Deck for ${title}`}
@@ -382,6 +396,36 @@ function SeatButton({ children, disabled, onClick }: { children: ReactNode; disa
         >
             {children}
         </button>
+    );
+}
+
+const LEVEL_NAMES: Record<BotLevel, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Expert' };
+
+function LevelSelect({
+    label,
+    value,
+    disabled,
+    onChange,
+}: {
+    label: string;
+    value: BotLevel;
+    disabled: boolean;
+    onChange: (level: BotLevel) => void;
+}) {
+    return (
+        <select
+            aria-label={label}
+            value={value}
+            disabled={disabled}
+            onChange={(event) => onChange(event.target.value as BotLevel)}
+            className="rounded border border-line bg-void px-2 py-1 text-xs text-ink focus:border-gold focus:outline-none"
+        >
+            {BOT_LEVELS.map((level) => (
+                <option key={level} value={level}>
+                    {LEVEL_NAMES[level]}
+                </option>
+            ))}
+        </select>
     );
 }
 
