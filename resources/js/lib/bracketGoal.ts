@@ -204,26 +204,12 @@ export function planSwaps(
     return { direction: 'up', swaps, reached: position(a) >= target, final: { bracket: a.bracket, score: a.score } };
 }
 
-const ROLE_QUERY: Record<Exclude<SwapRole, 'power'>, string> = {
-    ramp: 'otag:ramp',
-    draw: 'otag:draw',
-    removal: 'otag:removal',
-    wipes: 'otag:board-wipe',
-    counters: 'otag:counterspell',
-    creature: 't:creature',
-};
-
-const colors = (identity: string) => identity.replace(/[^wubrgc]/gi, '').toLowerCase() || 'c';
-
-const SAFE = '-is:gamechanger -otag:tutor -otag:extra-turn -otag:mass-land-denial';
-
-export function roleQuery(role: Exclude<SwapRole, 'power'>, identity: string, maxMv: number): string {
-    return `id<=${colors(identity)} f:commander ${SAFE} ${ROLE_QUERY[role]} mv<=${maxMv}`;
-}
-
-export function upgradeQuery(identity: string, goal: BracketNumber): string {
-    const pieces = goal >= 4 ? '(is:gamechanger or otag:tutor or otag:fast-mana)' : 'is:gamechanger';
-    return `id<=${colors(identity)} f:commander ${pieces}`;
+/**
+ * Names the bracket tool offers as upgrades: the Game Changers, plus fast mana from Bracket 4 up. The server looks
+ * them up by name, within the deck's colours.
+ */
+export function upgradeNames(goal: BracketNumber): string[] {
+    return goal >= 4 ? [...GAME_CHANGERS, ...FAST_MANA] : [...GAME_CHANGERS];
 }
 
 const THEME_PHRASES = [
@@ -320,15 +306,20 @@ const NOT_A_STRATEGY = new Set([
     'creature',
 ]);
 
-/** The deck's two strongest themes, named the way players name strategies. */
-export function deckStrategyCoverage(cards: DeckCardWithCard[]): { name: string; count: number }[] {
+/**
+ * The deck's two strongest themes, named the way players name strategies. `keyword` is the word the theme is
+ * matched on in card text, which is what the candidate search looks for.
+ */
+export function deckStrategyCoverage(
+    cards: DeckCardWithCard[],
+): { name: string; count: number; keyword: string }[] {
     return [...deckTheme(cards.filter(({ zone }) => zone === 'mainboard' || zone === 'commander'))]
         .filter(([k]) => !NOT_A_STRATEGY.has(k))
         .sort((a, b) => b[1] - a[1])
         .flatMap(([k, count]) => {
             const name =
                 STRATEGY_NAMES[k] ?? (/^[a-z]+$/.test(k) ? `${k.charAt(0).toUpperCase()}${k.slice(1)}s` : null);
-            return name ? [{ name, count }] : [];
+            return name ? [{ name, count, keyword: k }] : [];
         })
         .filter(({ name }, i, all) => all.findIndex((entry) => entry.name === name) === i)
         .slice(0, 2);

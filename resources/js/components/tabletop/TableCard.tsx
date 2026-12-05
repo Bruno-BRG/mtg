@@ -1,5 +1,5 @@
 import { cardMotionStrength } from '../../lib/cardMotion';
-import React, { useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import type { Card, CardFinish } from '../../types/mtg';
 import { ProxyCard } from '../ProxyCard';
 import { SleeveBack } from '../SleeveBack';
@@ -16,6 +16,8 @@ interface TableCardProps {
     faceDown?: boolean;
     counters?: number;
     playable?: boolean;
+    /** The card the player picked with a first tap, waiting for a second tap to act on it. */
+    selected?: boolean;
     className?: string;
     title?: string;
     /** Engine card id and the zone it sits in, so the table can animate it between updates. */
@@ -25,10 +27,14 @@ interface TableCardProps {
     onDrop?: (zone: string) => void;
     onClick?: () => void;
     onDoubleClick?: () => void;
+    /** Called when the card is held still for a moment, or right-clicked. */
+    onLongPress?: () => void;
     children?: React.ReactNode;
 }
 
 const DRAG_THRESHOLD = 6;
+/** How long a card must stay under the finger before a press counts as a hold. */
+const LONG_PRESS_MS = 450;
 
 /** The drop zone under a point, skipping the card itself and the zone it came from. */
 function dropZoneAt(x: number, y: number, card: HTMLElement): Element | null {
@@ -54,6 +60,7 @@ export function TableCard({
     faceDown = false,
     counters = 0,
     playable = false,
+    selected = false,
     className = '',
     title,
     cardId,
@@ -61,12 +68,21 @@ export function TableCard({
     onDrop,
     onClick,
     onDoubleClick,
+    onLongPress,
     children,
 }: TableCardProps) {
     const ref = useRef<HTMLDivElement>(null);
     const frame = useRef(0);
     const drag = useRef<{ x: number; y: number; lastX: number; active: boolean; pointerId: number } | null>(null);
+    const press = useRef<{ x: number; y: number; timer: number } | null>(null);
     const suppressClick = useRef(false);
+
+    useEffect(() => {
+        const pending = press;
+        return () => {
+            if (pending.current) window.clearTimeout(pending.current.timer);
+        };
+    }, []);
 
     const write = (fn: (el: HTMLDivElement) => void) => {
         cancelAnimationFrame(frame.current);
@@ -75,13 +91,33 @@ export function TableCard({
         });
     };
 
+    const cancelPress = () => {
+        if (press.current) window.clearTimeout(press.current.timer);
+        press.current = null;
+    };
+
     const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
         suppressClick.current = false;
-        if (!onDrop || e.button !== 0) return;
+        if (e.button !== 0) return;
+        // Touch and pen only: on desktop a slow mouse click should select, and right click opens the details.
+        if (onLongPress && e.pointerType !== 'mouse') {
+            cancelPress();
+            const timer = window.setTimeout(() => {
+                press.current = null;
+                // The hold is the whole action, so the release must not also count as a tap.
+                suppressClick.current = true;
+                onLongPress?.();
+            }, LONG_PRESS_MS);
+            press.current = { x: e.clientX, y: e.clientY, timer };
+        }
+        if (!onDrop) return;
         drag.current = { x: e.clientX, y: e.clientY, lastX: e.clientX, active: false, pointerId: e.pointerId };
     };
 
     const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+        const p = press.current;
+        if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > DRAG_THRESHOLD) cancelPress();
+
         const d = drag.current;
         if (d) {
             const dx = e.clientX - d.x;
@@ -135,6 +171,7 @@ export function TableCard({
     };
 
     const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+        cancelPress();
         const d = drag.current;
         drag.current = null;
         if (!d?.active) return;
@@ -153,6 +190,14 @@ export function TableCard({
         onClick?.();
     };
 
+    const handleContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
+        if (!onLongPress) return;
+        // Right click (or the browser's own hold menu) opens the details instead of the system menu.
+        e.preventDefault();
+        cancelPress();
+        if (!suppressClick.current) onLongPress();
+    };
+
     return (
         <div
             ref={ref}
@@ -168,23 +213,32 @@ export function TableCard({
                 }
             }}
             className={`table-card ${className}`}
-            style={{ width, ['--w' as string]: `${width}px` }}
+            style={{
+                width,
+                // Cards that drag need the browser out of the way; the rest can still be panned over (the hand scrolls sideways).
+                touchAction: onDrop ? 'none' : 'manipulation',
+                ['--w' as string]: `${width}px`,
+            }}
             data-card-id={cardId}
             data-zone={zone}
             data-tapped={tapped ? '' : undefined}
             data-playable={playable ? '' : undefined}
+            data-selected={selected ? '' : undefined}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerCancel={() => {
+                cancelPress();
                 drag.current = null;
                 reset();
             }}
             onPointerLeave={() => {
+                cancelPress();
                 if (!drag.current?.active) reset();
             }}
             onClick={handleClick}
             onDoubleClick={onDoubleClick}
+            onContextMenu={handleContextMenu}
         >
             <div className="table-card-body">
                 {faceDown ? (

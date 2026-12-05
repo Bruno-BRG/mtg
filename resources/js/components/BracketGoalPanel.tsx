@@ -3,15 +3,15 @@ import { ArrowRight, Check, Loader2, Target } from 'lucide-react';
 import { api, errorMessage } from '../lib/api';
 import { catalogImageUrl, fallBackToScryfallImage } from '../lib/cardArt';
 import { useSession } from '../lib/session';
+import { fetchCandidates } from '../lib/candidates';
 import {
     ROMAN,
     currentPosition,
     deckTheme,
     planSwaps,
-    roleQuery,
     subTier,
     synergy,
-    upgradeQuery,
+    upgradeNames,
     type BracketGoal,
     type SubTier,
     type SwapPlan,
@@ -47,15 +47,6 @@ interface Props {
     preferences: SuggestionPreferences;
     /** Called after a swap is saved, so the deck can be reloaded. */
     onChanged?: () => void;
-}
-
-async function searchCards(q: string): Promise<Card[]> {
-    try {
-        const body = await api.get<{ data: Card[] }>(`/api/cards/search?q=${encodeURIComponent(q)}&per_page=40`);
-        return body.data;
-    } catch {
-        return [];
-    }
 }
 
 const titleCase = (t: SubTier) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -118,7 +109,9 @@ function BracketGoalPanelView({ deck, cards, analytics, canEdit, preferences, on
         try {
             const goingUp = goal.bracket * 3 + TIERS.indexOf(goal.tier) > now.bracket * 3 + TIERS.indexOf(now.tier);
             if (goingUp) {
-                const upgrades = rank(await searchCards(upgradeQuery(deck.color_identity, goal.bracket)));
+                const upgrades = rank(
+                    await fetchCandidates(deck.id, { role: 'upgrade', names: upgradeNames(goal.bracket) }),
+                );
                 const next = planSwaps(
                     cards,
                     deck.format,
@@ -146,7 +139,7 @@ function BracketGoalPanelView({ deck, cards, analytics, canEdit, preferences, on
                         3,
                         ...next.swaps.filter((s) => s.role === role).map((s) => Math.ceil(s.out.card.cmc) + 1),
                     );
-                    return [role, rank(await searchCards(roleQuery(role, deck.color_identity, maxMv)))] as const;
+                    return [role, rank(await fetchCandidates(deck.id, { role, maxCmc: maxMv }))] as const;
                 }),
             );
             const byRole = new Map(found);
