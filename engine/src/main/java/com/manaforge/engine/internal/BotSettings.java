@@ -12,7 +12,8 @@ import forge.game.player.Player;
  * chooses; attackSearch lets it compare attacks that way too; maxSearch gives the search Forge's largest settings,
  * attacks included. Budgets are counted in rollouts (see ForgeRuntime), so the same settings make the same choices on
  * any machine. learned scores the search's rollouts with the learned position model ({@link LearnedPositionValue})
- * instead of Forge's board score. slipPercent makes the bot miss plays now and then ({@link SlippingBot}).
+ * instead of Forge's board score. slipPercent makes the bot miss plays now and then ({@link EngineBot}); every bot seat
+ * is an EngineBot, which also keeps the match's time budget.
  */
 record BotSettings(String profile, boolean search, boolean attackSearch, boolean maxSearch, boolean learned,
                    int slipPercent) {
@@ -34,7 +35,7 @@ record BotSettings(String profile, boolean search, boolean attackSearch, boolean
     }
 
     LobbyPlayerAi lobby(String name) {
-        LobbyPlayerAi lobby = slipPercent > 0 ? new SlippingBot(name, slipPercent) : new LobbyPlayerAi(name, null);
+        LobbyPlayerAi lobby = new EngineBot(name, slipPercent);
         lobby.setAiProfile(profile);
         return lobby;
     }

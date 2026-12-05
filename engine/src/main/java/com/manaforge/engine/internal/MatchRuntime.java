@@ -96,6 +96,10 @@ final class MatchRuntime {
     private final MatchView[] settled;
     private RuntimeException failure;
 
+    // Match thread only, under EngineLock: the engine time this match has used, and the reason a budget stopped it.
+    private long engineNanos;
+    private String budgetStop;
+
     MatchRuntime(String matchId, long seed, List<SeatSpec> seats, GameFixture fixture, DeckResolver resolver,
                  ViewProjector projector, MatchJournal journal, ArrayDeque<JournalEntry> replay) {
         this.matchId = matchId;
@@ -111,6 +115,20 @@ final class MatchRuntime {
 
     String matchId() {
         return matchId;
+    }
+
+    /** Engine time this match has held the lock, not counting waits for a human. Call only under EngineLock. */
+    long engineNanos() {
+        return engineNanos;
+    }
+
+    void addEngineNanos(long nanos) {
+        engineNanos += nanos;
+    }
+
+    /** Records why the time budget stopped this match. Call only under EngineLock. */
+    void stoppedForBudget(String reason) {
+        budgetStop = reason;
     }
 
     int seatCount() {
@@ -165,7 +183,9 @@ final class MatchRuntime {
                 finish();
             }
         } catch (Throwable cause) {
-            fail(cause);
+            // A budget stop leaves the interrupt set (see EngineLock.checkBudget). Clear it before the thread is reused.
+            Thread.interrupted();
+            fail(budgetStop != null ? new IllegalStateException(budgetStop) : cause);
         } finally {
             EngineLock.leave();
         }
