@@ -47,9 +47,9 @@ The image has three stages: the React build on Node 24, the Forge and backend bu
 
 4. Start the database and the app:
 
-        docker compose up -d
+        docker compose -f docker-compose.yml -f docker-compose.local.yml up -d
 
-The app is at http://localhost:8080, or the port set by `APP_PORT`. Card images are cached in `./data`. On Linux, create that folder and make it writable by UID 10001, the container user: `mkdir -p data && sudo chown 10001:10001 data`.
+The app is at http://localhost:8080, or the port set by `APP_PORT`. Card images are cached in the `card-images` volume.
 
 ## Licence
 
