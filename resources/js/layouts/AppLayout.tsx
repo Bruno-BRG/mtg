@@ -21,6 +21,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fullWidth = fals
     const navItems = [
         { href: '/', label: 'Play', active: currentPath === '/' || currentPath.startsWith('/tables') },
         { href: '/decks', label: 'Decks', active: currentPath.startsWith('/decks') },
+        { href: '/brawl', label: 'Brawl', active: currentPath.startsWith('/brawl') },
         { href: '/cards', label: 'Cards', active: currentPath.startsWith('/cards') },
     ];
 

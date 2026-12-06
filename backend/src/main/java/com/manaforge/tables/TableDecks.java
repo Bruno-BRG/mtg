@@ -1,5 +1,6 @@
 package com.manaforge.tables;
 
+import com.manaforge.brawl.BrawlService;
 import com.manaforge.decks.BotDecks;
 import com.manaforge.decks.DeckLimits;
 import com.manaforge.decks.DeckRecord;
@@ -33,12 +34,15 @@ public class TableDecks {
     private final DeckService deckService;
     private final DeckTuner tuner;
     private final BotDecks botDecks;
+    private final BrawlService brawl;
 
-    public TableDecks(DeckRepository decks, DeckService deckService, DeckTuner tuner, BotDecks botDecks) {
+    public TableDecks(
+            DeckRepository decks, DeckService deckService, DeckTuner tuner, BotDecks botDecks, BrawlService brawl) {
         this.decks = decks;
         this.deckService = deckService;
         this.tuner = tuner;
         this.botDecks = botDecks;
+        this.brawl = brawl;
     }
 
     /** The bots' own account, which owns the decks tuned for them. */
@@ -102,6 +106,9 @@ public class TableDecks {
 
     /** As botDeck, but a starter no other seat holds is chosen first, so the bots of one table play different decks. */
     public Optional<Long> botDeck(GameTable table, Set<Long> seated) {
+        if (BrawlService.FORMAT.equals(table.format())) {
+            return Optional.of(brawl.botDeck());
+        }
         List<DeckRecord> starters = new ArrayList<>(botDecks.decksFor(table.format()));
         if (starters.isEmpty()) {
             return Optional.empty();

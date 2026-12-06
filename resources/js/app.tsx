@@ -8,6 +8,7 @@ import { registerServiceWorker } from './lib/pwa';
 import { RequireUser, SessionProvider } from './lib/session';
 import Login from './pages/Auth/Login';
 import Register from './pages/Auth/Register';
+import BrawlIndex from './pages/Brawl/Index';
 import CardsIndex from './pages/Cards/Index';
 import DecksIndex from './pages/Decks/Index';
 import DeckShow from './pages/Decks/Show';
@@ -39,6 +40,7 @@ createRoot(root).render(
                             </RequireUser>
                         }
                     />
+                    <Route path="brawl" element={<BrawlIndex />} />
                     <Route path="cards" element={<CardsIndex />} />
                     <Route path="decks" element={<DecksIndex />} />
                     <Route path="decks/:id" element={<DeckShow />} />

@@ -7,6 +7,7 @@ import com.manaforge.engine.api.EngineTypes.CardRef;
 import com.manaforge.engine.api.EngineTypes.DeckLines;
 import com.manaforge.engine.api.EngineTypes.DeckSpec;
 import com.manaforge.engine.api.EngineTypes.FormatReport;
+import com.manaforge.engine.api.EngineTypes.PackCard;
 import forge.StaticData;
 import forge.card.CardDb;
 import forge.deck.Deck;
@@ -16,6 +17,7 @@ import forge.deck.DeckRuleSize;
 import forge.deck.DeckSection;
 import forge.game.GameFormat;
 import forge.item.PaperCard;
+import forge.item.generation.BoosterGenerator;
 import forge.model.FModel;
 import org.springframework.stereotype.Service;
 
@@ -26,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.ThreadLocalRandom;
 
 /** Resolves saved deck lines to Forge printings and applies the rules the engine supports. */
 @Service
@@ -159,6 +162,29 @@ final class DeckResolver implements EngineCatalog {
     private PaperCard resolve(CardRef line) {
         return find(line).orElseThrow(() -> new UnsupportedDeck(
                 "A card is not in the Forge card database.", List.of(line.name())));
+    }
+
+    @Override
+    public List<PackCard> openPack() {
+        requireReady();
+        var cards = new ArrayList<PackCard>();
+        EngineLock.runExclusive(() -> cards.addAll(boosterPack()));
+        return List.copyOf(cards);
+    }
+
+    /** One pack of a random Standard set that has a booster template. */
+    private static List<PackCard> boosterPack() {
+        var boosters = FModel.getMagicDb().getBoosters();
+        List<String> sets = FModel.getFormats().getStandard().getAllowedSetCodes().stream()
+                .filter(code -> boosters.get(code) != null)
+                .toList();
+        if (sets.isEmpty()) {
+            throw new EngineUnavailable("Forge has no Standard booster to open.");
+        }
+        String set = sets.get(ThreadLocalRandom.current().nextInt(sets.size()));
+        return BoosterGenerator.getBoosterPack(boosters.get(set)).stream()
+                .map(card -> new PackCard(card.getName(), card.getEdition(), card.getCollectorNumber()))
+                .toList();
     }
 
     private void requireReady() {
@@ -345,6 +371,7 @@ final class DeckResolver implements EngineCatalog {
             case "pioneer" -> new Rules("Pioneer", DeckFormat.Constructed, cardPool(formats.getPioneer(), "Pioneer"));
             case "modern" -> new Rules("Modern", DeckFormat.Constructed, cardPool(formats.getModern(), "Modern"));
             case "pauper" -> new Rules("Pauper", DeckFormat.Constructed, cardPool(formats.getPauper(), "Pauper"));
+            case "brawl" -> new Rules("Brawl", DeckFormat.Brawl, cardPool(formats.get("Brawl"), "Brawl"));
             default -> throw new IllegalArgumentException("Unknown deck format: " + format);
         };
     }
