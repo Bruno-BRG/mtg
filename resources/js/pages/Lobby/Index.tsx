@@ -6,6 +6,7 @@ import { ColorIdentityPips } from '../../components/ManaSymbols';
 import { api, errorMessage } from '../../lib/api';
 import { deckLimits, hasLimits, limitsLine } from '../../lib/tableRules';
 import { AvatarMark } from '../../components/AvatarMark';
+import { SleeveBack } from '../../components/SleeveBack';
 import { cardArtUrl } from '../../lib/cardArt';
 import { useSession } from '../../lib/session';
 import { useForm } from '../../lib/useForm';
@@ -254,33 +255,59 @@ export default function LobbyIndex() {
                         </div>
                     </div>
                 ) : (
-                    <div className="flex min-h-40 flex-col justify-center gap-3 rounded-xl border border-line bg-surface-1/90 p-6">
-                        <p className="section-title text-[11px] text-gold">Get started</p>
-                        <h2 className="text-2xl text-ink">Bring your deck</h2>
-                        <p className="text-sm text-ink-muted">
-                            Import a list from Moxfield or Archidekt and play it here.
-                        </p>
-                        <Link to="/decks" className="btn-primary self-start rounded px-4 py-1.5 text-sm font-semibold">
-                            Import a deck
-                        </Link>
+                    <div className="rune-frame group relative flex min-h-40 items-center justify-between overflow-hidden rounded-xl border border-line bg-surface-1/80 p-6 transition-colors hover:border-gold/60">
+                        <div className="relative z-10 flex flex-col items-start gap-4">
+                            <h2 className="font-display text-2xl tracking-wide text-ink">Bring your deck</h2>
+                            <Link to="/decks" className="btn-primary rounded px-5 py-2 text-sm font-semibold">
+                                Import a deck
+                            </Link>
+                        </div>
+                        {/* Fanned 3-card sleeve stack that spreads open on hover */}
+                        <div
+                            aria-hidden="true"
+                            className="pointer-events-none relative mr-4 hidden h-28 w-36 shrink-0 sm:block"
+                        >
+                            <div className="absolute right-10 bottom-0 w-16 -rotate-12 transition-transform duration-300 group-hover:-translate-x-2 group-hover:-rotate-[18deg]">
+                                <SleeveBack sleeveId="izzet-foundry" compact />
+                            </div>
+                            <div className="absolute right-5 bottom-1 w-16 rotate-0 transition-transform duration-300 group-hover:-translate-y-1.5">
+                                <SleeveBack sleeveId="mana-halo" compact />
+                            </div>
+                            <div className="absolute right-0 bottom-0 w-16 rotate-12 transition-transform duration-300 group-hover:translate-x-2 group-hover:rotate-[18deg]">
+                                <SleeveBack sleeveId="arcane-gold" compact />
+                            </div>
+                        </div>
                     </div>
                 )}
 
-                <div className="flex flex-col justify-between gap-4 rounded-xl border border-line bg-surface-1/90 p-6">
-                    <div>
-                        <p className="section-title text-[11px] text-ink-faint">Goldfish</p>
-                        <h2 className="mt-2 text-xl text-ink">Test an opening hand</h2>
-                        <p className="mt-1 text-sm text-ink-muted">
-                            One match against a bot. Mulligan, play lands, cast your commander.
-                        </p>
+                <div className="rune-frame group relative flex min-h-40 items-center justify-between overflow-hidden rounded-xl border border-line bg-surface-1/80 p-6 transition-colors hover:border-gold/60">
+                    <div className="relative z-10 flex flex-col items-start gap-4">
+                        <h2 className="font-display text-xl tracking-wide text-ink">Solo Playtest</h2>
+                        <button
+                            type="button"
+                            onClick={() => launchQuickPlaytest()}
+                            className="btn-secondary rounded px-5 py-2 text-sm font-medium group-hover:border-gold/70 group-hover:text-gold-soft"
+                        >
+                            Start solo
+                        </button>
                     </div>
-                    <button
-                        type="button"
-                        onClick={() => launchQuickPlaytest()}
-                        className="btn-secondary self-start rounded px-4 py-1.5 text-sm font-medium"
+                    {/* Rotating arcane duel seal on the right */}
+                    <svg
+                        viewBox="0 0 120 120"
+                        aria-hidden="true"
+                        className="pointer-events-none mr-2 hidden h-28 w-28 shrink-0 text-gold opacity-45 transition-all duration-500 group-hover:rotate-45 group-hover:opacity-80 sm:block"
                     >
-                        Start solo
-                    </button>
+                        <circle cx="60" cy="60" r="48" fill="none" stroke="currentColor" strokeWidth="1.2" strokeDasharray="6 6" />
+                        <circle cx="60" cy="60" r="34" fill="none" stroke="currentColor" strokeWidth="1" />
+                        <polygon
+                            points="60,14 68,52 106,60 68,68 60,106 52,68 14,60 52,52"
+                            fill="currentColor"
+                            fillOpacity="0.14"
+                            stroke="currentColor"
+                            strokeWidth="1.1"
+                        />
+                        <circle cx="60" cy="60" r="5" fill="currentColor" />
+                    </svg>
                 </div>
             </div>
 

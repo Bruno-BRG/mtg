@@ -24,25 +24,43 @@ const KEYWORDS: KeywordDef[] = [
 ];
 
 /**
- * Compact MTG Arena-style keyword icon strip rendered along the bottom of a battlefield card.
- * Purely visual — derived from the card's printed oracle text.
+ * Compact MTG Arena-style keyword icon strip + crisp P/T badge rendered on battlefield cards.
+ * Purely visual — derived from the card's printed oracle text and engine-reported stats.
  */
-export const KeywordBadges: React.FC<{ card: CardView }> = ({ card }) => {
-    if (card.face_down || !card.oracle_text) return null;
-    const matched = KEYWORDS.filter((kw) => kw.pattern.test(card.oracle_text!)).slice(0, 4);
-    if (matched.length === 0) return null;
+export const KeywordBadges: React.FC<{ card: CardView; sick?: boolean }> = ({ card, sick = false }) => {
+    if (card.face_down) return null;
+    const matched = card.oracle_text
+        ? KEYWORDS.filter((kw) => kw.pattern.test(card.oracle_text!)).slice(0, 4)
+        : [];
+    const hasStats = Boolean(card.stats);
+    if (matched.length === 0 && !hasStats && !sick) return null;
 
     return (
-        <div className="pointer-events-none absolute right-1 bottom-1 left-1 z-20 flex flex-wrap justify-center gap-0.5">
-            {matched.map(({ key, label, Icon, tone }) => (
-                <span
-                    key={key}
-                    title={label}
-                    className={`flex h-4 w-4 items-center justify-center rounded-full border bg-void/90 shadow ${tone}`}
-                >
-                    <Icon className="h-2.5 w-2.5" />
+        <>
+            {sick && (
+                <div
+                    title="Summoning sickness"
+                    className="pointer-events-none absolute inset-0 z-10 rounded bg-sky-950/20 ring-1 ring-inset ring-sky-300/25"
+                />
+            )}
+            {matched.length > 0 && (
+                <div className="pointer-events-none absolute right-1 bottom-1 left-1 z-20 flex flex-wrap justify-start gap-0.5 pr-9">
+                    {matched.map(({ key, label, Icon, tone }) => (
+                        <span
+                            key={key}
+                            title={label}
+                            className={`flex h-4 w-4 items-center justify-center rounded-full border bg-void/90 shadow ${tone}`}
+                        >
+                            <Icon className="h-2.5 w-2.5" />
+                        </span>
+                    ))}
+                </div>
+            )}
+            {hasStats && (
+                <span className="pointer-events-none absolute right-0.5 bottom-0.5 z-20 rounded border border-gold/60 bg-void/95 px-1.5 py-0.5 text-[10px] font-bold leading-none text-ink tabular-nums shadow-md">
+                    {card.stats}
                 </span>
-            ))}
-        </div>
+            )}
+        </>
     );
 };

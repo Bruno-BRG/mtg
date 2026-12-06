@@ -87,8 +87,8 @@ interface Notice {
     text: string;
 }
 
-const NOTICE_MS = 2600;
-const MAX_NOTICES = 4;
+const NOTICE_MS = 4000;
+const MAX_NOTICES = 5;
 
 /** One line per thing that changed since the last update: a land or permanent put onto the table, a spell cast. */
 function changeLines(before: MatchView | null, now: MatchView, mySeat: number): string[] {

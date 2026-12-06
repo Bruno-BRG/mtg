@@ -2183,3 +2183,44 @@
         animation: none;
     }
 }
+
+/* --- Combat lunge, life-hit shake, and spell resolution flash --- */
+
+@keyframes lifeHitShake {
+    0%,
+    100% {
+        transform: translateX(0);
+    }
+    20% {
+        transform: translateX(-5px);
+    }
+    40% {
+        transform: translateX(5px);
+    }
+    60% {
+        transform: translateX(-3px);
+    }
+    80% {
+        transform: translateX(3px);
+    }
+}
+
+.life-hit-shake {
+    animation: lifeHitShake 0.36s ease-out;
+    box-shadow: 0 0 0 2px rgb(239 68 68 / 0.8), 0 0 22px rgb(239 68 68 / 0.55);
+}
+
+@keyframes spellResolveRipple {
+    0% {
+        transform: scale(0.75);
+        opacity: 0.85;
+    }
+    100% {
+        transform: scale(1.65);
+        opacity: 0;
+    }
+}
+
+.spell-resolve-flash {
+    animation: spellResolveRipple 0.55s ease-out forwards;
+}

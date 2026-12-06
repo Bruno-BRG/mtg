@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Archive, ArrowLeft, Bot, Copy, RefreshCw, Scale, Swords, UserPlus, UserRound, Wand2 } from 'lucide-react';
+import { Archive, ArrowLeft, Bot, Copy, RefreshCw, Scale, Swords, UserPlus, UserRound, Wand2, X } from 'lucide-react';
 import { api, ApiError, errorMessage } from '../../lib/api';
 import { analyzeDeck } from '../../lib/deckAnalytics';
 import { useApi } from '../../lib/useApi';
@@ -787,19 +787,61 @@ function DeckAnalysis({ detail, format }: { detail: DeckDetail; format: string }
         ['ramp', 'draw', 'removal', 'wipes', 'tutors', 'counters'].includes(gauge.role),
     );
 
+    const [expandedCommander, setExpandedCommander] = useState(false);
+
     return (
         <>
             <div className="ready-cover">
                 {commander && (
-                    <TiltCard className="ready-commander">
-                        <ProxyCard
-                            card={commander.card}
-                            finish={commander.finish}
-                            artMode="full"
-                            interactive={false}
-                            size="sm"
-                        />
-                    </TiltCard>
+                    <button
+                        type="button"
+                        onClick={() => setExpandedCommander(true)}
+                        title={`Expand ${commander.card.name}`}
+                        className="cursor-zoom-in text-left focus:outline-none"
+                    >
+                        <TiltCard className="ready-commander">
+                            <ProxyCard
+                                card={commander.card}
+                                finish={commander.finish}
+                                artMode="full"
+                                interactive={false}
+                                size="sm"
+                            />
+                        </TiltCard>
+                    </button>
+                )}
+                {expandedCommander && commander && (
+                    <div
+                        className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-6 backdrop-blur-sm"
+                        onClick={() => setExpandedCommander(false)}
+                    >
+                        <div
+                            role="dialog"
+                            aria-modal="true"
+                            aria-label={commander.card.name}
+                            onClick={(e) => e.stopPropagation()}
+                            className="relative flex flex-col items-center gap-3"
+                        >
+                            <button
+                                type="button"
+                                onClick={() => setExpandedCommander(false)}
+                                aria-label="Close card preview"
+                                className="absolute -top-3 -right-3 z-30 rounded border border-line-strong bg-surface-2 p-1.5 text-ink-muted shadow-lg hover:bg-surface-3 hover:text-ink"
+                            >
+                                <X className="h-4 w-4" />
+                            </button>
+                            <TiltCard>
+                                <ProxyCard
+                                    card={commander.card}
+                                    finish={commander.finish}
+                                    artMode="full"
+                                    interactive
+                                    size="xl"
+                                    className="!w-[min(380px,84vw)] shadow-2xl"
+                                />
+                            </TiltCard>
+                        </div>
+                    </div>
                 )}
                 <div>
                     <h2 className="font-display text-2xl leading-tight">{detail.deck.name}</h2>

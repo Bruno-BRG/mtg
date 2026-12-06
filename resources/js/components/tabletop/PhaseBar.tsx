@@ -62,16 +62,24 @@ const PHASE_STOPS: PhaseStop[] = [
     },
 ];
 
+export function phaseStopId(phase: string): string | null {
+    const normalized = phase.toUpperCase();
+    return PHASE_STOPS.find((stop) => stop.matches(normalized))?.id ?? null;
+}
+
 interface PhaseBarProps {
     phase: string;
     myTurn: boolean;
+    /** Phase stop ids toggled on by the player; Auto-Pass pauses at these steps. */
+    stops?: Set<string>;
+    onToggleStop?: (stopId: string) => void;
 }
 
 /**
  * MTG Arena-style turn phase rail. Lights up the active step in gold on your turn
- * and in ember red on an opponent's turn, with the exact Forge step name beside it.
+ * and in ember red on an opponent's turn. Clicking any step sets/clears a Phase Stop.
  */
-export const PhaseBar: React.FC<PhaseBarProps> = ({ phase, myTurn }) => {
+export const PhaseBar: React.FC<PhaseBarProps> = ({ phase, myTurn, stops, onToggleStop }) => {
     const normalized = phase.toUpperCase();
     const activeIndex = PHASE_STOPS.findIndex((stop) => stop.matches(normalized));
 
@@ -86,23 +94,36 @@ export const PhaseBar: React.FC<PhaseBarProps> = ({ phase, myTurn }) => {
                     const Icon = stop.icon;
                     const isCurrent = idx === activeIndex;
                     const isPast = activeIndex > -1 && idx < activeIndex;
+                    const hasStop = stops?.has(stop.id) ?? false;
                     return (
-                        <div
+                        <button
                             key={stop.id}
-                            title={isCurrent ? `${stop.label} (${phaseLabel(phase)})` : stop.label}
-                            className={`phase-stop flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold transition-all duration-200 ${
+                            type="button"
+                            onClick={onToggleStop ? () => onToggleStop(stop.id) : undefined}
+                            title={
+                                isCurrent
+                                    ? `${stop.label} (${phaseLabel(phase)}) · click to toggle stop`
+                                    : `${stop.label} · click to ${hasStop ? 'remove' : 'set'} stop`
+                            }
+                            className={`phase-stop relative flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold transition-all duration-200 ${
                                 isCurrent
                                     ? myTurn
                                         ? 'phase-stop-active-mine bg-gold text-gold-ink shadow-[0_0_12px_rgba(217,178,106,0.65)]'
                                         : 'phase-stop-active-opp bg-danger-deep text-ink shadow-[0_0_12px_rgba(239,123,134,0.55)]'
                                     : isPast
-                                      ? 'text-ink-faint/60'
-                                      : 'text-ink-muted'
+                                      ? 'text-ink-faint/60 hover:text-ink-muted'
+                                      : 'text-ink-muted hover:text-ink'
                             }`}
                         >
                             <Icon className="h-3 w-3 shrink-0" />
                             <span className={isCurrent ? 'inline' : 'hidden xl:inline'}>{stop.short}</span>
-                        </div>
+                            {hasStop && (
+                                <span
+                                    aria-label="Phase stop set"
+                                    className="h-1.5 w-1.5 rounded-full bg-amber-300 shadow-[0_0_6px_#fcd34d]"
+                                />
+                            )}
+                        </button>
                     );
                 })}
             </div>

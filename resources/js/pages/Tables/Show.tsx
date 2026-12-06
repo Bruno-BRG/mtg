@@ -13,7 +13,7 @@ import { MatchResult } from '../../components/tabletop/MatchResult';
 import { OpeningRoll } from '../../components/tabletop/OpeningRoll';
 import { OptionLabel } from '../../components/tabletop/OptionLabel';
 import { OpponentSeat } from '../../components/tabletop/OpponentSeat';
-import { PhaseBar } from '../../components/tabletop/PhaseBar';
+import { PhaseBar, phaseStopId } from '../../components/tabletop/PhaseBar';
 import { StackOverlay } from '../../components/tabletop/StackOverlay';
 import { TableArrows, type AimingArrow } from '../../components/tabletop/TableArrows';
 import { TableCard } from '../../components/tabletop/TableCard';
@@ -188,8 +188,33 @@ function MatchTable({
     const [hoveredCard, setHoveredCard] = useState<CardView | null>(null);
     /** Sound mute state persisted in localStorage. */
     const [muted, setMutedState] = useState<boolean>(() => isMuted());
-    /** MTG Arena-style Auto-Pass toggle: automatically passes priority until the turn changes. */
+    /** Card size preference ('normal' | 'large' | 'xl') persisted in localStorage for readability. */
+    const [cardScale, setCardScale] = useState<'normal' | 'large' | 'xl'>(() => {
+        try {
+            const raw = localStorage.getItem('manaforge:card_scale');
+            return raw === 'large' || raw === 'xl' ? raw : 'normal';
+        } catch {
+            return 'normal';
+        }
+    });
+    const scaleFactor = cardScale === 'xl' ? 1.38 : cardScale === 'large' ? 1.2 : 1;
+    function cycleCardScale() {
+        const next = cardScale === 'normal' ? 'large' : cardScale === 'large' ? 'xl' : 'normal';
+        setCardScale(next);
+        try {
+            localStorage.setItem('manaforge:card_scale', next);
+        } catch {
+            // Ignore storage errors
+        }
+    }
+    /** MTG Arena-style Auto-Pass toggle: automatically passes priority until the turn changes or a Phase Stop is hit. */
     const [autoPass, setAutoPass] = useState(false);
+    /** Phase stops clicked on PhaseBar: Auto-Pass pauses whenever entering a stopped phase. */
+    const [phaseStops, setPhaseStops] = useState<Set<string>>(() => new Set());
+    /** Life-hit shake flag when the viewer takes damage. */
+    const [lifeShaking, setLifeShaking] = useState(false);
+    /** Brief visual flash when a spell/ability resolves from the stack. */
+    const [resolveFlash, setResolveFlash] = useState(false);
     /** Quick Emotes menu & active floating emote bubble. */
     const [emoteOpen, setEmoteOpen] = useState(false);
     const [activeEmote, setActiveEmote] = useState<string | null>(null);
@@ -259,21 +284,93 @@ function MatchTable({
             else tableSounds.opponentTurn();
         }
         if (view.stack.length > prev.stackLen) tableSounds.spellCast();
+        if (view.stack.length < prev.stackLen) {
+            setResolveFlash(true);
+            window.setTimeout(() => setResolveFlash(false), 580);
+        }
         if (view.combat.length > 0 && prev.combatLen === 0) tableSounds.attack();
         if (myLife !== null && prev.myLife !== null && myLife !== prev.myLife) {
-            if (myLife < prev.myLife) tableSounds.damage();
-            else tableSounds.lifeGain();
+            if (myLife < prev.myLife) {
+                tableSounds.damage();
+                setLifeShaking(true);
+                window.setTimeout(() => setLifeShaking(false), 400);
+            } else {
+                tableSounds.lifeGain();
+            }
         }
     }, [view.turn, view.active_seat, view.stack.length, view.combat.length, me?.life, view.finished, view.status, view.winner_seat, mySeat]);
 
-    // Auto-Pass: automatically pass priority when enabled and a pass option is offered.
+    // Auto-Pass: automatically pass priority at a readable pace, pausing on Phase Stops, spells on the stack, or combat.
     useEffect(() => {
         if (!autoPass || busy || !prompt || prompt.kind !== 'priority') return;
+        if (view.stack.length > 0 || view.combat.length > 0) {
+            setAutoPass(false);
+            return;
+        }
+        const stopId = phaseStopId(view.phase);
+        if (stopId && phaseStops.has(stopId)) {
+            setAutoPass(false);
+            return;
+        }
         const passOpt = prompt.options.find((o) => o.kind === 'pass');
         if (!passOpt) return;
-        const timer = window.setTimeout(() => void choose(passOpt), 180);
+        const timer = window.setTimeout(() => void choose(passOpt), 750);
         return () => window.clearTimeout(timer);
-    }, [autoPass, busy, prompt?.prompt_id]);
+    }, [autoPass, busy, prompt?.prompt_id, view.phase, view.stack.length, view.combat.length, phaseStops]);
+
+    // MTG Arena keyboard shortcuts: Space = Pass/Resolve/No Attacks/Done, Enter = Pass Turn, Esc = Close Inspector.
+    useEffect(() => {
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+            if (e.key === 'Escape') {
+                setInspected(null);
+                setZone(null);
+                setEmoteOpen(false);
+                return;
+            }
+            if (!prompt || busy) return;
+            if (e.key === ' ') {
+                const primary =
+                    prompt.options.find((o) => o.kind === 'pass') ??
+                    prompt.options.find((o) => o.kind === 'no_attack') ??
+                    prompt.options.find((o) => o.kind === 'no_block') ??
+                    prompt.options.find((o) => o.kind === 'confirm');
+                if (primary) {
+                    e.preventDefault();
+                    void choose(primary);
+                }
+            } else if (e.key === 'Enter') {
+                const passTurn = prompt.options.find((o) => o.kind === 'pass_turn');
+                if (passTurn) {
+                    e.preventDefault();
+                    void choose(passTurn);
+                }
+            }
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [prompt, busy]);
+
+    function togglePhaseStop(id: string) {
+        setPhaseStops((prev) => {
+            const next = new Set(prev);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
+            return next;
+        });
+    }
+
+    // Total incoming unblocked/attacking power aimed at the viewer during combat.
+    const incomingPower = view.combat
+        .filter((line) => line.defender_seat === mySeat)
+        .reduce((sum, line) => {
+            const card = findCard(view, line.attacker_id);
+            const pow = card?.stats ? parseInt(card.stats.split('/')[0], 10) : 0;
+            return sum + (Number.isFinite(pow) ? pow : 0);
+        }, 0);
+
+    // Eligible attack options during Declare Attackers (for the "Attack with All" button).
+    const attackOptions = prompt?.kind === 'attackers' ? prompt.options.filter((o) => o.kind === 'attack') : [];
 
     function toggleMute() {
         const next = !muted;
@@ -400,7 +497,8 @@ function MatchTable({
                 : 'Click or drag to play · right-click / hold to inspect';
 
     // Eight cards fit a tablet's hand row only when they are a little narrower than on a desktop.
-    const handCardWidth = short ? 110 : typeof window !== 'undefined' && window.innerWidth < 1024 ? 116 : 140;
+    const baseHandWidth = short ? 110 : typeof window !== 'undefined' && window.innerWidth < 1024 ? 116 : 140;
+    const handCardWidth = Math.round(baseHandWidth * scaleFactor);
 
     async function choose(option: OptionView) {
         if (!prompt || busy) return;
@@ -607,6 +705,14 @@ function MatchTable({
                     <span className="text-ink-muted">{phaseLabel(view.phase)}</span>
                     <button
                         type="button"
+                        onClick={cycleCardScale}
+                        title="Change card size (Normal / Large / XL)"
+                        className="rounded border border-line bg-surface-2 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-ink-muted hover:border-gold/60 hover:bg-surface-3 hover:text-ink"
+                    >
+                        Cards: {cardScale === 'xl' ? 'XL' : cardScale === 'large' ? 'Large' : 'Normal'}
+                    </button>
+                    <button
+                        type="button"
                         onClick={toggleMute}
                         title={muted ? 'Unmute sound effects' : 'Mute sound effects'}
                         aria-label={muted ? 'Unmute sound effects' : 'Mute sound effects'}
@@ -770,7 +876,12 @@ function MatchTable({
                             );
                         })}
                     </div>
-                    <PhaseBar phase={view.phase} myTurn={view.active_seat === mySeat} />
+                    <PhaseBar
+                        phase={view.phase}
+                        myTurn={view.active_seat === mySeat}
+                        stops={phaseStops}
+                        onToggleStop={togglePhaseStop}
+                    />
                     <span className="text-xs text-ink-muted">{statusLine(view, mySeat, seatName)}</span>
                 </div>
 
@@ -833,7 +944,11 @@ function MatchTable({
                             </div>
                         </div>
                         <LandTally cards={me.battlefield} pool={me.mana_pool} />
-                        <div className="relative rounded border border-line bg-void p-2">
+                        <div
+                            className={`relative rounded border border-line bg-void p-2 transition ${
+                                lifeShaking ? 'life-hit-shake' : ''
+                            }`}
+                        >
                             <LifeChange life={me.life} />
                             <div className="flex items-center justify-between">
                                 <span className="text-[10px] uppercase tracking-[0.12em] text-ink-faint">Life</span>
@@ -842,6 +957,11 @@ function MatchTable({
                                     {me.life}
                                 </span>
                             </div>
+                            {incomingPower > 0 && (
+                                <p className="mt-1 text-right text-[10px] font-bold text-danger tabular-nums">
+                                    {incomingPower} incoming
+                                </p>
+                            )}
                         </div>
                         {/* Tall on purpose: on a tablet in portrait it would push the whole table below the fold. */}
                         {!short && (
@@ -861,8 +981,16 @@ function MatchTable({
                         <Battlefield
                             cards={me.battlefield}
                             side="near"
-                            front={short ? [56, 132] : [64, 160]}
-                            back={short ? [40, 92] : [48, 108]}
+                            front={
+                                short
+                                    ? [Math.round(56 * scaleFactor), Math.round(132 * scaleFactor)]
+                                    : [Math.round(64 * scaleFactor), Math.round(160 * scaleFactor)]
+                            }
+                            back={
+                                short
+                                    ? [Math.round(40 * scaleFactor), Math.round(92 * scaleFactor)]
+                                    : [Math.round(48 * scaleFactor), Math.round(108 * scaleFactor)]
+                            }
                             combat={combat}
                             actionable={(card) => (optionsByCard.get(card.id)?.length ?? 0) > 0}
                             empty="Nothing on your battlefield yet. Drag a card here to play it."
@@ -1057,6 +1185,17 @@ function MatchTable({
                                 Auto-Pass {autoPass ? 'ON' : 'OFF'}
                             </button>
                         )}
+                        {prompt.kind === 'attackers' && attackOptions.length > 1 && (
+                            <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void choose(attackOptions[0])}
+                                title="Declare next available attacker (click repeatedly to send all)"
+                                className="rounded-md border border-danger-deep/80 bg-[#261217]/95 px-4 py-2 text-xs font-bold text-danger shadow-xl hover:bg-[#361820] disabled:opacity-40"
+                            >
+                                Attack ({attackOptions.length} ready)
+                            </button>
+                        )}
                         {plainOptions.map((option) => (
                             <button
                                 key={option.id}
@@ -1074,6 +1213,13 @@ function MatchTable({
                         ))}
                     </div>
                 )}
+
+            {resolveFlash && (
+                <div
+                    aria-hidden="true"
+                    className="spell-resolve-flash pointer-events-none fixed top-1/2 left-1/2 z-40 h-40 w-40 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-gold/70 bg-gold/10"
+                />
+            )}
 
             <TurnBanner turn={view.turn} activeSeat={view.active_seat} mySeat={mySeat} seatName={seatName} />
             <LifeFlash life={me.life} />
@@ -1146,7 +1292,13 @@ function MatchTable({
                             interactive={false}
                             faceDown={hoveredCard.face_down}
                             counters={hoveredCard.counters.length}
-                            className="!w-[224px]"
+                            className={
+                                cardScale === 'xl'
+                                    ? '!w-[300px]'
+                                    : cardScale === 'large'
+                                      ? '!w-[264px]'
+                                      : '!w-[224px]'
+                            }
                         />
                     </div>
                 </div>

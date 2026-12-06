@@ -44,7 +44,14 @@ export function cardFromView(view: CardView): Card {
 }
 
 export function stackCard(item: StackItem): Card {
-    return makeCard({ name: item.name, scryfall_id: item.scryfall_id ?? '' });
+    const typeLine =
+        item.kind === 'trigger' ? 'Triggered Ability' : item.kind === 'ability' ? 'Activated Ability' : 'Spell';
+    return makeCard({
+        name: item.name,
+        scryfall_id: item.scryfall_id ?? '',
+        type_line: typeLine,
+        oracle_text: item.description && item.description !== item.name ? item.description : '',
+    });
 }
 
 /** "2/3" becomes ["2", "3"]. Anything else is treated as no stats. */

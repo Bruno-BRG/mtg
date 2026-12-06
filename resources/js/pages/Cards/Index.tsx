@@ -4,6 +4,7 @@ import { Search, X } from 'lucide-react';
 import { errorMessage } from '../../lib/api';
 import { useApi, usePageTitle } from '../../lib/useApi';
 import { AppLayout } from '../../layouts/AppLayout';
+import { CustomSelect } from '../../components/CustomSelect';
 import { ManaCost, ManaPip } from '../../components/ManaSymbols';
 import { ProxyCard, type ProxyCardArtMode } from '../../components/ProxyCard';
 import { useCardArtMode } from '../../lib/cardArt';
@@ -99,21 +100,14 @@ export default function CardsIndex() {
                         </button>
                     </div>
 
-                    <label className="inline-flex items-center gap-2 rounded-md border border-line bg-surface-1 px-3 py-2 text-xs text-ink-muted">
-                        <span className="font-medium">Finish:</span>
-                        <select
-                            value={activeFinish}
-                            onChange={(e) => setActiveFinish(e.target.value as CardFinish)}
-                            aria-label="Preview Finish"
-                            className="cursor-pointer bg-transparent pr-1 font-semibold text-ink focus:outline-none"
-                        >
-                            {FINISH_OPTIONS.map((f) => (
-                                <option key={f.id} value={f.id} className="bg-surface-1 text-ink">
-                                    {f.name}
-                                </option>
-                            ))}
-                        </select>
-                    </label>
+                    <CustomSelect
+                        label="Preview Finish"
+                        prefix="Finish:"
+                        value={activeFinish}
+                        onChange={(v) => setActiveFinish(v as CardFinish)}
+                        options={FINISH_OPTIONS.map((f) => ({ value: f.id, label: f.name }))}
+                        className="min-w-[164px]"
+                    />
                 </div>
             </div>
 
@@ -136,19 +130,26 @@ export default function CardsIndex() {
 
             {/* Quick Filter Buttons */}
             <div className="mb-8 flex flex-wrap gap-2">
-                {QUICK_FILTERS.map((f) => (
-                    <button
-                        key={f.label}
-                        type="button"
-                        onClick={() => {
-                            setSearchText(f.q);
-                            runSearch(f.q);
-                        }}
-                        className="rounded-full border border-line px-3 py-1 text-sm text-ink-muted transition-colors hover:border-line-strong hover:text-ink"
-                    >
-                        {f.label}
-                    </button>
-                ))}
+                {QUICK_FILTERS.map((f) => {
+                    const active = searchText.trim().toLowerCase() === f.q.toLowerCase();
+                    return (
+                        <button
+                            key={f.label}
+                            type="button"
+                            onClick={() => {
+                                setSearchText(f.q);
+                                runSearch(f.q);
+                            }}
+                            className={`rounded-full border px-3.5 py-1 text-sm transition-colors ${
+                                active
+                                    ? 'border-gold bg-gold-dim font-semibold text-gold-soft'
+                                    : 'border-line bg-surface-1/60 text-ink-muted hover:border-line-strong hover:bg-surface-2 hover:text-ink'
+                            }`}
+                        >
+                            {f.label}
+                        </button>
+                    );
+                })}
             </div>
 
             {/* Cards Grid */}

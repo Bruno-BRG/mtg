@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { AppLayout } from '../../layouts/AppLayout';
+import { CustomSelect } from '../../components/CustomSelect';
 import { api, errorMessage } from '../../lib/api';
 import { cardArtUrl } from '../../lib/cardArt';
 import { useSession } from '../../lib/session';
@@ -179,21 +180,18 @@ export default function BrawlIndex() {
                             onChange={(event) => setDeckName(event.target.value)}
                         />
                     </label>
-                    <label className="block">
+                    <div className="block">
                         <span className="mb-1.5 block text-sm font-medium text-white/70">Commander</span>
-                        <select
-                            className={inputClass}
+                        <CustomSelect
+                            label="Commander"
                             value={commander}
-                            onChange={(event) => setCommander(event.target.value)}
-                        >
-                            <option value="">Choose for me</option>
-                            {commanders.map((name) => (
-                                <option key={name} value={name}>
-                                    {name}
-                                </option>
-                            ))}
-                        </select>
-                    </label>
+                            onChange={setCommander}
+                            options={[
+                                { value: '', label: 'Choose for me' },
+                                ...commanders.map((name) => ({ value: name, label: name })),
+                            ]}
+                        />
+                    </div>
                 </div>
                 <div className="mt-4 flex flex-wrap gap-2">
                     <button
