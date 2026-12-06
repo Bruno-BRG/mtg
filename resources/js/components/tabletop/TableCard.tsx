@@ -1,5 +1,6 @@
 import { cardMotionStrength } from '../../lib/cardMotion';
 import React, { useEffect, useRef } from 'react';
+import { Shield, Swords } from 'lucide-react';
 import type { Card, CardFinish } from '../../types/mtg';
 import { ProxyCard } from '../ProxyCard';
 import { SleeveBack } from '../SleeveBack';
@@ -33,6 +34,8 @@ interface TableCardProps {
     onHoldEnd?: () => void;
     /** Called when the card is right-clicked. */
     onDetails?: () => void;
+    /** The card's part in the combat under way, if any: it leans toward its foe and wears a badge. */
+    combat?: 'attacking' | 'blocking';
     children?: React.ReactNode;
 }
 
@@ -78,11 +81,18 @@ export function TableCard({
     onHold,
     onHoldEnd,
     onDetails,
+    combat,
     children,
 }: TableCardProps) {
     const ref = useRef<HTMLDivElement>(null);
     const frame = useRef(0);
-    const drag = useRef<{ x: number; y: number; lastX: number; active: boolean; pointerId: number } | null>(null);
+    const drag = useRef<{
+        x: number;
+        y: number;
+        lastX: number;
+        active: boolean;
+        pointerId: number;
+    } | null>(null);
     const press = useRef<{ x: number; y: number; timer: number } | null>(null);
     const suppressClick = useRef(false);
     /** True from the moment a hold fires until it ends, so the preview it opened can close. */
@@ -131,7 +141,13 @@ export function TableCard({
             press.current = { x: e.clientX, y: e.clientY, timer };
         }
         if (!onDrop) return;
-        drag.current = { x: e.clientX, y: e.clientY, lastX: e.clientX, active: false, pointerId: e.pointerId };
+        drag.current = {
+            x: e.clientX,
+            y: e.clientY,
+            lastX: e.clientX,
+            active: false,
+            pointerId: e.pointerId,
+        };
     };
 
     const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -247,6 +263,7 @@ export function TableCard({
             data-tapped={tapped ? '' : undefined}
             data-playable={playable ? '' : undefined}
             data-selected={selected ? '' : undefined}
+            data-combat={combat}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
@@ -281,6 +298,11 @@ export function TableCard({
                 )}
                 <span className="tilt-glare" aria-hidden="true" />
             </div>
+            {combat && (
+                <span className="combat-badge" aria-label={combat === 'attacking' ? 'Attacking' : 'Blocking'}>
+                    {combat === 'attacking' ? <Swords className="h-3 w-3" /> : <Shield className="h-3 w-3" />}
+                </span>
+            )}
             {children}
         </div>
     );

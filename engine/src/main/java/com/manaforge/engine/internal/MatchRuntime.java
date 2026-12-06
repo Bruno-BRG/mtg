@@ -3,6 +3,7 @@ package com.manaforge.engine.internal;
 import com.manaforge.engine.api.EngineExceptions.EngineUnavailable;
 import com.manaforge.engine.api.EngineExceptions.IllegalChoice;
 import com.manaforge.engine.api.EngineExceptions.StaleChoice;
+import com.manaforge.engine.api.EngineTypes.CardView;
 import com.manaforge.engine.api.EngineTypes.JournalEntry;
 import com.manaforge.engine.api.EngineTypes.SeatSpec;
 import com.manaforge.engine.api.EngineTypes.MatchView;
@@ -14,6 +15,7 @@ import forge.game.Game;
 import forge.game.GameRules;
 import forge.game.GameType;
 import forge.game.Match;
+import forge.game.card.Card;
 import forge.game.player.Player;
 import forge.game.player.RegisteredPlayer;
 import forge.util.MyRandom;
@@ -30,6 +32,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Function;
 
 /**
  * One match in memory: its Forge game, random stream, pending prompt and the views last published for each seat.
@@ -59,8 +62,17 @@ final class MatchRuntime {
 
     private static final System.Logger LOG = System.getLogger(MatchRuntime.class.getName());
 
-    /** One answer the engine offers. payload is the Forge object behind it and never leaves the engine. */
-    record Offer(String kind, String label, Integer cardId, Object payload) {}
+    /**
+     * One answer the engine offers. payload is the Forge object behind it and never leaves the engine. shown is the card
+     * the option names, when the seat may see it; the option then carries that card, so the browser can draw a card that
+     * sits in no zone it can see (a card looked at in a library).
+     */
+    record Offer(String kind, String label, Integer cardId, Object payload, Card shown) {
+
+        Offer(String kind, String label, Integer cardId, Object payload) {
+            this(kind, label, cardId, payload, null);
+        }
+    }
 
     /** A decision a human seat owes. Its future completes with the chosen option id. */
     record PendingPrompt(long promptId, long revision, int seat, PromptView view, CompletableFuture<Integer> answer) {}
@@ -215,7 +227,7 @@ final class MatchRuntime {
     int ask(int seat, String kind, String title, List<Offer> offers) {
         ensureNotFailed();
         long promptId = ++promptCounter;
-        List<OptionView> options = optionsOf(offers);
+        List<OptionView> options = optionsOf(offers, projector::cardView);
         while (true) {
             if (playerAt(seat).hasLost()) {
                 return AUTO_CHOICE;
@@ -616,11 +628,12 @@ final class MatchRuntime {
         return new StaleChoice();
     }
 
-    static List<OptionView> optionsOf(List<Offer> offers) {
+    static List<OptionView> optionsOf(List<Offer> offers, Function<Card, CardView> cards) {
         var options = new ArrayList<OptionView>(offers.size());
         for (int id = 0; id < offers.size(); id++) {
             Offer offer = offers.get(id);
-            options.add(new OptionView(id, offer.kind(), offer.label(), offer.cardId()));
+            CardView card = offer.shown() == null ? null : cards.apply(offer.shown());
+            options.add(new OptionView(id, offer.kind(), offer.label(), offer.cardId(), card));
         }
         return List.copyOf(options);
     }

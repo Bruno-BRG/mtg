@@ -438,11 +438,11 @@
 }
 
 /* 3D hover tilt for card grids (see components/TiltCard.tsx) */
+/* A card at rest has no 3D transform and no blended glare: in a grid of a hundred cards, each of those would be a GPU
+   layer of its own, and scrolling a deck on a tablet would crawl. Only the card under the mouse gets them. */
 .tilt-card {
     position: relative;
     border-radius: 4.8% / 3.4%;
-    transform: translateY(var(--tilt-lift, 0px)) perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-    backface-visibility: hidden;
     transition:
         transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1),
         box-shadow 0.3s ease;
@@ -450,6 +450,7 @@
 .tilt-card[data-tilting] {
     --tilt-lift: -4px;
     z-index: 10;
+    transform: translateY(var(--tilt-lift, 0px)) perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
     transition:
         transform 0.08s linear,
         box-shadow 0.3s ease;
@@ -460,13 +461,17 @@
     inset: 0;
     border-radius: inherit;
     pointer-events: none;
-    opacity: 0;
+    display: none;
     mix-blend-mode: overlay;
     background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgb(255 255 255 / 0.45), transparent 58%);
-    transition: opacity 0.3s ease;
 }
 .tilt-card[data-tilting] .tilt-glare {
-    opacity: 1;
+    display: block;
+}
+/* A card in a long grid that is off screen is neither laid out nor painted until it scrolls near. */
+.deck-grid-item {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 154px auto 270px;
 }
 @media (prefers-reduced-motion: reduce) {
     .tilt-card {
@@ -536,6 +541,7 @@
     z-index: 30;
 }
 .table-card[data-tilting] .tilt-glare {
+    display: block;
     opacity: 1;
 }
 @keyframes card-tap {
@@ -793,12 +799,6 @@
     .seat-hand-fan {
         height: 30px;
     }
-    .lane-creatures,
-    .lane-lands,
-    .seat-creatures,
-    .seat-lands {
-        min-height: 0;
-    }
     .arena-seat {
         padding: 0.5rem;
     }
@@ -852,6 +852,142 @@
     .arena-pod-multi > * {
         scroll-snap-align: start;
         min-width: 0;
+    }
+}
+
+/* A player's permanents (see components/tabletop/Battlefield.tsx). Forward is toward the middle of the table. */
+.battlefield-near {
+    --forward: -1;
+}
+.battlefield-far {
+    --forward: 1;
+}
+.battlefield-pile {
+    padding-inline-end: 0.35rem;
+}
+.pile-count {
+    position: absolute;
+    right: -0.2rem;
+    bottom: -0.3rem;
+    z-index: 40;
+    min-width: 1.5rem;
+    padding: 0.05rem 0.4rem;
+    border: 1px solid var(--color-gold-deep);
+    border-radius: 999px;
+    background: var(--arena-rail);
+    color: var(--color-gold-soft);
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    box-shadow: 0 3px 8px #000a;
+    pointer-events: none;
+}
+
+/* Combat: attackers step toward their foe and glow red, blockers step up to meet them in blue. */
+.table-card[data-combat] .table-card-body {
+    translate: 0 calc(var(--forward, -1) * var(--w) * 0.14);
+    transition: translate 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.table-card[data-combat='attacking'] .table-card-body {
+    animation: attack-lunge 0.7s cubic-bezier(0.3, 0.9, 0.3, 1);
+    box-shadow:
+        0 0 0 2px #e0524a,
+        0 0 18px rgb(224 82 74 / 0.6);
+}
+.table-card[data-combat='blocking'] .table-card-body {
+    box-shadow:
+        0 0 0 2px #5aa0e6,
+        0 0 16px rgb(90 160 230 / 0.55);
+}
+.table-card[data-tapped][data-combat='attacking'] .table-card-body {
+    animation: attack-lunge-tapped 0.7s cubic-bezier(0.3, 0.9, 0.3, 1);
+}
+.combat-badge {
+    position: absolute;
+    top: -0.4rem;
+    right: -0.4rem;
+    z-index: 35;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.35rem;
+    height: 1.35rem;
+    border-radius: 999px;
+    color: #fff;
+    background: #c2413a;
+    box-shadow: 0 2px 6px #000b;
+    pointer-events: none;
+}
+.table-card[data-combat='blocking'] .combat-badge {
+    background: #3b7fc4;
+}
+@keyframes attack-lunge {
+    0% {
+        translate: 0 0;
+    }
+    45% {
+        translate: 0 calc(var(--forward, -1) * var(--w) * 0.42);
+        scale: 1.06;
+    }
+    100% {
+        translate: 0 calc(var(--forward, -1) * var(--w) * 0.14);
+        scale: 1;
+    }
+}
+/* An attacker taps as it attacks: the lunge must not undo the turn sideways. */
+@keyframes attack-lunge-tapped {
+    0% {
+        translate: 0 0;
+        transform: rotate(90deg);
+    }
+    45% {
+        translate: 0 calc(var(--forward, -1) * var(--w) * 0.42);
+        transform: rotate(90deg) scale(1.06);
+    }
+    100% {
+        translate: 0 calc(var(--forward, -1) * var(--w) * 0.14);
+        transform: rotate(90deg);
+    }
+}
+.combat-banner {
+    position: fixed;
+    left: 50%;
+    top: 42%;
+    z-index: 45;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0.6rem 1.6rem;
+    border-block: 1px solid #e0524a99;
+    background: linear-gradient(90deg, transparent, rgb(60 12 10 / 0.85) 20%, rgb(60 12 10 / 0.85) 80%, transparent);
+    pointer-events: none;
+    animation: turn-banner 1.8s ease-out both;
+}
+.combat-banner-title {
+    font-size: 2rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #ffd7cf;
+    text-shadow: 0 4px 24px rgb(0 0 0 / 0.8);
+}
+.combat-banner-detail {
+    font-family: var(--font-sans, inherit);
+    font-size: 0.85rem;
+    color: #f3c3ba;
+}
+:root[data-card-motion='off'] .combat-banner,
+:root[data-card-motion='off'] .table-card[data-combat] .table-card-body {
+    animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+    .combat-banner {
+        display: none;
+    }
+    .table-card[data-combat] .table-card-body {
+        animation: none;
+        transition: none;
     }
 }
 

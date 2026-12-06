@@ -37,6 +37,9 @@ export type OptionKind =
     | 'no_attack'
     | 'block'
     | 'no_block'
+    | 'top'
+    | 'bottom'
+    | 'graveyard'
     | 'other';
 
 /** A card as one seat may see it. Hidden cards are never sent; only sizes are. */
@@ -83,6 +86,10 @@ export interface StackItem {
     scryfall_id: string | null;
     description: string;
     controller_seat: number;
+    /** A spell cast, an ability activated, or a trigger that fired. */
+    kind: 'spell' | 'ability' | 'trigger';
+    /** What it is aimed at, by name; empty when it has no target. */
+    targets: string[];
 }
 
 export interface OptionView {
@@ -91,6 +98,18 @@ export interface OptionView {
     label: string;
     /** CardView.id this option refers to, when there is one. */
     card_id: number | null;
+    /**
+     * The card itself, on every option that names a card the seat may see. A card looked at in a library (a dig, a
+     * search, a scry) sits in no zone of the view, so this is the only way to draw it.
+     */
+    card: CardView | null;
+}
+
+/** One attacking creature in the combat under way: the seat it attacks and the creatures blocking it. */
+export interface CombatLine {
+    attacker_id: number;
+    defender_seat: number;
+    blocker_ids: number[];
 }
 
 export interface PromptView {
@@ -118,6 +137,18 @@ export interface MatchView {
     stack: StackItem[];
     /** Null unless the viewing seat owes a decision. */
     prompt: PromptView | null;
+    /** The seat that owes the pending decision, whoever views it. Null while none is pending. */
+    waiting_seat: number | null;
+    /** The attackers while a combat is under way; empty otherwise. */
+    combat: CombatLine[];
+    /** What happened so far, oldest first: spells cast and resolved, damage, reveals. */
+    log: LogLine[];
+}
+
+export interface LogLine {
+    /** Forge's kind of entry: stack_add, stack_resolve, damage, life, land, combat, zone_change, information… */
+    type: string;
+    text: string;
 }
 
 /** How strongly a bot seat plays, weakest first. */

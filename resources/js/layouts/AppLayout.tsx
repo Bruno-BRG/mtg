@@ -39,13 +39,13 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fullWidth = fals
                     <img
                         src={backdropArt}
                         alt=""
-                        className="h-full w-full scale-110 object-cover opacity-35 blur-3xl"
+                        className="h-full w-full scale-110 transform-gpu object-cover opacity-35 blur-3xl"
                     />
                     <div className="absolute inset-0 bg-gradient-to-b from-void/40 via-void/70 to-void" />
                 </div>
             )}
 
-            <header className="sticky top-0 z-40 border-b border-line/70 bg-void/80 backdrop-blur-md">
+            <header className="sticky top-0 z-40 border-b border-line/70 bg-void/95 pointer-fine:bg-void/80 pointer-fine:backdrop-blur-md">
                 <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-3 px-3 sm:gap-8 sm:px-8">
                     <Link to="/" className="flex items-center gap-2.5">
                         <span className="flex h-6 w-6 items-center justify-center" aria-hidden="true">

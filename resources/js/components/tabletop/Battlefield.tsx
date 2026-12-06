@@ -1,0 +1,213 @@
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { isCreatureLaneView, isLandView } from '../../lib/matchView';
+import type { CardView } from '../../types/match';
+
+/** A permanent's part in the combat under way. */
+export type CombatRole = 'attacking' | 'blocking';
+
+/** One spot in a row: a single permanent, or identical lands stacked on each other. */
+interface Pile {
+    key: string;
+    cards: CardView[];
+}
+
+/** How far each card of a stack of lands peeks out from under the one above it, as a share of the card width. */
+const PILE_PEEK = 0.16;
+/** A tapped card is turned sideways, so its slot is this much wider than the card. */
+const TAPPED_SLOT = 1.4;
+/** Card height over width. */
+const CARD_RATIO = 1.4;
+const GAP = 8;
+
+interface BattlefieldProps {
+    cards: CardView[];
+    /** near: the viewer's own side, creatures on top, toward the middle of the table. far: an opponent's, mirrored. */
+    side: 'near' | 'far';
+    /** Smallest and largest card widths for the creature row and the land row. The space between decides the size. */
+    front: [number, number];
+    back: [number, number];
+    combat: Map<number, CombatRole>;
+    /** Cards with something to do: they are never stacked, so each stays tappable on its own. */
+    actionable?: (card: CardView) => boolean;
+    /** Draws one permanent at the width the row chose. */
+    renderCard: (card: CardView, width: number, row: 'front' | 'back', role: CombatRole | undefined) => ReactNode;
+    empty?: string;
+    className?: string;
+}
+
+/**
+ * A player's permanents on the mat. Creatures and planeswalkers form the front row, everything else the back row, where
+ * identical lands stack into one pile with a count. Each row is centred and its cards grow to fill the space the seat
+ * has, between the given smallest and largest sizes, instead of sitting small at the left edge.
+ */
+export function Battlefield({
+    cards,
+    side,
+    front,
+    back,
+    combat,
+    actionable = () => false,
+    renderCard,
+    empty = 'No permanents',
+    className = '',
+}: BattlefieldProps) {
+    const ref = useRef<HTMLDivElement>(null);
+    const size = useElementSize(ref);
+    const frontCards = cards.filter(isCreatureLaneView);
+    const backPiles = piles(
+        cards.filter((card) => !isCreatureLaneView(card)),
+        actionable,
+    );
+    const frontPiles = frontCards.map((card) => ({
+        key: `c${card.id}`,
+        cards: [card],
+    }));
+
+    // The front row takes the larger share of the height when it has cards; an empty row gives its space away.
+    const rows = (frontPiles.length > 0 ? 1 : 0) + (backPiles.length > 0 ? 1 : 0);
+    const frontShare = rows === 2 ? 0.58 : 1;
+    const backShare = rows === 2 ? 0.42 : 1;
+    const frontWidth = fitWidth(frontPiles, size.width, size.height * frontShare, front);
+    const backWidth = fitWidth(backPiles, size.width, size.height * backShare, back);
+
+    const frontRow = frontPiles.length > 0 && (
+        <Row key="front" piles={frontPiles} width={frontWidth} row="front" combat={combat} renderCard={renderCard} />
+    );
+    const backRow = backPiles.length > 0 && (
+        <Row key="back" piles={backPiles} width={backWidth} row="back" combat={combat} renderCard={renderCard} />
+    );
+
+    return (
+        <div
+            ref={ref}
+            className={`battlefield battlefield-${side} flex min-h-0 min-w-0 flex-col justify-center gap-2 ${className}`}
+        >
+            {cards.length === 0 ? (
+                <span className="self-center text-xs italic text-ink-faint">{empty}</span>
+            ) : side === 'near' ? (
+                [frontRow, backRow]
+            ) : (
+                [backRow, frontRow]
+            )}
+        </div>
+    );
+}
+
+function Row({
+    piles,
+    width,
+    row,
+    combat,
+    renderCard,
+}: {
+    piles: Pile[];
+    width: number;
+    row: 'front' | 'back';
+    combat: Map<number, CombatRole>;
+    renderCard: BattlefieldProps['renderCard'];
+}) {
+    return (
+        <div
+            className={`battlefield-row battlefield-${row} flex flex-wrap items-center justify-center`}
+            style={{ gap: GAP }}
+        >
+            {piles.map((pile) =>
+                pile.cards.length === 1 ? (
+                    <div key={pile.key} className="battlefield-slot">
+                        {renderCard(pile.cards[0], width, row, combat.get(pile.cards[0].id))}
+                    </div>
+                ) : (
+                    <div
+                        key={pile.key}
+                        className="battlefield-pile relative flex items-center"
+                        title={pile.cards[0].name}
+                    >
+                        {pile.cards.map((card, index) => (
+                            <div
+                                key={card.id}
+                                style={{
+                                    marginLeft: index === 0 ? 0 : -width * (1 - PILE_PEEK),
+                                    zIndex: index,
+                                }}
+                                className="relative"
+                            >
+                                {renderCard(card, width, row, combat.get(card.id))}
+                            </div>
+                        ))}
+                        <span className="pile-count">×{pile.cards.length}</span>
+                    </div>
+                ),
+            )}
+        </div>
+    );
+}
+
+/** Groups identical untapped or tapped lands into piles. Anything with counters or something to do stays on its own. */
+function piles(cards: CardView[], actionable: (card: CardView) => boolean): Pile[] {
+    const result: Pile[] = [];
+    const byKey = new Map<string, Pile>();
+    // Other permanents first, so artifacts and enchantments sit in the middle of the row and lands toward its ends.
+    const ordered = [...cards.filter((card) => !isLandView(card)), ...cards.filter(isLandView)];
+    for (const card of ordered) {
+        const stackable = isLandView(card) && !card.face_down && card.counters.length === 0 && !actionable(card);
+        if (!stackable) {
+            result.push({ key: `p${card.id}`, cards: [card] });
+            continue;
+        }
+        const key = `${card.name}|${card.tapped ? 't' : 'u'}`;
+        const pile = byKey.get(key);
+        if (pile) {
+            pile.cards.push(card);
+        } else {
+            const created = { key: `l${key}|${card.id}`, cards: [card] };
+            byKey.set(key, created);
+            result.push(created);
+        }
+    }
+    return result;
+}
+
+/**
+ * The widest card that lets every pile of the row fit on one line in the width given, and stay inside the height given.
+ * When even the smallest size does not fit on one line, the row wraps at that size.
+ */
+function fitWidth(row: Pile[], width: number, height: number, [min, max]: [number, number]): number {
+    if (row.length === 0 || width <= 0) return max;
+    const units = row.reduce((sum, pile) => {
+        const tapped = pile.cards[0].tapped ? TAPPED_SLOT : 1;
+        return sum + tapped + (pile.cards.length - 1) * PILE_PEEK;
+    }, 0);
+    const byWidth = (width - GAP * (row.length - 1)) / units;
+    // A height of zero means the seat is not given a height of its own (a phone, where the page scrolls).
+    const byHeight = height > 0 ? (height - 4) / CARD_RATIO : max;
+    return Math.round(Math.max(min, Math.min(max, byWidth, byHeight)));
+}
+
+/** The element's inner size, kept current as the window or the table around it changes. */
+function useElementSize(ref: React.RefObject<HTMLElement | null>): {
+    width: number;
+    height: number;
+} {
+    const [size, setSize] = useState({ width: 0, height: 0 });
+    useLayoutEffect(() => {
+        const element = ref.current;
+        if (!element) return;
+        const measure = () => {
+            const style = getComputedStyle(element);
+            // Only a seat whose height comes from the layout, not from its own cards, may size the cards by height.
+            const sized = style.flexGrow !== '0' && window.matchMedia('(min-width: 768px)').matches;
+            const padX = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+            const padY = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+            const next = {
+                width: Math.floor(element.clientWidth - padX),
+                height: sized ? Math.floor(element.clientHeight - padY - GAP) : 0,
+            };
+            setSize((current) => (current.width === next.width && current.height === next.height ? current : next));
+        };
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, [ref]);
+    return size;
+}

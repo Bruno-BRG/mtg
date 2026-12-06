@@ -1,47 +1,80 @@
 package com.manaforge.engine.internal;
 
 import com.manaforge.engine.internal.MatchRuntime.Offer;
+import com.google.common.collect.ListMultimap;
 import forge.ai.ComputerUtil;
 import forge.ai.ComputerUtilAbility;
+import forge.ai.ComputerUtilCombat;
 import forge.ai.ComputerUtilCost;
 import forge.ai.LobbyPlayerAi;
+import forge.ai.ComputerUtilMana;
 import forge.ai.PlayerControllerAi;
+import forge.card.ColorSet;
+import forge.card.ICardFace;
+import forge.card.MagicColor;
 import forge.game.Game;
 import forge.game.GameEntity;
 import forge.game.GameObject;
+import forge.game.ability.ApiType;
 import forge.game.ability.AbilityUtils;
 import forge.game.card.Card;
 import forge.game.card.CardCollection;
 import forge.game.card.CardCollectionView;
+import forge.game.card.CounterType;
 import forge.game.combat.Combat;
 import forge.game.combat.CombatUtil;
+import forge.game.cost.Cost;
+import forge.game.cost.CostDecisionMakerBase;
+import forge.game.cost.CostPart;
+import forge.game.cost.CostPartWithList;
+import forge.game.keyword.Keyword;
 import forge.game.phase.PhaseType;
 import forge.game.player.DelayedReveal;
+import forge.game.player.PlaySpellAbility;
+import forge.game.player.PlayerActionConfirmMode;
 import forge.game.player.Player;
+import forge.game.replacement.ReplacementEffect;
 import forge.game.spellability.AbilitySub;
+import forge.game.spellability.OptionalCostValue;
 import forge.game.spellability.SpellAbility;
+import forge.game.staticability.StaticAbility;
+import forge.game.trigger.WrappedAbility;
 import forge.game.zone.ZoneType;
+import forge.util.ITriggerEvent;
 import forge.util.collect.FCollectionView;
+import org.apache.commons.lang3.tuple.ImmutablePair;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
+import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * The human seat's controller. Each decision that the browser can answer becomes a prompt on the match; the match
- * thread waits for the answer. Anything the browser does not offer falls back to Forge's own AI for that seat.
- * The bot never comes here; it uses PlayerControllerAi as it is.
+ * thread waits for the answer. A person's plays go through Forge's own human flow (PlaySpellAbility), so targets, modes,
+ * X, optional costs, the cards paid as costs and the abilities of triggers are all this person's choices. What stays
+ * automatic is only what has no choice in it (a lone legal card, the order of mana payment) and a few rare effects listed
+ * in docs/API.md. The bot never comes here; it uses PlayerControllerAi as it is.
  */
 final class HumanController extends PlayerControllerAi {
 
-    /** Payload of the "let Forge choose a play" option. It is not a spell ability. */
-    private static final Object LET_FORGE_CHOOSE = new Object();
     /** Payload of the "pass turn" option. It is not a spell ability. */
     private static final Object PASS_TURN = new Object();
+    /** Payload of the option that ends a declaration (attackers, blockers). */
+    private static final Object DONE = new Object();
+    /** Payload of the option that attacks as the rules require. */
+    private static final Object AS_REQUIRED = new Object();
+
+    private record Remove(Card card) {
+    }
 
     private final MatchRuntime match;
     private final int seat;
-    private boolean assistedCast;
     /**
      * The turn on which "pass turn" was chosen, or -1. Until this seat's next main phase, priority passes without
      * asking, except while a spell waits on the stack: then the seat is asked, so it can respond.
@@ -80,7 +113,7 @@ final class HumanController extends PlayerControllerAi {
     }
 
     private boolean interactive() {
-        return live() && !assistedCast;
+        return live();
     }
 
     private int pick(String kind, String title, List<Offer> offers) {
@@ -88,8 +121,18 @@ final class HumanController extends PlayerControllerAi {
     }
 
     /** Declaring attackers is a choice only when some creature could attack. */
-    private static boolean hasAttackChoice(Combat combat) {
-        return !combat.getAttackConstraints().getLegalAttackers().getLeft().isEmpty();
+    private static boolean hasAttackChoice(Player attacker, Combat combat) {
+        for (Card creature : attacker.getCreaturesInPlay()) {
+            if (!CombatUtil.canAttack(creature)) {
+                continue;
+            }
+            for (GameEntity defender : combat.getDefenders()) {
+                if (CombatUtil.canAttack(creature, defender)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** Declaring blockers is a choice only when something attacks and the defender has an untapped creature. */
@@ -127,15 +170,42 @@ final class HumanController extends PlayerControllerAi {
         return game.getStack().isEmpty();
     }
 
+    /**
+     * Whether a seat that could play something stops at this step while the stack is empty: its own main phases, the
+     * declare-blockers step of a combat it fights in, and every other seat's end step. Anywhere else priority passes by
+     * itself, so a seat holding an instant is not asked at each upkeep, draw and combat step.
+     */
+    private boolean stopsHere(Game game) {
+        var phases = game.getPhaseHandler();
+        PhaseType phase = phases.getPhase();
+        if (phase == null) {
+            return true;
+        }
+        boolean myTurn = phases.getPlayerTurn() == player;
+        if (phase == PhaseType.COMBAT_DECLARE_BLOCKERS) {
+            Combat combat = game.getCombat();
+            return combat != null && (myTurn ? !combat.getAttackers().isEmpty() : !combat.getAttackersOf(player).isEmpty());
+        }
+        return myTurn ? phase.isMain() : phase == PhaseType.END_OF_TURN;
+    }
+
+    /** The name of the object on top of the stack, as this seat may name it. */
+    private static String topOfStack(Game game) {
+        var top = game.getStack().peekAbility();
+        Card host = top == null ? null : top.getHostCard();
+        return host == null ? "the top of the stack" : ViewProjector.publicName(host);
+    }
+
     private List<SpellAbility> deckPriority() {
         var game = player.getGame();
         if (skipsPriority(game)) {
-            assistedCast = false;
             return null;
         }
+        // Something waits on the stack: every seat is asked before it resolves, even with no answer to give, so each
+        // person sees it and may respond. Forge resolves the top once every seat passes in turn.
+        boolean stackWaits = !game.getStack().isEmpty();
         var offers = new ArrayList<Offer>();
-        offers.add(new Offer("pass", "Pass priority", null, null));
-        offers.add(new Offer("other", "Let Forge choose a play", null, LET_FORGE_CHOOSE));
+        offers.add(stackWaits ? new Offer("pass", "Resolve", null, null) : new Offer("pass", "Pass priority", null, null));
         for (Card card : ComputerUtilAbility.getAvailableCards(game, player)) {
             if (!ViewProjector.visibleTo(card, player)) {
                 continue;
@@ -150,24 +220,23 @@ final class HumanController extends PlayerControllerAi {
                 offers.add(new Offer(priorityKind(spell), priorityLabel(card, spell), cardId(card), spell));
             }
         }
-        if (offers.size() == 2) {
-            // Nothing to play but the pass itself: the step moves on without asking the person.
-            assistedCast = false;
+        boolean hasPlay = offers.size() > 1;
+        if (!stackWaits && (!hasPlay || !stopsHere(game))) {
+            // Nothing to play here, or a step the seat does not stop at: it moves on without asking the person.
             return null;
         }
-        offers.add(new Offer("pass_turn", "Pass turn", null, PASS_TURN));
-        int choice = pick("priority", "You have priority", offers);
+        if (!stackWaits) {
+            offers.add(new Offer("pass_turn", "Pass turn", null, PASS_TURN));
+        }
+        String title = stackWaits ? topOfStack(game) + " is on the stack" : "You have priority";
+        int choice = pick("priority", title, offers);
         Object payload = offers.get(choice).payload();
-        assistedCast = payload == LET_FORGE_CHOOSE;
         if (payload == PASS_TURN) {
             passingFrom = game.getPhaseHandler().getTurn();
             return null;
         }
         if (payload == null) {
             return null;
-        }
-        if (assistedCast) {
-            return super.chooseSpellAbilityToPlay();
         }
         return List.of((SpellAbility) payload);
     }
@@ -227,16 +296,9 @@ final class HumanController extends PlayerControllerAi {
             }
             return true;
         }
-        if (assistedCast || spell.isLandAbility()) {
-            return super.playChosenSpellAbility(spell);
-        }
-        return ComputerUtil.handlePlayingSpellAbility(player, spell, root -> {
-            for (var current = root; current != null; current = current.getSubAbility()) {
-                if (current.usesTargeting() && !chooseBrowserTargets(current)) {
-                    break;
-                }
-            }
-        });
+        // Forge's human flow: alternative and optional costs, modes, X, targets, the cards paid as costs, then mana. Each of
+        // them comes back to this controller, which asks the person.
+        return PlaySpellAbility.playSpellAbility(this, player, spell);
     }
 
     private List<GameObject> targets(SpellAbility spell) {
@@ -399,10 +461,199 @@ final class HumanController extends PlayerControllerAi {
             offers.add(new Offer("decline", "Decline", null, null));
         }
         for (T target : candidates) {
-            offers.add(new Offer(entityKind(target), targetLabel(target), cardId(target), target));
+            offers.add(entityOffer(entityKind(target), target));
         }
-        int result = pick(entityPromptKind(candidates), title, offers);
+        int result = pick(entityPromptKind(candidates), titleOr(title, "Choose"), offers);
         return optional && result == 0 ? null : candidates.get(result - (optional ? 1 : 0));
+    }
+
+    /**
+     * Several entities for an effect, one at a time: the cards a dig puts in hand, the creatures an effect picks. The seat
+     * confirms once it has at least min, and stops by itself at max.
+     */
+    @Override
+    public <T extends GameEntity> List<T> chooseEntitiesForEffect(FCollectionView<T> optionList, int min, int max,
+            DelayedReveal delayedReveal, SpellAbility sa, String title, Player relatedPlayer, Map<String, Object> params) {
+        if (!interactive() || optionList.isEmpty()) {
+            return super.chooseEntitiesForEffect(optionList, min, max, delayedReveal, sa, title, relatedPlayer, params);
+        }
+        var remaining = new ArrayList<T>();
+        optionList.forEach(remaining::add);
+        var chosen = new ArrayList<T>();
+        while (!remaining.isEmpty() && chosen.size() < max) {
+            boolean canFinish = chosen.size() >= min;
+            var offers = new ArrayList<Offer>();
+            if (canFinish) {
+                offers.add(new Offer("confirm", chosen.isEmpty() ? "Choose none" : "Confirm choice", null, null));
+            }
+            for (T entity : remaining) {
+                offers.add(entityOffer(entityKind(entity), entity));
+            }
+            int choice = pick(entityPromptKind(remaining), progress(titleOr(title, "Choose"), chosen.size(), max), offers);
+            if (canFinish && choice == 0) {
+                break;
+            }
+            chosen.add(remaining.remove(choice - (canFinish ? 1 : 0)));
+        }
+        return chosen;
+    }
+
+    /**
+     * Whether this seat may see a card Forge asks it to choose. Forge offers a card in a choice only when the seat may look
+     * at it (a dig or a search of a library, a revealed hand), so such a card is shown. A face-down card stays hidden.
+     */
+    private boolean seenInChoice(Card card) {
+        return ViewProjector.visibleTo(card, player) || !card.isFaceDown();
+    }
+
+    private boolean allSeen(Iterable<? extends GameEntity> entities) {
+        for (GameEntity entity : entities) {
+            if (entity instanceof Card card && !seenInChoice(card)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** An option naming an entity. A card the seat may see in this choice travels with the option, image and all. */
+    private Offer entityOffer(String kind, GameEntity entity) {
+        if (entity instanceof Card card) {
+            return cardOffer(kind, card.getName(), card, card);
+        }
+        return new Offer(kind, targetLabel(entity), cardId(entity), entity);
+    }
+
+    private Offer cardOffer(String kind, String label, Card card, Object payload) {
+        if (!seenInChoice(card)) {
+            return new Offer(kind, "Hidden card #" + card.getId(), null, payload);
+        }
+        return new Offer(kind, label, card.getId(), payload, card);
+    }
+
+    private static String titleOr(String title, String fallback) {
+        return title == null || title.isBlank() ? fallback : title;
+    }
+
+    /** The title of a pick among several, with how many are chosen so far. */
+    private static String progress(String title, int chosen, int max) {
+        return max > 1 && max < Integer.MAX_VALUE ? title + " (" + chosen + "/" + max + ")" : title;
+    }
+
+    /**
+     * The order of cards going into a library together: the rest of a dig on the bottom, cards an effect puts back on top.
+     * The seat picks the card for the very top first (or the very bottom, when they go to the bottom). Forge's effects move
+     * the returned cards one by one to the same position, so the last card ends at the edge: the picks are reversed. Other
+     * zones keep Forge's order, as a person's client does.
+     */
+    @Override
+    public CardCollectionView orderMoveToZoneList(CardCollectionView cards, ZoneType destinationZone, SpellAbility source) {
+        if (!interactive() || cards.size() < 2 || destinationZone != ZoneType.Library) {
+            return super.orderMoveToZoneList(cards, destinationZone, source);
+        }
+        CardCollection picked = orderForLibrary(cards, toTopOfLibrary(destinationZone, source));
+        Collections.reverse(picked);
+        return picked;
+    }
+
+    /**
+     * Whether the cards being ordered go on top. A dig puts the cards it does not take at LibraryPosition2, the bottom when
+     * it names none, which Forge's own check does not read.
+     */
+    private boolean toTopOfLibrary(ZoneType zone, SpellAbility source) {
+        if (source != null && source.getApi() == ApiType.Dig) {
+            return source.hasParam("LibraryPosition2")
+                    && AbilityUtils.calculateAmount(source.getHostCard(), source.getParam("LibraryPosition2"), source) >= 0;
+        }
+        return orderedMoveToTopOfLibrary(zone, source);
+    }
+
+    /** Asks for the cards in order from the edge they go to: the top card first, or the bottom card first. */
+    private CardCollection orderForLibrary(Iterable<Card> cards, boolean top) {
+        var remaining = new ArrayList<Card>();
+        cards.forEach(remaining::add);
+        var ordered = new CardCollection();
+        while (remaining.size() > 1) {
+            var offers = new ArrayList<Offer>();
+            for (Card card : remaining) {
+                offers.add(cardOffer(top ? "top" : "bottom", (top ? "Put on top: " : "Put on the bottom: ") + card.getName(),
+                        card, card));
+            }
+            String title = ordered.isEmpty()
+                    ? (top ? "Choose the card for the top of the library" : "Choose the card for the very bottom")
+                    : (top ? "Choose the next card from the top" : "Choose the next card from the bottom");
+            ordered.add(remaining.remove(pick("choose_card", title, offers)));
+        }
+        ordered.addAll(remaining);
+        return ordered;
+    }
+
+    /** Scry: each card stays on top or goes to the bottom, then the cards kept on top are put in order. */
+    @Override
+    public ImmutablePair<CardCollection, CardCollection> arrangeForScry(CardCollection topN) {
+        if (!interactive() || topN.isEmpty()) {
+            return super.arrangeForScry(topN);
+        }
+        var split = topOrElsewhere(topN, "Scry " + topN.size(), "bottom", "Put on the bottom");
+        return ImmutablePair.of(split.getLeft(), split.getRight());
+    }
+
+    /** Surveil: each card stays on top or goes to the graveyard, then the cards kept on top are put in order. */
+    @Override
+    public ImmutablePair<CardCollection, CardCollection> arrangeForSurveil(CardCollection topN) {
+        if (!interactive() || topN.isEmpty()) {
+            return super.arrangeForSurveil(topN);
+        }
+        var split = topOrElsewhere(topN, "Surveil " + topN.size(), "graveyard", "Put in the graveyard");
+        return ImmutablePair.of(split.getLeft(), split.getRight());
+    }
+
+    /** Asks, card by card, whether it stays on top. The cards kept come back in order, the top card first. */
+    private ImmutablePair<CardCollection, CardCollection> topOrElsewhere(CardCollection cards, String title,
+            String elsewhereKind, String elsewhereLabel) {
+        var top = new CardCollection();
+        var elsewhere = new CardCollection();
+        int index = 0;
+        for (Card card : cards) {
+            index++;
+            var offers = List.of(
+                    cardOffer("top", "Keep on top", card, null),
+                    cardOffer(elsewhereKind, elsewhereLabel, card, null));
+            String step = cards.size() > 1 ? title + " · card " + index + " of " + cards.size() : title;
+            (pick("choose_card", step + ": " + card.getName(), offers) == 0 ? top : elsewhere).add(card);
+        }
+        return ImmutablePair.of(top.size() > 1 ? orderForLibrary(top, true) : top, elsewhere);
+    }
+
+    /** Clash and similar effects: the revealed card goes back on top or on the bottom. */
+    @Override
+    public boolean willPutCardOnTop(Card card) {
+        if (!interactive() || !seenInChoice(card)) {
+            return super.willPutCardOnTop(card);
+        }
+        var offers = List.of(
+                cardOffer("top", "Put on top", card, null),
+                cardOffer("bottom", "Put on the bottom", card, null));
+        return pick("choose_card", "Top or bottom: " + card.getName(), offers) == 0;
+    }
+
+    /**
+     * A yes-or-no question an effect asks: "you may" effects, optional costs, whether to reveal. Forge's answer words, when
+     * it gives two, label the buttons, the first meaning yes.
+     */
+    @Override
+    public boolean confirmAction(SpellAbility sa, PlayerActionConfirmMode mode, String message, List<String> options,
+            Card cardToShow, Map<String, Object> params) {
+        if (!interactive()) {
+            return super.confirmAction(sa, mode, message, options, cardToShow, params);
+        }
+        boolean worded = options != null && options.size() == 2;
+        Card shown = cardToShow != null ? cardToShow : sa == null ? null : sa.getHostCard();
+        String yes = worded ? options.get(0) : "Yes";
+        String no = worded ? options.get(1) : "No";
+        var offers = List.of(
+                shown == null ? new Offer("confirm", yes, null, null) : cardOffer("confirm", yes, shown, null),
+                shown == null ? new Offer("decline", no, null, null) : cardOffer("decline", no, shown, null));
+        return pick("confirm", titleOr(message, "Confirm?"), offers) == 0;
     }
 
     private static String entityKind(GameEntity entity) {
@@ -423,7 +674,7 @@ final class HumanController extends PlayerControllerAi {
     @Override
     public CardCollectionView chooseCardsForEffect(CardCollectionView options, SpellAbility spell, String title,
             int min, int max, boolean optional, Map<String, Object> params) {
-        if (!interactive() || options.isEmpty() || options.stream().anyMatch(card -> !ViewProjector.visibleTo(card, player))) {
+        if (!interactive() || options.isEmpty()) {
             return super.chooseCardsForEffect(options, spell, title, min, max, optional, params);
         }
         var cards = new ArrayList<Card>();
@@ -433,12 +684,12 @@ final class HumanController extends PlayerControllerAi {
             boolean canFinish = selected.size() >= min || (optional && selected.isEmpty());
             var offers = new ArrayList<Offer>();
             if (canFinish) {
-                offers.add(new Offer("confirm", "Confirm cards", null, null));
+                offers.add(new Offer("confirm", selected.isEmpty() ? "Choose none" : "Confirm cards", null, null));
             }
             for (Card card : cards) {
-                offers.add(new Offer("choose_card", targetLabel(card), cardId(card), card));
+                offers.add(cardOffer("choose_card", card.getName(), card, card));
             }
-            int choice = pick("choose_card", title, offers);
+            int choice = pick("choose_card", progress(titleOr(title, "Choose cards"), selected.size(), max), offers);
             if (canFinish && choice == 0) {
                 break;
             }
@@ -467,7 +718,7 @@ final class HumanController extends PlayerControllerAi {
     @Override
     public CardCollection chooseCardsToDiscardFrom(Player discarder, SpellAbility sa, CardCollection validCards,
             int min, int max, DelayedReveal delayedReveal) {
-        if (!live() || validCards.isEmpty() || validCards.stream().anyMatch(card -> !ViewProjector.visibleTo(card, player))) {
+        if (!live() || validCards.isEmpty()) {
             return super.chooseCardsToDiscardFrom(discarder, sa, validCards, min, max, delayedReveal);
         }
         return chooseDiscards(validCards, min, max, "Choose cards to discard");
@@ -485,7 +736,7 @@ final class HumanController extends PlayerControllerAi {
                 offers.add(new Offer("confirm", "Confirm discards", null, null));
             }
             for (Card card : cards) {
-                offers.add(new Offer("choose_card", "Discard " + card.getName(), cardId(card), card));
+                offers.add(cardOffer("choose_card", "Discard " + card.getName(), card, card));
             }
             int choice = pick("choose_card", title, offers);
             if (canFinish && choice == 0) {
@@ -496,37 +747,1028 @@ final class HumanController extends PlayerControllerAi {
         return selected;
     }
 
+    /**
+     * The person picks each attacker, and whom it attacks when there is more than one defender. A creature already picked
+     * can be taken back. When something must attack, the declaration is checked against Forge's rules before it ends, and
+     * one button attacks as those rules require.
+     */
     @Override
     public void declareAttackers(Player attacker, Combat combat) {
-        if (live() && CombatUtil.validateAttackers(combat)) {
-            if (!hasAttackChoice(combat)) {
-                // No creature can attack, so there is nothing to declare and nothing to ask.
-                return;
+        if (!live()) {
+            super.declareAttackers(attacker, combat);
+            return;
+        }
+        if (!hasAttackChoice(attacker, combat)) {
+            // No creature can attack, so there is nothing to declare and nothing to ask.
+            return;
+        }
+        var defenders = new ArrayList<GameEntity>();
+        combat.getDefenders().forEach(defenders::add);
+        String problem = null;
+        while (true) {
+            var offers = new ArrayList<Offer>();
+            var declared = combat.getAttackers();
+            offers.add(declared.isEmpty()
+                    ? new Offer("no_attack", "Do not attack", null, DONE)
+                    : new Offer("attack", "Attack with " + declared.size() + (declared.size() == 1 ? " creature" : " creatures"),
+                            null, DONE));
+            boolean valid = CombatUtil.validateAttackers(combat);
+            if (!valid) {
+                offers.add(new Offer("attack", "Attack as the rules require", null, AS_REQUIRED));
             }
-            var offers = List.of(
-                    new Offer("attack", "Let Forge declare attackers", null, null),
-                    new Offer("no_attack", "Do not attack", null, null));
-            if (pick("attackers", "Declare attackers", offers) == 1) {
-                return;
+            for (Card creature : attacker.getCreaturesInPlay()) {
+                if (combat.isAttacking(creature)) {
+                    offers.add(cardOffer("no_attack", "Do not attack with " + creature.getName(), creature, new Remove(creature)));
+                } else if (CombatUtil.canAttack(creature)
+                        && defenders.stream().anyMatch(defender -> CombatUtil.canAttack(creature, defender))) {
+                    offers.add(cardOffer("attack", "Attack with " + creature.getName(), creature, creature));
+                }
+            }
+            String title = problem == null ? "Declare attackers" : "Declare attackers · " + problem;
+            Object payload = offers.get(pick("attackers", title, offers)).payload();
+            if (payload == DONE) {
+                if (CombatUtil.validateAttackers(combat)) {
+                    return;
+                }
+                problem = "a creature must attack";
+            } else if (payload == AS_REQUIRED) {
+                combat.getAttackConstraints().getLegalAttackers().getLeft().forEach((creature, defender) -> {
+                    if (!combat.isAttacking(creature)) {
+                        combat.addAttacker(creature, defender);
+                    }
+                });
+                problem = null;
+            } else if (payload instanceof Remove remove) {
+                combat.removeFromCombat(remove.card());
+            } else if (payload instanceof Card creature) {
+                var targets = defenders.stream().filter(defender -> CombatUtil.canAttack(creature, defender)).toList();
+                GameEntity chosen = targets.size() == 1
+                        ? targets.get(0)
+                        : chooseOne("target", "target", "Attack with " + creature.getName() + ": whom?", targets,
+                                defender -> defender instanceof Card card ? card.getName() + " #" + card.getId() : defender.getName(),
+                                defender -> defender instanceof Card card ? card : null, false);
+                combat.addAttacker(creature, chosen);
+                problem = null;
             }
         }
-        super.declareAttackers(attacker, combat);
+    }
+
+    /**
+     * The person picks each blocker and the attacker it blocks. A creature already blocking can be taken back. The
+     * declaration is checked against Forge's rules before it ends, and a problem is shown in the title.
+     */
+    @Override
+    public void declareBlockers(Player defender, Combat combat) {
+        if (!live()) {
+            super.declareBlockers(defender, combat);
+            return;
+        }
+        if (!hasBlockChoice(combat, defender)) {
+            // Nothing attacks, or every creature is tapped: there is no block to declare and nothing to ask.
+            return;
+        }
+        String problem = null;
+        while (true) {
+            var offers = new ArrayList<Offer>();
+            int blocks = 0;
+            for (Card creature : defender.getCreaturesInPlay()) {
+                blocks += combat.getAttackersBlockedBy(creature).size();
+            }
+            offers.add(blocks == 0
+                    ? new Offer("no_block", "Do not block", null, DONE)
+                    : new Offer("block", "Done blocking (" + blocks + (blocks == 1 ? " block)" : " blocks)"), null, DONE));
+            for (Card creature : defender.getCreaturesInPlay()) {
+                if (combat.isBlocking(creature)) {
+                    offers.add(cardOffer("no_block", "Do not block with " + creature.getName(), creature, new Remove(creature)));
+                }
+                if (!blockableBy(creature, defender, combat).isEmpty()) {
+                    offers.add(cardOffer("block", "Block with " + creature.getName(), creature, creature));
+                }
+            }
+            String title = problem == null ? "Declare blockers" : "Declare blockers · " + problem;
+            Object payload = offers.get(pick("blockers", title, offers)).payload();
+            if (payload == DONE) {
+                problem = CombatUtil.validateBlocks(combat, defender);
+                if (problem == null) {
+                    return;
+                }
+            } else if (payload instanceof Remove remove) {
+                combat.removeFromCombat(remove.card());
+                problem = null;
+            } else if (payload instanceof Card creature) {
+                var attackers = blockableBy(creature, defender, combat);
+                Card chosen = attackers.size() == 1
+                        ? attackers.get(0)
+                        : chooseOne("blockers", "block", "Block with " + creature.getName() + ": which attacker?", attackers,
+                                attacker -> "Block " + attacker.getName(), attacker -> attacker, false);
+                combat.addBlocker(chosen, creature);
+                problem = null;
+            }
+        }
+    }
+
+    /** The attackers this creature may block now: it is untapped and able to, and does not already block that attacker. */
+    private static List<Card> blockableBy(Card blocker, Player defender, Combat combat) {
+        var blocked = combat.getAttackersBlockedBy(blocker);
+        if (!blocked.isEmpty() && !CombatUtil.canBlockMoreCreatures(blocker, blocked)) {
+            return List.of();
+        }
+        var attackers = new ArrayList<Card>();
+        for (Card attacker : combat.getAttackers()) {
+            if (!blocked.contains(attacker) && combat.getDefenderPlayerByAttacker(attacker) == defender
+                    && CombatUtil.canBlock(attacker, blocker, combat)) {
+                attackers.add(attacker);
+            }
+        }
+        return attackers;
+    }
+
+    /**
+     * Damage dealt by a creature among several blockers, or by an attacker with trample: the person gives each blocker its
+     * share, at least the lethal damage while there is enough, and the rest goes to the defender (trample) or to the last
+     * blocker. A creature with one blocker and no trample has nothing to choose, and Forge assigns it.
+     */
+    @Override
+    public Map<Card, Integer> assignCombatDamage(Card attacker, CardCollectionView blockers, CardCollectionView remaining,
+            int damageDealt, GameEntity defender, boolean overrideOrder) {
+        boolean trample = attacker.hasKeyword(Keyword.TRAMPLE) && defender != null;
+        if (!interactive() || damageDealt <= 0 || blockers.isEmpty() || (blockers.size() < 2 && !trample)
+                || attacker.hasKeyword("Trample:Planeswalker")) {
+            return super.assignCombatDamage(attacker, blockers, remaining, damageDealt, defender, overrideOrder);
+        }
+        var shares = new LinkedHashMap<Card, Integer>();
+        int left = damageDealt;
+        int index = 0;
+        for (Card blocker : blockers) {
+            index++;
+            boolean last = index == blockers.size();
+            if (left <= 0) {
+                break;
+            }
+            int lethal = Math.min(left, Math.max(1, ComputerUtilCombat.getEnoughDamageToKill(blocker, left, attacker, true)));
+            int amount = last && !trample ? left : chooseAmount(
+                    "Assign " + damageDealt + " damage from " + attacker.getName() + ": how much to " + blocker.getName() + "?",
+                    lethal, left, blocker.getName());
+            shares.merge(blocker, amount, Integer::sum);
+            left -= amount;
+        }
+        if (left > 0) {
+            if (trample) {
+                shares.put(null, left);
+            } else {
+                Card lastBlocker = blockers.get(blockers.size() - 1);
+                shares.merge(lastBlocker, left, Integer::sum);
+            }
+        }
+        return shares;
+    }
+
+    private int chooseAmount(String title, int min, int max, String noun) {
+        if (min >= max) {
+            return min;
+        }
+        var offers = new ArrayList<Offer>();
+        for (int amount = min; amount <= max; amount++) {
+            offers.add(new Offer("other", amount + " to " + noun, null, amount));
+        }
+        return min + pick("other", title, offers);
+    }
+
+    /** The order in which an attacker's damage reaches its blockers: the person puts the first one first. */
+    @Override
+    public CardCollection orderBlockers(Card attacker, CardCollection blockers) {
+        return interactive() && blockers.size() > 1
+                ? orderCards("Order the blockers for " + attacker.getName() + ": damaged first", blockers)
+                : super.orderBlockers(attacker, blockers);
     }
 
     @Override
-    public void declareBlockers(Player defender, Combat combat) {
-        if (live() && CombatUtil.validateBlocks(combat, defender) == null) {
-            if (!hasBlockChoice(combat, defender)) {
-                // Nothing attacks, or every creature is tapped: there is no block to declare and nothing to ask.
-                return;
+    public CardCollection orderAttackers(Card blocker, CardCollection attackers) {
+        return interactive() && attackers.size() > 1
+                ? orderCards("Order the attackers for " + blocker.getName() + ": damaged first", attackers)
+                : super.orderAttackers(blocker, attackers);
+    }
+
+    @Override
+    public CardCollection orderBlocker(Card attacker, Card blocker, CardCollection oldBlockers) {
+        if (!interactive() || oldBlockers.isEmpty()) {
+            return super.orderBlocker(attacker, blocker, oldBlockers);
+        }
+        var positions = new ArrayList<Integer>();
+        for (int position = 0; position <= oldBlockers.size(); position++) {
+            positions.add(position);
+        }
+        int at = chooseOne("other", "other", "Where does " + blocker.getName() + " go among " + attacker.getName() + "'s blockers?",
+                positions, position -> position == 0 ? "First" : "After " + oldBlockers.get(position - 1).getName(),
+                position -> null, false);
+        var ordered = new CardCollection(oldBlockers);
+        ordered.add(at, blocker);
+        return ordered;
+    }
+
+    /** Puts cards in order, the first one picked first. The last card follows by itself. */
+    private CardCollection orderCards(String title, CardCollection cards) {
+        var remaining = new ArrayList<Card>(cards);
+        var ordered = new CardCollection();
+        while (remaining.size() > 1) {
+            Card next = chooseOne("choose_card", "choose_card", ordered.isEmpty() ? title : title + " (next)", remaining,
+                    Card::getName, card -> card, false);
+            remaining.remove(next);
+            ordered.add(next);
+        }
+        ordered.addAll(remaining);
+        return ordered;
+    }
+
+    // ---- Generic choices ----
+
+    /** One item among several, each an option of its own. Null when the seat may decline and does, or nothing is offered. */
+    private <T> T chooseOne(String promptKind, String optionKind, String title, List<T> items, Function<T, String> label,
+            Function<T, Card> shown, boolean optional) {
+        if (items.isEmpty()) {
+            return null;
+        }
+        var offers = new ArrayList<Offer>();
+        if (optional) {
+            offers.add(new Offer("decline", "None of these", null, null));
+        }
+        for (T item : items) {
+            Card card = shown.apply(item);
+            offers.add(card == null
+                    ? new Offer(optionKind, label.apply(item), null, item)
+                    : cardOffer(optionKind, label.apply(item), card, item));
+        }
+        int choice = pick(promptKind, titleOr(title, "Choose"), offers);
+        return optional && choice == 0 ? null : items.get(choice - (optional ? 1 : 0));
+    }
+
+    /** Several items, one at a time; the seat confirms once it has min and stops by itself at max. */
+    private <T> List<T> chooseMany(String title, List<T> items, int min, int max, Function<T, String> label,
+            Function<T, Card> shown) {
+        var remaining = new ArrayList<T>(items);
+        var chosen = new ArrayList<T>();
+        while (!remaining.isEmpty() && chosen.size() < max) {
+            if (remaining.size() <= min - chosen.size()) {
+                chosen.addAll(remaining);
+                break;
             }
-            var offers = List.of(
-                    new Offer("block", "Let Forge declare blockers", null, null),
-                    new Offer("no_block", "Do not block", null, null));
-            if (pick("blockers", "Declare blockers", offers) == 1) {
-                return;
+            boolean canFinish = chosen.size() >= min;
+            var offers = new ArrayList<Offer>();
+            if (canFinish) {
+                offers.add(new Offer("confirm", chosen.isEmpty() ? "Choose none" : "Confirm choice", null, null));
+            }
+            for (T item : remaining) {
+                Card card = shown.apply(item);
+                offers.add(card == null
+                        ? new Offer("other", label.apply(item), null, item)
+                        : cardOffer("choose_card", label.apply(item), card, item));
+            }
+            int choice = pick(remaining.stream().anyMatch(item -> shown.apply(item) != null) ? "choose_card" : "other",
+                    progress(titleOr(title, "Choose"), chosen.size(), max), offers);
+            if (canFinish && choice == 0) {
+                break;
+            }
+            chosen.add(remaining.remove(choice - (canFinish ? 1 : 0)));
+        }
+        return chosen;
+    }
+
+    /**
+     * Cards for a cost or an effect, one at a time. With cancellable, the seat may walk away before choosing any, which
+     * returns null and cancels the play. Cards the seat has no choice about are taken without asking.
+     */
+    CardCollection pickCards(String title, Iterable<Card> options, int min, int max, String verb, boolean cancellable) {
+        var remaining = new ArrayList<Card>();
+        options.forEach(remaining::add);
+        var chosen = new CardCollection();
+        while (!remaining.isEmpty() && chosen.size() < max) {
+            if (remaining.size() <= min - chosen.size()) {
+                chosen.addAll(remaining);
+                break;
+            }
+            boolean canFinish = chosen.size() >= min;
+            boolean canCancel = !canFinish && cancellable && chosen.isEmpty();
+            var offers = new ArrayList<Offer>();
+            if (canFinish) {
+                offers.add(new Offer("confirm", chosen.isEmpty() ? "Choose none" : "Confirm choice", null, null));
+            } else if (canCancel) {
+                offers.add(new Offer("decline", "Cancel", null, null));
+            }
+            for (Card card : remaining) {
+                offers.add(cardOffer("choose_card", (verb == null ? "" : verb) + card.getName(), card, card));
+            }
+            int lead = canFinish || canCancel ? 1 : 0;
+            int choice = pick("choose_card", progress(titleOr(title, "Choose cards"), chosen.size(), max), offers);
+            if (choice < lead) {
+                return canCancel ? null : chosen;
+            }
+            chosen.add(remaining.remove(choice - lead));
+        }
+        return chosen;
+    }
+
+    /** A whole number from min to max. A very wide range is limited to what a screen can list. */
+    private int chooseInt(String title, int min, int max) {
+        if (min >= max) {
+            return min;
+        }
+        int top = (int) Math.min((long) max, (long) min + 50);
+        var offers = new ArrayList<Offer>();
+        for (int value = min; value <= top; value++) {
+            offers.add(new Offer("other", String.valueOf(value), null, value));
+        }
+        return min + pick("other", titleOr(title, "Choose a number"), offers);
+    }
+
+    private boolean confirmQuestion(String title, Card shown, String yes, String no) {
+        var offers = List.of(
+                shown == null ? new Offer("confirm", yes, null, null) : cardOffer("confirm", yes, shown, null),
+                shown == null ? new Offer("decline", no, null, null) : cardOffer("decline", no, shown, null));
+        return pick("confirm", titleOr(title, "Confirm?"), offers) == 0;
+    }
+
+    private static String capitalized(String text) {
+        return text.isEmpty() ? text : Character.toUpperCase(text.charAt(0)) + text.substring(1);
+    }
+
+    // ---- What this seat is shown ----
+
+    /** A line only this seat sees in the game log, placed before the public entry that was next when it happened. */
+    record Note(int at, String text) {}
+
+    private final java.util.List<Note> notes = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    java.util.List<Note> notes() {
+        return notes;
+    }
+
+    /**
+     * Cards revealed to this seat (the top card of a library, a hand shown by an effect). Forge shows them in a dialog; here
+     * they go to this seat's game log, since a reveal can be meant for one player only.
+     */
+    @Override
+    public void reveal(CardCollectionView cards, ZoneType zone, Player owner, String message, boolean addSuffix) {
+        if (interactive() && cards != null && !cards.isEmpty()) {
+            var names = new ArrayList<String>();
+            for (Card card : cards) {
+                names.add(card.getName());
+            }
+            String whose = owner == null ? "" : owner.getName() + "'s " + (zone == null ? "cards" : zone.name().toLowerCase(java.util.Locale.ROOT)) + ": ";
+            String text = "Revealed to you · " + whose + String.join(", ", names);
+            if (notes.isEmpty() || !notes.get(notes.size() - 1).text().equals(text)) {
+                notes.add(new Note(player.getGame().getGameLog().size(), text));
+            }
+            return;
+        }
+        super.reveal(cards, zone, owner, message, addSuffix);
+    }
+
+    // ---- Choices Forge asks only of some cards ----
+
+    /** A spell played without the stack or without paying (cascade, a copy, a free cast): its targets and costs are asked too. */
+    @Override
+    public void playSpellAbilityNoStack(SpellAbility effectSA, boolean mayChoseNewTargets) {
+        if (!interactive()) {
+            super.playSpellAbilityNoStack(effectSA, mayChoseNewTargets);
+            return;
+        }
+        PlaySpellAbility.playSpellAbilityNoStack(this, player, effectSA, !mayChoseNewTargets);
+    }
+
+    @Override
+    public boolean chooseFlipResult(SpellAbility sa, Player flipper, boolean call) {
+        if (!interactive() || flipper != player) {
+            return super.chooseFlipResult(sa, flipper, call);
+        }
+        return confirmQuestion(call ? "Call the coin flip" : "Flip result", sa.getHostCard(),
+                call ? "Heads" : "Win the flip", call ? "Tails" : "Lose the flip");
+    }
+
+    @Override
+    public forge.card.ICardFace chooseSingleCardFace(SpellAbility sa, java.util.List<forge.card.ICardFace> faces, String message) {
+        if (!interactive() || faces.size() < 2) {
+            return super.chooseSingleCardFace(sa, faces, message);
+        }
+        return chooseOne("choose_card", "choose_card", titleOr(message, "Choose a face"), faces,
+                forge.card.ICardFace::getName, face -> null, false);
+    }
+
+    @Override
+    public forge.game.card.CardState chooseSingleCardState(SpellAbility sa, java.util.List<forge.game.card.CardState> states,
+            String message, java.util.Map<String, Object> params) {
+        if (!interactive() || states.size() < 2) {
+            return super.chooseSingleCardState(sa, states, message, params);
+        }
+        return chooseOne("choose_card", "choose_card", titleOr(message, "Choose a face"), states,
+                state -> state.getName(), state -> null, false);
+    }
+
+    /** How many times a keyword cost is paid (multikicker, replicate, squad), or whether it is paid at all when max is one. */
+    @Override
+    public int chooseNumberForKeywordCost(SpellAbility sa, forge.game.cost.Cost cost, forge.game.keyword.KeywordInterface keyword,
+            String prompt, int max) {
+        if (!interactive()) {
+            return super.chooseNumberForKeywordCost(sa, cost, keyword, prompt, max);
+        }
+        if (max <= 1) {
+            return confirmQuestion(prompt, sa.getHostCard(), "Yes", "No") ? 1 : 0;
+        }
+        return chooseInt(prompt, 0, max);
+    }
+
+    /** One card from each group Forge offers, or none of them when it is optional. */
+    @Override
+    public CardCollection chooseCardsForEffectMultiple(java.util.Map<String, CardCollection> validMap, SpellAbility sa,
+            String title, boolean isOptional) {
+        if (!interactive()) {
+            return super.chooseCardsForEffectMultiple(validMap, sa, title, isOptional);
+        }
+        var chosen = new CardCollection();
+        for (var entry : validMap.entrySet()) {
+            if (entry.getValue().isEmpty()) {
+                continue;
+            }
+            Card card = chooseOne("choose_card", "choose_card", titleOr(title, "Choose a card") + ": " + entry.getKey(),
+                    new ArrayList<>(entry.getValue()), Card::getName, c -> c, isOptional);
+            if (card != null) {
+                chosen.add(card);
             }
         }
-        super.declareBlockers(defender, combat);
+        return chosen;
+    }
+
+    /** Which of the targets already chosen for spells on the stack to act on (a redirect, a change of target). */
+    @Override
+    public org.apache.commons.lang3.tuple.Pair<forge.game.spellability.SpellAbilityStackInstance, GameObject> chooseTarget(
+            SpellAbility sa, java.util.List<org.apache.commons.lang3.tuple.Pair<forge.game.spellability.SpellAbilityStackInstance, GameObject>> allTargets) {
+        if (!interactive() || allTargets.size() < 2) {
+            return super.chooseTarget(sa, allTargets);
+        }
+        return chooseOne("target", "target", "Choose a target", allTargets, pair -> targetLabel(pair.getRight()),
+                pair -> pair.getRight() instanceof Card card ? card : null, false);
+    }
+
+    /** Arcane spells to splice onto this one. */
+    @Override
+    public java.util.List<Card> chooseCardsForSplice(SpellAbility sa, java.util.List<Card> cards) {
+        if (!interactive() || cards.isEmpty()) {
+            return super.chooseCardsForSplice(sa, cards);
+        }
+        return chooseMany("Splice onto " + sa.getHostCard().getName(), cards, 0, cards.size(), Card::getName, c -> c);
+    }
+
+    // ---- Playing spells and abilities ----
+
+    /** A person pays the cost parts that name cards (sacrifice, discard, tap, exile, return) by choosing them. */
+    @Override
+    public CostDecisionMakerBase getCostDecisionMaker(Player payer, SpellAbility ability, boolean effect, String prompt) {
+        return interactive() && payer == player
+                ? new PromptedCosts(this, payer, ability, effect)
+                : super.getCostDecisionMaker(payer, ability, effect, prompt);
+    }
+
+    /** Several ways to play one card (an alternative cost, a flashback): the person picks the one to cast. */
+    @Override
+    public SpellAbility getAbilityToPlay(Card hostCard, List<SpellAbility> abilities, ITriggerEvent triggerEvent) {
+        if (!interactive() || abilities.size() < 2) {
+            return super.getAbilityToPlay(hostCard, abilities, triggerEvent);
+        }
+        return chooseOne("other", "other", "Play " + hostCard.getName() + " how?", abilities,
+                ability -> ability.toString(), ability -> hostCard, false);
+    }
+
+    /** Kicker, buyback, entwine and the like: each optional cost is the person's to add or leave. */
+    @Override
+    public List<OptionalCostValue> chooseOptionalCosts(SpellAbility chosen, List<OptionalCostValue> optionalCostValues) {
+        if (!interactive() || optionalCostValues.isEmpty()) {
+            return super.chooseOptionalCosts(chosen, optionalCostValues);
+        }
+        Card host = chosen.getHostCard();
+        return chooseMany("Pay an additional cost for " + host.getName() + "?", optionalCostValues, 0,
+                optionalCostValues.size(), value -> value.toString(), value -> host);
+    }
+
+    /** A cost the person may decline to pay ("you may pay", an unless-cost). */
+    @Override
+    public boolean confirmPayment(CostPart costPart, String prompt, SpellAbility sa) {
+        if (!interactive()) {
+            return super.confirmPayment(costPart, prompt, sa);
+        }
+        String question = prompt == null ? "Pay the cost?" : prompt.replace("{0}", costPart == null ? "" : costPart.toString());
+        return confirmQuestion(question, sa == null ? null : sa.getHostCard(), "Yes", "No");
+    }
+
+    @Override
+    public boolean payCostToPreventEffect(Cost cost, SpellAbility sa, boolean alreadyPaid, FCollectionView<Player> allPayers) {
+        return interactive()
+                ? PlaySpellAbility.payCostDuringAbilityResolve(this, player, cost, sa, null)
+                : super.payCostToPreventEffect(cost, sa, alreadyPaid, allPayers);
+    }
+
+    @Override
+    public boolean payCostDuringRoll(Cost cost, SpellAbility sa) {
+        return interactive()
+                ? PlaySpellAbility.payCostDuringAbilityResolve(this, player, cost, sa, null)
+                : super.payCostDuringRoll(cost, sa);
+    }
+
+    @Override
+    public boolean payCombatCost(Card card, Cost cost, SpellAbility sa, String prompt) {
+        return interactive()
+                ? PlaySpellAbility.payCostDuringAbilityResolve(this, player, cost, sa, prompt)
+                : super.payCombatCost(card, cost, sa, prompt);
+    }
+
+    /** Cards paid as a cost, chosen from a list Forge hands over (exile from a graveyard or library, put on the library). */
+    @Override
+    public CardCollectionView chooseCardsForCost(CardCollectionView optionList, SpellAbility sa, CostPartWithList cpl,
+            int amount, boolean isOptional, String prompt) {
+        if (!interactive()) {
+            return super.chooseCardsForCost(optionList, sa, cpl, amount, isOptional, prompt);
+        }
+        return pickCards(prompt, optionList, amount, amount, null, isOptional);
+    }
+
+    /** The value of X, or of a multikicker count. Null cancels the play. */
+    @Override
+    public Integer announceRequirements(SpellAbility ability, int min, int max, String announce) {
+        if (!interactive()) {
+            return super.announceRequirements(ability, min, max, announce);
+        }
+        Cost cost = ability.getPayCosts();
+        if ("X".equals(announce) && cost != null) {
+            Integer nonManaMax = cost.getMaxForNonManaX(ability, player, false);
+            if (nonManaMax != null) {
+                max = Math.min(max, nonManaMax);
+            } else if (cost.hasXInAnyCostPart()) {
+                // X paid with mana: no more than the mana this seat can still find after the rest of the cost.
+                int payable = ComputerUtilMana.determineLeftoverMana(ability, player, false);
+                if (payable >= min) {
+                    max = Math.min(max, payable);
+                }
+            }
+        }
+        if (min > max) {
+            return null;
+        }
+        String name = "X".equals(announce)
+                ? ability.getParamOrDefault("XAnnounceTitle", announce)
+                : ability.getParamOrDefault("AnnounceTitle", announce);
+        String title = "Choose " + name + " for " + ability.getHostCard().getName();
+        if (cost != null && cost.isMandatory() || min == max) {
+            return chooseInt(title, min, max);
+        }
+        int top = (int) Math.min((long) max, (long) min + 50);
+        var offers = new ArrayList<Offer>();
+        offers.add(new Offer("decline", "Cancel", null, null));
+        for (int value = min; value <= top; value++) {
+            offers.add(new Offer("other", String.valueOf(value), null, value));
+        }
+        int choice = pick("other", title, offers);
+        return choice == 0 ? null : min + choice - 1;
+    }
+
+    @Override
+    public int chooseNumber(SpellAbility sa, String title, int min, int max) {
+        return interactive() ? chooseInt(title, min, max) : super.chooseNumber(sa, title, min, max);
+    }
+
+    @Override
+    public int chooseNumber(SpellAbility sa, String title, List<Integer> choices, Player relatedPlayer) {
+        if (!interactive() || choices.isEmpty()) {
+            return super.chooseNumber(sa, title, choices, relatedPlayer);
+        }
+        return chooseOne("other", "other", title, choices, String::valueOf, value -> null, false);
+    }
+
+    @Override
+    public int chooseNumberForCostReduction(SpellAbility sa, int min, int max) {
+        return interactive() ? chooseInt("How many to reduce the cost of " + sa.getHostCard().getName() + "?", min, max)
+                : super.chooseNumberForCostReduction(sa, min, max);
+    }
+
+    /** A triggered ability that says "you may": the person decides whether it goes on the stack. */
+    @Override
+    public boolean confirmTrigger(WrappedAbility wrapper) {
+        if (!interactive()) {
+            return super.confirmTrigger(wrapper);
+        }
+        SpellAbility inner = wrapper.getWrappedAbility();
+        // A trigger with a cost to pay can be declined by not paying it, so it is not asked twice.
+        if (wrapper.isMandatory() || (inner.hasParam("Cost") && !"0".equals(inner.getParam("Cost")))) {
+            return true;
+        }
+        return confirmQuestion("Use " + wrapper.getHostCard().getName() + "'s ability? " + wrapper.getStackDescription(),
+                wrapper.getHostCard(), "Yes", "No");
+    }
+
+    @Override
+    public boolean playTrigger(Card host, WrappedAbility wrapperAbility, boolean isMandatory) {
+        return interactive()
+                ? PlaySpellAbility.playSpellAbilityNoStack(this, player, wrapperAbility, false)
+                : super.playTrigger(host, wrapperAbility, isMandatory);
+    }
+
+    @Override
+    public boolean playSaFromPlayEffect(SpellAbility tgtSA) {
+        return interactive() ? PlaySpellAbility.playSpellAbility(this, player, tgtSA) : super.playSaFromPlayEffect(tgtSA);
+    }
+
+    /** Several abilities waiting to go on the stack together: the person orders them. The first one resolves first. */
+    @Override
+    public List<SpellAbility> orderSimultaneousSa(List<SpellAbility> activePlayerSAs) {
+        if (!interactive() || activePlayerSAs.size() < 2) {
+            return super.orderSimultaneousSa(activePlayerSAs);
+        }
+        var remaining = new ArrayList<>(activePlayerSAs);
+        var ordered = new ArrayList<SpellAbility>();
+        while (remaining.size() > 1) {
+            SpellAbility next = chooseOne("other", "other",
+                    ordered.isEmpty() ? "Which ability resolves first?" : "Which resolves next?", remaining,
+                    ability -> ability.getHostCard().getName() + ": " + ability.getStackDescription(),
+                    ability -> ability.getHostCard(), false);
+            remaining.remove(next);
+            ordered.add(next);
+        }
+        ordered.addAll(remaining);
+        return ordered;
+    }
+
+    /** Puts the ordered abilities on the stack, last first; each trigger is played in the person's flow (targets, costs). */
+    @Override
+    public void orderAndPlaySimultaneousSa(List<SpellAbility> activePlayerSAs) {
+        if (!interactive()) {
+            super.orderAndPlaySimultaneousSa(activePlayerSAs);
+            return;
+        }
+        List<SpellAbility> ordered = orderSimultaneousSa(activePlayerSAs);
+        for (int i = ordered.size() - 1; i >= 0; i--) {
+            SpellAbility next = ordered.get(i);
+            if (next.isTrigger() && !next.isCopied()) {
+                PlaySpellAbility.playSpellAbility(this, player, next);
+                continue;
+            }
+            if (next.isCopied()) {
+                if (next.isSpell()) {
+                    if (!next.getHostCard().isInZone(ZoneType.Stack)) {
+                        next.setHostCard(player.getGame().getAction().moveToStack(next.getHostCard(), next));
+                    } else {
+                        player.getGame().getStackZone().add(next.getHostCard());
+                    }
+                }
+                if (next.isMayChooseNewTargets()) {
+                    next.setupNewTargets(player);
+                }
+            }
+            player.getGame().getStack().add(next);
+        }
+    }
+
+    // ---- Effects that ask for a choice ----
+
+    @Override
+    public byte chooseColor(String message, SpellAbility sa, ColorSet colors) {
+        if (!interactive()) {
+            return super.chooseColor(message, sa, colors);
+        }
+        int count = colors.countColors();
+        if (count == 0) {
+            return 0;
+        }
+        if (count == 1) {
+            return colors.getColor();
+        }
+        return chooseColorFrom(message, new ArrayList<>(colors.getOrderedColors()));
+    }
+
+    @Override
+    public byte chooseColorAllowColorless(String message, Card card, ColorSet colors) {
+        if (!interactive()) {
+            return super.chooseColorAllowColorless(message, card, colors);
+        }
+        var choices = new ArrayList<MagicColor.Color>(colors.getOrderedColors());
+        if (!colors.isColorless()) {
+            choices.add(MagicColor.Color.COLORLESS);
+        }
+        return choices.size() == 1 ? choices.get(0).getColorMask() : chooseColorFrom(message, choices);
+    }
+
+    private byte chooseColorFrom(String message, List<MagicColor.Color> choices) {
+        return chooseOne("other", "other", titleOr(message, "Choose a color"), choices,
+                color -> capitalized(color.getName()), color -> null, false).getColorMask();
+    }
+
+    @Override
+    public ColorSet chooseColors(String message, SpellAbility sa, int min, int max, ColorSet options) {
+        if (!interactive()) {
+            return super.chooseColors(message, sa, min, max, options);
+        }
+        var picked = chooseMany(titleOr(message, "Choose colors"), new ArrayList<>(options.getOrderedColors()), min, max,
+                color -> capitalized(color.getName()), color -> null);
+        return ColorSet.fromEnums(picked);
+    }
+
+    /** Mana of chosen colors, one at a time: a land or an effect that adds several mana in any combination. */
+    @Override
+    public Map<Byte, Integer> specifyManaCombo(SpellAbility sa, ColorSet colorSet, int manaAmount, boolean different) {
+        if (!interactive()) {
+            return super.specifyManaCombo(sa, colorSet, manaAmount, different);
+        }
+        var colors = new ArrayList<MagicColor.Color>(colorSet.getOrderedColors());
+        colors.remove(MagicColor.Color.COLORLESS);
+        var result = new HashMap<Byte, Integer>();
+        for (int i = 1; i <= manaAmount && !colors.isEmpty(); i++) {
+            MagicColor.Color color = chooseOne("other", "other",
+                    "Choose mana " + i + " of " + manaAmount + " for " + sa.getHostCard().getName(), colors,
+                    pick -> capitalized(pick.getName()), pick -> null, false);
+            result.merge(color.getColorMask(), 1, Integer::sum);
+            if (different) {
+                colors.remove(color);
+            }
+        }
+        return result;
+    }
+
+    /** A creature type, a land type and the like, from the types Forge allows. */
+    @Override
+    public String chooseSomeType(String kindOfType, SpellAbility sa, java.util.Collection<String> validTypes, boolean isOptional) {
+        if (!interactive() || validTypes.isEmpty()) {
+            return super.chooseSomeType(kindOfType, sa, validTypes, isOptional);
+        }
+        var types = new ArrayList<>(new TreeSet<>(validTypes));
+        return chooseOne("other", "other", "Choose a " + kindOfType.toLowerCase() + " type", types, type -> type,
+                type -> null, isOptional);
+    }
+
+    /** A card name from a short list Forge hands over, or from the cards this seat can see when Forge allows any card. */
+    @Override
+    public String chooseCardName(SpellAbility sa, List<ICardFace> faces, String message) {
+        if (!interactive() || faces.isEmpty()) {
+            return super.chooseCardName(sa, faces, message);
+        }
+        var names = new TreeSet<String>();
+        faces.forEach(face -> names.add(face.getName()));
+        return chooseOne("other", "other", titleOr(message, "Name a card"), new ArrayList<>(names), name -> name,
+                name -> null, false);
+    }
+
+    @Override
+    public String chooseCardName(SpellAbility sa, Predicate<ICardFace> cpp, String valid, String message) {
+        if (!interactive()) {
+            return super.chooseCardName(sa, cpp, valid, message);
+        }
+        var names = new TreeSet<String>();
+        for (Card card : player.getGame().getCardsInGame()) {
+            if (!ViewProjector.visibleTo(card, player) || card.getRules() == null) {
+                continue;
+            }
+            for (ICardFace face : new ICardFace[] {card.getRules().getMainPart(), card.getRules().getOtherPart()}) {
+                if (face != null && cpp.test(face)) {
+                    names.add(face.getName());
+                }
+            }
+        }
+        if (names.isEmpty()) {
+            return super.chooseCardName(sa, cpp, valid, message);
+        }
+        return chooseOne("other", "other", titleOr(message, "Name a card"), new ArrayList<>(names), name -> name,
+                name -> null, false);
+    }
+
+    /** A search: a tutor, a fetch, a card taken from a zone. The cards found are shown, and the person takes one. */
+    @Override
+    public Card chooseSingleCardForZoneChange(ZoneType destination, List<ZoneType> origin, SpellAbility sa,
+            CardCollection fetchList, DelayedReveal delayedReveal, String selectPrompt, boolean isOptional, Player decider) {
+        if (!interactive() || fetchList.isEmpty()) {
+            return super.chooseSingleCardForZoneChange(destination, origin, sa, fetchList, delayedReveal, selectPrompt,
+                    isOptional, decider);
+        }
+        return chooseOne("choose_card", "choose_card", titleOr(selectPrompt, "Choose a card"), new ArrayList<>(fetchList),
+                Card::getName, card -> card, isOptional);
+    }
+
+    @Override
+    public List<Card> chooseCardsForZoneChange(ZoneType destination, List<ZoneType> origin, SpellAbility sa,
+            CardCollection fetchList, int min, int max, DelayedReveal delayedReveal, String selectPrompt, Player decider) {
+        if (!interactive() || fetchList.isEmpty()) {
+            return super.chooseCardsForZoneChange(destination, origin, sa, fetchList, min, max, delayedReveal, selectPrompt,
+                    decider);
+        }
+        return pickCards(selectPrompt, fetchList, min, max, null, false);
+    }
+
+    @Override
+    public CardCollectionView choosePermanentsToSacrifice(SpellAbility sa, int min, int max, CardCollectionView validTargets,
+            String message) {
+        return interactive() && !validTargets.isEmpty()
+                ? pickCards(titleOr(message, "Choose permanents to sacrifice"), validTargets, min, max, "Sacrifice ", false)
+                : super.choosePermanentsToSacrifice(sa, min, max, validTargets, message);
+    }
+
+    @Override
+    public CardCollectionView choosePermanentsToDestroy(SpellAbility sa, int min, int max, CardCollectionView validTargets,
+            String message) {
+        return interactive() && !validTargets.isEmpty()
+                ? pickCards(titleOr(message, "Choose permanents to destroy"), validTargets, min, max, "Destroy ", false)
+                : super.choosePermanentsToDestroy(sa, min, max, validTargets, message);
+    }
+
+    @Override
+    public CardCollectionView chooseCardsToRevealFromHand(int min, int max, CardCollectionView valid) {
+        return interactive() && !valid.isEmpty()
+                ? pickCards("Choose cards to reveal", valid, min, max, "Reveal ", false)
+                : super.chooseCardsToRevealFromHand(min, max, valid);
+    }
+
+    /** "Discard a card of a type unless you discard N": one matching card ends it, otherwise N cards. */
+    @Override
+    public CardCollectionView chooseCardsToDiscardUnlessType(int min, CardCollectionView hand, String[] uTypes,
+            SpellAbility sa) {
+        if (!interactive() || hand.isEmpty()) {
+            return super.chooseCardsToDiscardUnlessType(min, hand, uTypes, sa);
+        }
+        var chosen = new CardCollection();
+        var remaining = new ArrayList<Card>();
+        hand.forEach(remaining::add);
+        while (!remaining.isEmpty() && chosen.size() < min) {
+            Card card = chooseOne("choose_card", "choose_card",
+                    "Discard a " + String.join(" or ", uTypes).toLowerCase() + " card, or " + min + " cards",
+                    remaining, c -> "Discard " + c.getName(), c -> c, false);
+            remaining.remove(card);
+            chosen.add(card);
+            if (chosen.size() == 1 && java.util.Arrays.stream(uTypes).anyMatch(type -> card.getType().hasStringType(type))) {
+                break;
+            }
+        }
+        return chosen;
+    }
+
+    /** Cards exiled from the graveyard to pay for Delve, up to the generic mana they cover. */
+    @Override
+    public CardCollectionView chooseCardsToDelve(int genericAmount, CardCollection grave) {
+        if (!interactive() || grave.isEmpty() || genericAmount <= 0) {
+            return super.chooseCardsToDelve(genericAmount, grave);
+        }
+        return pickCards("Exile cards from your graveyard to Delve", grave, 0, Math.min(genericAmount, grave.size()),
+                "Exile ", false);
+    }
+
+    @Override
+    public List<Card> exertAttackers(List<Card> attackers) {
+        return interactive() && !attackers.isEmpty()
+                ? pickCards("Exert attackers", attackers, 0, attackers.size(), "Exert ", false)
+                : super.exertAttackers(attackers);
+    }
+
+    @Override
+    public List<Card> enlistAttackers(List<Card> attackers) {
+        return interactive() && !attackers.isEmpty()
+                ? pickCards("Enlist attackers", attackers, 0, attackers.size(), "Enlist ", false)
+                : super.enlistAttackers(attackers);
+    }
+
+    /** London mulligan: after keeping, the person puts the chosen number of cards from the hand on the bottom. */
+    @Override
+    public CardCollectionView tuckCardsViaMulligan(CardCollectionView hand, int cardsToReturn) {
+        if (!interactive() || cardsToReturn <= 0 || hand.isEmpty()) {
+            return super.tuckCardsViaMulligan(hand, cardsToReturn);
+        }
+        return pickCards("Put " + cardsToReturn + (cardsToReturn == 1 ? " card" : " cards") + " on the bottom of your library",
+                hand, cardsToReturn, cardsToReturn, "Put on the bottom: ", false);
+    }
+
+    /** Opening-hand effects (a Leyline): each one the person wants to begin the game with. */
+    @Override
+    public List<SpellAbility> chooseSaToActivateFromOpeningHand(List<SpellAbility> usableFromOpeningHand) {
+        if (!interactive() || usableFromOpeningHand.isEmpty()) {
+            return super.chooseSaToActivateFromOpeningHand(usableFromOpeningHand);
+        }
+        return chooseMany("Begin the game with these on the battlefield?", usableFromOpeningHand, 0,
+                usableFromOpeningHand.size(), ability -> ability.getHostCard().getName(), ability -> ability.getHostCard());
+    }
+
+    @Override
+    public CounterType chooseCounterType(List<CounterType> options, SpellAbility sa, String prompt, Map<String, Object> params) {
+        if (!interactive() || options.size() < 2) {
+            return super.chooseCounterType(options, sa, prompt, params);
+        }
+        return chooseOne("other", "other", titleOr(prompt, "Choose a counter type"), options, CounterType::getName,
+                type -> null, false);
+    }
+
+    @Override
+    public String chooseKeywordForPump(List<String> keywords, SpellAbility sa, String prompt, Card tgtCard) {
+        if (!interactive() || keywords.size() < 2) {
+            return super.chooseKeywordForPump(keywords, sa, prompt, tgtCard);
+        }
+        return chooseOne("other", "other", titleOr(prompt, "Choose a keyword"), keywords, keyword -> keyword,
+                keyword -> null, false);
+    }
+
+    @Override
+    public String chooseProtectionType(SpellAbility sa, List<String> choices) {
+        if (!interactive() || choices.size() < 2) {
+            return super.chooseProtectionType(sa, choices);
+        }
+        return chooseOne("other", "other", "Choose a protection", choices, choice -> choice, choice -> null, false);
+    }
+
+    /** Two-way choices: heads or tails, tap or untap, play or draw. The first named is the first button. */
+    @Override
+    public boolean chooseBinary(SpellAbility sa, String question, BinaryChoiceType kindOfChoice, Boolean defaultVal) {
+        if (!interactive()) {
+            return super.chooseBinary(sa, question, kindOfChoice, defaultVal);
+        }
+        String[] labels = switch (kindOfChoice) {
+            case HeadsOrTails -> new String[] {"Heads", "Tails"};
+            case TapOrUntap -> new String[] {"Tap", "Untap"};
+            case OddsOrEvens -> new String[] {"Odds", "Evens"};
+            case UntapOrLeaveTapped -> new String[] {"Untap", "Leave tapped"};
+            case PlayOrDraw -> new String[] {"Play", "Draw"};
+            case LeftOrRight -> new String[] {"Left", "Right"};
+            case AddOrRemove -> new String[] {"Add a counter", "Remove a counter"};
+            case IncreaseOrDecrease -> new String[] {"Increase", "Decrease"};
+        };
+        return confirmQuestion(titleOr(question, "Choose"), sa == null ? null : sa.getHostCard(), labels[0], labels[1]);
+    }
+
+    /** Two piles (Fact or Fiction): true when the person takes the first. */
+    @Override
+    public boolean chooseCardsPile(SpellAbility sa, CardCollectionView pile1, CardCollectionView pile2, String faceUp) {
+        if (!interactive()) {
+            return super.chooseCardsPile(sa, pile1, pile2, faceUp);
+        }
+        String first = pile1.isEmpty() ? "an empty pile" : String.join(", ", pile1.stream().map(Card::getName).toList());
+        String second = pile2.isEmpty() ? "an empty pile" : String.join(", ", pile2.stream().map(Card::getName).toList());
+        return confirmQuestion(titleOr(faceUp, "Choose a pile"), sa == null ? null : sa.getHostCard(), "Pile 1: " + first,
+                "Pile 2: " + second);
+    }
+
+    @Override
+    public ReplacementEffect chooseSingleReplacementEffect(List<ReplacementEffect> possibleReplacers) {
+        if (!interactive() || possibleReplacers.size() < 2) {
+            return super.chooseSingleReplacementEffect(possibleReplacers);
+        }
+        return chooseOne("other", "other", "Which replacement effect applies first?", possibleReplacers,
+                effect -> effect.getHostCard().getName() + ": " + effect.getDescription(), effect -> effect.getHostCard(), false);
+    }
+
+    @Override
+    public StaticAbility chooseSingleStaticAbility(List<StaticAbility> possibleStatics) {
+        if (!interactive() || possibleStatics.size() < 2) {
+            return super.chooseSingleStaticAbility(possibleStatics);
+        }
+        return chooseOne("other", "other", "Which static ability applies first?", possibleStatics,
+                ability -> ability.getHostCard().getName() + ": " + ability.toString(), ability -> ability.getHostCard(), false);
+    }
+
+    @Override
+    public boolean confirmReplacementEffect(ReplacementEffect replacementEffect, SpellAbility effectSA, GameEntity affected,
+            String question) {
+        if (!interactive()) {
+            return super.confirmReplacementEffect(replacementEffect, effectSA, affected, question);
+        }
+        return confirmQuestion(titleOr(question, "Apply " + replacementEffect.getHostCard().getName() + "?"),
+                replacementEffect.getHostCard(), "Yes", "No");
+    }
+
+    @Override
+    public boolean confirmStaticApplication(Card hostCard, PlayerActionConfirmMode mode, String message, String logic) {
+        return interactive()
+                ? confirmQuestion(titleOr(message, "Apply " + hostCard.getName() + "?"), hostCard, "Yes", "No")
+                : super.confirmStaticApplication(hostCard, mode, message, logic);
+    }
+
+    @Override
+    public List<SpellAbility> chooseSpellAbilitiesForEffect(List<SpellAbility> spells, SpellAbility sa, String title, int num,
+            Map<String, Object> params) {
+        if (!interactive() || spells.isEmpty()) {
+            return super.chooseSpellAbilitiesForEffect(spells, sa, title, num, params);
+        }
+        return chooseMany(titleOr(title, "Choose abilities"), spells, Math.min(num, spells.size()), num,
+                spell -> spell.getHostCard().getName() + ": " + spell.getDescription(), spell -> spell.getHostCard());
+    }
+
+    @Override
+    public SpellAbility chooseSingleSpellForEffect(List<SpellAbility> spells, SpellAbility sa, String title,
+            Map<String, Object> params) {
+        if (!interactive() || spells.size() < 2) {
+            return super.chooseSingleSpellForEffect(spells, sa, title, params);
+        }
+        return chooseOne("other", "other", titleOr(title, "Choose one"), spells,
+                spell -> spell.getHostCard().getName() + ": " + spell.getDescription(), spell -> spell.getHostCard(), false);
+    }
+
+    /** A vote: the person casts their own. */
+    @Override
+    public Object vote(SpellAbility sa, String prompt, List<Object> options, ListMultimap<Object, Player> votes,
+            Player forPlayer, boolean isAnonymous) {
+        if (!interactive() || options.isEmpty()) {
+            return super.vote(sa, prompt, options, votes, forPlayer, isAnonymous);
+        }
+        return chooseOne("other", "other", titleOr(prompt, "Vote"), options,
+                option -> option instanceof Card card ? card.getName()
+                        : option instanceof Player voter ? voter.getName() : String.valueOf(option),
+                option -> option instanceof Card card ? card : null, false);
     }
 }
