@@ -34,6 +34,9 @@ services:
             SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
             SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
             JAVA_OPTS: '${JAVA_OPTS:--XX:MaxRAMPercentage=75 -XX:+UseG1GC}'
+            MANAFORGE_AUTH_REMEMBER_ME_KEY: ${MANAFORGE_AUTH_REMEMBER_ME_KEY:-}
+            GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+            GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
         expose:
             - '8080'
         volumes:
@@ -52,6 +55,9 @@ services:
             SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
             SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
             JAVA_OPTS: '${JAVA_OPTS:--XX:MaxRAMPercentage=75 -XX:+UseG1GC}'
+            MANAFORGE_AUTH_REMEMBER_ME_KEY: ${MANAFORGE_AUTH_REMEMBER_ME_KEY:-}
+            GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+            GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
             MANAFORGE_CATALOG_IMPORT_SQLITE: /import/database.sqlite
             MANAFORGE_CATALOG_IMPORT_ONLY: 'true'
         volumes:
