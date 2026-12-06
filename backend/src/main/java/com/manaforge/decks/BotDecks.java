@@ -43,6 +43,26 @@ public class BotDecks {
             new Starter("Niv-Mizzet Spellstorm", "commander", "commander-niv-mizzet.txt"),
             new Starter("Meren Reanimator", "commander", "commander-meren.txt"),
             new Starter("Edgar Vampires", "commander", "commander-edgar-markov.txt"),
+            new Starter("Atraxa Superfriends", "commander", "commander-atraxa-superfriends.txt"),
+            new Starter("The Ur-Dragon Hoard", "commander", "commander-ur-dragon.txt"),
+            new Starter("Krenko Goblin Horde", "commander", "commander-krenko-goblins.txt"),
+            new Starter("Yuriko Ninjas", "commander", "commander-yuriko-ninjas.txt"),
+            new Starter("Kaalia Angels & Demons", "commander", "commander-kaalia.txt"),
+            new Starter("Muldrotha Graveyard", "commander", "commander-muldrotha.txt"),
+            new Starter("Korvold Sacrifice", "commander", "commander-korvold.txt"),
+            new Starter("Prossh Tokens", "commander", "commander-prossh-tokens.txt"),
+            new Starter("Lathril Elves", "commander", "commander-lathril-elves.txt"),
+            new Starter("Wilhelt Zombies", "commander", "commander-wilhelt-zombies.txt"),
+            new Starter("Giada Angels", "commander", "commander-giada-angels.txt"),
+            new Starter("Isshin Attack Triggers", "commander", "commander-isshin.txt"),
+            new Starter("Sythis Enchantress", "commander", "commander-sythis-enchantress.txt"),
+            new Starter("Teysa Aristocrats", "commander", "commander-teysa-aristocrats.txt"),
+            new Starter("Chulane Bounce", "commander", "commander-chulane-bounce.txt"),
+            new Starter("Kenrith Group Hug", "commander", "commander-kenrith.txt"),
+            new Starter("Animar Creatures", "commander", "commander-animar.txt"),
+            new Starter("Talrand Spellslinger", "commander", "commander-talrand.txt"),
+            new Starter("Light-Paws Auras", "commander", "commander-light-paws.txt"),
+            new Starter("Kinnan cEDH", "commander", "commander-kinnan-cedh.txt"),
             new Starter("Standard Mono-Red Aggro", "standard", "standard-mono-red-aggro.txt"),
             new Starter("Standard Azorius Fliers", "standard", "standard-azorius-fliers.txt"),
             new Starter("Standard Golgari Midrange", "standard", "standard-golgari-midrange.txt"),
@@ -94,6 +114,26 @@ public class BotDecks {
                 log.warn("Starter deck {} was not created: {}", starter.name(), ex.getMessage());
             }
         }
+    }
+
+    /** The starter decks a bot may play at a table of this format, in list order. Empty until they exist. */
+    public List<DeckRecord> decksFor(String format) {
+        AuthPrincipal owner = systemUsers.ensure(OWNER_NAME, OWNER_EMAIL);
+        List<DeckRecord> owned = decks.forUser(owner.id());
+        return STARTERS.stream()
+                .filter(starter -> starter.format().equalsIgnoreCase(format))
+                .flatMap(starter -> owned.stream().filter(deck -> deck.name().equals(starter.name())))
+                .toList();
+    }
+
+    /** The bots' own account, which owns their starter decks and the copies tuned for a table. */
+    public AuthPrincipal owner() {
+        return systemUsers.ensure(OWNER_NAME, OWNER_EMAIL);
+    }
+
+    /** A deck the bots already own by this name, such as a starter tuned to the same limits before. */
+    public Optional<DeckRecord> ownedNamed(String name) {
+        return decks.forUser(owner().id()).stream().filter(deck -> deck.name().equals(name)).findFirst();
     }
 
     /** The starter deck a bot in this seat plays at a table of this format. Empty until the starter decks exist. */

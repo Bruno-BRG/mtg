@@ -63,7 +63,8 @@ class TableApiTest extends ApiTest {
 
         assertThat(seats.at("/seats/0/deck_id").asLong()).isEqualTo(deck);
         assertThat(seats.at("/seats/1/is_bot").asBoolean()).isTrue();
-        assertThat(seats.at("/seats/1/owner_name").asText()).isEqualTo("Forge bot");
+        assertThat(seats.at("/seats/1/owner_name").asText()).isIn(BotPersonas.NAMES);
+        assertThat(seats.at("/seats/1/sleeve").asText()).isNotBlank();
     }
 
     @Test
@@ -154,7 +155,7 @@ class TableApiTest extends ApiTest {
         assertThat(detail.get("match_status").isNull()).isTrue();
         assertThat(detail.at("/last_match/status").asText()).isEqualTo("finished");
         assertThat(detail.at("/last_match/winner_seat").asInt()).isEqualTo(1);
-        assertThat(detail.at("/last_match/winner_name").asText()).isEqualTo("Forge bot");
+        assertThat(detail.at("/last_match/winner_name").asText()).isIn(BotPersonas.NAMES);
     }
 
     @Test
@@ -266,7 +267,8 @@ class TableApiTest extends ApiTest {
         startMatch(host, code, 201);
 
         List<SeatSpec> seats = engine.started.get(0).seats();
-        assertThat(seats).extracting(SeatSpec::name).containsExactly("Host", "Guest", "Forge bot", "Forge bot 2");
+        assertThat(seats).extracting(SeatSpec::name).startsWith("Host", "Guest");
+        assertThat(seats.subList(2, 4)).extracting(SeatSpec::name).allMatch(BotPersonas.NAMES::contains).doesNotHaveDuplicates();
         assertThat(seats).extracting(SeatSpec::human).containsExactly(true, true, false, false);
     }
 

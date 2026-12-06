@@ -3,6 +3,7 @@ import { ChevronUp, Eye } from 'lucide-react';
 import { cardFromView } from '../../lib/matchView';
 import type { CardView, OptionView, PromptView } from '../../types/match';
 import { ProxyCard } from '../ProxyCard';
+import { OptionLabel } from './OptionLabel';
 
 /** Option kinds that place a card somewhere: one card, several answers. */
 const PLACEMENT_KINDS = new Set(['top', 'bottom', 'graveyard', 'confirm', 'decline']);
@@ -154,7 +155,7 @@ export function CardChoice({
                                 onClick={() => onChoose(option)}
                                 className="rounded border border-line-strong bg-surface-2 px-4 py-1.5 text-xs font-semibold text-ink hover:bg-surface-3 disabled:opacity-40"
                             >
-                                {option.label}
+                                <OptionLabel label={option.label} />
                             </button>
                         ))}
                     </div>

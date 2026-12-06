@@ -7,10 +7,13 @@ import { Battlefield, type CombatRole } from '../../components/tabletop/Battlefi
 import { CardChoice, needsCardChoice } from '../../components/tabletop/CardChoice';
 import { ManaPoolBar } from '../../components/tabletop/ManaPoolBar';
 import { GameLog } from '../../components/tabletop/GameLog';
+import { MatchResult } from '../../components/tabletop/MatchResult';
+import { OpeningRoll } from '../../components/tabletop/OpeningRoll';
+import { OptionLabel } from '../../components/tabletop/OptionLabel';
 import { OpponentSeat } from '../../components/tabletop/OpponentSeat';
 import { StackOverlay } from '../../components/tabletop/StackOverlay';
 import { TableCard } from '../../components/tabletop/TableCard';
-import { CombatBanner, LifeChange, TableNotices, TurnBanner } from '../../components/tabletop/TableCues';
+import { CombatBanner, LifeChange, LifeFlash, TableNotices, TurnBanner } from '../../components/tabletop/TableCues';
 import { TableReadyRoom } from '../../components/tabletop/TableReadyRoom';
 import { api, ApiError, errorMessage } from '../../lib/api';
 import { getPlaymat } from '../../lib/cosmetics';
@@ -192,6 +195,8 @@ function MatchTable({
     const choosingCards = needsCardChoice(prompt, (id) => findCard(view, id) !== null);
     /** While something waits on the stack, the seat answers in the response window instead of the prompt bar. */
     const respondingToStack = prompt?.kind === 'priority' && view.stack.length > 0;
+    /** Play or draw is answered on the opening roll screen, not in the prompt bar. */
+    const choosingOpening = prompt?.kind === 'play_or_draw' && view.opening !== null;
     const seatName = (seat: number) => view.players.find((player) => player.seat === seat)?.name ?? `Seat ${seat}`;
     const playmat = getPlaymat(playmatId);
     const finished = view.finished || view.status === 'finished';
@@ -449,18 +454,6 @@ function MatchTable({
                     </p>
                 )}
 
-                {finished && (
-                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-gold-deep/60 bg-gold-dim px-4 py-3 text-sm text-gold-soft">
-                        <span>{winnerLine(view, mySeat, seatName)}</span>
-                        <Link
-                            to="/"
-                            className="rounded border border-line-strong bg-surface-2 px-3 py-1.5 text-xs font-semibold text-ink hover:bg-surface-3"
-                        >
-                            Back to lobby
-                        </Link>
-                    </div>
-                )}
-
                 {view.status === 'error' && (
                     <p
                         role="alert"
@@ -470,7 +463,7 @@ function MatchTable({
                     </p>
                 )}
 
-                {prompt && !choosingCards && !respondingToStack && (
+                {prompt && !choosingCards && !respondingToStack && !choosingOpening && (
                     <div className="prompt-bar relative z-50 flex flex-wrap items-center justify-between gap-3 rounded-md border border-gold-deep/60 bg-gold-dim px-4 py-2.5">
                         <div className="text-xs text-gold-soft">
                             <span className="font-semibold">{prompt.title}</span>
@@ -508,7 +501,7 @@ function MatchTable({
                                               : 'btn-primary rounded px-4 py-1.5 text-xs font-semibold disabled:opacity-40'
                                     }
                                 >
-                                    {option.label}
+                                    <OptionLabel label={option.label} />
                                 </button>
                             ))}
                         </div>
@@ -526,6 +519,7 @@ function MatchTable({
                                 key={opponent.seat}
                                 player={opponent}
                                 bot={seats.find((seat) => seat.seat === opponent.seat)?.is_bot ?? false}
+                                sleeveId={seats.find((seat) => seat.seat === opponent.seat)?.sleeve ?? null}
                                 active={view.active_seat === opponent.seat}
                                 phaseLabel={phaseLabel(view.phase)}
                                 onInspect={(card) => setInspected(card)}
@@ -796,9 +790,20 @@ function MatchTable({
             </div>
 
             <TurnBanner turn={view.turn} />
+            <LifeFlash life={me.life} />
             <CombatBanner view={view} mySeat={mySeat} />
             <TableNotices view={view} mySeat={mySeat} />
             <GameLog lines={view.log ?? []} />
+            {!finished && (
+                <OpeningRoll
+                    view={view}
+                    mySeat={mySeat}
+                    seatName={seatName}
+                    busy={busy}
+                    onChoose={(option) => void choose(option)}
+                />
+            )}
+            {finished && <MatchResult view={view} mySeat={mySeat} conceded={conceded} seatName={seatName} />}
             <StackOverlay
                 stack={view.stack}
                 sleeveId={sleeveId}
@@ -1052,7 +1057,7 @@ function CardInspector({
                                 onClick={() => onChoose(option)}
                                 className="btn-primary rounded px-4 py-1.5 text-xs font-semibold disabled:opacity-40"
                             >
-                                {option.label}
+                                <OptionLabel label={option.label} />
                             </button>
                         ))}
                     </div>
@@ -1070,10 +1075,4 @@ function statusLine(view: MatchView, mySeat: number, seatName: (seat: number) =>
     if (view.active_seat < 0) return 'Waiting for the other players';
     if (view.active_seat === mySeat) return 'Your turn';
     return `${seatName(view.active_seat)} is playing`;
-}
-
-function winnerLine(view: MatchView, mySeat: number, seatName: (seat: number) => string): string {
-    if (view.winner_seat === null) return 'The match is over.';
-    if (view.winner_seat === mySeat) return 'You won the match.';
-    return `${seatName(view.winner_seat)} won the match.`;
 }

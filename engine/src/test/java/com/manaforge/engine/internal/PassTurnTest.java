@@ -27,7 +27,7 @@ class PassTurnTest {
     @Test
     void passTurnStopsAtTheSeatsNextMainPhaseAndAskesNothingInBetween() {
         DeckSpec islands = new DeckSpec("Islands", List.of(card("Island", 40)), List.of());
-        MatchView view = engine.start(match("pass-turn", 3, islands, basicDeck("Bot")));
+        MatchView view = engine.start(match("pass-turn", 6, islands, basicDeck("Bot")));
         for (int i = 0; i < 10 && view.prompt() != null && !"priority".equals(view.prompt().kind()); i++) {
             view = answerFirst(engine, view);
         }

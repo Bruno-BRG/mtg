@@ -16,7 +16,7 @@ import org.springframework.stereotype.Repository;
 class TableRepository {
 
     private static final String COLUMNS = "id, code, host_user_id, name, format, max_players, starting_life, status, "
-            + "turn_number, active_seat, current_phase, created_at, updated_at";
+            + "turn_number, active_seat, current_phase, created_at, updated_at, bracket_min, bracket_max, max_deck_price";
 
     private static final RowMapper<GameTable> TABLE = (rs, row) -> readTable(rs);
 
@@ -56,13 +56,17 @@ class TableRepository {
                 .single() > 0;
     }
 
-    long insert(String code, long hostUserId, String name, String format, int maxPlayers, int startingLife) {
+    long insert(String code, long hostUserId, String name, String format, int maxPlayers, int startingLife,
+            DeckRules rules) {
         var now = Times.utcNow();
         KeyHolder keys = new GeneratedKeyHolder();
         jdbc.sql("INSERT INTO game_tables (code, host_user_id, name, format, max_players, starting_life, status, "
-                        + "turn_number, active_seat, current_phase, created_at, updated_at) "
-                        + "VALUES (:code, :hostUserId, :name, :format, :maxPlayers, :startingLife, 'waiting', "
-                        + "1, 0, 'main1', :now, :now)")
+                        + "turn_number, active_seat, current_phase, created_at, updated_at, bracket_min, bracket_max, "
+                        + "max_deck_price) VALUES (:code, :hostUserId, :name, :format, :maxPlayers, :startingLife, "
+                        + "'waiting', 1, 0, 'main1', :now, :now, :bracketMin, :bracketMax, :maxDeckPrice)")
+                .param("bracketMin", rules.bracketMin())
+                .param("bracketMax", rules.bracketMax())
+                .param("maxDeckPrice", rules.maxDeckPrice())
                 .param("code", code)
                 .param("hostUserId", hostUserId)
                 .param("name", name)
@@ -88,9 +92,13 @@ class TableRepository {
         }
     }
 
-    void updateSettings(long id, String name, String format, int startingLife) {
+    void updateSettings(long id, String name, String format, int startingLife, DeckRules rules) {
         jdbc.sql("UPDATE game_tables SET name = :name, format = :format, starting_life = :startingLife, "
+                        + "bracket_min = :bracketMin, bracket_max = :bracketMax, max_deck_price = :maxDeckPrice, "
                         + "updated_at = :now WHERE id = :id")
+                .param("bracketMin", rules.bracketMin())
+                .param("bracketMax", rules.bracketMax())
+                .param("maxDeckPrice", rules.maxDeckPrice())
                 .param("id", id)
                 .param("name", name)
                 .param("format", format)
@@ -134,7 +142,8 @@ class TableRepository {
 
     /** A person takes an open seat. Its deck is chosen afterwards. */
     void occupy(long tableId, int seat, long userId) {
-        jdbc.sql("UPDATE table_seats SET user_id = :userId, bot = FALSE, bot_level = NULL, deck_id = NULL "
+        jdbc.sql("UPDATE table_seats SET user_id = :userId, bot = FALSE, bot_level = NULL, deck_id = NULL, "
+                        + "bot_name = NULL, bot_sleeve = NULL "
                         + "WHERE table_id = :tableId AND seat = :seat")
                 .param("tableId", tableId)
                 .param("seat", seat)
@@ -144,12 +153,14 @@ class TableRepository {
     }
 
     /** The Forge bot takes a seat at the given level. Its deck is chosen afterwards. */
-    void makeBot(long tableId, int seat, String level) {
-        jdbc.sql("UPDATE table_seats SET user_id = NULL, bot = TRUE, bot_level = :level, deck_id = NULL "
-                        + "WHERE table_id = :tableId AND seat = :seat")
+    void makeBot(long tableId, int seat, String level, String name, String sleeve) {
+        jdbc.sql("UPDATE table_seats SET user_id = NULL, bot = TRUE, bot_level = :level, deck_id = NULL, "
+                        + "bot_name = :name, bot_sleeve = :sleeve WHERE table_id = :tableId AND seat = :seat")
                 .param("tableId", tableId)
                 .param("seat", seat)
                 .param("level", level)
+                .param("name", name)
+                .param("sleeve", sleeve)
                 .update();
         touch(tableId);
     }
@@ -165,8 +176,8 @@ class TableRepository {
     }
 
     void clearSeat(long tableId, int seat) {
-        jdbc.sql("UPDATE table_seats SET user_id = NULL, bot = FALSE, bot_level = NULL, deck_id = NULL "
-                        + "WHERE table_id = :tableId AND seat = :seat")
+        jdbc.sql("UPDATE table_seats SET user_id = NULL, bot = FALSE, bot_level = NULL, deck_id = NULL, "
+                        + "bot_name = NULL, bot_sleeve = NULL WHERE table_id = :tableId AND seat = :seat")
                 .param("tableId", tableId)
                 .param("seat", seat)
                 .update();
@@ -194,7 +205,8 @@ class TableRepository {
 
     /** Every seat with what it holds. The table's own rows are read in one pass. */
     List<SeatRow> seatRows(long tableId) {
-        return jdbc.sql("SELECT s.seat, s.user_id, s.bot, s.bot_level, s.deck_id, d.name AS deck_name, u.name AS user_name "
+        return jdbc.sql("SELECT s.seat, s.user_id, s.bot, s.bot_level, s.deck_id, d.name AS deck_name, u.name AS user_name, "
+                        + "s.bot_name, s.bot_sleeve, d.sleeve_style AS deck_sleeve "
                         + "FROM table_seats s LEFT JOIN decks d ON d.id = s.deck_id "
                         + "LEFT JOIN users u ON u.id = s.user_id WHERE s.table_id = :tableId ORDER BY s.seat")
                 .param("tableId", tableId)
@@ -205,15 +217,25 @@ class TableRepository {
                         rs.getString("bot_level"),
                         rs.getObject("deck_id") == null ? null : rs.getLong("deck_id"),
                         rs.getString("deck_name"),
-                        rs.getString("user_name")))
+                        rs.getString("user_name"),
+                        rs.getString("bot_name"),
+                        rs.getString("bot_sleeve"),
+                        rs.getString("deck_sleeve")))
                 .list();
     }
 
     /** One seat as the table's rows hold it: who sits there, if anyone, and the deck. */
-    record SeatRow(int seat, Long userId, boolean bot, String botLevel, Long deckId, String deckName, String userName) {
+    record SeatRow(int seat, Long userId, boolean bot, String botLevel, Long deckId, String deckName, String userName,
+            String botName, String botSleeve, String deckSleeve) {
+
+        /** The name the table shows for the bot in this seat: its own, or the plain bot name for a bot seated before names. */
+        String botDisplayName() {
+            return botName == null ? Seat.BOT_NAME : botName;
+        }
 
         Seat view() {
-            return new Seat(seat, userId, deckId, deckName, bot ? Seat.BOT_NAME : userName, bot, bot ? botLevel : null);
+            return new Seat(seat, userId, deckId, deckName, bot ? botDisplayName() : userName, bot, bot ? botLevel : null,
+                    bot && botSleeve != null ? botSleeve : deckSleeve);
         }
     }
 
@@ -255,6 +277,9 @@ class TableRepository {
                 rs.getInt("active_seat"),
                 rs.getString("current_phase"),
                 created,
-                updated);
+                updated,
+                (Integer) rs.getObject("bracket_min", Integer.class),
+                (Integer) rs.getObject("bracket_max", Integer.class),
+                (Integer) rs.getObject("max_deck_price", Integer.class));
     }
 }

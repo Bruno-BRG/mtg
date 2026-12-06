@@ -135,3 +135,13 @@ export function TableNotices({ view, mySeat }: { view: MatchView; mySeat: number
         </div>
     );
 }
+
+/** Flashes the edges of the screen red when my life drops and green when it rises. Nothing shows on the first render. */
+export function LifeFlash({ life }: { life: number }) {
+    const [seen, setSeen] = useState({ life, delta: 0, key: 0 });
+    if (seen.life !== life) {
+        setSeen({ life, delta: life - seen.life, key: seen.key + 1 });
+    }
+    if (seen.delta === 0) return null;
+    return <div key={seen.key} aria-hidden="true" className={`life-flash ${seen.delta < 0 ? 'is-loss' : 'is-gain'}`} />;
+}

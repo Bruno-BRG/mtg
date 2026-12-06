@@ -80,9 +80,14 @@ public class CardRepository {
      * The printing a deck import means by a name: the full name, or the front face of a double-faced card.
      * Oldest printing first, so the choice is stable.
      */
+    /** Type lines of catalog entries that are not cards of a deck: theme and art cards, stickers, emblems, heroes. */
+    public static final String NOT_GAME_TYPES = "'card', 'stickers', 'emblem', 'hero'";
+
     public Optional<CardRecord> findByNameOrFrontFace(String lowerName) {
+        // A theme card, art card or emblem can share a real card's name; the printing that is played comes first.
         return jdbc.sql("SELECT " + SELECT + " FROM cards WHERE LOWER(name) = :name "
-                        + "OR LOWER(name) LIKE :frontFace ESCAPE '!' ORDER BY id LIMIT 1")
+                        + "OR LOWER(name) LIKE :frontFace ESCAPE '!' "
+                        + "ORDER BY CASE WHEN LOWER(type_line) IN (" + NOT_GAME_TYPES + ") THEN 1 ELSE 0 END, id LIMIT 1")
                 .param("name", lowerName)
                 .param("frontFace", likeEscape(lowerName) + " // %")
                 .query((rs, row) -> read(rs, ""))

@@ -28,6 +28,7 @@ import { ProxyCard } from '../../components/ProxyCard';
 import { TiltCard } from '../../components/TiltCard';
 import { BracketGoalPanel } from '../../components/BracketGoalPanel';
 import { DeckCompositionPanel } from '../../components/DeckCompositionPanel';
+import { DeckProfilePanel, deckRevision } from '../../components/DeckProfilePanel';
 import { DEFAULT_SUGGESTION_PREFERENCES } from '../../components/DeckTuningGoals';
 import { deckStrategyCoverage } from '../../lib/bracketGoal';
 import { ColorIdentityPips, ManaCost, ManaPip } from '../../components/ManaSymbols';
@@ -681,6 +682,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                     </section>
 
                     <BracketSummaryCard analytics={analytics} format={deck.format} />
+                    <DeckProfilePanel deckId={deck.id} revision={deckRevision(cards)} />
                     <div id="bracket-goal" className="scroll-mt-20">
                         <BracketGoalPanel
                             deck={deck}

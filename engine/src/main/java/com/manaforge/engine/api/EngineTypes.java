@@ -153,7 +153,14 @@ public final class EngineTypes {
             String forgeRevision,
             Integer waitingSeat,
             List<CombatLine> combat,
-            List<LogLine> log) {}
+            List<LogLine> log,
+            Opening opening) {}
+
+    /**
+     * How the first player was decided: one d20 roll per seat (ties are rolled again), the seat that won it, and the seat
+     * that goes first once the winner has chosen to play or draw (null until then). Null in the view until the roll is made.
+     */
+    public record Opening(List<Integer> rolls, int winnerSeat, Integer firstSeat) {}
 
     /** One line of what happened in the game (a spell cast or resolved, damage, a reveal), oldest first. Public information only. */
     public record LogLine(String type, String text) {}

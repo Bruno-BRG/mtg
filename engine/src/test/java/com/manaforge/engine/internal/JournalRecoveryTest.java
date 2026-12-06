@@ -58,7 +58,7 @@ class JournalRecoveryTest {
         DeckSpec deck = new DeckSpec("RG", BotArena.DECKS.get("rg-midrange"), List.of());
         int rolloutsBefore = FlatMonteCarloPicker.getTotalRollouts();
         var first = engine(journal);
-        MatchView view = toPriority(first, first.start(matchSeats(ID, 7,
+        MatchView view = toPriority(first, first.start(matchSeats(ID, 8,
                 List.of(person("You", deck), new SeatSpec("Forge bot", false, deck, level)))));
         for (int i = 0; i < 20 && view.prompt() != null; i++) {
             view = answerFirst(first, view);

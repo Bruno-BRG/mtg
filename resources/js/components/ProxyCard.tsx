@@ -168,7 +168,7 @@ function getRarityColor(rarity: string): string {
     }
 }
 
-function renderOracleWithSymbols(text: string, pipSize: 'xs' | 'sm' = 'xs'): React.ReactNode {
+export function renderOracleWithSymbols(text: string, pipSize: 'xs' | 'sm' = 'xs'): React.ReactNode {
     if (!text) return null;
     const parts = text.split(/(\{[^}]+\})/g);
     return parts.map((part, idx) => {
@@ -212,7 +212,13 @@ const ProxyCardBase: React.FC<ProxyCardProps> = ({
 }) => {
     const preferredArtMode = useCardArtMode();
     const artMode = artModeProp ?? preferredArtMode;
-    const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50, hovering: false });
+    const [tilt, setTilt] = useState({
+        rx: 0,
+        ry: 0,
+        gx: 50,
+        gy: 50,
+        hovering: false,
+    });
     const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
     const [failedUrls, setFailedUrls] = useState<ReadonlySet<string>>(() => new Set());
     // A finish overlay sweeps forever, so it only runs while its card is near the viewport. The sweep resumes
@@ -375,7 +381,8 @@ const ProxyCardBase: React.FC<ProxyCardProps> = ({
                             )}
                             <div className="proxy-bleed-footer">
                                 <span title={card.artist ?? undefined}>
-                                    {setCodeLabel} · PROXY{!isCompact && card.artist ? ` · ${card.artist}` : ''}
+                                    {setCodeLabel} · PROXY
+                                    {!isCompact && card.artist ? ` · ${card.artist}` : ''}
                                 </span>
                                 {hasStats && (
                                     <strong>

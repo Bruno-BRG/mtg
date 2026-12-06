@@ -1,7 +1,6 @@
 package com.manaforge.tables;
 
 import com.manaforge.auth.AuthPrincipal;
-import com.manaforge.decks.BotDecks;
 import com.manaforge.decks.DeckRecord;
 import com.manaforge.decks.DeckRepository;
 import com.manaforge.engine.api.EngineTypes.MatchRecord;
@@ -13,6 +12,8 @@ import com.manaforge.tables.TableViews.LastMatch;
 import com.manaforge.tables.TableViews.SeatsResponse;
 import com.manaforge.tables.TableViews.TableDetail;
 import com.manaforge.tables.TableViews.TableSummary;
+import com.manaforge.tables.TableViews.TunedSeat;
+import com.manaforge.decks.DeckTuner.TunePlan;
 import com.manaforge.web.ApiException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -20,6 +21,8 @@ import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.Objects;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,13 +48,13 @@ public class TableService {
     private final TableRepository tables;
     private final DeckRepository decks;
     private final MatchJournal journal;
-    private final BotDecks botDecks;
+    private final TableDecks tableDecks;
 
-    public TableService(TableRepository tables, DeckRepository decks, MatchJournal journal, BotDecks botDecks) {
+    public TableService(TableRepository tables, DeckRepository decks, MatchJournal journal, TableDecks tableDecks) {
         this.tables = tables;
         this.decks = decks;
         this.journal = journal;
-        this.botDecks = botDecks;
+        this.tableDecks = tableDecks;
     }
 
     public List<TableSummary> list() {
@@ -68,7 +71,8 @@ public class TableService {
         if (players < MIN_PLAYERS || players > MAX_PLAYERS) {
             throw ApiException.invalid("max_players", "A table has two to four seats.");
         }
-        long id = tables.insert(freeCode(), principal.id(), in.name().strip(), format, players, startingLife);
+        DeckRules rules = DeckRules.of(in.bracketMin(), in.bracketMax(), in.maxDeckPrice());
+        long id = tables.insert(freeCode(), principal.id(), in.name().strip(), format, players, startingLife, rules);
         tables.insertSeats(id, principal.id(), players);
         tables.setInviteToken(id, newInviteToken());
         return tables.findById(id).orElseThrow();
@@ -88,7 +92,11 @@ public class TableService {
                 table.id(),
                 in.name() == null ? table.name() : text("name", in.name()),
                 in.format() == null ? table.format() : text("format", in.format()),
-                in.startingLife() == null ? table.startingLife() : in.startingLife());
+                in.startingLife() == null ? table.startingLife() : in.startingLife(),
+                DeckRules.of(
+                        in.bracketMin() == null ? table.bracketMin() : in.bracketMin(),
+                        in.bracketMax() == null ? table.bracketMax() : in.bracketMax(),
+                        in.maxDeckPrice() == null ? table.maxDeckPrice() : in.maxDeckPrice()));
         return tables.findById(table.id()).orElseThrow();
     }
 
@@ -166,13 +174,58 @@ public class TableService {
         if (deck.userId() != principal.id() && !deck.isPublic()) {
             throw ApiException.forbidden("A seat must use your own deck or a public one.");
         }
+        tableDecks.requireEligible(table, deck);
         tables.setSeatDeck(table.id(), seat, deck.id());
         return seatsResponse(table);
     }
 
+    /** The swaps that would make a deck fit this table. Anyone at the table may ask, for a deck they may seat. */
+    public TunePlan tunePlan(AuthPrincipal principal, String code, long deckId) {
+        GameTable table = byCode(code);
+        return tableDecks.plan(table, usableDeck(principal, deckId));
+    }
+
     /**
-     * The host gives an open seat to the Forge bot, at level (medium when none is given). The bot takes a starter deck of
-     * the table's format, if one exists. For a seat the bot already holds, a level changes how it plays and keeps its deck.
+     * Makes the swaps on a copy of the deck named name and seats it. A person's copy is theirs; the host tuning a bot's
+     * deck makes a public copy the bots own.
+     */
+    @Transactional
+    public TunedSeat tuneSeat(AuthPrincipal principal, String code, int seat, long deckId, String name) {
+        GameTable table = byCode(code);
+        tables.lock(table.id());
+        requireOpen(table);
+        requireNoOpenMatch(code, "Decks cannot change while a match is running.");
+        SeatRow row = seatRow(table, seat);
+        boolean occupant = row.userId() != null && row.userId() == principal.id();
+        boolean hostOfBot = row.bot() && isHost(table, principal);
+        if (!occupant && !hostOfBot) {
+            throw ApiException.forbidden("Only the player in this seat, or the host for a bot, can choose its deck.");
+        }
+        DeckRecord source = usableDeck(principal, deckId);
+        DeckRecord tuned = occupant
+                ? tableDecks.tunedCopy(table, source, principal.id(), name, false)
+                : tableDecks.tunedCopy(table, source, botOwnerId(), name, true);
+        tables.setSeatDeck(table.id(), seat, tuned.id());
+        SeatsResponse after = seatsResponse(table);
+        return new TunedSeat(tuned.id(), tuned.name(), after.table(), after.seats());
+    }
+
+    private long botOwnerId() {
+        return tableDecks.botOwnerId();
+    }
+
+    private DeckRecord usableDeck(AuthPrincipal principal, long deckId) {
+        DeckRecord deck = decks.find(deckId)
+                .orElseThrow(() -> ApiException.invalid("deck_id", "That deck does not exist."));
+        if (deck.userId() != principal.id() && !deck.isPublic()) {
+            throw ApiException.forbidden("A seat must use your own deck or a public one.");
+        }
+        return deck;
+    }
+
+    /**
+     * The host gives an open seat to a bot, at level (medium when none is given). The bot takes a name and sleeve of its
+     * own, and a starter deck of the table's format that fits its limits (tuned by force when none does). For a seat the bot already holds, a level changes how it plays and keeps its deck.
      */
     @Transactional
     public SeatsResponse fillWithBot(AuthPrincipal principal, String code, int seat, String level) {
@@ -185,8 +238,17 @@ public class TableService {
             throw ApiException.conflict("A person holds this seat. Remove them first.");
         }
         if (!row.bot()) {
-            tables.makeBot(table.id(), seat, chosen == null ? DEFAULT_BOT_LEVEL : chosen);
-            botDecks.deckFor(table.format(), seat).ifPresent(deck -> tables.setSeatDeck(table.id(), seat, deck));
+            Set<String> taken = tables.seatRows(table.id()).stream()
+                    .filter(SeatRow::bot)
+                    .map(SeatRow::botDisplayName)
+                    .collect(Collectors.toSet());
+            BotPersonas.Persona persona = BotPersonas.pick(taken);
+            tables.makeBot(table.id(), seat, chosen == null ? DEFAULT_BOT_LEVEL : chosen, persona.name(), persona.sleeve());
+            Set<Long> seated = tables.seatRows(table.id()).stream()
+                    .map(SeatRow::deckId)
+                    .filter(java.util.Objects::nonNull)
+                    .collect(Collectors.toSet());
+            tableDecks.botDeck(table, seated).ifPresent(deck -> tables.setSeatDeck(table.id(), seat, deck));
         } else if (chosen != null && !chosen.equals(row.botLevel())) {
             tables.setBotLevel(table.id(), seat, chosen);
         }
