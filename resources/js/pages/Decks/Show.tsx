@@ -1049,7 +1049,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                                         key={item.id}
                                                         type="button"
                                                         onClick={() => setSelectedItem(item)}
-                                                        className="group flex w-[154px] flex-col text-left"
+                                                        className="deck-grid-item group flex w-[154px] flex-col text-left"
                                                     >
                                                         <TiltCard>
                                                             <ProxyCard

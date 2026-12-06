@@ -116,18 +116,42 @@ Clients must echo `revision` and `prompt_id` from the latest `prompt`. A `409` r
     "prompt_id": 9, "revision": 12, "seat": 0, "kind": "priority",
     "title": "You have priority",
     "options": [
-      { "id": 0, "kind": "pass", "label": "Pass priority", "card_id": null },
-      { "id": 1, "kind": "play_land", "label": "Play Plains", "card_id": 101 }
+      { "id": 0, "kind": "pass", "label": "Pass priority", "card_id": null, "card": null },
+      { "id": 1, "kind": "play_land", "label": "Play Plains", "card_id": 101, "card": { "id": 101, "name": "Plains", "…": "…" } }
     ]
-  }
+  },
+  "waiting_seat": 0,
+  "combat": [{ "attacker_id": 204, "defender_seat": 0, "blocker_ids": [] }]
 }
 ```
 
 `prompt` is `null` unless the seat owes a decision. `status` is `running`, `waiting`, `finished`, or `error`.
-Option `kind` values: `pass`, `pass_turn` (pass every step until this seat's next main phase, unless a spell waits on the stack), `play_land`, `cast`, `activate`, `target`, `mode`, `choose_card`, `choose_player`,
-`decline`, `confirm`, `keep`, `mulligan`, `play_first`, `draw_first`, `attack`, `no_attack`, `block`, `no_block`, `other`.
+`stack` lists the bottom first: its last item is the one that resolves next. Each item has a `kind` (`spell`, `ability` or `trigger`) and `targets` (names, empty when untargeted).
+`log` is the last 80 lines of what happened, oldest first, each `{ "type", "text" }`: Forge's public game log (spells cast and resolved, land plays, combat, damage, life, deaths) plus lines only this seat sees (cards revealed to it). Phase changes and mana are left out.
+`waiting_seat` is the seat whose decision the match waits on (any viewer sees it, the prompt itself only goes to that seat), or `null`.
+`combat` lists each attacker with the seat it attacks (for a planeswalker or battle, that permanent's controller; `-1` if unknown) and its blockers; it is empty outside combat.
+An option's `card` is the card it is about, as the viewer may see it, even when that card is in a library (a dig or scry
+shows the cards looked at); it is `null` for an option about no card or a card hidden from the viewer.
+Option `kind` values: `pass`, `pass_turn` (pass every step until this seat's next main phase; offered only with an empty stack), `play_land`, `cast`, `activate`, `target`, `mode`, `choose_card`, `choose_player`,
+`decline`, `confirm`, `keep`, `mulligan`, `play_first`, `draw_first`, `attack`, `no_attack`, `block`, `no_block`,
+`top`, `bottom`, `graveyard` (where a card looked at in a library goes), `other`.
+
+Priority stops: with an empty stack a seat is only asked in its own main phases, in declare blockers when it is in the
+combat, and in other seats' end steps; every other step passes for it. While anything is on the stack every seat with
+priority is asked, its first option being `pass` labelled `Resolve`, so each player can read the spell and respond.
 Prompt `kind` values: `priority`, `target`, `mode`, `choose_card`, `choose_player`, `mulligan`, `play_or_draw`,
 `attackers`, `blockers`, `confirm`, `other`.
+
+Forge's AI never decides for a person's seat; it plays only the bots. Every choice of a person's play is a prompt:
+spell and ability targets, modes, X, optional costs (kicker and the like), the cards paid as a cost (sacrifice, discard,
+tap, return, exile), searches and digs, "you may" confirmations, colours and numbers, ordering, the London mulligan
+tuck, damage assignment, and attackers (one creature per answer, then a defender when there is a choice) and blockers
+(one creature per answer, then the attacker it blocks). A cost or choice with no real alternative (the card itself,
+the only legal card, "all of them") is not asked. Still automatic for a person's seat: paying mana (the engine taps
+lands itself), convoke and improvise, choosing new targets for a copy, shield and prevention bookkeeping, and rare
+dice or sticker effects. A card can be named only if the person can see it.
+Because a prompt's `option` key is its kind, label and card, a match in progress from before these prompts existed
+may fail to replay.
 
 ## Health
 

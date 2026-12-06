@@ -1,6 +1,8 @@
 package com.manaforge.engine.internal;
 
 import com.manaforge.engine.api.EngineTypes.CardView;
+import com.manaforge.engine.api.EngineTypes.CombatLine;
+import com.manaforge.engine.api.EngineTypes.LogLine;
 import com.manaforge.engine.api.EngineTypes.MatchView;
 import com.manaforge.engine.api.EngineTypes.PlayerView;
 import com.manaforge.engine.api.EngineTypes.PromptView;
@@ -8,8 +10,10 @@ import com.manaforge.engine.api.EngineTypes.StackItem;
 import com.manaforge.engine.api.PrintingIndex;
 import forge.card.MagicColor;
 import forge.game.Game;
+import forge.game.GameEntity;
 import forge.game.GameOutcome;
 import forge.game.card.Card;
+import forge.game.combat.Combat;
 import forge.game.player.Player;
 import forge.game.player.RegisteredPlayer;
 import forge.game.spellability.SpellAbility;
@@ -77,7 +81,66 @@ final class ViewProjector {
                 List.copyOf(players),
                 stack(game),
                 prompt != null && prompt.seat() == seat ? prompt : null,
-                forgeRevision);
+                forgeRevision,
+                prompt == null ? null : prompt.seat(),
+                combat(game),
+                log(game, seat));
+    }
+
+    /** How many lines of the game log a view carries. */
+    private static final int LOG_LINES = 80;
+
+    /**
+     * What happened, as Forge's own public game log records it: spells cast and resolved, land plays, combat, damage, life,
+     * cards dying. Phase changes and mana are left out as noise. The viewer's own notes (cards revealed to it) are mixed in
+     * where they happened.
+     */
+    private List<LogLine> log(Game game, int seat) {
+        var notes = seats.get(seat).getController() instanceof HumanController human
+                ? human.notes() : List.<HumanController.Note>of();
+        var lines = new ArrayList<LogLine>();
+        int index = 0;
+        for (var entry : game.getGameLog().getAllEntries()) {
+            for (var note : notes) {
+                if (note.at() == index) {
+                    lines.add(new LogLine("information", note.text()));
+                }
+            }
+            index++;
+            var type = entry.type();
+            if (type == forge.game.GameLogEntryType.PHASE || type == forge.game.GameLogEntryType.MANA
+                    || entry.message() == null || entry.message().isBlank()) {
+                continue;
+            }
+            lines.add(new LogLine(type.name().toLowerCase(java.util.Locale.ROOT), entry.message()));
+        }
+        for (var note : notes) {
+            if (note.at() >= index) {
+                lines.add(new LogLine("information", note.text()));
+            }
+        }
+        int from = Math.max(0, lines.size() - LOG_LINES);
+        return List.copyOf(lines.subList(from, lines.size()));
+    }
+
+    /** The attackers of the combat under way, each with the seat it attacks and its blockers. Empty outside combat. */
+    private List<CombatLine> combat(Game game) {
+        Combat combat = game.getCombat();
+        if (combat == null) {
+            return List.of();
+        }
+        var lines = new ArrayList<CombatLine>();
+        for (Card attacker : combat.getAttackers()) {
+            GameEntity defender = combat.getDefenderByAttacker(attacker);
+            Player defending = defender instanceof Player person ? person
+                    : defender instanceof Card card ? card.getController() : null;
+            var blockers = new ArrayList<Integer>();
+            for (Card blocker : combat.getBlockers(attacker)) {
+                blockers.add(blocker.getId());
+            }
+            lines.add(new CombatLine(attacker.getId(), defending == null ? -1 : seatOf(defending), List.copyOf(blockers)));
+        }
+        return List.copyOf(lines);
     }
 
     /** Same view with a different status, revision or prompt. Used for the running placeholder and for errors. */
@@ -95,7 +158,10 @@ final class ViewProjector {
                 view.players(),
                 view.stack(),
                 prompt,
-                view.forgeRevision());
+                view.forgeRevision(),
+                prompt == null ? null : prompt.seat(),
+                view.combat(),
+                view.log());
     }
 
     /** Whether a viewer may see the card's identity: its own hand, or any face-up public zone. */
@@ -136,7 +202,8 @@ final class ViewProjector {
         return List.copyOf(views);
     }
 
-    private CardView cardView(Card card) {
+    /** The card as a seat sees it. Call only for a card that seat may see. */
+    CardView cardView(Card card) {
         int controller = seatOf(card.getController());
         if (card.isFaceDown()) {
             return new CardView(card.getId(), FACE_DOWN_NAME, null, null, null, null,
@@ -194,9 +261,27 @@ final class ViewProjector {
             String name = down ? FACE_DOWN_NAME : host != null ? host.getName() : "Ability";
             String description = down ? "Face-down spell" : Objects.toString(spell.getStackDescription(), name);
             String scryfallId = host == null || down ? null : scryfallIdOf(host);
-            items.add(new StackItem(name, scryfallId, description, seatOf(spell.getActivatingPlayer())));
+            items.add(new StackItem(name, scryfallId, description, seatOf(spell.getActivatingPlayer()), kindOf(entry, spell),
+                    targetNames(spell)));
         }
+        // Forge lists the top first; the API lists the bottom first, so the last item is the one that resolves next.
+        java.util.Collections.reverse(items);
         return List.copyOf(items);
+    }
+
+    private static String kindOf(forge.game.spellability.SpellAbilityStackInstance entry, SpellAbility spell) {
+        return spell.isSpell() ? "spell" : entry.isTrigger() ? "trigger" : "ability";
+    }
+
+    /** What the object on the stack is aimed at, by the names anyone may read. */
+    private static List<String> targetNames(SpellAbility spell) {
+        var names = new ArrayList<String>();
+        if (spell.usesTargeting()) {
+            for (var target : spell.getTargets()) {
+                names.add(target instanceof Card card ? publicName(card) : target instanceof Player player ? player.getName() : target.toString());
+            }
+        }
+        return List.copyOf(names);
     }
 
     private String scryfallIdOf(Card card) {

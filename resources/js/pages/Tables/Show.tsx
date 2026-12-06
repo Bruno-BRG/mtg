@@ -3,24 +3,20 @@ import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-route
 import { AlertTriangle, Archive, Ban, Flag, Heart, Pin, PinOff, Skull, X } from 'lucide-react';
 import { ProxyCard } from '../../components/ProxyCard';
 import { SleeveStack } from '../../components/SleeveBack';
+import { Battlefield, type CombatRole } from '../../components/tabletop/Battlefield';
+import { CardChoice, needsCardChoice } from '../../components/tabletop/CardChoice';
 import { ManaPoolBar } from '../../components/tabletop/ManaPoolBar';
+import { GameLog } from '../../components/tabletop/GameLog';
 import { OpponentSeat } from '../../components/tabletop/OpponentSeat';
 import { StackOverlay } from '../../components/tabletop/StackOverlay';
 import { TableCard } from '../../components/tabletop/TableCard';
-import { LifeChange, TableNotices, TurnBanner } from '../../components/tabletop/TableCues';
+import { CombatBanner, LifeChange, TableNotices, TurnBanner } from '../../components/tabletop/TableCues';
 import { TableReadyRoom } from '../../components/tabletop/TableReadyRoom';
 import { api, ApiError, errorMessage } from '../../lib/api';
 import { getPlaymat } from '../../lib/cosmetics';
 import { playmatArtUrl } from '../../lib/cosmeticArt';
 import { AvatarMark } from '../../components/AvatarMark';
-import {
-    cardFromView,
-    isCreatureLaneView,
-    isLandView,
-    optionsForCard,
-    phaseLabel,
-    toManaPool,
-} from '../../lib/matchView';
+import { cardFromView, isLandView, optionsForCard, phaseLabel, toManaPool } from '../../lib/matchView';
 import { useTableMotion, zoneOf } from '../../lib/tableMotion';
 import { useShortTable } from '../../lib/useShortTable';
 import { useSession } from '../../lib/session';
@@ -52,7 +48,9 @@ export default function TablesShow() {
     useEffect(() => {
         if (!invite || !tableLoaded || seated || joining.current) return;
         joining.current = true;
-        api.post<TableState>(`/api/tables/${encodeURIComponent(code)}/join`, { invite_token: invite })
+        api.post<TableState>(`/api/tables/${encodeURIComponent(code)}/join`, {
+            invite_token: invite,
+        })
             .then((detail) => {
                 setTable(detail);
                 // The match query ran before the join and was refused; ask again now that the viewer has a seat.
@@ -170,7 +168,10 @@ function MatchTable({
     useEffect(() => setConceded(false), [view.match_id]);
     const [inspected, setInspected] = useState<CardView | null>(null);
     // The card a first tap picked. It only counts for the prompt it was picked under.
-    const [selection, setSelection] = useState<{ cardId: number; promptId: number | null } | null>(null);
+    const [selection, setSelection] = useState<{
+        cardId: number;
+        promptId: number | null;
+    } | null>(null);
     const [zone, setZone] = useState<ZoneRef | null>(null);
     const [handPinned, setHandPinned] = useState(false);
     /** The card a finger is holding: a small preview that closes when the hold ends. */
@@ -185,6 +186,12 @@ function MatchTable({
     const prompt = view.prompt;
     const optionsByCard = optionsForCard(prompt);
     const plainOptions = prompt?.options.filter((option) => option.card_id === null) ?? [];
+    /** Every permanent fighting in the combat under way, with its part in it. */
+    const combat = combatRoles(view);
+    /** A choice about cards the table does not show (a dig, a scry) or that places cards opens its own window. */
+    const choosingCards = needsCardChoice(prompt, (id) => findCard(view, id) !== null);
+    /** While something waits on the stack, the seat answers in the response window instead of the prompt bar. */
+    const respondingToStack = prompt?.kind === 'priority' && view.stack.length > 0;
     const seatName = (seat: number) => view.players.find((player) => player.seat === seat)?.name ?? `Seat ${seat}`;
     const playmat = getPlaymat(playmatId);
     const finished = view.finished || view.status === 'finished';
@@ -226,12 +233,12 @@ function MatchTable({
             : selectedCard === null && landDropUsed
               ? 'Land already played this turn'
               : optionsByCard.size === 0
-              ? 'Hold a card to peek'
-              : selectedCard === null
-                ? 'Drag to play · hold to peek'
-                : selectedOptions.length === 0
-                  ? 'Nothing to play with this card'
-                  : 'Choose an action for the selected card';
+                ? 'Hold a card to peek'
+                : selectedCard === null
+                  ? 'Drag to play · hold to peek'
+                  : selectedOptions.length === 0
+                    ? 'Nothing to play with this card'
+                    : 'Choose an action for the selected card';
 
     // Eight cards fit a tablet's hand row only when they are a little narrower than on a desktop.
     const handCardWidth = short ? 110 : typeof window !== 'undefined' && window.innerWidth < 1024 ? 116 : 140;
@@ -243,7 +250,11 @@ function MatchTable({
         try {
             const body = await api.post<{ match: MatchView }>(
                 `/api/tables/${encodeURIComponent(table.code)}/match/choices`,
-                { revision: prompt.revision, prompt_id: prompt.prompt_id, option_id: option.id },
+                {
+                    revision: prompt.revision,
+                    prompt_id: prompt.prompt_id,
+                    option_id: option.id,
+                },
             );
             apply(body.match);
             setInspected(null);
@@ -333,9 +344,7 @@ function MatchTable({
         return <p className="px-6 py-16 text-sm text-ink-muted">Your seat is missing from this match.</p>;
     }
 
-    const creatures = me.battlefield.filter(isCreatureLaneView);
     const lands = me.battlefield.filter(isLandView);
-    const others = me.battlefield.filter((card) => !isCreatureLaneView(card) && !isLandView(card));
     const zoneCards = zone ? (view.players.find((player) => player.seat === zone.seat)?.[zone.zone] ?? []) : [];
 
     return (
@@ -432,7 +441,10 @@ function MatchTable({
 
             <div className="table-content flex flex-1 flex-col gap-3 px-4 py-3 pb-44 sm:px-6 md:min-h-0 md:gap-2 md:overflow-y-auto md:py-2 md:pb-28">
                 {conceded && !finished && (
-                    <p role="status" className="rounded-md border border-danger-deep/60 bg-[#1f1014] px-4 py-2.5 text-xs text-ink">
+                    <p
+                        role="status"
+                        className="rounded-md border border-danger-deep/60 bg-[#1f1014] px-4 py-2.5 text-xs text-ink"
+                    >
                         You conceded. The rest of the table plays on without you.
                     </p>
                 )}
@@ -458,7 +470,7 @@ function MatchTable({
                     </p>
                 )}
 
-                {prompt && (
+                {prompt && !choosingCards && !respondingToStack && (
                     <div className="prompt-bar relative z-50 flex flex-wrap items-center justify-between gap-3 rounded-md border border-gold-deep/60 bg-gold-dim px-4 py-2.5">
                         <div className="text-xs text-gold-soft">
                             <span className="font-semibold">{prompt.title}</span>
@@ -504,7 +516,11 @@ function MatchTable({
                 )}
 
                 {opponents.length > 0 && (
-                    <div className={`arena-pod ${opponents.length > 1 ? 'arena-pod-multi' : ''}`}>
+                    <div
+                        className={`arena-pod md:min-h-0 md:flex-[4] md:grid-rows-[minmax(0,1fr)] ${
+                            opponents.length > 1 ? 'arena-pod-multi' : ''
+                        }`}
+                    >
                         {opponents.map((opponent) => (
                             <OpponentSeat
                                 key={opponent.seat}
@@ -514,6 +530,7 @@ function MatchTable({
                                 phaseLabel={phaseLabel(view.phase)}
                                 onInspect={(card) => setInspected(card)}
                                 onOpenZone={(seat, zoneName) => setZone({ seat, zone: zoneName })}
+                                combat={combat}
                             />
                         ))}
                     </div>
@@ -541,7 +558,7 @@ function MatchTable({
                     <span className="text-xs text-ink-muted">{statusLine(view, mySeat, seatName)}</span>
                 </div>
 
-                <div className="arena-player grid gap-4 md:grid-cols-[150px_minmax(0,1fr)] lg:grid-cols-[180px_minmax(0,1fr)_188px]">
+                <div className="arena-player grid gap-4 md:min-h-0 md:flex-[7] md:grid-cols-[150px_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)_auto] lg:flex-[5] lg:grid-cols-[180px_minmax(0,1fr)_188px] lg:grid-rows-[minmax(0,1fr)]">
                     <aside className="flex flex-col gap-2.5">
                         <div className="flex items-center gap-2.5">
                             <div
@@ -575,58 +592,37 @@ function MatchTable({
                         )}
                     </aside>
 
-                    <section className="arena-field flex min-w-0 flex-col gap-2" data-drop-zone="battlefield">
-                        <div className="lane-creatures arena-lane grid min-h-[150px] grid-cols-1 gap-3 p-3 md:min-h-[96px] md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:min-h-[150px]">
-                            <div className="min-w-0">
-                                <ZoneTitle label="Creatures & planeswalkers" count={creatures.length} />
-                                <div className="flex flex-wrap content-start items-start gap-2">
-                                    {creatures.length === 0 ? (
-                                        <span className="text-xs italic text-ink-faint">No creatures in play.</span>
-                                    ) : (
-                                        creatures.map((card) => (
-                                            <BoardCard
-                                                key={card.id}
-                                                card={card}
-                                                width={short ? 60 : 74}
-                                                zone={zoneOf(mySeat, 'creatures')}
-                                                {...boardProps(card)}
-                                                sleeveId={sleeveId}
-                                            />
-                                        ))
+                    <section
+                        className="arena-field arena-lane flex min-h-[220px] min-w-0 flex-col p-2 md:min-h-0"
+                        data-drop-zone="battlefield"
+                    >
+                        <div className="flex items-center justify-between gap-2 px-1">
+                            <ZoneTitle label="Your battlefield" count={me.battlefield.length} />
+                            <span className="zone-count">Lands {lands.length}</span>
+                        </div>
+                        <Battlefield
+                            cards={me.battlefield}
+                            side="near"
+                            front={short ? [56, 132] : [64, 160]}
+                            back={short ? [40, 92] : [48, 108]}
+                            combat={combat}
+                            actionable={(card) => (optionsByCard.get(card.id)?.length ?? 0) > 0}
+                            empty="Nothing on your battlefield yet. Drag a card here to play it."
+                            className="flex-1 pt-1 pb-7"
+                            renderCard={(card, width, row, role) => (
+                                <BoardCard
+                                    card={card}
+                                    width={width}
+                                    zone={zoneOf(
+                                        mySeat,
+                                        row === 'front' ? 'creatures' : isLandView(card) ? 'lands' : 'other',
                                     )}
-                                </div>
-                            </div>
-                            <div className="zone-split min-w-0">
-                                <ZoneTitle label="Other permanents" count={others.length} />
-                                <div className="flex flex-wrap content-start items-start gap-2">
-                                    {others.map((card) => (
-                                        <BoardCard
-                                            key={card.id}
-                                            card={card}
-                                            width={short ? 60 : 74}
-                                            zone={zoneOf(mySeat, 'other')}
-                                            {...boardProps(card)}
-                                            sleeveId={sleeveId}
-                                        />
-                                    ))}
-                                </div>
-                            </div>
-                        </div>
-                        <div className="lane-lands arena-lane min-h-[118px] p-3 md:min-h-[100px]">
-                            <ZoneTitle label="Lands" count={lands.length} />
-                            <div className="flex flex-wrap items-center gap-1.5">
-                                {lands.map((card) => (
-                                    <BoardCard
-                                        key={card.id}
-                                        card={card}
-                                        width={short ? 46 : 58}
-                                        zone={zoneOf(mySeat, 'lands')}
-                                        {...boardProps(card)}
-                                        sleeveId={sleeveId}
-                                    />
-                                ))}
-                            </div>
-                        </div>
+                                    combat={role}
+                                    {...boardProps(card)}
+                                    sleeveId={sleeveId}
+                                />
+                            )}
+                        />
                     </section>
 
                     <aside className="grid grid-cols-2 content-start gap-2.5 text-[10px] text-ink-muted md:col-span-2 md:grid-cols-4 lg:col-span-1 lg:grid-cols-2">
@@ -779,7 +775,9 @@ function MatchTable({
                                                   ? '-ml-4 first:ml-0'
                                                   : 'mx-1'
                                         }`}
-                                        style={{ ['--fan' as string]: `rotate(${angle}deg) translateY(${drop}px)` }}
+                                        style={{
+                                            ['--fan' as string]: `rotate(${angle}deg) translateY(${drop}px)`,
+                                        }}
                                     >
                                         <BoardCard
                                             card={card}
@@ -798,8 +796,29 @@ function MatchTable({
             </div>
 
             <TurnBanner turn={view.turn} />
+            <CombatBanner view={view} mySeat={mySeat} />
             <TableNotices view={view} mySeat={mySeat} />
-            <StackOverlay stack={view.stack} sleeveId={sleeveId} seatName={seatName} />
+            <GameLog lines={view.log ?? []} />
+            <StackOverlay
+                stack={view.stack}
+                sleeveId={sleeveId}
+                seatName={seatName}
+                prompt={respondingToStack ? prompt : null}
+                waitingSeat={view.waiting_seat ?? null}
+                mySeat={mySeat}
+                busy={busy}
+                onChoose={(option) => void choose(option)}
+            />
+
+            {prompt && choosingCards && (
+                <CardChoice
+                    key={prompt.prompt_id}
+                    prompt={prompt}
+                    busy={busy}
+                    onChoose={(option) => void choose(option)}
+                    onInspect={setInspected}
+                />
+            )}
 
             {zone && (
                 <ZoneViewer
@@ -847,10 +866,12 @@ function BoardCard({
     onHoldEnd,
     onDetails,
     onDrop,
+    combat,
 }: {
     card: CardView;
     width: number;
     zone: string;
+    combat?: CombatRole;
     options: OptionView[];
     selected: boolean;
     sleeveId: string | null;
@@ -879,8 +900,19 @@ function BoardCard({
             onHoldEnd={onHoldEnd}
             onDetails={onDetails}
             onDrop={onDrop}
+            combat={combat}
         />
     );
+}
+
+/** Each attacker and blocker of the combat under way, by card id. */
+function combatRoles(view: MatchView): Map<number, CombatRole> {
+    const roles = new Map<number, CombatRole>();
+    for (const line of view.combat ?? []) {
+        roles.set(line.attacker_id, 'attacking');
+        for (const blocker of line.blocker_ids) roles.set(blocker, 'blocking');
+    }
+    return roles;
 }
 
 /** The card, large, while a finger holds it. It takes no pointer events, so a drag passes straight through it. */

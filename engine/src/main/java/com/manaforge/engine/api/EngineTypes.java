@@ -104,15 +104,25 @@ public final class EngineTypes {
             List<CardView> command,
             Map<String, Integer> manaPool) {}
 
-    public record StackItem(String name, String scryfallId, String description, int controllerSeat) {}
+    /** kind is spell, ability (activated) or trigger; targets are the names of what it was aimed at, empty when it has none. */
+    public record StackItem(String name, String scryfallId, String description, int controllerSeat, String kind,
+            List<String> targets) {}
 
     /**
-     * One answer the seat may give. kind is one of: pass, play_land, cast, activate, target, mode,
-     * choose_card, choose_player, decline, confirm, keep, mulligan, play_first, draw_first,
-     * attack, no_attack, block, no_block, other.
-     * cardId, when present, refers to CardView.id and lets the UI highlight the object.
+     * One attacking creature in the combat now under way. defenderSeat is the seat it attacks, or the seat that controls
+     * the planeswalker or battle it attacks. blockerIds lists the creatures blocking it, empty while unblocked.
      */
-    public record OptionView(int id, String kind, String label, Integer cardId) {}
+    public record CombatLine(int attackerId, int defenderSeat, List<Integer> blockerIds) {}
+
+    /**
+     * One answer the seat may give. kind is one of: pass, pass_turn, play_land, cast, activate, target, mode,
+     * choose_card, choose_player, decline, confirm, keep, mulligan, play_first, draw_first,
+     * attack, no_attack, block, no_block, top, bottom, graveyard, other.
+     * cardId, when present, refers to CardView.id and lets the UI highlight the object.
+     * card is the card itself, for a card the seat may see only because the choice shows it to them: a card looked at
+     * in a library (a dig, a search, a scry), or a revealed hand. It is set on every option that names a visible card.
+     */
+    public record OptionView(int id, String kind, String label, Integer cardId, CardView card) {}
 
     /**
      * The decision the seat owes right now. revision and promptId must both be echoed on submit.
@@ -124,6 +134,8 @@ public final class EngineTypes {
     /**
      * status is one of: running (engine is working), waiting (a prompt is pending),
      * finished (game over), error (match stopped; see the server log).
+     * waitingSeat is the seat that owes the pending decision, whichever seat views it, or null when none is pending.
+     * combat lists the attacking creatures while a combat is under way, and is empty otherwise.
      */
     public record MatchView(
             String matchId,
@@ -138,7 +150,13 @@ public final class EngineTypes {
             List<PlayerView> players,
             List<StackItem> stack,
             PromptView prompt,
-            String forgeRevision) {}
+            String forgeRevision,
+            Integer waitingSeat,
+            List<CombatLine> combat,
+            List<LogLine> log) {}
+
+    /** One line of what happened in the game (a spell cast or resolved, damage, a reveal), oldest first. Public information only. */
+    public record LogLine(String type, String text) {}
 
     /**
      * Persisted with the match row. Seats are stored as given so the match can be replayed. winnerSeat is set when the

@@ -34,6 +34,33 @@ export function TurnBanner({ turn }: { turn: number }) {
     );
 }
 
+/**
+ * Announces an attack once, as the attackers are declared: who attacks, with how many creatures, and whom. A combat
+ * already under way when the page opens is not announced.
+ */
+export function CombatBanner({ view, mySeat }: { view: MatchView; mySeat: number }) {
+    const attackers = view.combat.map((line) => line.attacker_id).join(',');
+    const [shown, setShown] = useState({ attackers, key: 0 });
+    if (shown.attackers !== attackers) {
+        setShown({ attackers, key: attackers === '' ? shown.key : shown.key + 1 });
+    }
+    if (shown.key === 0 || attackers === '' || shown.attackers !== attackers) return null;
+    const name = (seat: number) =>
+        seat === mySeat ? 'you' : (view.players.find((player) => player.seat === seat)?.name ?? `Seat ${seat}`);
+    const attacker = view.active_seat === mySeat ? 'You attack' : `${name(view.active_seat)} attacks`;
+    const targets = [...new Set(view.combat.map((line) => line.defender_seat))].filter((seat) => seat >= 0);
+    const count = view.combat.length;
+    return (
+        <div key={shown.key} aria-hidden="true" className="combat-banner font-display">
+            <span className="combat-banner-title">{attacker}</span>
+            <span className="combat-banner-detail">
+                {count} {count === 1 ? 'creature' : 'creatures'}
+                {targets.length > 0 ? ` → ${targets.map(name).join(', ')}` : ''}
+            </span>
+        </div>
+    );
+}
+
 interface Notice {
     id: number;
     text: string;
@@ -54,7 +81,9 @@ function changeLines(before: MatchView | null, now: MatchView, mySeat: number): 
         for (const card of player.battlefield) {
             if (known.has(card.id)) continue;
             lines.push(
-                isLandView(card) ? `${who(player)} played ${card.name}` : `${who(player)} put ${card.name} onto the table`,
+                isLandView(card)
+                    ? `${who(player)} played ${card.name}`
+                    : `${who(player)} put ${card.name} onto the table`,
             );
         }
     }
