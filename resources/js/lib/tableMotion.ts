@@ -8,6 +8,7 @@ const ENTER_MS = 240;
 const DRAW_MS = 460;
 const DRAW_STAGGER_MS = 90;
 const GHOST_MS = 380;
+const PLAY_MS = 640;
 const EASE_OUT = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
 
 /** Names a zone on the table, e.g. zoneOf(0, 'hand'). Cards carry it as data-zone. */
@@ -74,7 +75,11 @@ function animateChange(root: HTMLElement, before: Snapshot, now: Snapshot, mySea
         const was = before.cards.get(id);
         if (was) {
             if (was.zone !== card.zone) {
-                flight(card.el, was.rect, card.rect);
+                if (was.zone.endsWith(':hand')) {
+                    played(card.el, was.rect, card.rect);
+                } else {
+                    flight(card.el, was.rect, card.rect);
+                }
             } else if (card.zone === hand && handChanged && card.el.getAnimations().length === 0) {
                 slide(card.el, was.rect, card.rect);
             }
@@ -125,6 +130,33 @@ function flight(el: HTMLElement, from: DOMRect, to: DOMRect): void {
         duration: FLIGHT_MS,
         easing: EASE_OUT,
     });
+}
+
+/**
+ * A card leaving the hand for the table: it rises out of the hand on an arc, turns level and settles with a gold glow.
+ * Lands and spells alike, so a played card is always seen to travel rather than just appear.
+ */
+function played(el: HTMLElement, from: DOMRect, to: DOMRect): void {
+    const dx = from.left - to.left;
+    const dy = from.top - to.top;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+    el.animate(
+        [
+            { transform: `translate(${dx}px, ${dy}px) rotate(-7deg) scale(0.9)` },
+            { transform: `translate(${dx * 0.45}px, ${dy * 0.45 - 56}px) rotate(3deg) scale(1.1)`, offset: 0.6 },
+            { transform: 'translate(0px, 0px) rotate(0deg) scale(1)' },
+        ],
+        { duration: PLAY_MS, easing: EASE_OUT },
+    );
+    const body = el.querySelector<HTMLElement>('.table-card-body');
+    body?.animate(
+        [
+            { boxShadow: '0 0 0 0 rgb(217 178 106 / 0), 0 0 0 rgb(0 0 0 / 0)' },
+            { boxShadow: '0 0 0 3px rgb(217 178 106 / 0.75), 0 0 28px rgb(217 178 106 / 0.45), 0 26px 40px rgb(0 0 0 / 0.55)', offset: 0.6 },
+            { boxShadow: '0 0 0 0 rgb(217 178 106 / 0), 0 0 0 rgb(0 0 0 / 0)' },
+        ],
+        { duration: PLAY_MS, easing: 'ease-out' },
+    );
 }
 
 /** Sideways only: the hand fans out and in, and hover lifts a card vertically. */

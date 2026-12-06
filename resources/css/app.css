@@ -558,6 +558,25 @@
 .hand-row:has(.table-card[data-dragging]) {
     overflow: visible;
 }
+/* One short line per event on the table (see TableNotices in components/tabletop/TableCues.tsx). */
+.table-notice {
+    animation: notice-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes notice-in {
+    from {
+        opacity: 0;
+        transform: translateY(-8px) scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .table-notice {
+        animation: none;
+    }
+}
 .seat-active {
     box-shadow:
         0 0 0 1px var(--color-gold-deep),
@@ -756,6 +775,39 @@
 }
 .arena-hand {
     background: linear-gradient(0deg, rgb(4 6 9 / 0.96), rgb(4 6 9 / 0.6) 55%, transparent);
+}
+/* A tablet held sideways is short. The table is drawn smaller (see useShortTable), so all of it fits without scrolling,
+   and the hand peeks over the bottom edge instead of covering the lanes. */
+@media (min-width: 768px) and (max-height: 860px) {
+    .table-content {
+        gap: 0.25rem;
+        padding-top: 0.25rem;
+        padding-bottom: 7rem;
+    }
+    .arena-turn {
+        padding-block: 0.3rem;
+    }
+    .prompt-bar {
+        padding-block: 0.35rem;
+    }
+    .seat-hand-fan {
+        height: 30px;
+    }
+    .lane-creatures,
+    .lane-lands,
+    .seat-creatures,
+    .seat-lands {
+        min-height: 0;
+    }
+    .arena-seat {
+        padding: 0.5rem;
+    }
+    .zone-card {
+        width: 44px;
+    }
+    .hand-row {
+        min-height: 0;
+    }
 }
 .arena-inspector {
     background: #131b23;

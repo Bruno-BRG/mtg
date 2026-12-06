@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { isLandView } from '../../lib/matchView';
+import type { MatchView, PlayerView } from '../../types/match';
 
 /** Shows the change in life as +N or -N for a moment after each update. Nothing shows on the first render. */
 export function LifeChange({ life }: { life: number }) {
@@ -28,6 +30,79 @@ export function TurnBanner({ turn }: { turn: number }) {
     return (
         <div key={shown.key} aria-hidden="true" className="turn-banner font-display">
             Turn {shown.turn}
+        </div>
+    );
+}
+
+interface Notice {
+    id: number;
+    text: string;
+}
+
+const NOTICE_MS = 2600;
+const MAX_NOTICES = 4;
+
+/** One line per thing that changed since the last update: a land or permanent put onto the table, a spell cast. */
+function changeLines(before: MatchView | null, now: MatchView, mySeat: number): string[] {
+    if (!before) return [];
+    const who = (player: PlayerView) => (player.seat === mySeat ? 'You' : player.name);
+    const lines: string[] = [];
+    for (const player of now.players) {
+        const previous = before.players.find((candidate) => candidate.seat === player.seat);
+        if (!previous) continue;
+        const known = new Set(previous.battlefield.map((card) => card.id));
+        for (const card of player.battlefield) {
+            if (known.has(card.id)) continue;
+            lines.push(
+                isLandView(card) ? `${who(player)} played ${card.name}` : `${who(player)} put ${card.name} onto the table`,
+            );
+        }
+    }
+    for (const item of now.stack.slice(before.stack.length)) {
+        const caster = now.players.find((player) => player.seat === item.controller_seat);
+        lines.push(`${caster ? who(caster) : 'Someone'} cast ${item.name}`);
+    }
+    return lines;
+}
+
+/** Short lines under the table header for what just happened, each fading after a few seconds. */
+export function TableNotices({ view, mySeat }: { view: MatchView; mySeat: number }) {
+    const [notices, setNotices] = useState<Notice[]>([]);
+    const last = useRef<MatchView | null>(null);
+    const nextId = useRef(0);
+
+    useEffect(() => {
+        const lines = changeLines(last.current, view, mySeat);
+        last.current = view;
+        if (lines.length === 0) return;
+        const fresh = lines.map((text) => {
+            nextId.current += 1;
+            return { id: nextId.current, text };
+        });
+        setNotices((current) => [...current, ...fresh].slice(-MAX_NOTICES));
+        for (const notice of fresh) {
+            window.setTimeout(
+                () => setNotices((current) => current.filter((item) => item.id !== notice.id)),
+                NOTICE_MS,
+            );
+        }
+    }, [view, mySeat]);
+
+    if (notices.length === 0) return null;
+    return (
+        <div
+            role="status"
+            aria-live="polite"
+            className="pointer-events-none fixed top-[120px] left-1/2 z-40 flex -translate-x-1/2 flex-col items-center gap-1.5"
+        >
+            {notices.map((notice) => (
+                <div
+                    key={notice.id}
+                    className="table-notice rounded border border-line-strong bg-surface-1/95 px-3 py-1.5 text-[11px] whitespace-nowrap text-ink shadow-lg"
+                >
+                    {notice.text}
+                </div>
+            ))}
         </div>
     );
 }

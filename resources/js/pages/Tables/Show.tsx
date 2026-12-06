@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
-import { AlertTriangle, Ban, Heart, Pin, PinOff, Skull, X } from 'lucide-react';
+import { AlertTriangle, Archive, Ban, Flag, Heart, Pin, PinOff, Skull, X } from 'lucide-react';
 import { ProxyCard } from '../../components/ProxyCard';
 import { SleeveStack } from '../../components/SleeveBack';
 import { ManaPoolBar } from '../../components/tabletop/ManaPoolBar';
 import { OpponentSeat } from '../../components/tabletop/OpponentSeat';
 import { StackOverlay } from '../../components/tabletop/StackOverlay';
 import { TableCard } from '../../components/tabletop/TableCard';
-import { LifeChange, TurnBanner } from '../../components/tabletop/TableCues';
+import { LifeChange, TableNotices, TurnBanner } from '../../components/tabletop/TableCues';
 import { TableReadyRoom } from '../../components/tabletop/TableReadyRoom';
 import { api, ApiError, errorMessage } from '../../lib/api';
 import { getPlaymat } from '../../lib/cosmetics';
@@ -22,6 +22,7 @@ import {
     toManaPool,
 } from '../../lib/matchView';
 import { useTableMotion, zoneOf } from '../../lib/tableMotion';
+import { useShortTable } from '../../lib/useShortTable';
 import { useSession } from '../../lib/session';
 import { useApi, usePageTitle } from '../../lib/useApi';
 import { useMatch, type MatchState } from '../../lib/useMatch';
@@ -96,6 +97,8 @@ export default function TablesShow() {
         <MatchTable
             table={table.data.table}
             seats={table.data.seats}
+            hostUserId={table.data.host_user_id}
+            viewerId={viewerId}
             view={match.match}
             live={match.live}
             apply={match.apply}
@@ -128,6 +131,8 @@ function LoadFailed({ message, onRetry }: { message: string; onRetry: () => void
 interface MatchTableProps {
     table: GameTable;
     seats: Seat[];
+    hostUserId: number | null;
+    viewerId: number | null;
     view: MatchView;
     live: boolean;
     apply: MatchState['apply'];
@@ -147,6 +152,8 @@ interface ZoneRef {
 function MatchTable({
     table,
     seats,
+    hostUserId,
+    viewerId,
     view,
     live,
     apply,
@@ -158,6 +165,9 @@ function MatchTable({
 }: MatchTableProps) {
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState<string | null>(null);
+    /** This viewer gave up the match on this page. A new match on the table starts with nobody conceded. */
+    const [conceded, setConceded] = useState(false);
+    useEffect(() => setConceded(false), [view.match_id]);
     const [inspected, setInspected] = useState<CardView | null>(null);
     // The card a first tap picked. It only counts for the prompt it was picked under.
     const [selection, setSelection] = useState<{ cardId: number; promptId: number | null } | null>(null);
@@ -167,6 +177,7 @@ function MatchTable({
     const [peek, setPeek] = useState<CardView | null>(null);
     const fieldRef = useRef<HTMLDivElement>(null);
     useTableMotion(fieldRef, view);
+    const short = useShortTable();
 
     const mySeat = view.seat;
     const me = view.players.find((player) => player.seat === mySeat);
@@ -177,18 +188,53 @@ function MatchTable({
     const seatName = (seat: number) => view.players.find((player) => player.seat === seat)?.name ?? `Seat ${seat}`;
     const playmat = getPlaymat(playmatId);
     const finished = view.finished || view.status === 'finished';
+    const navigate = useNavigate();
+    const viewerIsHost = viewerId !== null && viewerId === hostUserId;
+    // Only a table whose other seats are all bots may close in the middle of a match. A person there keeps their game.
+    const personBesideHost = seats.some((seat) => seat.user_id !== null && seat.user_id !== hostUserId);
+    const canCloseTable = viewerIsHost && (finished || !personBesideHost);
+
+    /** The host closes the table from the match. A match still running with only bots at the table is abandoned. */
+    async function closeTable() {
+        const question = finished
+            ? 'Close this table? It leaves the lobby list. The match stays saved.'
+            : 'Close this table? The match in progress ends. It stays saved, but cannot be played on.';
+        if (!window.confirm(question)) return;
+        setBusy(true);
+        try {
+            await api.post(`/api/tables/${encodeURIComponent(table.code)}/close`);
+            navigate('/');
+        } catch (failure) {
+            setNotice(errorMessage(failure, 'The table could not be closed.'));
+            setBusy(false);
+        }
+    }
+
     const inspectedOptions = inspected ? (optionsByCard.get(inspected.id) ?? []) : [];
     const selectedId = selection && selection.promptId === (prompt?.prompt_id ?? null) ? selection.cardId : null;
     const selectedCard = selectedId === null ? null : findCard(view, selectedId);
     const selectedOptions = selectedCard ? (optionsByCard.get(selectedCard.id) ?? []) : [];
+    // In my main phase with a land in hand but no land offered, the land drop is already used this turn.
+    const landDropUsed =
+        view.active_seat === mySeat &&
+        view.phase.startsWith('MAIN') &&
+        (me?.hand.some(isLandView) ?? false) &&
+        !(prompt?.options.some((option) => option.kind === 'play_land') ?? false);
     const handHint =
-        optionsByCard.size === 0
-            ? 'Hold a card to peek'
-            : selectedCard === null
-              ? 'Drag to play · hold to peek'
-              : selectedOptions.length === 0
-                ? 'Nothing to play with this card'
-                : 'Choose an action for the selected card';
+        prompt?.kind === 'choose_card' && selectedCard === null
+            ? 'Tap the card you choose'
+            : selectedCard === null && landDropUsed
+              ? 'Land already played this turn'
+              : optionsByCard.size === 0
+              ? 'Hold a card to peek'
+              : selectedCard === null
+                ? 'Drag to play · hold to peek'
+                : selectedOptions.length === 0
+                  ? 'Nothing to play with this card'
+                  : 'Choose an action for the selected card';
+
+    // Eight cards fit a tablet's hand row only when they are a little narrower than on a desktop.
+    const handCardWidth = short ? 110 : typeof window !== 'undefined' && window.innerWidth < 1024 ? 116 : 140;
 
     async function choose(option: OptionView) {
         if (!prompt || busy) return;
@@ -208,6 +254,32 @@ function MatchTable({
                 await refetch();
             } else {
                 setNotice(errorMessage(failure, 'That choice is not legal right now.'));
+            }
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    /** Gives up the match for the viewer's seat. The engine removes the seat from the game at its next decision. */
+    async function concede() {
+        if (busy || conceded || finished) return;
+        if (!window.confirm('Concede this match? You lose, and this cannot be undone.')) return;
+        setBusy(true);
+        setNotice(null);
+        try {
+            const body = await api.post<{ match: MatchView }>(
+                `/api/tables/${encodeURIComponent(table.code)}/match/concede`,
+            );
+            apply(body.match);
+            setConceded(true);
+            setInspected(null);
+            setSelection(null);
+        } catch (failure) {
+            if (failure instanceof ApiError && failure.status === 409) {
+                setNotice('The table moved on. Showing the latest decision.');
+                await refetch();
+            } else {
+                setNotice(errorMessage(failure, 'The match could not be conceded.'));
             }
         } finally {
             setBusy(false);
@@ -269,7 +341,7 @@ function MatchTable({
     return (
         <div
             ref={fieldRef}
-            className="arena flex min-h-screen w-full flex-col text-ink"
+            className="arena flex min-h-screen w-full flex-col text-ink md:h-dvh md:min-h-0 md:overflow-hidden"
             onPointerDown={(event) => {
                 // A press on open table (not on a card or a panel) drops the current pick.
                 if (selection && !(event.target as Element).closest('.table-card, .fixed')) setSelection(null);
@@ -288,6 +360,19 @@ function MatchTable({
                     >
                         Lobby
                     </Link>
+                    {viewerIsHost && (
+                        <button
+                            type="button"
+                            onClick={() => void closeTable()}
+                            disabled={!canCloseTable || busy}
+                            title={canCloseTable ? 'Close this table' : 'Finish the match before you close this table'}
+                            aria-label="Close table"
+                            className="flex shrink-0 items-center gap-1.5 rounded border border-line-strong bg-surface-2 px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-surface-3 disabled:opacity-40"
+                        >
+                            <Archive className="h-3.5 w-3.5" />
+                            <span className="hidden sm:inline">Close table</span>
+                        </button>
+                    )}
                     <div className="min-w-0">
                         <div className="flex min-w-0 items-center gap-2">
                             <h1 className="min-w-0 truncate font-display text-base leading-tight text-ink sm:text-lg">
@@ -302,6 +387,19 @@ function MatchTable({
                 </div>
 
                 <div className="flex shrink-0 items-center gap-1.5 rounded-md border border-line bg-surface-1 px-2.5 py-1.5 text-xs sm:gap-2 sm:px-3">
+                    {!finished && (
+                        <button
+                            type="button"
+                            onClick={() => void concede()}
+                            disabled={busy || conceded}
+                            title={conceded ? 'You conceded this match' : 'Give up this match'}
+                            aria-label="Concede match"
+                            className="flex shrink-0 items-center gap-1.5 rounded border border-danger-deep/60 bg-surface-2 px-2 py-1 text-[11px] font-medium text-ink hover:bg-surface-3 disabled:opacity-40"
+                        >
+                            <Flag className="h-3.5 w-3.5 text-danger" />
+                            <span className="hidden sm:inline">{conceded ? 'Conceded' : 'Concede'}</span>
+                        </button>
+                    )}
                     <span className="font-bold text-gold">Turn {view.turn}</span>
                     <span className="text-ink-muted">{phaseLabel(view.phase)}</span>
                     {!finished && (
@@ -332,7 +430,13 @@ function MatchTable({
                 </div>
             )}
 
-            <div className="flex flex-1 flex-col gap-3 px-4 py-3 pb-44 sm:px-6">
+            <div className="table-content flex flex-1 flex-col gap-3 px-4 py-3 pb-44 sm:px-6 md:min-h-0 md:gap-2 md:overflow-y-auto md:py-2 md:pb-28">
+                {conceded && !finished && (
+                    <p role="status" className="rounded-md border border-danger-deep/60 bg-[#1f1014] px-4 py-2.5 text-xs text-ink">
+                        You conceded. The rest of the table plays on without you.
+                    </p>
+                )}
+
                 {finished && (
                     <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-gold-deep/60 bg-gold-dim px-4 py-3 text-sm text-gold-soft">
                         <span>{winnerLine(view, mySeat, seatName)}</span>
@@ -355,14 +459,16 @@ function MatchTable({
                 )}
 
                 {prompt && (
-                    <div className="relative z-50 flex flex-wrap items-center justify-between gap-3 rounded-md border border-gold-deep/60 bg-gold-dim px-4 py-2.5">
+                    <div className="prompt-bar relative z-50 flex flex-wrap items-center justify-between gap-3 rounded-md border border-gold-deep/60 bg-gold-dim px-4 py-2.5">
                         <div className="text-xs text-gold-soft">
                             <span className="font-semibold">{prompt.title}</span>
                             {plainOptions.length === 0 && optionsByCard.size > 0 && (
                                 <span className="ml-2 text-ink-muted">
                                     {selectedId === null
                                         ? 'Tap a highlighted card to select it. Hold it for details.'
-                                        : 'Tap the selected card again to play it. Hold it for details.'}
+                                        : prompt?.kind === 'choose_card'
+                                          ? 'Tap the selected card again to choose it. Hold it for details.'
+                                          : 'Tap the selected card again to play it. Hold it for details.'}
                                 </span>
                             )}
                         </div>
@@ -385,7 +491,9 @@ function MatchTable({
                                     className={
                                         option.kind === 'pass'
                                             ? 'rounded border border-line-strong bg-surface-2 px-3 py-1.5 text-xs font-semibold text-ink hover:bg-surface-3 disabled:opacity-40'
-                                            : 'btn-primary rounded px-4 py-1.5 text-xs font-semibold disabled:opacity-40'
+                                            : option.kind === 'pass_turn'
+                                              ? 'rounded border border-gold bg-surface-2 px-3 py-1.5 text-xs font-semibold text-gold-soft hover:bg-surface-3 disabled:opacity-40'
+                                              : 'btn-primary rounded px-4 py-1.5 text-xs font-semibold disabled:opacity-40'
                                     }
                                 >
                                     {option.label}
@@ -459,11 +567,16 @@ function MatchTable({
                                 </span>
                             </div>
                         </div>
-                        <ManaPoolBar manaPool={toManaPool(me.mana_pool)} />
+                        {/* Tall on purpose: on a tablet in portrait it would push the whole table below the fold. */}
+                        {!short && (
+                            <div className="hidden lg:block">
+                                <ManaPoolBar manaPool={toManaPool(me.mana_pool)} />
+                            </div>
+                        )}
                     </aside>
 
                     <section className="arena-field flex min-w-0 flex-col gap-2" data-drop-zone="battlefield">
-                        <div className="arena-lane grid min-h-[150px] grid-cols-1 gap-3 p-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+                        <div className="lane-creatures arena-lane grid min-h-[150px] grid-cols-1 gap-3 p-3 md:min-h-[96px] md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:min-h-[150px]">
                             <div className="min-w-0">
                                 <ZoneTitle label="Creatures & planeswalkers" count={creatures.length} />
                                 <div className="flex flex-wrap content-start items-start gap-2">
@@ -474,7 +587,7 @@ function MatchTable({
                                             <BoardCard
                                                 key={card.id}
                                                 card={card}
-                                                width={74}
+                                                width={short ? 60 : 74}
                                                 zone={zoneOf(mySeat, 'creatures')}
                                                 {...boardProps(card)}
                                                 sleeveId={sleeveId}
@@ -490,7 +603,7 @@ function MatchTable({
                                         <BoardCard
                                             key={card.id}
                                             card={card}
-                                            width={74}
+                                            width={short ? 60 : 74}
                                             zone={zoneOf(mySeat, 'other')}
                                             {...boardProps(card)}
                                             sleeveId={sleeveId}
@@ -499,14 +612,14 @@ function MatchTable({
                                 </div>
                             </div>
                         </div>
-                        <div className="arena-lane min-h-[118px] p-3">
+                        <div className="lane-lands arena-lane min-h-[118px] p-3 md:min-h-[100px]">
                             <ZoneTitle label="Lands" count={lands.length} />
                             <div className="flex flex-wrap items-center gap-1.5">
                                 {lands.map((card) => (
                                     <BoardCard
                                         key={card.id}
                                         card={card}
-                                        width={58}
+                                        width={short ? 46 : 58}
                                         zone={zoneOf(mySeat, 'lands')}
                                         {...boardProps(card)}
                                         sleeveId={sleeveId}
@@ -519,7 +632,7 @@ function MatchTable({
                     <aside className="grid grid-cols-2 content-start gap-2.5 text-[10px] text-ink-muted md:col-span-2 md:grid-cols-4 lg:col-span-1 lg:grid-cols-2">
                         <div className="flex flex-col items-center gap-1.5">
                             <span className="zone-title">Library</span>
-                            <div className="w-[74px]" data-library-seat={mySeat}>
+                            <div className="zone-card w-[74px]" data-library-seat={mySeat}>
                                 <SleeveStack sleeveId={sleeveId} count={me.library_size} />
                             </div>
                             <span className="zone-count">{me.library_size}</span>
@@ -531,12 +644,12 @@ function MatchTable({
                                 <BoardCard
                                     card={me.command[0]}
                                     zone={zoneOf(mySeat, 'command')}
-                                    width={74}
+                                    width={short ? 60 : 74}
                                     {...boardProps(me.command[0])}
                                     sleeveId={sleeveId}
                                 />
                             ) : (
-                                <div className="flex aspect-[5/7] w-[74px] items-center justify-center rounded border border-dashed border-line bg-void text-center text-ink-faint">
+                                <div className="zone-card flex aspect-[5/7] w-[74px]items-center justify-center rounded border border-dashed border-line bg-void text-center text-ink-faint">
                                     None
                                 </div>
                             )}
@@ -551,12 +664,12 @@ function MatchTable({
                             {me.graveyard[0] ? (
                                 <TableCard
                                     card={cardFromView(me.graveyard[0])}
-                                    width={74}
+                                    width={short ? 60 : 74}
                                     cardId={me.graveyard[0].id}
                                     zone={zoneOf(mySeat, 'graveyard')}
                                 />
                             ) : (
-                                <div className="flex aspect-[5/7] w-[74px] items-center justify-center rounded border border-dashed border-line bg-void">
+                                <div className="zone-card flex aspect-[5/7] w-[74px]items-center justify-center rounded border border-dashed border-line bg-void">
                                     <Skull className="h-4 w-4 text-ink-faint" />
                                 </div>
                             )}
@@ -572,12 +685,12 @@ function MatchTable({
                             {me.exile[0] ? (
                                 <TableCard
                                     card={cardFromView(me.exile[0])}
-                                    width={74}
+                                    width={short ? 60 : 74}
                                     cardId={me.exile[0].id}
                                     zone={zoneOf(mySeat, 'exile')}
                                 />
                             ) : (
-                                <div className="flex aspect-[5/7] w-[74px] items-center justify-center rounded border border-dashed border-line bg-void">
+                                <div className="zone-card flex aspect-[5/7] w-[74px]items-center justify-center rounded border border-dashed border-line bg-void">
                                     <Ban className="h-4 w-4 text-ink-faint" />
                                 </div>
                             )}
@@ -646,7 +759,7 @@ function MatchTable({
                             </div>
                         )}
                     </div>
-                    <div className="hand-row flex min-h-[200px] items-end justify-start overflow-x-auto px-4 pt-6 pb-2 sm:justify-center">
+                    <div className="hand-row flex min-h-[200px] items-end justify-start overflow-x-auto px-4 pt-12 pb-5 sm:justify-center">
                         {me.hand.length === 0 ? (
                             <p className="my-auto rounded border border-line bg-surface-1 px-4 py-1.5 text-xs text-ink-muted">
                                 Your hand is empty.
@@ -670,7 +783,7 @@ function MatchTable({
                                     >
                                         <BoardCard
                                             card={card}
-                                            width={140}
+                                            width={handCardWidth}
                                             zone={zoneOf(mySeat, 'hand')}
                                             {...boardProps(card)}
                                             onDrop={(zone) => dropOnTable(card, zone)}
@@ -685,6 +798,7 @@ function MatchTable({
             </div>
 
             <TurnBanner turn={view.turn} />
+            <TableNotices view={view} mySeat={mySeat} />
             <StackOverlay stack={view.stack} sleeveId={sleeveId} seatName={seatName} />
 
             {zone && (
