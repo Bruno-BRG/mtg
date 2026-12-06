@@ -1,0 +1,895 @@
+Absorb Identity | Biovisionary | Win the game
+Ad Nauseam | Triskaidekaphile | Win the game at the beginning of your next upkeep
+Aerith Gainsborough | Shalai and Hallar | Infinite +1/+1 counters on a creature; Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Aetherflux Reservoir | Animate Artifact | Infinite damage; Infinite lifegain triggers
+Aetherflux Reservoir | Bloodthirsty Conqueror | Infinite damage; Infinite lifegain triggers
+Aetherflux Reservoir | Brash Taunter | Infinite damage; Infinite lifegain triggers
+Aetherflux Reservoir | Cyberdrive Awakener | Infinite damage; Infinite lifegain triggers
+Aetherflux Reservoir | Exquisite Blood | Infinite damage; Infinite lifegain triggers
+Aetherflux Reservoir | Karn, Silver Golem | Infinite damage; Infinite lifegain triggers
+Aetherflux Reservoir | Karn, the Great Creator | Infinite damage; Infinite lifegain triggers
+Aetherflux Reservoir | Katsumasa, the Animator | Infinite damage; Infinite lifegain triggers
+Aetherflux Reservoir | March of the Machines | Infinite damage; Infinite lifegain triggers
+Aetherflux Reservoir | Mishra, Eminent One | Infinite damage; Infinite lifegain triggers
+Aetherflux Reservoir | Myr Welder | Infinite damage; Infinite lifegain triggers
+Aetherflux Reservoir | Sydri, Galvanic Genius | Infinite damage
+Aetherflux Reservoir | Tainted Sigil | Near-infinite damage
+Aetherflux Reservoir | Tamanoa | Infinite damage; Infinite lifegain triggers
+Aetherflux Reservoir | Tezzeret, Agent of Bolas | Infinite damage; Infinite lifegain triggers
+Aetherflux Reservoir | Tezzeret, Betrayer of Flesh | Infinite damage; Infinite lifegain triggers
+Aetherflux Reservoir | Toymaker | Infinite damage; Infinite lifegain triggers
+Aetherflux Reservoir | Trazyn the Infinite | Infinite damage; Infinite lifegain triggers
+Aetherflux Reservoir | Xenic Poltergeist | Infinite damage; Infinite lifegain triggers
+Agate Instigator | Storm Herd | Near-infinite creature ETB; Near-infinite creature tokens; Near-infinite damage
+Aggravated Assault | Cavern-Hoard Dragon | Infinite combat damage to one opponent; Target opponent loses the game
+Aggressive Biomancy | Biovisionary | Win the game
+Ajani's Pridemate | Shalai and Hallar | Infinite +1/+1 counters on a creature; Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Alesha, Who Smiles at Death | Master of Cruelties | Target opponent loses the game
+All Will Be One | Body of Research | Near-infinite damage to one opponent; Target opponent loses the game
+All Will Be One | Eternity Vessel | Near-infinite damage to one opponent; Target opponent loses the game
+All Will Be One | Night Dealings | Infinite damage
+All Will Be One | Ob Nixilis, Captive Kingpin | Exile your library; Infinite +1/+1 counters on a creature; Infinite damage
+All Will Be One | Phyrexian Devourer | Exile your library; Near-infinite damage
+All Will Be One | Quest for Pure Flame | Infinite damage
+All Will Be One | Talon of Pain | Infinite damage
+All Will Be One | The Red Terror | Infinite damage
+All Will Be One | War Elemental | Infinite damage
+Alpharael, Stonechosen | Archfiend of Despair | Infinite lifeloss for target opponent; Target opponent loses the game
+Alpharael, Stonechosen | Astarion, the Decadent | Infinite lifeloss for target opponent; Target opponent loses the game
+Alpharael, Stonechosen | Blitzwing, Cruel Tormentor // Blitzwing, Adaptive Assailant | Infinite lifeloss for target opponent; Target opponent loses the game
+Alpharael, Stonechosen | Bloodletter of Aclazotz | Infinite lifeloss for target opponent; Target opponent loses the game
+Alpharael, Stonechosen | Warlock Class | Infinite lifeloss for target opponent; Target opponent loses the game
+Alpharael, Stonechosen | Wound Reflection | Infinite lifeloss for target opponent; Target opponent loses the game
+Aluren | Grinning Ignus | Infinite colorless mana; Infinite creature ETB; Infinite creature LTB; Infinite lifegain; Infinite lifegain triggers; Infinite lifeloss; Infinite storm count
+Ancient Adamantoise | Arcbond | Infinite damage
+Ancient Gold Dragon | Dragon Tempest | Near-infinite damage
+Ancient Imperiosaur | Mayael's Aria | Win the game at the beginning of your next upkeep
+Angel of Destiny | Mirrorform | Each opponent loses the game
+Angel of Destiny | Mirrorweave | Each opponent loses the game
+Angel of Destiny | Nanogene Conversion | Each opponent loses the game
+Angel of Destiny | Seize the Day | Each opponent loses the game
+Angrath's Marauders | Heartless Hidetsugu | Each opponent with an even life total loses the game
+Ant-Man, Elusive Avenger | Mechanized Production | Win the game at the beginning of your next upkeep
+Apex Altisaur | Blizzard Brawl | Infinite damage to most creatures
+Apex Altisaur | Darksteel Plate | Infinite damage to most creatures
+Apex Altisaur | Eldrazi Monument | Infinite damage to most creatures
+Apex Altisaur | Hammer of Nazahn | Infinite damage to most creatures
+Apex Altisaur | Outmuscle | Infinite damage to most creatures
+Aphelia, Viper Whisperer | Archfiend of Despair | Infinite lifeloss for target opponent; Target opponent loses the game
+Aphelia, Viper Whisperer | Blitzwing, Cruel Tormentor // Blitzwing, Adaptive Assailant | Infinite lifeloss for target opponent; Target opponent loses the game
+Aphelia, Viper Whisperer | Bloodletter of Aclazotz | Infinite lifeloss for target opponent; Target opponent loses the game
+Aphelia, Viper Whisperer | Warlock Class | Infinite lifeloss for target opponent; Target opponent loses the game
+Aphelia, Viper Whisperer | Wound Reflection | Infinite lifeloss for target opponent; Target opponent loses the game
+Aphetto Alchemist | Hawkeye's Bow | Infinite damage
+Approach of the Second Sun | Bilbo's Gambit | Win the game
+Approach of the Second Sun | Consult the Star Charts | Win the game
+Approach of the Second Sun | Demonic Consultation | Win the game
+Approach of the Second Sun | Demonic Tutor | Win the game
+Approach of the Second Sun | Diabolic Tutor | Win the game
+Approach of the Second Sun | Divide by Zero | Win the game
+Approach of the Second Sun | Drawn from Dreams | Win the game
+Approach of the Second Sun | Endless Detour | Win the game
+Approach of the Second Sun | Failure // Comply | Win the game
+Approach of the Second Sun | Farsight Ritual | Win the game
+Approach of the Second Sun | Kairi, the Swirling Sky | Infinite self-mill; Return all instant and sorcery cards from your graveyard to your hand; Win the game
+Approach of the Second Sun | Mystical Tutor | Win the game
+Approach of the Second Sun | Narset's Reversal | Win the game
+Approach of the Second Sun | Necropotence | Win the game at the beginning of your next upkeep
+Approach of the Second Sun | Obscura Interceptor | Win the game
+Approach of the Second Sun | Personal Tutor | Win the game
+Approach of the Second Sun | Plunge into Darkness | Win the game
+Approach of the Second Sun | Remand | Win the game
+Approach of the Second Sun | Reprieve | Win the game
+Approach of the Second Sun | Scroll Rack | Win the game
+Approach of the Second Sun | Solve the Equation | Win the game
+Approach of the Second Sun | Tainted Pact | Win the game
+Approach of the Second Sun | Unsubstantiate | Win the game
+Approach of the Second Sun | Vampiric Tutor | Win the game
+Approach of the Second Sun | Venser, Shaper Savant | Win the game
+Approach of the Second Sun | Wheel of Fortune | Win the game
+Approach of the Second Sun | Windfall | Win the game
+Arabella, Abandoned Doll | Storm Herd | Near-infinite creature ETB; Near-infinite creature tokens; Near-infinite damage; Near-infinite lifegain
+Arcbond | Martyrdom | Infinite damage
+Arcbond | Palisade Giant | Infinite damage
+Arcbond | Pariah | Infinite damage
+Arcbond | Pariah's Shield | Infinite damage
+Arcbond | Protector of the Crown | Infinite damage
+Arcbond | With Great Power . . . | Infinite damage
+Archangel of Thune | Casey Jones, Back Alley Brute | Infinite +1/+1 counters on creatures you control; Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Archangel of Thune | Shalai and Hallar | Infinite +1/+1 counters on creatures you control; Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Archangel of Thune | Triskelion | Infinite +1/+1 counters on creatures you control; Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Archangel of Thune | Walking Ballista | Infinite +1/+1 counters on creatures you control; Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Archfiend of Despair | Betor, Kin to All | Infinite lifeloss
+Archfiend of Despair | Dark Leo & Shredder | Infinite lifeloss for target opponent
+Archfiend of Despair | Grievous Wound | Infinite lifeloss for target opponent; Target opponent loses the game
+Archfiend of Despair | Havoc Festival | Each opponent loses the game; Near-infinite lifeloss
+Archfiend of Despair | Heartless Hidetsugu | Each opponent with an even life total loses the game; Near-infinite damage to all players; Near-infinite lifeloss
+Archfiend of Despair | Magister Sphinx | Near-infinite lifeloss for target opponent; Target opponent loses the game
+Archfiend of Despair | Quietus Spike | Near-infinite lifeloss for target opponent; Target opponent loses the game
+Archfiend of Despair | Raving Dead | Near-infinite lifeloss for target opponent; Target opponent loses the game
+Archfiend of Despair | Scourge of the Skyclaves | Infinite lifeloss
+Archfiend of Despair | Scytheclaw | Near-infinite lifeloss for target opponent; Target opponent loses the game
+Archfiend of Despair | Shard of the Nightbringer | Infinite lifeloss for target opponent; Target opponent loses the game
+Archfiend of Despair | Shredder, Shadow Master | Each opponent loses the game; Infinite lifeloss
+Archfiend of Despair | Torgaar, Famine Incarnate | Infinite lifeloss for target opponent; Target opponent loses the game
+Archfiend of Despair | Unstoppable Slasher | Infinite lifeloss for target opponent; Target opponent loses the game
+Archfiend of Despair | Virtus the Veiled | Near-infinite lifeloss for target opponent; Target opponent loses the game
+Archfiend of the Dross | Exchange of Words | Target opponent loses the game at the beginning of their next upkeep
+Arwen, Weaver of Hope | Blasting Station | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Arwen, Weaver of Hope | Evereth, Viceroy of Plunder | Infinite +1/+1 counters on a creature; Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Arwen, Weaver of Hope | Goblin Bombardment | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Astarion, the Decadent | Betor, Kin to All | Infinite lifeloss for target opponent; Near-infinite lifeloss
+Astarion, the Decadent | Blood Tribute | Infinite lifeloss for target opponent; Target opponent loses the game
+Astarion, the Decadent | Dark Leo & Shredder | Infinite lifeloss for target opponent
+Astarion, the Decadent | Fraying Omnipotence | Near-infinite lifeloss; Target opponent loses the game
+Astarion, the Decadent | Peer into the Abyss | Near-infinite card draw for target opponent; Near-infinite draw triggers for target opponent; Near-infinite lifeloss for target opponent; Target opponent loses the game
+Astarion, the Decadent | Quietus Spike | Near-infinite lifeloss for target opponent; Target opponent loses the game
+Astarion, the Decadent | Raving Dead | Near-infinite lifeloss for target opponent; Target opponent loses the game
+Astarion, the Decadent | Scourge of the Skyclaves | Near-infinite lifeloss; Target opponent loses the game
+Astarion, the Decadent | Scytheclaw | Near-infinite lifeloss for target opponent; Target opponent loses the game
+Astarion, the Decadent | Unstoppable Slasher | Infinite lifeloss for target opponent; Target opponent loses the game
+Astarion, the Decadent | Virtus the Veiled | Near-infinite lifeloss for target opponent; Target opponent loses the game
+Augmenter Pugilist // Echoing Equation | Biovisionary | Win the game
+Auntie Blyte, Bad Influence | Volcano Hellion | Infinite damage to one opponent
+Austere Command | Biorhythm | Draw the game; Each opponent loses the game
+Avatar Aang // Aang, Master of Elements | Searing Touch | Infinite damage; Infinite magecraft triggers; Infinite storm count
+Axis of Mortality | Form of the Dragon | Target opponent loses the game; Target player loses the game on each of your turns
+Axis of Mortality | Lich | Near-infinite card draw; Near-infinite draw triggers; Target opponent loses the game
+Azor's Elocutors | Obeka, Splitter of Seconds | Win the game
+Barbed Servitor | Blazing Sunsteel | Infinite damage; Infinite lifeloss
+Barbed Servitor | Volcano Hellion | Near-infinite lifeloss for target opponent; Target opponent loses the game
+Barren Glory | Decree of Annihilation | Win the game at the beginning of your next upkeep
+Barren Glory | Renounce | Near-infinite lifegain; Win the game at the beginning of your next upkeep
+Be'lakor, the Dark Master | Orthion, Hero of Lavabrink | Near-infinite card draw; Near-infinite damage; Near-infinite draw triggers
+Be'lakor, the Dark Master | Rite of Replication | Near-infinite card draw; Near-infinite damage; Near-infinite draw triggers
+Beacon of Immortality | False Cure | Target opponent loses the game
+Beacon of Immortality | Plague Drone | Infinite lifeloss for target opponent; Target opponent loses the game
+Beacon of Immortality | Sanguine Bond | Target opponent loses the game
+Beacon of Immortality | Sorin of House Markov // Sorin, Ravenous Neonate | Near-infinite damage to one opponent; Near-infinite lifegain
+Beacon of Immortality | Tainted Remedy | Target opponent loses the game
+Beacon of Immortality | The Archimandrite | Target opponent loses the game
+Belt of Giant Strength | Rafiq of the Many | Target opponent loses the game
+Betor, Kin to All | Bloodletter of Aclazotz | Infinite lifeloss
+Betor, Kin to All | Warlock Class | Infinite lifeloss
+Betor, Kin to All | Wound Reflection | Infinite lifeloss
+Bhaal, Lord of Murder | Goblin Bombardment | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Bilbo, Luckwearer // Burglar's Plot | Demonic Pact | Target opponent loses the game at the beginning of their next upkeep
+Bilbo, Luckwearer // Burglar's Plot | Kobayashi Maru Scenario | Target opponent loses the game at the beginning of their next upkeep
+Bioengineered Future | Blasting Station | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Bioengineered Future | Goblin Bombardment | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Biorhythm | Cleansing Nova | Draw the game; Each opponent loses the game
+Biorhythm | Damn | Draw the game; Each opponent loses the game
+Biorhythm | Damnation | Draw the game; Each opponent loses the game
+Biorhythm | Nevinyrral's Disk | Draw the game; Each opponent loses the game
+Biorhythm | Supreme Verdict | Draw the game; Each opponent loses the game
+Biorhythm | Wrath of God | Draw the game; Each opponent loses the game
+Biovisionary | Devastating Onslaught | Win the game
+Biovisionary | Doppelgang | Win the game
+Biovisionary | Infinite Reflection | Win the game
+Biovisionary | Loki, Lord of Misrule | Win the game
+Biovisionary | March from Velis Vel | Win the game
+Biovisionary | Mirrorform | Win the game
+Biovisionary | Mirrorweave | Win the game
+Biovisionary | Myojin of Cryptic Dreams | Win the game
+Biovisionary | Naga Fleshcrafter | Win the game
+Biovisionary | Nanogene Conversion | Win the game
+Biovisionary | Orthion, Hero of Lavabrink | Win the game
+Biovisionary | Rite of Replication | Win the game
+Biovisionary | Sakashima's Will | Win the game
+Bitter Feud | Heartless Hidetsugu | Near-infinite damage; Target opponent loses the game
+Black Panther, Most Dangerous | Dawnsire, Sunstar Dreadnought | Near-infinite damage to target player
+Black Panther, Most Dangerous | Fire Covenant | Near-infinite damage to target player
+Black Panther, Most Dangerous | Guilty Conscience | Infinite damage
+Black Vise | Peer into the Abyss | Target opponent loses the game at the beginning of their next upkeep
+Blade of Selves | Blightsteel Colossus | Each opponent loses the game
+Blasphemous Act | Fall of Cair Andros | Infinite +1/+1 counters on a creature; Near-infinite damage to creatures
+Blasphemous Act | Repercussion | Near-infinite damage to all players
+Blasphemous Act | Soulfire Grand Master | Near-infinite damage to creatures; Near-infinite lifegain
+Blasphemous Act | Toralf, God of Fury // Toralf's Hammer | Near-infinite damage
+Blasting Station | Bloodspore Thrinax | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | Cathars' Crusade | Infinite +1/+1 counters on most creatures you control; Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | Cayth, Famed Mechanist | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | Celes, Rune Knight | Infinite +1/+1 counters on creatures you control; Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | Darksteel Angel | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | First Day of Class | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | Gev, Scaled Scorch | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | Good-Fortune Unicorn | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | Gorma, the Gullet | Infinite +1/+1 counters on a creature; Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | Grumgully, the Generous | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | Hardened Academic | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | Ivy Lane Denizen | Infinite creature ETB; Infinite creature LTB; Infinite damage
+Blasting Station | Juniper Order Ranger | Infinite +1/+1 counters on a creature; Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | Long Feng, Grand Secretariat | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | Luminous Broodmoth | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | Master Biomancer | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | Master Chef | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | Melira, Sylvok Outcast | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | Metallic Mimic | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | Mikaeus, the Unhallowed | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | Moritte of the Frost | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | Railway Brawler | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | Reluctant Role Model | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | Renata, Called to the Hunt | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | Resourceful Defense | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | Reyhan, Last of the Abzan | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | Rhythm of the Wild | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | Rocksteady, Mutant Marauder | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | Solemnity | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | Surrak and Goreclaw | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | The Great Henge | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | The Master, Formed Anew | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | Thran Vigil | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | Thunderous Velocipede | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | Tromell, Seymour's Butler | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | Uncivil Unrest | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | Vizier of Remedies | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blasting Station | Warden of the Grove | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Blazing Sunsteel | Clever Impersonator | Infinite damage
+Blazing Sunsteel | Metropolis Reformer | Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Blazing Sunsteel | Mirage Mirror | Infinite damage
+Blazing Sunsteel | Mirrormade | Infinite damage
+Blazing Sunsteel | Overgrown Armasaur | Infinite creature ETB; Infinite creature tokens; Infinite damage
+Blazing Sunsteel | Phyrexian Metamorph | Infinite damage
+Blazing Sunsteel | Polyraptor | Infinite creature ETB; Infinite creature tokens; Infinite damage
+Blazing Sunsteel | Raphael, Ninja Destroyer | Infinite damage; Infinite red mana
+Blazing Sunsteel | Raptor Hatchling | Infinite creature ETB; Infinite creature tokens; Infinite damage
+Blazing Sunsteel | Sculpting Steel | Infinite damage
+Blazing Sunsteel | Sporeweb Weaver | Infinite creature ETB; Infinite creature tokens; Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Blazing Sunsteel | The Mycosynth Gardens | Infinite damage
+Blazing Sunsteel | Vrondiss, Rage of Ancients | Infinite creature ETB; Infinite creature tokens; Infinite damage
+Blazing Sunsteel | Wayta, Trainer Prodigy | Infinite damage
+Blazing Sunsteel | Zalto, Fire Giant Duke | Cast a subset of spells in your library; Infinite card draw; Infinite damage; Infinite draw triggers; Infinite ventures into the dungeon; Near-infinite +1/+1 counters on creatures you control; Near-infinite Treasure tokens; Near-infinite colored mana; Near-infinite creature ETB; Near-infinite creature tokens; Near-infinite lifegain; Near-infinite lifegain triggers; Near-infinite lifeloss
+Blightsteel Colossus | Chandra's Ignition | Each opponent loses the game
+Blightsteel Colossus | Cybermen Squadron | Each opponent loses the game
+Blightsteel Colossus | Duke Ulder Ravengard | Each opponent loses the game
+Blightsteel Colossus | Legion Loyalty | Each opponent loses the game
+Blim, Comedic Genius | Demonic Pact | Target opponent loses the game at the beginning of their next upkeep
+Blim, Comedic Genius | Kobayashi Maru Scenario | Target opponent loses the game at the beginning of their next upkeep
+Blitzwing, Cruel Tormentor // Blitzwing, Adaptive Assailant | Dark Leo & Shredder | Infinite lifeloss for target opponent
+Blitzwing, Cruel Tormentor // Blitzwing, Adaptive Assailant | Fraying Omnipotence | Near-infinite lifeloss; Target opponent loses the game
+Blitzwing, Cruel Tormentor // Blitzwing, Adaptive Assailant | Peer into the Abyss | Near-infinite card draw for target opponent; Near-infinite draw triggers for target opponent; Near-infinite lifeloss for target opponent; Target opponent loses the game
+Blitzwing, Cruel Tormentor // Blitzwing, Adaptive Assailant | Quietus Spike | Near-infinite lifeloss for target opponent; Target opponent loses the game
+Blitzwing, Cruel Tormentor // Blitzwing, Adaptive Assailant | Raving Dead | Near-infinite lifeloss for target opponent; Target opponent loses the game
+Blitzwing, Cruel Tormentor // Blitzwing, Adaptive Assailant | Scourge of the Skyclaves | Near-infinite lifeloss; Target opponent loses the game
+Blitzwing, Cruel Tormentor // Blitzwing, Adaptive Assailant | Scytheclaw | Near-infinite lifeloss for target opponent; Target opponent loses the game
+Blitzwing, Cruel Tormentor // Blitzwing, Adaptive Assailant | Unstoppable Slasher | Infinite lifeloss for target opponent; Target opponent loses the game
+Blitzwing, Cruel Tormentor // Blitzwing, Adaptive Assailant | Virtus the Veiled | Near-infinite lifeloss for target opponent; Target opponent loses the game
+Blood Celebrant | Greven, Predator Captain | Target opponent loses the game
+Blood Celebrant | Near-Death Experience | Win the game at the beginning of your next upkeep
+Blood Celebrant | Repay in Kind | Each opponent loses the game; Near-infinite lifeloss for all players
+Blood Tribute | Bloodletter of Aclazotz | Infinite lifeloss for target opponent; Near-infinite lifegain; Target opponent loses the game
+Blood Tribute | Vito, Thorn of the Dusk Rose | Infinite lifeloss for target opponent; Target opponent loses the game
+Bloodletter of Aclazotz | Dark Leo & Shredder | Infinite lifeloss for target opponent
+Bloodletter of Aclazotz | Ebonblade Reaper | Infinite lifeloss for target opponent; Target opponent loses the game
+Bloodletter of Aclazotz | Fraying Omnipotence | Each opponent loses the game; Infinite lifeloss
+Bloodletter of Aclazotz | Grievous Wound | Infinite lifeloss for target opponent; Target opponent loses the game
+Bloodletter of Aclazotz | Peer into the Abyss | Infinite lifeloss for target opponent; Target opponent loses the game
+Bloodletter of Aclazotz | Quietus Spike | Infinite lifeloss for target opponent; Target opponent loses the game
+Bloodletter of Aclazotz | Revival // Revenge | Infinite lifeloss for target opponent; Near-infinite lifegain; Target opponent loses the game
+Bloodletter of Aclazotz | Rush of Dread | Infinite lifeloss for target opponent; Target opponent loses the game
+Bloodletter of Aclazotz | Scourge of the Skyclaves | Each opponent loses the game; Infinite lifeloss
+Bloodletter of Aclazotz | Scytheclaw | Infinite lifeloss for target opponent; Target opponent loses the game
+Bloodletter of Aclazotz | Shard of the Nightbringer | Infinite lifeloss for target opponent; Near-infinite lifegain; Target opponent loses the game
+Bloodletter of Aclazotz | Shredder, Shadow Master | Each opponent loses the game; Infinite lifeloss
+Bloodletter of Aclazotz | Torgaar, Famine Incarnate | Infinite lifeloss for target opponent; Target opponent loses the game
+Bloodletter of Aclazotz | Unstoppable Slasher | Infinite lifeloss for target opponent; Target opponent loses the game
+Bloodletter of Aclazotz | Virtus the Veiled | Infinite lifeloss for target opponent; Target opponent loses the game
+Bloodspore Thrinax | Goblin Bombardment | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Bloodthirsty Conqueror | Cliffhaven Vampire | Infinite lifegain; Infinite lifegain triggers; Infinite lifeloss
+Bloodthirsty Conqueror | Defiant Bloodlord | Infinite lifegain; Infinite lifegain triggers; Infinite lifeloss
+Bloodthirsty Conqueror | Dina, Soul Steeper | Infinite lifegain; Infinite lifegain triggers; Infinite lifeloss
+Bloodthirsty Conqueror | Enduring Tenacity | Infinite lifegain; Infinite lifegain triggers; Infinite lifeloss
+Bloodthirsty Conqueror | Epicure of Blood | Infinite lifegain; Infinite lifegain triggers; Infinite lifeloss
+Bloodthirsty Conqueror | Marauding Blight-Priest | Infinite lifegain; Infinite lifegain triggers; Infinite lifeloss
+Bloodthirsty Conqueror | Professor Dellian Fel | Infinite lifegain; Infinite lifegain triggers; Infinite lifeloss
+Bloodthirsty Conqueror | Sanguine Bond | Infinite lifegain; Infinite lifegain triggers; Infinite lifeloss
+Bloodthirsty Conqueror | South Wind Avatar | Infinite lifegain; Infinite lifegain triggers; Infinite lifeloss
+Bloodthirsty Conqueror | Starscape Cleric | Infinite lifegain; Infinite lifegain triggers; Infinite lifeloss
+Bloodthirsty Conqueror | Vito, Thorn of the Dusk Rose | Infinite lifegain; Infinite lifegain triggers; Infinite lifeloss
+Bloodthirsty Conqueror | Vizkopa Guildmage | Infinite lifegain; Infinite lifegain triggers; Infinite lifeloss
+Body of Research | Chandra's Ignition | Each opponent loses the game; Near-infinite damage
+Body of Research | Fling | Near-infinite damage; Target opponent loses the game
+Body of Research | Simic Ascendancy | Win the game at the beginning of your next upkeep
+Bootleggers' Stash | Mechanized Production | Win the game at the beginning of your next upkeep
+Bootleggers' Stash | Revel in Riches | Win the game at the beginning of your next upkeep
+Boros Reckoner | Dawnsire, Sunstar Dreadnought | Near-infinite damage to target player
+Boros Reckoner | Donna Noble | Infinite damage
+Boros Reckoner | Fiendlash | Infinite damage
+Boros Reckoner | Fire Covenant | Near-infinite damage to target player
+Boros Reckoner | Guilty Conscience | Infinite damage
+Boros Reckoner | Neriv, Heart of the Storm | Infinite damage to one opponent
+Boros Reckoner | Wayta, Trainer Prodigy | Infinite damage
+Brago, King Eternal | Port Razer | Infinite blinking of nonland permanents; Infinite combat damage; Infinite combat phases; Infinite creature ETB; Infinite creature LTB; Infinite damage; Infinite mana creatures you control can produce; Infinite untap of creatures you control
+Brallin, Skyshark Rider | Curiosity | Infinite card draw; Infinite draw triggers; Near-infinite +1/+1 counters on a creature; Near-infinite damage; Near-infinite self-discard triggers
+Brallin, Skyshark Rider | Keen Sense | Infinite card draw; Infinite draw triggers; Near-infinite +1/+1 counters on a creature; Near-infinite damage; Near-infinite self-discard triggers
+Brallin, Skyshark Rider | Ophidian Eye | Infinite card draw; Infinite draw triggers; Near-infinite +1/+1 counters on a creature; Near-infinite damage; Near-infinite self-discard triggers
+Brallin, Skyshark Rider | Tandem Lookout | Infinite card draw; Infinite draw triggers; Near-infinite +1/+1 counters on a creature; Near-infinite damage; Near-infinite self-discard triggers
+Brash Taunter | Dawnsire, Sunstar Dreadnought | Near-infinite damage to one opponent
+Brash Taunter | Fire Covenant | Near-infinite damage to one opponent
+Brash Taunter | Guilty Conscience | Infinite damage to one opponent
+Brass's Bounty | Mechanized Production | Win the game at the beginning of your next upkeep
+Brass's Bounty | Revel in Riches | Win the game at the beginning of your next upkeep
+Brion Stoutarm | Serra Avatar | Near-infinite damage to one opponent; Near-infinite lifegain; Target opponent loses the game
+Brion Stoutarm | Soul of Eternity | Near-infinite damage to one opponent; Near-infinite lifegain; Target opponent loses the game
+Cacophodon | Illusionist's Bracers | Infinite damage; Infinite mana permanents you control can produce; Infinite untap of permanents you control
+Cacophodon | Wayta, Trainer Prodigy | Infinite damage; Infinite mana permanents you control can produce; Infinite untap of permanents you control
+Carrion Howler | Repay in Kind | Each opponent loses the game; Near-infinite lifeloss for all players
+Casey Jones, Back Alley Brute | Cleric Class | Infinite +1/+1 counters on a creature; Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Casey Jones, Back Alley Brute | Heliod, Sun-Crowned | Infinite +1/+1 counters on a creature; Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Casey Jones, Back Alley Brute | Heroic Feast | Infinite +1/+1 counters on a creature; Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Casey Jones, Back Alley Brute | Light of Promise | Infinite +1/+1 counters on a creature; Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Casey Jones, Back Alley Brute | Ob Nixilis, Captive Kingpin | Exile your library with the ability to play the exiled cards until end of turn; Infinite +1/+1 counters on a creature; Infinite damage
+Casey Jones, Back Alley Brute | Spider-Man, Peter Parker | Infinite +1/+1 counters on a creature; Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Casey Jones, Back Alley Brute | The Destined White Mage | Infinite +1/+1 counters on a creature; Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Casey Jones, Back Alley Brute | The Red Terror | Infinite +1/+1 counters on a creature; Infinite damage
+Catapult Fodder // Catapult Captain | Serra Avatar | Target opponent loses the game
+Cathars' Crusade | Goblin Bombardment | Infinite +1/+1 counters on most creatures you control; Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Cayth, Famed Mechanist | Goblin Bombardment | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Celes, Rune Knight | Evereth, Viceroy of Plunder | Infinite +1/+1 counters on creatures you control; Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Celes, Rune Knight | Goblin Bombardment | Infinite +1/+1 counters on creatures you control; Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Celestial Convergence | Hex Parasite | Win the game
+Celestial Convergence | Solemnity | Win the game at the beginning of your next upkeep
+Celestial Convergence | Vampire Hexmage | Win the game at the beginning of your next upkeep
+Celestial Mantle | Sorin of House Markov // Sorin, Ravenous Neonate | Near-infinite damage to one opponent; Near-infinite lifegain
+Celestial Unicorn | Shalai and Hallar | Infinite +1/+1 counters on a creature; Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Chain of Acid | Professor Onyx | Infinite lifegain; Infinite lifegain triggers; Infinite lifeloss; Infinite magecraft triggers
+Chain of Acid | Witherbloom Apprentice | Infinite lifegain; Infinite lifegain triggers; Infinite lifeloss; Infinite magecraft triggers
+Chain of Smog | Professor Onyx | Infinite lifegain; Infinite lifegain triggers; Infinite lifeloss; Infinite magecraft triggers
+Chain of Smog | Ral, Storm Conduit | Infinite damage
+Chain of Smog | Witherbloom Apprentice | Infinite lifegain; Infinite lifegain triggers; Infinite lifeloss; Infinite magecraft triggers
+Chameleon Colossus | Mayael's Aria | Win the game
+Chance Encounter | Frenetic Efreet | Win the game at the beginning of your next upkeep
+Chandra's Ignition | Enduring Angel // Angelic Enforcer | Each opponent loses the game; Near-infinite damage
+Chandra's Ignition | Hidetsugu Consumes All // Vessel of the All-Consuming | Each opponent loses the game
+Chandra's Ignition | Jumbo Cactuar | Near-infinite damage
+Chandra's Ignition | Serra Avatar | Each opponent loses the game; Near-infinite damage
+Chandra's Ignition | Soul of Eternity | Each opponent loses the game; Near-infinite damage
+Chandra's Ignition | Thromok the Insatiable | Near-infinite damage
+Chandra's Incinerator | Repercussion | Destroy all creatures target opponent controls; Near-infinite damage to one opponent
+Cleric Class | Shalai and Hallar | Infinite +1/+1 counters on creatures you control; Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Cleric Class | Triskelion | Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Cleric Class | Walking Ballista | Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Clever Impersonator | Rakdos Joins Up | Infinite creature ETB; Infinite creature LTB; Infinite damage; Infinite death triggers
+Cliffhaven Vampire | Exquisite Blood | Infinite lifegain; Infinite lifegain triggers; Infinite lifeloss
+Coalhauler Swine | Dawnsire, Sunstar Dreadnought | Near-infinite damage; Near-infinite lifegain
+Coalhauler Swine | Pariah | Draw the game; Infinite damage
+Coalhauler Swine | Pariah's Shield | Draw the game; Infinite damage
+Coalhauler Swine | With Great Power . . . | Draw the game; Infinite damage
+Coalition Victory | Leyline of the Guildpact | Win the game
+Colossification | Mayael's Aria | Win the game at the beginning of your next upkeep
+Colossification | Sovereigns of Lost Alara | Target opponent loses the game
+Colossus Hammer | Rafiq of the Many | Target opponent loses the game
+Colossus of Akros | Mayael's Aria | Win the game at the beginning of your next upkeep
+Comet Storm | Yavimaya Bloomsage // Channel | Near-infinite damage
+Conclave Sledge-Captain | Mayael's Aria | Win the game at the beginning of your next upkeep
+Conclave Sledge-Captain | Simic Ascendancy | Win the game at the beginning of your next upkeep
+Cool but Rude | Necropotence | Near-infinite damage; Near-infinite self-discard triggers
+Corrupted Conscience | Heartless Hidetsugu | Each opponent loses the game
+Corrupted Conscience | Hydra Omnivore | Each opponent loses the game
+Corrupted Conscience | Kediss, Emberclaw Familiar | Each opponent loses the game
+Corrupted Conscience | Lord of Tresserhorn | Target opponent loses the game
+Corrupted Conscience | Super State | Each opponent loses the game
+Coveted Falcon | Demonic Pact | Target opponent loses the game at the beginning of their next upkeep
+Coveted Falcon | Kobayashi Maru Scenario | Target opponent loses the game at the beginning of their next upkeep
+Crackle with Power | Yavimaya Bloomsage // Channel | Near-infinite damage
+Crypt Rats | Smaug the Impenetrable | Near-infinite artifact ETB; Near-infinite artifact LTB; Near-infinite artifact sacrifice triggers; Near-infinite damage to all players; Near-infinite damage to creatures
+Curiosity | Glint-Horn Buccaneer | Infinite draw triggers; Infinite rummaging; Infinite self-discard triggers; Near-infinite damage
+Curiosity | Human Torch, Johnny Storm | Infinite card draw; Infinite draw triggers; Near-infinite damage
+Curiosity | Magmakin Artillerist | Infinite draw triggers; Infinite rummaging; Infinite self-discard triggers; Near-infinite damage
+Curiosity | Niv-Mizzet, Parun | Infinite card draw; Infinite draw triggers; Near-infinite damage
+Curiosity | Niv-Mizzet, the Firemind | Infinite card draw; Infinite draw triggers; Near-infinite damage
+Curse of Bloodletting | Heartless Hidetsugu | Near-infinite damage; Target opponent loses the game
+Cut // Ribbons | Lord of the Forsaken | Each opponent loses the game; Near-infinite lifeloss
+Dance with Calamity | Jace, Wielder of Mysteries | Exile your library; Win the game
+Dance with Calamity | Laboratory Maniac | Exile your library; Win the game
+Dance with Calamity | Thassa's Oracle | Exile your library; Win the game
+Dance with Calamity | The War Doctor | Near-infinite damage to one opponent
+Daring Thief | Demonic Pact | Target opponent loses the game at the beginning of their next upkeep
+Daring Thief | Kobayashi Maru Scenario | Target opponent loses the game at the beginning of their next upkeep
+Dark Leo & Shredder | Warlock Class | Infinite lifeloss for target opponent
+Dark Leo & Shredder | Wound Reflection | Infinite lifeloss for target opponent
+Darksteel Angel | Goblin Bombardment | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Dawnsire, Sunstar Dreadnought | Donna Noble | Near-infinite damage to one opponent
+Dawnsire, Sunstar Dreadnought | Fiendlash | Near-infinite damage to one opponent
+Dawnsire, Sunstar Dreadnought | Ill-Tempered Loner // Howlpack Avenger | Near-infinite damage to target player
+Dawnsire, Sunstar Dreadnought | Mayael's Aria | Win the game
+Dawnsire, Sunstar Dreadnought | Mogg Maniac | Near-infinite damage to one opponent
+Dawnsire, Sunstar Dreadnought | Pain for All | Near-infinite damage
+Dawnsire, Sunstar Dreadnought | Phyrexian Vindicator | Near-infinite damage to one opponent
+Dawnsire, Sunstar Dreadnought | Requiem Monolith | Near-infinite lifeloss for target opponent; Target opponent loses the game
+Dawnsire, Sunstar Dreadnought | Screaming Nemesis | Near-infinite damage to target player
+Dawnsire, Sunstar Dreadnought | Spiteful Sliver | Near-infinite damage to target player
+Dawnsire, Sunstar Dreadnought | Spitemare | Near-infinite damage to target player
+Dawnsire, Sunstar Dreadnought | Stuffy Doll | Near-infinite damage to target player
+Dawnsire, Sunstar Dreadnought | Toralf, God of Fury // Toralf's Hammer | Near-infinite damage to one opponent
+Dawnsire, Sunstar Dreadnought | Truefire Captain | Near-infinite damage to target player
+Dawnsire, Sunstar Dreadnought | Wrathful Raptors | Near-infinite damage to any target; Near-infinite damage to target player
+Dawnsire, Sunstar Dreadnought | Wrathful Red Dragon | Near-infinite damage to target player
+Defiant Bloodlord | Exquisite Blood | Infinite lifegain; Infinite lifegain triggers; Infinite lifeloss
+Delaying Shield | Phyrexian Unlife | Lock; You are unable to lose the game due to damage or lifeloss
+Demonic Consultation | Fblthp, Impossibly Lost | Exile your library; Win the game
+Demonic Consultation | Jace, Wielder of Mysteries | Exile your library; Win the game
+Demonic Consultation | Laboratory Maniac | Exile your library; Win the game
+Demonic Consultation | Thassa's Oracle | Exile your library; Win the game
+Demonic Pact | Donate | Target opponent loses the game at the beginning of their next upkeep
+Demonic Pact | Harmless Offering | Target opponent loses the game at the beginning of their next upkeep
+Demonic Pact | Iroh, Tea Master | Target opponent loses the game at the beginning of their next upkeep
+Demonic Pact | Puca's Mischief | Target opponent loses the game at the beginning of their next upkeep
+Demonic Pact | Role Reversal | Target opponent loses the game at the beginning of their next upkeep
+Demonic Pact | Rules of Acquisition | Target opponent loses the game at the beginning of their next upkeep
+Demonic Pact | Shifting Grift | Target opponent loses the game at the beginning of their next upkeep
+Demonic Pact | Shifting Loyalties | Target opponent loses the game at the beginning of their next upkeep
+Demonic Pact | Stiltzkin, Moogle Merchant | Target opponent loses the game at the beginning of their next upkeep
+Demonic Pact | The Trickster-God's Heist | Target opponent loses the game at the beginning of their next upkeep
+Demonic Pact | Zedruu the Greathearted | Target opponent loses the game at the beginning of their next upkeep
+Descent into Avernus | Obeka, Splitter of Seconds | Near-infinite Treasure tokens for all players; Near-infinite damage to all players
+Devastating Onslaught | Scourge of Valkas | Near-infinite damage
+Devastating Onslaught | Terror of the Peaks | Near-infinite damage
+Dina, Soul Steeper | Exquisite Blood | Infinite lifegain; Infinite lifegain triggers; Infinite lifeloss
+Divining Witch | Fblthp, Impossibly Lost | Exile your library; Win the game
+Divining Witch | Jace, Wielder of Mysteries | Exile your library; Win the game
+Divining Witch | Laboratory Maniac | Exile your library; Win the game
+Divining Witch | Thassa's Oracle | Exile your library; Win the game
+Doctor Doom, Unrivaled | Leveler | Exile your library; Win the game
+Donate | Kobayashi Maru Scenario | Target opponent loses the game at the beginning of their next upkeep
+Donna Noble | Fire Covenant | Near-infinite damage to one opponent
+Donna Noble | Guilty Conscience | Infinite damage to one opponent
+Donna Noble | Ill-Tempered Loner // Howlpack Avenger | Infinite damage
+Donna Noble | Spitemare | Infinite damage
+Doom Whisperer | Greven, Predator Captain | Target opponent loses the game
+Doom Whisperer | Near-Death Experience | Win the game at the beginning of your next upkeep
+Doomsday Excruciator | Memory Vessel | Each opponent loses the game; Exile all libraries
+Doomsday Excruciator | Rakdos, the Muscle | Each opponent loses the game; Exile each opponent's library
+Doomsday Excruciator | Shared Trauma | Each opponent loses the game
+Doomsday Excruciator | Thassa's Oracle | Win the game
+Doomsday | Thassa's Oracle | Win the game
+Door to Nothingness | Radiant Performer | Each opponent loses the game
+Drogskol Reaver | Feast of Sanity | Infinite draw triggers; Infinite looting; Infinite self-discard triggers; Near-infinite damage; Near-infinite lifegain; Near-infinite lifegain triggers
+Drown in Dreams | Triskaidekaphile | Win the game at the beginning of your next upkeep
+Duskmantle Guildmage | Maddening Cacophony | Each opponent loses the game; Near-infinite lifeloss; Near-infinite mill
+Duskmantle Guildmage | Mindcrank | Each opponent loses the game; Infinite mill; Near-infinite lifeloss
+Duskmantle Guildmage | The Master of Lake-town | Each opponent loses the game; Infinite mill; Near-infinite lifeloss
+Echocasting Symposium | Phage the Untouchable | Target player loses the game on each of your turns
+Eirdu, Carrier of Dawn // Isilu, Carrier of Twilight | Triskelion | Infinite artifact ETB; Infinite artifact LTB; Infinite creature ETB; Infinite creature LTB; Infinite damage; Infinite death triggers
+Eldrazi Conscription | Rafiq of the Many | Target opponent loses the game
+Elenda's Hierophant | Shalai and Hallar | Infinite +1/+1 counters on a creature; Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Endless Horizons | Goblin Charbelcher | Arrange your library in any order; Near-infinite damage to one opponent
+Endless Whispers | Phage the Untouchable | Target opponent loses the game
+Enduring Angel // Angelic Enforcer | Enduring Tenacity | Near-infinite lifegain; Near-infinite lifeloss for target opponent; Target opponent loses the game
+Enduring Angel // Angelic Enforcer | Kazuul's Fury // Kazuul's Cliffs | Near-infinite damage to one opponent; Target opponent loses the game
+Enduring Angel // Angelic Enforcer | Vizkopa Guildmage | Each opponent loses the game; Near-infinite lifegain; Near-infinite lifeloss; Near-infinite lifeloss for target opponent
+Enduring Tenacity | Exquisite Blood | Infinite lifegain; Infinite lifegain triggers; Infinite lifeloss
+Enduring Tenacity | Shard of the Nightbringer | Infinite lifeloss for target opponent; Target opponent loses the game
+Enter the Infinite | Fblthp, Impossibly Lost | Infinite card draw; Infinite draw triggers; Win the game
+Enter the Infinite | Jace, Wielder of Mysteries | Infinite card draw; Infinite draw triggers; Win the game
+Enter the Infinite | Thassa's Oracle | Infinite card draw; Infinite draw triggers; Win the game
+Enter the Infinite | Twenty-Toed Toad | Infinite card draw; Infinite draw triggers; Win the game
+Epic Struggle | Storm Herd | Win the game at the beginning of your next upkeep
+Epicure of Blood | Exquisite Blood | Infinite lifegain; Infinite lifegain triggers; Infinite lifeloss
+Essence Channeler | Shalai and Hallar | Infinite +1/+1 counters on a creature; Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Ethereal Champion | Near-Death Experience | Win the game at the beginning of your next upkeep
+Ethereal Champion | Repay in Kind | Each opponent loses the game; Near-infinite lifeloss for all players
+Etrata, the Silencer | Gogo, Master of Mimicry | Target opponent loses the game
+Evereth, Viceroy of Plunder | Gev, Scaled Scorch | Infinite +1/+1 counters on a creature; Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Evereth, Viceroy of Plunder | Luminous Broodmoth | Infinite +1/+1 counters on a creature; Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Evereth, Viceroy of Plunder | Metallic Mimic | Infinite +1/+1 counters on a creature; Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Evereth, Viceroy of Plunder | Mikaeus, the Unhallowed | Infinite +1/+1 counters on a creature; Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Evereth, Viceroy of Plunder | Reyhan, Last of the Abzan | Infinite +1/+1 counters on a creature; Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Evereth, Viceroy of Plunder | Rhythm of the Wild | Infinite +1/+1 counters on a creature; Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Evereth, Viceroy of Plunder | Thran Vigil | Infinite +1/+1 counters on a creature; Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Evereth, Viceroy of Plunder | Uncivil Unrest | Infinite +1/+1 counters on a creature; Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Exemplar of Light | Shalai and Hallar | Infinite +1/+1 counters on a creature; Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Expansion Algorithm | Peace in Our Time | Win the game at the beginning of your next upkeep
+Expansion Algorithm | Prologue to Phyresis | Win the game
+Exquisite Blood | Marauding Blight-Priest | Infinite lifegain; Infinite lifegain triggers; Infinite lifeloss
+Exquisite Blood | Professor Dellian Fel | Infinite lifegain; Infinite lifegain triggers; Infinite lifeloss
+Exquisite Blood | Sanguine Bond | Infinite lifegain; Infinite lifegain triggers; Infinite lifeloss
+Exquisite Blood | South Wind Avatar | Infinite lifegain; Infinite lifegain triggers; Infinite lifeloss
+Exquisite Blood | Starscape Cleric | Infinite lifegain; Infinite lifegain triggers; Infinite lifeloss
+Exquisite Blood | Vito, Thorn of the Dusk Rose | Infinite lifegain; Infinite lifegain triggers; Infinite lifeloss
+Exquisite Blood | Vizkopa Guildmage | Infinite lifegain; Infinite lifegain triggers; Infinite lifeloss
+Ezio Auditore da Firenze | Magister Sphinx | Near-infinite lifeloss for target opponent; Target opponent loses the game
+Ezio Auditore da Firenze | Sorin Markov | Near-infinite lifeloss for target opponent; Target opponent loses the game
+Ezio Auditore da Firenze | Tree of Perdition | Near-infinite lifeloss for target opponent; Target opponent loses the game
+Fall of Cair Andros | Star of Extinction | Infinite +1/+1 counters on a creature; Near-infinite damage to creatures
+Famished Paladin | Heavy Arbalest | Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Famished Paladin | Sorcerer's Wand | Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Famished Paladin | Viridian Longbow | Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Fanatic of Mogis | Orthion, Hero of Lavabrink | Near-infinite damage
+Fanning the Flames | Molten-Core Maestro | Infinite +1/+1 counters on a creature; Infinite damage; Infinite magecraft triggers; Infinite red mana; Infinite storm count
+Fblthp, Impossibly Lost | Leveler | Exile your library; Win the game
+Fblthp, Impossibly Lost | Mirror of Fate | Exile your library; Win the game
+Fblthp, Impossibly Lost | Thought Lash | Exile your library; Win the game
+Fear of Burning Alive | Repercussion | Near-infinite damage to one opponent
+Feast of Sanity | Kefka, Court Mage // Kefka, Ruler of Ruin | Infinite draw triggers; Infinite rummaging; Infinite self-discard triggers; Near-infinite damage; Near-infinite lifegain; Near-infinite lifegain triggers
+Feast of Sanity | Lich's Mastery | Infinite draw triggers; Infinite looting; Infinite self-discard triggers; Near-infinite damage; Near-infinite lifegain; Near-infinite lifegain triggers
+Feast of Sanity | Marina Vendrell's Grimoire | Infinite draw triggers; Infinite looting; Infinite self-discard triggers; Near-infinite damage; Near-infinite lifegain; Near-infinite lifegain triggers
+Feast of Sanity | Peer into the Abyss | Near-infinite damage; Near-infinite draw triggers; Near-infinite lifegain; Near-infinite lifegain triggers; Near-infinite looting; Near-infinite self-discard triggers
+Fiendish Duo | Heartless Hidetsugu | Each opponent with an even life total loses the game; Near-infinite damage
+Fiendlash | Ill-Tempered Loner // Howlpack Avenger | Infinite damage
+Fiendlash | Spitemare | Infinite damage
+Finale of Promise | Worldfire | Each opponent loses the game; Exile all cards in hands and graveyards; Exile all permanents; Mass Land Denial; Near-infinite lifeloss for all players
+Fire Covenant | Greven, Predator Captain | Target opponent loses the game
+Fire Covenant | Ill-Tempered Loner // Howlpack Avenger | Near-infinite damage to target player
+Fire Covenant | Imodane, the Pyrohammer | Each opponent loses the game; Near-infinite damage
+Fire Covenant | Mogg Maniac | Near-infinite damage to one opponent
+Fire Covenant | Pain for All | Near-infinite damage
+Fire Covenant | Screaming Nemesis | Near-infinite damage to target player
+Fire Covenant | Spiteful Sliver | Near-infinite damage to target player
+Fire Covenant | Spitemare | Near-infinite damage to target player
+Fire Covenant | Stuffy Doll | Near-infinite damage to target player
+Fire Covenant | Truefire Captain | Near-infinite damage to target player
+Fire Covenant | Wrathful Raptors | Near-infinite damage to target player
+Fire Covenant | Wrathful Red Dragon | Near-infinite damage to target player
+Fire Nation Turret | Hellkite Charger | Infinite combat phases; Infinite damage; Infinite red mana
+Fireball | Yavimaya Bloomsage // Channel | Near-infinite damage
+First Day of Class | Goblin Bombardment | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Fling | Serra Avatar | Near-infinite damage to one opponent; Target opponent loses the game
+Fling | Soul of Eternity | Near-infinite damage to one opponent; Target opponent loses the game
+Folio of Fancies | Peer into the Abyss | Target opponent loses the game
+Forerunner of the Empire | Polyraptor | Infinite creature ETB; Infinite creature LTB; Infinite creature tokens; Infinite damage to all creatures; Infinite death triggers
+Fractured Identity | Phage the Untouchable | Each opponent loses the game
+Fractured Identity | Transcendence | Each opponent loses the game
+Fraying Omnipotence | Wound Reflection | Each opponent loses the game; Near-infinite lifeloss
+Freed from the Real | Hawkeye's Bow | Infinite damage
+Frilled Deathspitter | Guilty Conscience | Infinite damage to one opponent
+Fury Storm | Professor Onyx | Infinite lifegain; Infinite lifegain triggers; Infinite lifeloss; Infinite magecraft triggers
+Fury Storm | Ral, Storm Conduit | Infinite damage; Infinite magecraft triggers
+Fury Storm | Witherbloom Apprentice | Infinite lifegain; Infinite lifegain triggers; Infinite lifeloss; Infinite magecraft triggers
+General Kreat, the Boltbringer | Storm Herd | Near-infinite creature ETB; Near-infinite creature tokens; Near-infinite damage
+Gev, Scaled Scorch | Goblin Bombardment | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Gisela, Blade of Goldnight | Heartless Hidetsugu | Each opponent with an even life total loses the game; Near-infinite damage
+Glint-Horn Buccaneer | Keen Sense | Infinite draw triggers; Infinite rummaging; Infinite self-discard triggers; Near-infinite damage
+Glint-Horn Buccaneer | Kefka, Court Mage // Kefka, Ruler of Ruin | Infinite draw triggers; Infinite rummaging; Infinite self-discard triggers; Near-infinite damage
+Glint-Horn Buccaneer | Malcolm, Keen-Eyed Navigator | Near-infinite damage; Near-infinite draw triggers; Near-infinite self-discard triggers
+Glint-Horn Buccaneer | Ophidian Eye | Infinite draw triggers; Infinite rummaging; Infinite self-discard triggers; Near-infinite damage
+Glint-Horn Buccaneer | Tandem Lookout | Infinite draw triggers; Infinite rummaging; Infinite self-discard triggers; Near-infinite damage
+Glistening Oil | Heartless Hidetsugu | Each opponent loses the game
+Glistening Oil | Hydra Omnivore | Each opponent loses the game
+Glistening Oil | Kediss, Emberclaw Familiar | Each opponent loses the game
+Glistening Oil | Lord of Tresserhorn | Target opponent loses the game
+Glistening Oil | Super State | Each opponent loses the game
+Goblin Bombardment | Good-Fortune Unicorn | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Goblin Bombardment | Gorma, the Gullet | Infinite +1/+1 counters on a creature; Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Goblin Bombardment | Grumgully, the Generous | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Goblin Bombardment | Hardened Academic | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Goblin Bombardment | Host of the Hereafter | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Goblin Bombardment | Ivy Lane Denizen | Infinite creature ETB; Infinite creature LTB; Infinite damage
+Goblin Bombardment | Juniper Order Ranger | Infinite +1/+1 counters on a creature; Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Goblin Bombardment | Long Feng, Grand Secretariat | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Goblin Bombardment | Luminous Broodmoth | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Goblin Bombardment | Master Biomancer | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Goblin Bombardment | Master Chef | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Goblin Bombardment | Melira, Sylvok Outcast | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Goblin Bombardment | Metallic Mimic | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Goblin Bombardment | Mikaeus, the Unhallowed | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Goblin Bombardment | Moritte of the Frost | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Goblin Bombardment | Railway Brawler | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Goblin Bombardment | Reluctant Role Model | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Goblin Bombardment | Renata, Called to the Hunt | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Goblin Bombardment | Resourceful Defense | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Goblin Bombardment | Reyhan, Last of the Abzan | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Goblin Bombardment | Rhythm of the Wild | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Goblin Bombardment | Solemnity | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Goblin Bombardment | Surrak and Goreclaw | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Goblin Bombardment | Szarel, Genesis Shepherd | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Goblin Bombardment | The Great Henge | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Goblin Bombardment | Thran Vigil | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Goblin Bombardment | Thunderous Velocipede | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Goblin Bombardment | Tromell, Seymour's Butler | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Goblin Bombardment | Uncivil Unrest | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Goblin Bombardment | Vizier of Remedies | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Goblin Bombardment | Warden of the Grove | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Goblin Bombardment | Zameck Guildmage | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Goblin Charbelcher | Mana Severance | Target player loses the game
+Goblin Charbelcher | Trench Gorger | Arrange your library in any order; Near-infinite damage to any target
+Goblin Goliath | Heartless Hidetsugu | Each opponent with an even life total loses the game; Near-infinite damage
+Grab the Reins | Serra Avatar | Near-infinite damage to one opponent; Target opponent loses the game
+Grab the Reins | Soul of Eternity | Near-infinite damage to one opponent; Target opponent loses the game
+Grafted Exoskeleton | Hallar, the Firefletcher | Each opponent loses the game
+Grafted Exoskeleton | Heartless Hidetsugu | Each opponent loses the game
+Grafted Exoskeleton | Hydra Omnivore | Each opponent loses the game
+Grafted Exoskeleton | Kediss, Emberclaw Familiar | Each opponent loses the game
+Grafted Exoskeleton | Lord of Tresserhorn | Target opponent loses the game
+Grafted Exoskeleton | Super State | Each opponent loses the game
+Greven, Predator Captain | Immolating Souleater | Target opponent loses the game
+Greven, Predator Captain | Mischievous Poltergeist | Target opponent loses the game
+Greven, Predator Captain | Moltensteel Dragon | Target opponent loses the game
+Greven, Predator Captain | Necropotence | Target opponent loses the game
+Greven, Predator Captain | Soul Channeling | Target opponent loses the game
+Greven, Predator Captain | Treasonous Ogre | Target opponent loses the game
+Greven, Predator Captain | Unspeakable Symbol | Target opponent loses the game
+Greven, Predator Captain | Wall of Blood | Target opponent loses the game
+Grievous Wound | Warlock Class | Infinite lifeloss for target opponent; Target opponent loses the game
+Grievous Wound | Wound Reflection | Infinite lifeloss for target opponent; Target opponent loses the game
+Guilty Conscience | Ill-Tempered Loner // Howlpack Avenger | Infinite damage
+Guilty Conscience | Mogg Maniac | Infinite damage to one opponent
+Guilty Conscience | Phyrexian Vindicator | Infinite damage
+Guilty Conscience | Screaming Nemesis | Infinite damage
+Guilty Conscience | Spiteful Sliver | Infinite damage to one opponent
+Guilty Conscience | Spitemare | Infinite damage
+Guilty Conscience | Stuffy Doll | Infinite damage to one opponent
+Guilty Conscience | Sun-Crowned Hunters | Infinite damage to one opponent
+Guilty Conscience | Truefire Captain | Infinite damage to one opponent
+Guilty Conscience | Wrathful Raptors | Infinite damage
+Guilty Conscience | Wrathful Red Dragon | Infinite damage
+Halo Fountain | Sylvan Awakening | Win the game
+Harmless Offering | Kobayashi Maru Scenario | Target opponent loses the game at the beginning of their next upkeep
+Hatred | Jarad, Golgari Lich Lord | Each opponent loses the game; Near-infinite lifeloss
+Havoc Festival | Wound Reflection | Each opponent loses the game; Near-infinite lifeloss
+Hawkeye's Bow | Pemmin's Aura | Infinite damage
+Hawkeye's Bow | Seeker of Skybreak | Infinite damage
+Heartless Hidetsugu | Isengard Unleashed | Each opponent loses the game; Near-infinite damage to all players
+Heartless Hidetsugu | Phyresis | Each opponent loses the game
+Heartless Hidetsugu | Solphim, Mayhem Dominus | Each opponent with an even life total loses the game; Near-infinite damage to all players
+Heartless Hidetsugu | Tainted Strike | Each opponent loses the game
+Heartless Hidetsugu | Triumph of the Hordes | Each opponent loses the game
+Heartless Hidetsugu | Twinflame Tyrant | Each opponent with an even life total loses the game; Near-infinite damage
+Heartless Hidetsugu | Vizkopa Guildmage | Infinite lifeloss; Near-infinite lifegain
+Heartless Hidetsugu | Warlock Class | Each opponent with an even life total loses the game; Near-infinite damage to all players; Near-infinite lifeloss
+Heartless Hidetsugu | Wound Reflection | Each opponent with an even life total loses the game; Near-infinite damage; Near-infinite lifeloss
+Heliod, Sun-Crowned | Shalai and Hallar | Infinite +1/+1 counters on creatures you control; Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Heliod, Sun-Crowned | Triskelion | Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Heliod, Sun-Crowned | Walking Ballista | Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Hellkite Charger | Sword of Feast and Famine | Infinite combat damage; Infinite combat phases; Infinite damage; Infinite mana lands you control can produce; Infinite untap of lands you control; Opponents discard their hands
+Hellkite Tyrant | Mycosynth Lattice | Gain control of all permanents an opponent controls during each of your turns; Lock; Win the game at the beginning of your next upkeep
+Helm of the Ghastlord | Niv-Mizzet, Parun | Infinite card draw; Infinite draw triggers; Near-infinite damage
+Helm of the Ghastlord | Niv-Mizzet, the Firemind | Infinite card draw; Infinite draw triggers; Near-infinite damage
+Helm of the Host | Port Razer | Infinite combat damage; Infinite combat phases; Infinite creature ETB; Infinite creature tokens with haste; Infinite damage; Infinite mana creatures you control can produce; Infinite untap of creatures you control
+Hermit Druid | Jace, Wielder of Mysteries | Win the game
+Hermit Druid | Laboratory Maniac | Win the game
+Hermit Druid | Thassa's Oracle | Win the game
+Heroic Feast | Shalai and Hallar | Infinite +1/+1 counters on creatures you control; Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Heroic Feast | Triskelion | Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Heroic Feast | Walking Ballista | Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Hex Parasite | Repay in Kind | Each opponent loses the game; Near-infinite lifeloss for all players
+Hidetsugu's Second Rite | Sorin Markov | Target player loses the game
+Human Torch, Johnny Storm | Keen Sense | Infinite card draw; Infinite draw triggers; Near-infinite damage
+Human Torch, Johnny Storm | Niv-Mizzet, Visionary | Infinite card draw; Infinite draw triggers; Near-infinite damage
+Human Torch, Johnny Storm | Ophidian Eye | Infinite card draw; Infinite draw triggers; Near-infinite damage
+Human Torch, Johnny Storm | Snake Umbra | Infinite card draw; Infinite draw triggers; Near-infinite damage
+Human Torch, Johnny Storm | Tandem Lookout | Infinite card draw; Infinite draw triggers; Near-infinite damage
+Hyalopterous Lemure | Jaws of Defeat | Infinite lifeloss for target opponent; Target opponent loses the game
+Hydra Omnivore | Phyresis | Each opponent loses the game
+Hydra Omnivore | Tainted Strike | Each opponent loses the game
+Hydra Omnivore | Triumph of the Hordes | Each opponent loses the game
+Ill-Tempered Loner // Howlpack Avenger | Pain for All | Infinite damage
+Ill-Tempered Loner // Howlpack Avenger | Stuffy Doll | Infinite damage; Infinite damage to one opponent
+Ill-Tempered Loner // Howlpack Avenger | Wayta, Trainer Prodigy | Infinite damage
+Illusions of Grandeur | The Archimandrite | Target opponent loses the game
+Impact Tremors | Storm Herd | Near-infinite creature ETB; Near-infinite creature tokens; Near-infinite damage
+Iname, Death Aspect | Mortal Combat | Win the game at the beginning of your next upkeep
+Infectious Inquiry | Storm King's Thunder | Each opponent loses the game
+Infinite Reflection | Mechanized Production | Win the game at the beginning of your next upkeep
+Ingris Stingerquill | Mana Echoes | Infinite colorless mana; Infinite creature ETB; Infinite creature tokens with haste; Infinite damage
+Ingris Stingerquill | Plague of Vermin | Near-infinite creature ETB; Near-infinite creature tokens with haste; Near-infinite damage
+Innkeeper's Talent | Vraska, Betrayal's Sting | Target opponent loses the game
+Iroh, Tea Master | Kobayashi Maru Scenario | Target opponent loses the game at the beginning of their next upkeep
+Jace, Wielder of Mysteries | Leveler | Exile your library; Win the game
+Jace, Wielder of Mysteries | Mirror of Fate | Exile your library; Win the game
+Jace, Wielder of Mysteries | Oath of Druids | Infinite self-mill; Win the game
+Jace, Wielder of Mysteries | Paradigm Shift | Exile your library; Win the game
+Jace, Wielder of Mysteries | Phyrexian Devourer | Exile your library; Win the game
+Jace, Wielder of Mysteries | Tainted Pact | Win the game
+Jace, Wielder of Mysteries | Thought Lash | Exile your library; Win the game
+James, Wandering Dad // Follow Him | Mechanized Production | Win the game
+Jarad, Golgari Lich Lord | Jumbo Cactuar | Each opponent loses the game; Near-infinite lifeloss
+Jarad, Golgari Lich Lord | Phyrexian Devourer | Near-infinite damage
+Jarad, Golgari Lich Lord | Wall of Blood | Each opponent loses the game; Near-infinite lifeloss
+Jaws of Defeat | Overkill | Near-infinite lifeloss for target opponent; Target opponent loses the game
+Jaws of Defeat | Viscid Lemures | Infinite lifeloss for target opponent; Target opponent loses the game
+Jaya's Immolating Inferno | Yavimaya Bloomsage // Channel | Near-infinite damage
+Junk Jet | Mayael's Aria | Win the game
+Kaalia of the Vast | Master of Cruelties | Target opponent loses the game
+Kazuul's Fury // Kazuul's Cliffs | Serra Avatar | Near-infinite damage to one opponent; Target opponent loses the game
+Kazuul's Fury // Kazuul's Cliffs | Soul of Eternity | Near-infinite damage to one opponent; Target opponent loses the game
+Kediss, Emberclaw Familiar | Phyresis | Each opponent loses the game
+Kediss, Emberclaw Familiar | Tainted Strike | Each opponent loses the game
+Kediss, Emberclaw Familiar | Triumph of the Hordes | Each opponent loses the game
+Keen Sense | Magmakin Artillerist | Infinite draw triggers; Infinite rummaging; Infinite self-discard triggers; Near-infinite damage
+Keen Sense | Niv-Mizzet, Parun | Infinite card draw; Infinite draw triggers; Near-infinite damage
+Keen Sense | Niv-Mizzet, the Firemind | Infinite card draw; Infinite draw triggers; Near-infinite damage
+Kefka, Court Mage // Kefka, Ruler of Ruin | Magmakin Artillerist | Infinite draw triggers; Infinite rummaging; Infinite self-discard triggers; Near-infinite damage
+Kefka, Court Mage // Kefka, Ruler of Ruin | Niv-Mizzet, Parun | Infinite card draw; Infinite draw triggers; Near-infinite damage
+Kefka, Court Mage // Kefka, Ruler of Ruin | Niv-Mizzet, the Firemind | Infinite card draw; Infinite draw triggers; Near-infinite damage
+Kiki-Jiki, Mirror Breaker | Port Razer | Infinite combat damage; Infinite combat phases; Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite creature tokens with haste; Infinite damage; Infinite death triggers; Infinite mana creatures you control can produce; Infinite untap of creatures you control
+Kobayashi Maru Scenario | Puca's Mischief | Target opponent loses the game at the beginning of their next upkeep
+Kobayashi Maru Scenario | Role Reversal | Target opponent loses the game at the beginning of their next upkeep
+Kobayashi Maru Scenario | Rules of Acquisition | Target opponent loses the game at the beginning of their next upkeep
+Kobayashi Maru Scenario | Shifting Grift | Target opponent loses the game at the beginning of their next upkeep
+Kobayashi Maru Scenario | Stiltzkin, Moogle Merchant | Target opponent loses the game at the beginning of their next upkeep
+Kobayashi Maru Scenario | Zedruu the Greathearted | Target opponent loses the game at the beginning of their next upkeep
+Koh, the Face Stealer | Repay in Kind | Each opponent loses the game; Near-infinite lifeloss for all players
+Kroxa, Titan of Death's Hunger | Worldfire | Each opponent loses the game; Exile all cards in hands and graveyards; Exile all permanents; Mass Land Denial; Near-infinite lifeloss
+Kuro, Pitlord | Repay in Kind | Each opponent loses the game; Near-infinite lifeloss for all players
+Laboratory Maniac | Leveler | Exile your library; Win the game
+Laboratory Maniac | Mirror of Fate | Exile your library; Win the game
+Laboratory Maniac | Oath of Druids | Win the game
+Laboratory Maniac | Paradigm Shift | Exile your library; Win the game
+Laboratory Maniac | Phyrexian Devourer | Exile your library; Win the game
+Laboratory Maniac | Sacred Guide | Win the game
+Laboratory Maniac | Tainted Pact | Win the game
+Laboratory Maniac | Thought Lash | Exile your library; Win the game
+Last Laugh | Smaug the Impenetrable | Near-infinite artifact ETB; Near-infinite artifact LTB; Near-infinite artifact sacrifice triggers; Near-infinite damage to all players; Near-infinite damage to creatures
+Lathiel, the Bounteous Dawn | Mayael's Aria | Win the game at the beginning of your next upkeep
+Leonardo, Cutting Edge | Shalai and Hallar | Infinite +1/+1 counters on a creature; Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Leveler | Thassa's Oracle | Exile your library; Win the game
+Lich | Repay in Kind | Infinite lifeloss
+Lich | Soul Conduit | Near-infinite card draw; Near-infinite draw triggers; Target opponent loses the game
+Light of Promise | Shalai and Hallar | Infinite +1/+1 counters on creatures you control; Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Light of Promise | Triskelion | Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Light of Promise | Walking Ballista | Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Lightning Crafter | Molten Echoes | Infinite creature ETB; Infinite creature LTB; Infinite damage
+Lord of the Forsaken | Repay in Kind | Each opponent loses the game; Near-infinite colorless mana that can only be spent to cast spells from your graveyard; Near-infinite lifeloss for all players
+Lord of Tresserhorn | Phyresis | Target opponent loses the game
+Lord of Tresserhorn | Tainted Strike | Target opponent loses the game
+Lurking Roper | Sorcerer's Wand | Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Lurking Roper | Viridian Longbow | Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Lyra, Archangel of Dawn | Shalai and Hallar | Infinite +1/+1 counters on a creature; Infinite +1/+1 counters on certain creatures; Infinite damage; Infinite lifegain; Infinite lifegain triggers
+M.O.D.O.K. | Repay in Kind | Each opponent loses the game; Near-infinite +1/+1 counters on a creature; Near-infinite draw triggers; Near-infinite lifeloss for all players; Near-infinite looting; Near-infinite self-discard triggers
+Mages' Contest | Mindslaver | Target player loses the game
+Magister Sphinx | Wound Reflection | Near-infinite lifeloss for target opponent; Target opponent loses the game
+Magmakin Artillerist | Ophidian Eye | Infinite draw triggers; Infinite rummaging; Infinite self-discard triggers; Near-infinite damage
+Magmakin Artillerist | Snake Umbra | Infinite draw triggers; Infinite rummaging; Infinite self-discard triggers; Near-infinite damage
+Magmakin Artillerist | Tandem Lookout | Infinite draw triggers; Infinite rummaging; Infinite self-discard triggers; Near-infinite damage
+Master of Cruelties | Satoru Umezawa | Near-infinite lifeloss for target opponent; Target opponent loses the game
+Masterful Replication | Mechanized Production | Win the game at the beginning of your next upkeep
+Mayael's Aria | Mossbridge Troll | Win the game at the beginning of your next upkeep
+Mayael's Aria | Serra Avatar | Win the game at the beginning of your next upkeep
+Mayael's Aria | Soul of Eternity | Win the game at the beginning of your next upkeep
+Mayael's Aria | Tyvar, the Pummeler | Win the game
+Mayael's Aria | Wall of Blood | Win the game at the beginning of your next upkeep
+Mayhem Devil | Silverclad Ferocidons | Each opponent sacrifices all permanents they control; Mass Land Denial; Near-infinite damage
+Maze's End | Reshape the Earth | Win the game
+Maze's End | Scapeshift | Win the game
+Mechanized Production | Mutagen Man, Living Ooze | Win the game at the beginning of your next upkeep
+Mechanized Production | Obeka, Splitter of Seconds | Win the game
+Mechanized Production | Officious Interrogation | Win the game
+Mechanized Production | Old Gnawbone | Win the game at the beginning of your next upkeep
+Mechanized Production | Olivia's Attendants | Win the game at the beginning of your next upkeep
+Melira, Sylvok Outcast | Phyrexian Unlife | Lock; You can't lose the game due to having 0 or less life
+Mephidross Vampire | Triskelion | Destroy any number of creatures opponents control; Destroy each creature that enters the battlefield under an opponent's control; Infinite damage to creatures; Lock
+Mephidross Vampire | Walking Ballista | Destroy any number of creatures opponents control; Destroy each creature that enters the battlefield under an opponent's control; Infinite damage to creatures; Lock
+Mikaeus, the Unhallowed | Triskelion | Infinite creature ETB; Infinite creature LTB; Infinite damage; Infinite death triggers
+Mind Over Matter | Niv-Mizzet, the Firemind | Infinite draw triggers; Infinite looting; Infinite self-discard triggers; Near-infinite damage
+Mind Over Matter | Quicksilver Dagger | Infinite draw triggers; Infinite looting; Infinite self-discard triggers; Near-infinite damage
+Mindslaver | Volrath's Dungeon | Target player loses the game
+Mirkwood Bats | Plague of Vermin | Each opponent loses the game; Near-infinite creature ETB; Near-infinite creature tokens; Near-infinite lifeloss
+Mirror of Fate | Thassa's Oracle | Exile your library; Win the game
+Mirrorform | Omnath, Locus of Rage | Near-infinite damage
+Mischievous Poltergeist | Repay in Kind | Each opponent loses the game; Near-infinite lifeloss for all players
+Mizzix's Mastery | Worldfire | Each opponent loses the game; Exile all cards in hands and graveyards; Exile all permanents; Mass Land Denial; Near-infinite lifeloss for all players
+MJ, Rising Star | Shalai and Hallar | Infinite +1/+1 counters on a creature; Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Mogis, God of Slaughter | Worldfire | Each opponent loses the game; Exile all cards in hands and graveyards; Exile all permanents; Mass Land Denial; Near-infinite lifeloss
+Molten Gatekeeper | Storm Herd | Near-infinite creature ETB; Near-infinite creature tokens; Near-infinite damage
+Molten-Core Maestro | Searing Touch | Infinite +1/+1 counters on a creature; Infinite damage; Infinite magecraft triggers; Infinite red mana; Infinite storm count
+Monk Gyatso | Zacama, Primal Calamity | Destroy all artifacts and enchantments opponents control; Infinite blinking; Infinite creature ETB; Infinite creature LTB; Infinite damage to creatures; Infinite lifegain; Infinite lifegain triggers; Infinite mana lands you control can produce; Infinite storm count; Infinite untap of lands you control
+Morality Shift | Mortal Combat | Near-infinite self-mill; Win the game at the beginning of your next upkeep
+Near-Death Experience | Necropotence | Win the game at the beginning of your next upkeep
+Near-Death Experience | Plunge into Darkness | Win the game at the beginning of your next upkeep
+Near-Death Experience | Selenia, Dark Angel | Win the game at the beginning of your next upkeep
+Near-Death Experience | Wall of Blood | Win the game at the beginning of your next upkeep
+Necropotence | Repay in Kind | Each opponent loses the game; Near-infinite lifeloss for all players; Near-infinite looting; Near-infinite self-discard triggers
+Nekusar, the Mindrazer | Peer into the Abyss | Near-infinite card draw for target opponent; Near-infinite damage to one opponent; Near-infinite draw triggers for target opponent; Target opponent loses the game
+Nekusar, the Mindrazer | Worldfire | Each opponent loses the game; Exile all cards in hands and graveyards; Exile all permanents; Mass Land Denial; Near-infinite lifeloss
+Niv-Mizzet, Parun | Niv-Mizzet, Visionary | Infinite card draw; Infinite draw triggers; Near-infinite damage
+Niv-Mizzet, Parun | Ophidian Eye | Infinite card draw; Infinite draw triggers; Near-infinite damage
+Niv-Mizzet, Parun | Snake Umbra | Infinite card draw; Infinite draw triggers; Near-infinite damage
+Niv-Mizzet, Parun | Tandem Lookout | Infinite card draw; Infinite draw triggers; Near-infinite damage
+Niv-Mizzet, the Firemind | Niv-Mizzet, Visionary | Infinite card draw; Infinite draw triggers; Near-infinite damage
+Niv-Mizzet, the Firemind | Ophidian Eye | Infinite card draw; Infinite draw triggers; Near-infinite damage
+Niv-Mizzet, the Firemind | Snake Umbra | Infinite card draw; Infinite draw triggers; Near-infinite damage
+Niv-Mizzet, the Firemind | Tandem Lookout | Infinite card draw; Infinite draw triggers; Near-infinite damage
+Noctis, Heir Apparent | Vorpal Sword | Target opponent loses the game
+Ob Nixilis, the Hate-Twisted | Peer into the Abyss | Target player loses the game
+Ojer Axonil, Deepest Might // Temple of Power | Pyrohemia | Each opponent loses the game; Near-infinite damage
+Ojer Axonil, Deepest Might // Temple of Power | Warmonger | Each opponent loses the game; Near-infinite damage
+Old Gnawbone | Revel in Riches | Win the game at the beginning of your next upkeep
+Orcish Bowmasters | Peer into the Abyss | Infinite +1/+1 counters on a creature; Near-infinite card draw for target opponent; Near-infinite damage; Near-infinite draw triggers for target opponent; Target opponent loses the game
+Orcish Bowmasters | Requiem Monolith | Infinite card draw for target opponent; Infinite draw triggers for target opponent; Infinite lifeloss for target opponent; Near-infinite +1/+1 counters on a creature token
+Orthion, Hero of Lavabrink | Scourge of Valkas | Near-infinite damage
+Orthion, Hero of Lavabrink | Terror of the Peaks | Near-infinite damage
+Outpost Siege | Worldfire | Each opponent loses the game; Exile all cards in hands and graveyards; Exile all permanents; Mass Land Denial; Near-infinite lifeloss
+Pain for All | Volcano Hellion | Near-infinite damage to all players
+Paradigm Shift | Thassa's Oracle | Exile your library; Win the game
+Peer into the Abyss | Razorkin Needlehead | Near-infinite card draw for target opponent; Near-infinite damage to one opponent; Near-infinite draw triggers for target opponent; Near-infinite lifeloss for target opponent
+Peer into the Abyss | Sheoldred, the Apocalypse | Near-infinite card draw for target opponent; Near-infinite draw triggers for target opponent; Near-infinite lifeloss for target opponent; Target opponent loses the game
+Peer into the Abyss | Twenty-Toed Toad | Near-infinite card draw; Near-infinite draw triggers; Win the game
+Peer into the Abyss | Underworld Dreams | Target opponent loses the game
+Pestilence Demon | Smaug the Impenetrable | Near-infinite artifact ETB; Near-infinite artifact LTB; Near-infinite artifact sacrifice triggers; Near-infinite damage to all players; Near-infinite damage to creatures
+Pestilence | Smaug the Impenetrable | Near-infinite artifact ETB; Near-infinite artifact LTB; Near-infinite artifact sacrifice triggers; Near-infinite damage to all players; Near-infinite damage to creatures
+Phyresis | Super State | Each opponent loses the game
+Phyrexian Devourer | Shalai and Hallar | Exile your library; Near-infinite damage
+Phyrexian Devourer | Thassa's Oracle | Exile your library; Win the game
+Phyrexian Unlife | Solemnity | Lock; Prevent all damage that would be dealt to you; You can't lose the game due to having 0 or less life
+Port Razer | Rionya, Fire Dancer | Infinite combat damage; Infinite combat phases; Infinite creature ETB; Infinite creature LTB; Infinite creature tokens with haste; Infinite damage; Infinite mana creatures you control can produce; Infinite untap of creatures you control
+Port Razer | Splinter Twin | Infinite combat damage; Infinite combat phases; Infinite creature ETB; Infinite creature LTB; Infinite creature tokens with haste; Infinite damage; Infinite mana creatures you control can produce; Infinite untap of creatures you control
+Prologue to Phyresis | Storm King's Thunder | Each opponent loses the game
+Purphoros, God of the Forge | Storm Herd | Near-infinite creature ETB; Near-infinite creature tokens; Near-infinite damage
+Purphoros, God of the Forge | The World Tree | Near-infinite damage
+Pyrohemia | Raphael, Ninja Destroyer | Near-infinite damage to all players
+Pyrohemia | Smaug the Impenetrable | Near-infinite artifact ETB; Near-infinite artifact LTB; Near-infinite artifact sacrifice triggers; Near-infinite damage to all players; Near-infinite damage to creatures
+Qala, Ajani's Pridemate | Shalai and Hallar | Infinite +1/+1 counters on a creature; Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Quietus Spike | Warlock Class | Near-infinite lifeloss for target opponent; Target opponent loses the game
+Quietus Spike | Wound Reflection | Near-infinite lifeloss for target opponent; Target opponent loses the game
+Rafiq of the Many | The Ur-Dragon | Target opponent loses the game
+Raphael, Tough Turtle | Storm Herd | Near-infinite creature ETB; Near-infinite creature tokens; Near-infinite damage
+Raving Dead | Warlock Class | Near-infinite lifeloss for target opponent; Target opponent loses the game
+Raving Dead | Wound Reflection | Near-infinite lifeloss for target opponent; Target opponent loses the game
+Repay in Kind | Selenia, Dark Angel | Each opponent loses the game; Near-infinite lifeloss for all players
+Repay in Kind | Wall of Blood | Each opponent loses the game; Near-infinite lifeloss for all players; Near-infinitely large creature until end of turn
+Revival // Revenge | Sorin of House Markov // Sorin, Ravenous Neonate | Near-infinite damage to one opponent; Near-infinite lifegain; Near-infinite lifeloss for target opponent
+Rionya, Fire Dancer | Terror of the Peaks | Near-infinite damage
+Rite of Replication | Scourge of Valkas | Near-infinite damage
+Rite of Replication | Terror of the Peaks | Near-infinite damage
+Sacred Guide | Thassa's Oracle | Win the game
+Sanctum of Eternity | Zacama, Primal Calamity | Destroy all artifacts and enchantments opponents control; Infinite creature ETB; Infinite creature LTB; Infinite damage to creatures; Infinite enchantment destruction; Infinite lifegain; Infinite lifegain triggers; Infinite mana lands you control can produce; Infinite storm count
+Sanguine Bond | Shard of the Nightbringer | Infinite lifeloss for target opponent; Target opponent loses the game
+Savage Beating | Spellbinder | Infinite combat phases; Infinite damage; Infinite magecraft triggers; Infinite storm count
+Scourge of Kher Ridges | Smaug the Impenetrable | Infinite artifact ETB; Infinite artifact LTB; Infinite artifact sacrifice triggers; Infinite damage to some creatures
+Scourge of the Skyclaves | Warlock Class | Each opponent loses the game; Near-infinite lifeloss
+Scourge of the Skyclaves | Wound Reflection | Infinite lifeloss
+Scytheclaw | Warlock Class | Near-infinite lifeloss for target opponent; Target opponent loses the game
+Scytheclaw | Wound Reflection | Near-infinite lifeloss for target opponent; Target opponent loses the game
+Sekki, Seasons' Guide | Terror of the Peaks | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Sekki, Seasons' Guide | Warstorm Surge | Infinite creature ETB; Infinite creature LTB; Infinite creature sacrifice triggers; Infinite damage; Infinite death triggers
+Serra Avatar | Thud | Near-infinite damage to one opponent; Target opponent loses the game
+Shalai and Hallar | Spider-Man, Peter Parker | Infinite +1/+1 counters on creatures you control; Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Shalai and Hallar | Sunbond | Infinite +1/+1 counters on creatures you control; Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Shalai and Hallar | The Destined White Mage | Infinite +1/+1 counters on creatures you control; Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Shalai and Hallar | The Red Terror | Infinite damage
+Shalai and Hallar | Tigra, Feline Fury | Infinite +1/+1 counters on a creature; Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Shalai and Hallar | Trelasarra, Moon Dancer | Infinite +1/+1 counters on a creature; Infinite damage; Infinite lifegain; Infinite lifegain triggers; Infinite scry 1
+Shalai and Hallar | Twinblade Paladin | Infinite +1/+1 counters on a creature; Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Shalai and Hallar | Unflinching Hortimancer | Infinite +1/+1 counters on a creature; Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Shalai and Hallar | Voice of the Blessed | Infinite +1/+1 counters on a creature; Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Shalai and Hallar | War Elemental | Infinite damage
+Shard of the Nightbringer | Vito, Thorn of the Dusk Rose | Infinite lifeloss for target opponent; Target opponent loses the game
+Shard of the Nightbringer | Warlock Class | Infinite lifeloss for target opponent; Target opponent loses the game
+Shard of the Nightbringer | Wound Reflection | Infinite lifeloss for target opponent; Target opponent loses the game
+Shocking Sharpshooter | Storm Herd | Near-infinite creature ETB; Near-infinite creature tokens; Near-infinite damage
+Shredder, Shadow Master | Warlock Class | Each opponent loses the game; Infinite lifeloss
+Shredder, Shadow Master | Wound Reflection | Each opponent loses the game; Infinite lifeloss
+Slash, Reptile Rampager | Storm Herd | Near-infinite creature ETB; Near-infinite creature tokens; Near-infinite damage
+Smaug the Impenetrable | Thrashing Wumpus | Near-infinite artifact ETB; Near-infinite artifact LTB; Near-infinite artifact sacrifice triggers; Near-infinite damage to all players; Near-infinite damage to creatures
+Soul Immolation | Tree of Perdition | Near-infinite damage; Target opponent loses the game
+Soul of Eternity | Thud | Near-infinite damage to one opponent; Target opponent loses the game
+Soulfire Grand Master | Star of Extinction | Near-infinite damage to creatures; Near-infinite lifegain
+Spider-Man, Peter Parker | Triskelion | Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Spider-Man, Peter Parker | Walking Ballista | Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Spiteful Sliver | Star of Extinction | Near-infinite damage
+Spitemare | Wayta, Trainer Prodigy | Infinite damage
+Star of Extinction | Toralf, God of Fury // Toralf's Hammer | Near-infinite damage
+Star of Extinction | Wrathful Red Dragon | Near-infinite damage
+Storm Herd | Terror of the Peaks | Near-infinite creature ETB; Near-infinite creature tokens; Near-infinite damage
+Storm Herd | Warleader's Call | Near-infinite creature ETB; Near-infinite creature tokens; Near-infinite damage
+Storm Herd | Warstorm Surge | Near-infinite creature ETB; Near-infinite creature tokens; Near-infinite damage
+Storm Herd | Weftstalker Ardent | Near-infinite creature ETB; Near-infinite creature tokens; Near-infinite damage
+Storm Herd | Witty Roastmaster | Near-infinite creature ETB; Near-infinite creature tokens; Near-infinite damage
+Storm King's Thunder | Vraska's Fall | Each opponent loses the game
+Stormfront Riders | Zacama, Primal Calamity | Destroy all artifacts and enchantments opponents control; Infinite creature ETB; Infinite creature LTB; Infinite creature tokens; Infinite damage to creatures; Infinite lifegain; Infinite lifegain triggers; Infinite mana lands you control can produce; Infinite storm count
+Stroke of Genius | Triskaidekaphile | Win the game at the beginning of your next upkeep
+Sulfuric Vortex | Transcendence | Lock; Players can't gain life; You can't lose the game due to having 0 or less life
+Sunbond | Triskelion | Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Sunbond | Walking Ballista | Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Super State | Tainted Strike | Each opponent loses the game
+Super State | Triumph of the Hordes | Each opponent loses the game
+Sway of the Stars | Syr Konrad, the Grim | Each opponent loses the game; Near-infinite lifeloss for all players; Shuffle all hands, graveyards and permanents on the battlefield into their owner's library
+Tainted Pact | Thassa's Oracle | Win the game
+Temur Sabertooth | Zacama, Primal Calamity | Destroy all artifacts and enchantments opponents control; Infinite creature ETB; Infinite creature LTB; Infinite damage to creatures; Infinite enchantment destruction; Infinite lifegain; Infinite lifegain triggers; Infinite mana lands you control can produce; Infinite storm count
+Thassa's Oracle | Thought Lash | Exile your library; Win the game
+The Destined White Mage | Triskelion | Infinite damage; Infinite lifegain; Infinite lifegain triggers
+The Destined White Mage | Walking Ballista | Infinite damage; Infinite lifegain; Infinite lifegain triggers
+Torgaar, Famine Incarnate | Warlock Class | Infinite lifeloss for target opponent; Target opponent loses the game
+Torgaar, Famine Incarnate | Wound Reflection | Infinite lifeloss for target opponent; Target opponent loses the game
+Transcendence | Zedruu the Greathearted | Each opponent with 20 or more life loses the game
+Tree of Perdition | Triskaidekaphobia | Target player loses the game
+Triskelion | Vraska, Swarm's Eminence | Infinite damage
+Unstoppable Slasher | Warlock Class | Infinite lifeloss for target opponent; Target opponent loses the game
+Unstoppable Slasher | Wound Reflection | Infinite lifeloss for target opponent; Target opponent loses the game
+Virtus the Veiled | Warlock Class | Near-infinite lifeloss for target opponent; Target opponent loses the game
+Virtus the Veiled | Wound Reflection | Target opponent loses the game
+Vito, Thorn of the Dusk Rose | Volcano Hellion | Infinite lifegain; Infinite lifeloss for target opponent
+Vorinclex, Monstrous Raider | Vraska, Betrayal's Sting | Target opponent loses the game
+Vraska, Swarm's Eminence | Walking Ballista | Infinite damage
+Wizards of Thay | Worldfire | Each opponent loses the game; Exile all cards in hands and graveyards; Exile all permanents; Mass Land Denial; Near-infinite lifeloss for all players

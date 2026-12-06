@@ -1,0 +1,25 @@
+Deck
+14 Mountain
+10 Plains
+1 Alchemist's Greeting
+1 Amrou Scout
+1 Arashin Cleric
+1 Balduvian Horde
+4 Cerodon Yearling
+1 Clockwork Fox
+1 Desert Sandstorm
+1 Devastate
+1 Direct Hit
+1 Haazda Vigilante
+4 Harried Spearguard
+4 Hijack
+1 Kavu Aggressor
+4 Knight of Sursi
+1 Lurking Automaton
+1 Militia Bugler
+1 Sanctuary Cat
+1 Soul-Guide Gryff
+3 Taxi Driver
+1 Vanguard Seraph
+1 War Behemoth
+1 Weary Prisoner

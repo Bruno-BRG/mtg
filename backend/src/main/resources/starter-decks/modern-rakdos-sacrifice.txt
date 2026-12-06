@@ -1,0 +1,25 @@
+Deck
+16 Swamp
+8 Mountain
+4 Blood Speaker
+1 Cavern Lampad
+4 Cinder Elemental
+4 Gem of Becoming
+1 Goblin Balloon Brigade
+1 Karumonix, the Rat King
+1 Maximize Velocity
+4 Mine Raider
+1 Rakdos Guildmage
+1 Rogues' Gallery
+3 Silence the Echo
+1 Soulreaper of Mogis
+1 Spark Elemental
+1 Tal Shiar Analyst
+1 Triskelavus
+1 Valley Rotcaller
+1 Vessel of Malignity
+1 Walk the Plank
+1 Waning Wurm
+1 Wasp of the Bitter End
+1 Wasteland Scorpion
+1 Zombie Goliath

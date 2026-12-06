@@ -1,0 +1,26 @@
+Deck
+4 Plains
+9 Island
+11 Swamp
+4 Assassin's Ink
+4 Blot Out the Sky
+4 Bright Reprisal
+3 Corpse Hauler
+1 Divine Gambit
+1 Downsize
+1 Dream Harvest
+1 Falconer Adept
+1 Leader, Super-Genius
+1 Meteor Golem
+1 Nameless Inversion
+1 Organic Avulsion Unit
+1 Peerless Ropemaster
+1 Ray Fillet, Man Ray
+1 Reservoir Kraken
+1 Rogue Artificial Intelligence
+4 Silumgar's Command
+1 Stern Constable
+1 Thallid Soothsayer
+1 Urza's Command
+1 Wiretapping
+1 Zodiark, Umbral God

@@ -1,0 +1,25 @@
+Deck
+14 Forest
+10 Island
+1 Binding Geist
+4 Cyclonic Rift
+1 Entity Tracker
+4 Fblthp, Knows the Way
+1 Frog Butler
+1 Jewel-Eyed Cobra
+1 Karn, Legacy Reforged
+4 Omega, Heartless Evolution
+1 Paradise Druid
+1 Rubbleback Rhino
+4 Search for Azcanta
+3 Sheltered Aerie
+1 Solemn Simulacrum
+1 Spire Golem
+1 Ticket Tortoise
+1 Traverse the Ulvenwald
+1 Urban Utopia
+1 Variable Chaser
+1 Venomsac Lagac
+1 Vinelasher Kudzu
+1 Voidwielder
+1 Whoosh!

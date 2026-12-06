@@ -1,0 +1,26 @@
+Deck
+8 Mountain
+5 Forest
+11 Plains
+4 Agent 13, Sharon Carter
+4 Cornered Crook
+4 Daring Mechanic
+4 Elspeth's Devotee
+3 Fireborn Knight
+1 Freejam Regent
+1 Guerrilla Gorilla
+1 Hazoret the Fervent
+1 Heliod's Pilgrim
+1 Kwia Vigorbloom
+1 Lassoed by the Law
+1 Mindsparker
+1 Rakish Revelers
+1 Steel Hellkite
+1 Stroke of Midnight
+1 Sylvan Advocate
+1 Thoughtweft Lieutenant
+1 Ugin's Construct
+1 Undergrowth Leopard
+1 Warlord's Elite
+1 Wary Watchdog
+1 Wrench

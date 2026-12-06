@@ -53,15 +53,16 @@ export function Battlefield({
 }: BattlefieldProps) {
     const ref = useRef<HTMLDivElement>(null);
     const size = useElementSize(ref);
-    const frontCards = cards.filter(isCreatureLaneView);
+    const frontPiles = piles(
+        cards.filter(isCreatureLaneView),
+        actionable,
+        combat,
+    );
     const backPiles = piles(
         cards.filter((card) => !isCreatureLaneView(card)),
         actionable,
+        combat,
     );
-    const frontPiles = frontCards.map((card) => ({
-        key: `c${card.id}`,
-        cards: [card],
-    }));
 
     // The front row takes the larger share of the height when it has cards; an empty row gives its space away.
     const rows = (frontPiles.length > 0 ? 1 : 0) + (backPiles.length > 0 ? 1 : 0);
@@ -134,7 +135,9 @@ function Row({
                                 {renderCard(card, width, row, combat.get(card.id))}
                             </div>
                         ))}
-                        <span className="pile-count">×{pile.cards.length}</span>
+                        <span className="pile-count" aria-label={`${pile.cards.length} copies of ${pile.cards[0].name}`}>
+                            {pile.cards.length} copies
+                        </span>
                     </div>
                 ),
             )}
@@ -142,19 +145,29 @@ function Row({
     );
 }
 
-/** Groups identical untapped or tapped lands into piles. Anything with counters or something to do stays on its own. */
-function piles(cards: CardView[], actionable: (card: CardView) => boolean): Pile[] {
+/**
+ * Groups identical permanents into piles: the same name, tapped or untapped, and the same power and toughness. Any kind
+ * of card stacks, lands and creatures and tokens alike, so ten copies of one card take the room of one. A card with
+ * counters, one that is face down, one in combat, and one with something to do stay on their own, so each stays
+ * tappable and its combat role stays visible.
+ */
+function piles(
+    cards: CardView[],
+    actionable: (card: CardView) => boolean,
+    combat: Map<number, CombatRole>,
+): Pile[] {
     const result: Pile[] = [];
     const byKey = new Map<string, Pile>();
     // Other permanents first, so artifacts and enchantments sit in the middle of the row and lands toward its ends.
     const ordered = [...cards.filter((card) => !isLandView(card)), ...cards.filter(isLandView)];
     for (const card of ordered) {
-        const stackable = isLandView(card) && !card.face_down && card.counters.length === 0 && !actionable(card);
+        const stackable =
+            !card.face_down && card.counters.length === 0 && !combat.has(card.id) && !actionable(card);
         if (!stackable) {
             result.push({ key: `p${card.id}`, cards: [card] });
             continue;
         }
-        const key = `${card.name}|${card.tapped ? 't' : 'u'}`;
+        const key = `${card.name}|${card.tapped ? 't' : 'u'}|${card.stats ?? ''}`;
         const pile = byKey.get(key);
         if (pile) {
             pile.cards.push(card);

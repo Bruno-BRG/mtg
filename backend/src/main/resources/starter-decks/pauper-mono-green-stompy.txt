@@ -1,0 +1,24 @@
+Deck
+24 Forest
+1 Aegis Automaton
+1 Arcane Spyglass
+4 Argothian Sprite
+4 Baloth Gorger
+4 Camera Launcher
+4 Clockwork Condor
+3 Fowl Strike
+1 Frontier Mastodon
+1 Goblin War Wagon
+1 Jungle Delver
+1 Mysterious Egg
+1 Ominous Parcel
+1 Pheres-Band Thunderhoof
+1 Rhox Pummeler
+1 Scavenger Folk
+1 Scuttlemutt
+1 Springmane Cervin
+1 Suntouched Myr
+1 Swordwise Centaur
+1 Trained Armodon
+1 Ultron Drone
+1 Verdant Automaton

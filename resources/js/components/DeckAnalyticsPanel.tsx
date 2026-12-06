@@ -455,7 +455,7 @@ const DeckAnalyticsPanelView: React.FC<DeckAnalyticsPanelProps> = ({
                                         <p className="mt-0.5 text-xs text-ink">{combo.cards.join(' + ')}</p>
                                     </div>
                                 ))}
-                                {analytics.nearCombos.map(({ combo, presentCards, missingCards }) => (
+                                {analytics.nearCombos.slice(0, 6).map(({ combo, presentCards, missingCards }) => (
                                     <div
                                         key={combo.name}
                                         className="rounded border border-[#f59e0b]/40 bg-[#f59e0b]/10 p-2.5"
@@ -469,6 +469,11 @@ const DeckAnalyticsPanelView: React.FC<DeckAnalyticsPanelProps> = ({
                                         </p>
                                     </div>
                                 ))}
+                                {analytics.nearCombos.length > 6 && (
+                                    <p className="text-xs text-ink-faint">
+                                        +{analytics.nearCombos.length - 6} more near combos
+                                    </p>
+                                )}
                             </div>
                         )}
                     </div>

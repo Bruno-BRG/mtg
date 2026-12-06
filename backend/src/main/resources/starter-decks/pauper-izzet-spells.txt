@@ -1,0 +1,25 @@
+Deck
+12 Island
+12 Mountain
+1 Artillerize
+1 Cyclops Tyrant
+1 Dragonsoul Knight
+4 Dross Skullbomb
+4 Ghitu Amplifier
+4 Gilded Ghoda
+1 Hexgold Slash
+1 Hydroblast
+1 Iceridge Serpent
+1 Keep Watch
+1 Noggle Bandit
+4 Order of the Mirror
+3 Prismari Pledgemage
+1 Sage's Knowledge
+1 Scavenged Blade
+1 Shimmering Mirage
+1 Shipwreck Dowser
+1 Spitebellows
+1 Trove Tracker
+1 Utility Knife
+1 Vision of Love
+1 Voidwielder

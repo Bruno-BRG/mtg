@@ -1,0 +1,25 @@
+Deck
+9 Plains
+15 Island
+4 Angelic Page
+4 Ascending Aven
+4 Aven Cloudchaser
+4 Aven Wind Mage
+3 Concordia Pegasus
+1 Convincing Mirage
+1 Crossbow Infantry
+1 Crossroads Candleguide
+1 Dimir Informant
+1 Garrison Griffin
+1 Goliath Sphinx
+1 Hotshot Investigators
+1 Illvoi Galeblade
+1 Oaken Siren
+1 Quiet Purity
+1 S.H.I.E.L.D. Deployment Drone
+1 Senate Courier
+1 Shrine Keeper
+1 Silverclaw Griffin
+1 Thought Nibbler
+1 Wind Drake
+1 Windrider Patrol

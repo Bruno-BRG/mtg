@@ -1,0 +1,25 @@
+Deck
+11 Forest
+13 Plains
+1 Ancestral Katana
+4 Cathar Commando
+4 Cavalier of Dawn
+1 Chaplain of Alms
+4 Damage Control Crew
+4 Dawnbringer Cleric
+3 Expose to Daylight
+1 Fabled Hero
+1 Favored of Iroas
+1 Flensing Raptor
+1 Hungering Puppetbeast
+1 Old-Growth Troll
+1 Quirion Dryad
+1 Radiant Purge
+1 Renowned Weaver
+1 Riveteers Decoy
+1 Sapling Nursery
+1 Selvala, Eager Trailblazer
+1 Soaring Sandwing
+1 Spined Karok
+1 The Dominion Bracelet
+1 Thunderous Orator

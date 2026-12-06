@@ -1,0 +1,24 @@
+Deck
+24 Forest
+4 Charging Rhino
+4 Dragon's Hoard
+4 Excavation Mole
+4 Galactus, Devourer of Worlds
+3 Gardenize
+1 Gravestone Strider
+1 Hierophant Bio-Titan
+1 Ironscale Hydra
+1 Jade Orb of Dragonkind
+1 Metalworker
+1 Network Terminal
+1 Obelisk of Grixis
+1 Pentad Prism
+1 Rise of the Eldrazi
+1 Smoke Teller
+1 Spirited Simulacrum
+1 Talisman of Dominance
+1 Tome of the Guildpact
+1 Turtle-Duck
+1 Ulvenwald Hydra
+1 Viridian Corrupter
+1 Vorapede

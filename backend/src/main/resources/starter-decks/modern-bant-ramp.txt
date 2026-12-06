@@ -1,0 +1,26 @@
+Deck
+9 Forest
+6 Plains
+9 Island
+4 Armored Scrapgorger
+4 Clarion Conqueror
+4 Creepy Doll
+4 Crowd of True Believers
+3 Druid of the Anima
+1 From Beyond
+1 Geist Snatch
+1 Geology Enthusiast
+1 Harabaz Druid
+1 Howling Galefang
+1 Incubator Drone
+1 Mardu Banner
+1 Mardu Woe-Reaper
+1 Plow Through
+1 Quandrix Apprentice
+1 Serah Farron
+1 Serpent of the Endless Sea
+1 Shattered Acolyte
+1 Short Circuit
+1 Tea, Earl Grey, Hot
+1 Tower Worker
+1 Wretched Gryff

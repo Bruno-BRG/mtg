@@ -1,0 +1,25 @@
+Deck
+8 Plains
+16 Island
+4 Captain Benjamin Sisko
+4 Captain Jean-Luc Picard
+3 Cloistered Telepath
+1 Data, New Life
+1 Emergency Medical Hologram
+1 Energize
+1 Free Borg Revolutionaries
+4 Hoshi Sato, Exolinguist
+1 Jett Reno, Problem Solver
+1 Open Communications
+1 Replicator
+1 Rules of Acquisition
+4 Saavik, Stoic Student
+1 Scotty, Miracle Worker
+1 Set Phasers to . . .
+1 Seven of Nine, Unassimilated
+1 Starfleet Spanner Jockey
+1 Subcommander T'Pol
+1 Sulu, Space Swashbuckler
+1 The Holodeck
+1 V'Ger, the Intruder
+1 Wesley Crusher, Starfleet Cadet

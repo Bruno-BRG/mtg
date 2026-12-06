@@ -5,6 +5,7 @@ import { ProxyCard } from '../../components/ProxyCard';
 import { SleeveStack } from '../../components/SleeveBack';
 import { Battlefield, type CombatRole } from '../../components/tabletop/Battlefield';
 import { CardChoice, needsCardChoice } from '../../components/tabletop/CardChoice';
+import { LandTally } from '../../components/tabletop/LandTally';
 import { ManaPoolBar } from '../../components/tabletop/ManaPoolBar';
 import { GameLog } from '../../components/tabletop/GameLog';
 import { MatchResult } from '../../components/tabletop/MatchResult';
@@ -349,7 +350,6 @@ function MatchTable({
         return <p className="px-6 py-16 text-sm text-ink-muted">Your seat is missing from this match.</p>;
     }
 
-    const lands = me.battlefield.filter(isLandView);
     const zoneCards = zone ? (view.players.find((player) => player.seat === zone.seat)?.[zone.zone] ?? []) : [];
 
     return (
@@ -568,6 +568,7 @@ function MatchTable({
                                 </p>
                             </div>
                         </div>
+                        <LandTally cards={me.battlefield} pool={me.mana_pool} />
                         <div className="relative rounded border border-line bg-void p-2">
                             <LifeChange life={me.life} />
                             <div className="flex items-center justify-between">
@@ -592,7 +593,6 @@ function MatchTable({
                     >
                         <div className="flex items-center justify-between gap-2 px-1">
                             <ZoneTitle label="Your battlefield" count={me.battlefield.length} />
-                            <span className="zone-count">Lands {lands.length}</span>
                         </div>
                         <Battlefield
                             cards={me.battlefield}

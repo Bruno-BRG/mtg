@@ -121,7 +121,8 @@ final class ViewProjector {
                     || entry.message() == null || entry.message().isBlank()) {
                 continue;
             }
-            lines.add(new LogLine(type.name().toLowerCase(java.util.Locale.ROOT), entry.message()));
+            lines.add(new LogLine(type.name().toLowerCase(java.util.Locale.ROOT),
+                    logText(type, entry.message(), entry.sourceCard())));
         }
         for (var note : notes) {
             if (note.at() >= index) {
@@ -130,6 +131,38 @@ final class ViewProjector {
         }
         int from = Math.max(0, lines.size() - LOG_LINES);
         return List.copyOf(lines.subList(from, lines.size()));
+    }
+
+    /** Card ids in Forge's log lines, such as "(35)": a player cannot use them. */
+    private static final java.util.regex.Pattern CARD_ID = java.util.regex.Pattern.compile("\\s*\\(\\d+\\)");
+    /** Zone-change notes Forge adds to a resolve line, such as "[Zone Changer: Mulldrifter (35)]". */
+    private static final java.util.regex.Pattern ZONE_NOTE = java.util.regex.Pattern.compile("\\s*\\[[^\\]]*\\]");
+    /** Words that open a stack description which names a card and not what the card does, such as "Creature 2 / 2". */
+    private static final java.util.regex.Pattern BARE_TYPE = java.util.regex.Pattern.compile(
+            "(?i)(creature|instant|sorcery|artifact|enchantment|planeswalker|land|legendary|battle)\\b.*");
+
+    /**
+     * A log line as a player reads it. Forge's resolve line for a spell often says only the card's name, such as
+     * "Mulldrifter (Evoked)", so the card's own rules text is added: it is what the spell does. Lines that already say what
+     * happened (a trigger's "When Mulldrifter enters, draw two cards.") are kept as they are.
+     */
+    static String logText(forge.game.GameLogEntryType type, String message, forge.game.card.CardView source) {
+        String text = ZONE_NOTE.matcher(CARD_ID.matcher(message).replaceAll("")).replaceAll("").strip();
+        if (type != forge.game.GameLogEntryType.STACK_RESOLVE || source == null || source.isFaceDown()) {
+            return text;
+        }
+        var state = source.getCurrentState();
+        String oracle = state.getOracleText();
+        if (oracle == null || oracle.isBlank()) {
+            return text;
+        }
+        String rest = text.replace(java.util.Objects.toString(state.getName(), ""), "").replaceAll("\\([^)]*\\)", "")
+                .replaceAll("[-\\u2013:\\u00b7\\s]+", " ").strip();
+        if (rest.isEmpty() || BARE_TYPE.matcher(rest).matches()) {
+            // Paragraphs of rules text are separated by a dot, so "Flying" and "When ..." read as two abilities.
+            return text + ": " + oracle.strip().replaceAll("\\s*\\R+\\s*", " · ");
+        }
+        return text;
     }
 
     /** The attackers of the combat under way, each with the seat it attacks and its blockers. Empty outside combat. */

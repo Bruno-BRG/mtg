@@ -1,0 +1,26 @@
+Deck
+10 Swamp
+10 Mountain
+4 Forest
+1 Ainok Wayfarer
+1 Ambush Gigapede
+1 Charforger
+1 Dusk Feaster
+4 Flamespeaker's Will
+4 Forge Boss
+4 Gluttonous Troll
+4 Graf Mole
+1 Kona, Rescue Beastie
+1 Nighthowler
+1 Phyrexian Revoker
+3 Priest of Forgotten Gods
+1 Raging Goblinoids
+1 Ravenous Intruder
+1 Reaver Drone
+1 Rotisserie Elemental
+1 Scuzzback Scrounger
+1 Sidisi, Undead Vizier
+1 Sokenzan Smelter
+1 Spikefield Hazard
+1 Wild Guess
+1 Zurgo's Vanguard

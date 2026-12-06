@@ -1,6 +1,10 @@
 package com.manaforge.decks;
 
 import com.manaforge.cards.CardRecord;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -9,25 +13,31 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * Bracket estimate for a deck list. A port of the scoring in the old deck_power.rs; keep the two in step
- * with resources/js/lib/deckAnalytics.ts until the old code is removed.
+ * Bracket estimate for a deck list, following Wizards' Commander bracket rules. The cards set a floor: Game Changers,
+ * mass land denial, extra turns and two-card wins each raise it. The deck's power score then sets the intent band, and
+ * the bracket is the higher of the two. Tutors and fast mana add to the score but never set a bracket on their own,
+ * because the rules do not count them. Keep in step with resources/js/lib/deckAnalytics.ts.
  */
 public record DeckPower(int bracket, String label, int score, int gameChangers, int combos) {
 
     /** One deck line: printing, quantity and zone. */
     public record Entry(CardRecord card, int quantity, String zone) {}
 
+    /** Wizards' official Game Changers, the cards Scryfall tags is:game-changer. */
     private static final Set<String> GAME_CHANGERS = lower(
-            "Rhystic Study", "Cyclonic Rift", "Demonic Tutor", "Vampiric Tutor", "Imperial Seal", "Mystical Tutor",
-            "Enlightened Tutor", "Worldly Tutor", "Fierce Guardianship", "Deflecting Swat", "Deadly Rollick",
-            "Force of Will", "Force of Negation", "Smothering Tithe", "The One Ring", "Ancient Tomb",
-            "Gaea's Cradle", "Mana Vault", "Grim Monolith", "Chrome Mox", "Mox Diamond", "Jeska's Will",
-            "Bolas's Citadel", "Teferi's Protection", "Thassa's Oracle", "Ad Nauseam", "Underworld Breach",
-            "Esper Sentinel", "Trouble in Pairs", "Drannith Magistrate", "Opposition Agent", "Notion Thief",
-            "Expropriate", "Vorinclex, Voice of Hunger", "Jin-Gitaxias, Core Augur", "Survival of the Fittest",
-            "Demonic Consultation", "Tainted Pact", "Necropotence", "Grand Arbiter Augustin IV",
-            "Tergrid, God of Fright", "Armageddon", "Ravages of War", "Winter Orb", "Static Orb", "Stasis");
+            "Ad Nauseam", "Ancient Tomb", "Aura Shards", "Biorhythm", "Bolas's Citadel", "Braids, Cabal Minion",
+            "Chrome Mox", "Coalition Victory", "Consecrated Sphinx", "Crop Rotation", "Cyclonic Rift",
+            "Demonic Tutor", "Drannith Magistrate", "Enlightened Tutor", "Farewell", "Field of the Dead",
+            "Fierce Guardianship", "Force of Will", "Gaea's Cradle", "Gamble", "Gifts Ungiven", "Glacial Chasm",
+            "Grand Arbiter Augustin IV", "Grim Monolith", "Humility", "Imperial Seal", "Intuition", "Jeska's Will",
+            "Lion's Eye Diamond", "Mana Vault", "Mishra's Workshop", "Mox Diamond", "Mystical Tutor",
+            "Narset, Parter of Veils", "Natural Order", "Necropotence", "Notion Thief", "Opposition Agent",
+            "Orcish Bowmasters", "Panoptic Mirror", "Rhystic Study", "Seedborn Muse", "Serra's Sanctum",
+            "Smothering Tithe", "Survival of the Fittest", "Teferi's Protection", "Tergrid, God of Fright",
+            "Thassa's Oracle", "The One Ring", "The Tabernacle at Pendrell Vale", "Underworld Breach",
+            "Vampiric Tutor", "Worldly Tutor");
 
+    /** Scored only: fast mana and tutors make a deck stronger, but the bracket rules do not count them. */
     private static final Set<String> FAST_MANA = lower(
             "Sol Ring", "Mana Vault", "Chrome Mox", "Mox Diamond", "Grim Monolith", "Lotus Petal", "Ancient Tomb",
             "Dark Ritual", "Cabal Ritual", "Jeska's Will", "Simian Spirit Guide", "Elvish Spirit Guide",
@@ -41,20 +51,11 @@ public record DeckPower(int bracket, String label, int score, int gameChangers, 
             "Expropriate", "Time Warp", "Time Stretch", "Temporal Manipulation", "Capture of Jingzhou",
             "Nexus of Fate", "Temporal Trespass", "Alrund's Epiphany", "Walk the Aeons", "Karn's Temporal Sundering");
 
-    private static final String[][] COMBOS = {
-        {"Thassa's Oracle", "Demonic Consultation"},
-        {"Thassa's Oracle", "Tainted Pact"},
-        {"Exquisite Blood", "Sanguine Bond"},
-        {"Vito, Thorn of the Dusk Rose", "Exquisite Blood"},
-        {"Heliod, Sun-Crowned", "Walking Ballista"},
-        {"Dramatic Reversal", "Isochron Scepter"},
-        {"Kiki-Jiki, Mirror Breaker", "Zealous Conscripts"},
-        {"Mikaeus, the Unhallowed", "Triskelion"},
-        {"Niv-Mizzet, Parun", "Curiosity"},
-        {"Splinter Twin", "Pestermite"},
-        {"Kinnan, Bonder Prodigy", "Basalt Monolith"},
-        {"Underworld Breach", "Lion's Eye Diamond"},
-    };
+    /**
+     * Two-card combos whose result wins or loses the game outright, one "A | B | results" line each, generated from
+     * Commander Spellbook by tools/bracket/build-two-card-wins.mjs. The frontend reads the same file.
+     */
+    private static final List<String[]> TWO_CARD_WINS = loadTwoCardWins();
 
     private static final String[] MASS_LAND_PHRASES = {
         "destroy all lands", "lands don't untap", "players skip their untap"
@@ -110,7 +111,7 @@ public record DeckPower(int bracket, String label, int score, int gameChangers, 
 
         int combos = 0;
         int nearCombos = 0;
-        for (String[] pair : COMBOS) {
+        for (String[] pair : TWO_CARD_WINS) {
             int missing = 0;
             for (String name : pair) {
                 if (!present.contains(name.toLowerCase(Locale.ROOT))) {
@@ -141,24 +142,50 @@ public record DeckPower(int bracket, String label, int score, int gameChangers, 
         }
         int finalScore = total == 0 ? 0 : (int) Math.clamp(Math.round(score), 5, 100);
 
-        int bracket;
-        if ((gc >= 6 && fast >= 4 && tutors >= 3 && avgCmc <= 2.6)
-                || (finalScore >= 84 && combos >= 1 && fast >= 3)) {
-            bracket = 5;
-        } else if (gc >= 4 || !massLandDenial.isEmpty()
-                || (combos >= 1 && (tutors >= 2 || fast >= 3)) || finalScore >= 64) {
-            bracket = 4;
-        } else if (gc >= 1 || combos >= 1 || tutors >= 2 || fast >= 2 || extraTurns.size() >= 2
-                || finalScore >= 42) {
-            bracket = 3;
-        } else if (total > 0 && gc == 0 && fast == 0 && tutors == 0 && combos == 0
-                && (avgCmc >= 3.4 || finalScore <= 22)) {
-            bracket = 1;
-        } else {
-            bracket = 2;
+        int bracket = bracketFor(finalScore, gc, massLandDenial.size(), extraTurns.size(), combos);
+        return new DeckPower(bracket, label(bracket), finalScore, gc, combos);
+    }
+
+    /**
+     * The bracket for a deck: the floor the cards force, or the intent the score shows, whichever is higher.
+     * The floors follow the rules: one to three Game Changers make a deck at least 3, more than three at least 4;
+     * mass land denial makes it 4; one extra turn makes it 2 and two (they can chain) make it 4; one two-card win
+     * makes it 3 (allowed only after turn 6) and two make it 4.
+     */
+    static int bracketFor(int score, int gc, int massLandDenial, int extraTurns, int combos) {
+        int floor = 1;
+        if (gc > 3) {
+            floor = 4;
+        } else if (gc > 0) {
+            floor = 3;
+        }
+        if (massLandDenial > 0) {
+            floor = Math.max(floor, 4);
+        }
+        if (extraTurns >= 2) {
+            floor = Math.max(floor, 4);
+        } else if (extraTurns == 1) {
+            floor = Math.max(floor, 2);
+        }
+        if (combos >= 2) {
+            floor = Math.max(floor, 4);
+        } else if (combos == 1) {
+            floor = Math.max(floor, 3);
         }
 
-        return new DeckPower(bracket, label(bracket), finalScore, gc, combos);
+        int intent;
+        if (score >= 88) {
+            intent = gc >= 4 || combos >= 1 ? 5 : 4;
+        } else if (score >= 68) {
+            intent = 4;
+        } else if (score >= 48) {
+            intent = 3;
+        } else if (score >= 24) {
+            intent = 2;
+        } else {
+            intent = 1;
+        }
+        return Math.max(floor, intent);
     }
 
     /**
@@ -195,17 +222,37 @@ public record DeckPower(int bracket, String label, int score, int gameChangers, 
             lowered.addAll(baseNames(name));
         }
         Set<String> pieces = new HashSet<>();
-        for (String[] pair : COMBOS) {
-            if (lowered.contains(pair[0].toLowerCase(Locale.ROOT)) && lowered.contains(pair[1].toLowerCase(Locale.ROOT))) {
+        for (String[] pair : TWO_CARD_WINS) {
+            String first = pair[0].toLowerCase(Locale.ROOT);
+            String second = pair[1].toLowerCase(Locale.ROOT);
+            if (lowered.contains(first) && lowered.contains(second)) {
                 for (String name : names) {
                     List<String> base = baseNames(name);
-                    if (base.contains(pair[0].toLowerCase(Locale.ROOT)) || base.contains(pair[1].toLowerCase(Locale.ROOT))) {
+                    if (base.contains(first) || base.contains(second)) {
                         pieces.add(name);
                     }
                 }
             }
         }
         return pieces;
+    }
+
+    private static List<String[]> loadTwoCardWins() {
+        try (InputStream in = DeckPower.class.getResourceAsStream("/bracket/two-card-wins.txt")) {
+            if (in == null) {
+                throw new IllegalStateException("bracket/two-card-wins.txt is missing from the classpath");
+            }
+            List<String[]> pairs = new ArrayList<>();
+            for (String line : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\\R")) {
+                String[] parts = line.split(" \\| ", 3);
+                if (parts.length >= 2) {
+                    pairs.add(new String[] {parts[0].strip(), parts[1].strip()});
+                }
+            }
+            return List.copyOf(pairs);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private static double cmcAdjustment(double avgCmc) {

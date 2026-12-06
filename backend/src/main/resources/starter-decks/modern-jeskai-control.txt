@@ -1,0 +1,26 @@
+Deck
+9 Island
+9 Mountain
+6 Plains
+4 Boreal Elemental
+4 Chromatic Orrery
+4 Collar the Culprit
+4 Confusticate and Bebother
+3 Counsel of the Soratami
+1 Expendable Lackey
+1 Ghost Warden
+1 Gimli, Counter of Kills
+1 Honeymoon Hearse
+1 Landroval, Horizon Witness
+1 Lionheart Maverick
+1 Moraug, Fury of Akoum
+1 Mystic Subdual
+1 Prismari Charm
+1 Prismari Command
+1 Purphoros, God of the Forge
+1 Reckless Air Strike
+1 Skyclave Apparition
+1 Sorcerer's Broom
+1 Subtlety
+1 The Royal Scions
+1 Thrash of Raptors
