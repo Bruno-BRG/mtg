@@ -68,7 +68,13 @@ public class SecurityConfig {
                         .accessDeniedHandler((request, response, ex) ->
                                 writeError(json, response, 403, forbiddenMessage(ex))));
         if (oauthClients.getIfAvailable() != null) {
-            http.oauth2Login(oauth -> oauth.successHandler(googleSuccess));
+            http.oauth2Login(oauth -> oauth
+                    .successHandler(googleSuccess)
+                    .failureHandler((request, response, exception) -> {
+                        org.slf4j.LoggerFactory.getLogger(SecurityConfig.class)
+                                .warn("Google OAuth2 login failed: {}", exception.getMessage(), exception);
+                        response.sendRedirect("/login?error=google_failed");
+                    }));
         }
         return http.build();
     }
