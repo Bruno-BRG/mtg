@@ -26,6 +26,8 @@ export default defineConfig({
         // The Spring Boot backend serves /api in local development.
         proxy: {
             '/api': 'http://localhost:8080',
+            '/oauth2': 'http://localhost:8080',
+            '/login/oauth2': 'http://localhost:8080',
         },
         // The backend and Forge are not frontend sources; their builds would only trigger reloads.
         watch: { ignored: ['**/backend/**', '**/forge/**', '**/dist/**', '**/target/**'] },

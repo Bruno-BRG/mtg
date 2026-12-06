@@ -21,7 +21,7 @@ export interface MatchState {
  * The seat's view of a table's match. Loads GET /match once, then follows
  * GET /match/stream from the current revision, reconnecting with backoff.
  */
-export function useMatch(code: string): MatchState {
+export function useMatch(code: string, enabled = true): MatchState {
     const [match, setMatch] = useState<MatchView | null>(null);
     const [loaded, setLoaded] = useState(false);
     const [loadError, setLoadError] = useState<string | null>(null);
@@ -36,6 +36,11 @@ export function useMatch(code: string): MatchState {
     }, []);
 
     const refetch = useCallback(async () => {
+        if (!enabled) {
+            setLoadError(null);
+            setLoaded(true);
+            return;
+        }
         try {
             const body = await api.get<{ match: MatchView | null }>(`/api/tables/${encodeURIComponent(code)}/match`);
             if (body.match) apply(body.match);
@@ -45,7 +50,7 @@ export function useMatch(code: string): MatchState {
         } finally {
             setLoaded(true);
         }
-    }, [code, apply]);
+    }, [code, enabled, apply]);
 
     useEffect(() => {
         void refetch();

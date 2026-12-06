@@ -1,22 +1,32 @@
 package com.manaforge.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.manaforge.auth.GoogleOAuthSuccessHandler;
 import com.manaforge.web.ApiError;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.oauth2.client.CommonOAuth2Provider;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.client.registration.ClientRegistration;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.RememberMeServices;
 import org.springframework.security.web.authentication.logout.LogoutSuccessHandler;
+import org.springframework.security.web.authentication.rememberme.TokenBasedRememberMeServices;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
@@ -29,28 +39,62 @@ import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 public class SecurityConfig {
 
     @Bean
-    SecurityFilterChain filterChain(HttpSecurity http, SecurityContextRepository contexts, ObjectMapper json)
+    SecurityFilterChain filterChain(
+            HttpSecurity http,
+            SecurityContextRepository contexts,
+            RememberMeServices rememberMe,
+            ObjectProvider<ClientRegistrationRepository> oauthClients,
+            GoogleOAuthSuccessHandler googleSuccess,
+            ObjectMapper json)
             throws Exception {
         http.csrf(csrf -> csrf.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                 .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
                 .addFilterAfter(new CsrfCookieFilter(), BasicAuthenticationFilter.class)
                 .securityContext(security -> security.securityContextRepository(contexts))
+                .rememberMe(rm -> rm.rememberMeServices(rememberMe))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/health", "/api/auth/me", "/api/auth/login", "/api/auth/register",
-                                "/api/cards/**")
+                                "/api/cards/**", "/oauth2/**", "/login/oauth2/**")
                         .permitAll()
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll())
                 .logout(logout -> logout.logoutUrl("/api/auth/logout")
                         .logoutSuccessHandler(noContent())
                         .invalidateHttpSession(true)
-                        .deleteCookies("JSESSIONID"))
+                        .deleteCookies("JSESSIONID", "MANAFORGE_REMEMBER"))
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint((request, response, ex) ->
                                 writeError(json, response, 401, "Not signed in."))
                         .accessDeniedHandler((request, response, ex) ->
                                 writeError(json, response, 403, forbiddenMessage(ex))));
+        if (oauthClients.getIfAvailable() != null) {
+            http.oauth2Login(oauth -> oauth.successHandler(googleSuccess));
+        }
         return http.build();
+    }
+
+    @Bean
+    @ConditionalOnExpression("!'${manaforge.auth.google-client-id:}'.isBlank()")
+    ClientRegistrationRepository clientRegistrationRepository(
+            @Value("${manaforge.auth.google-client-id}") String clientId,
+            @Value("${manaforge.auth.google-client-secret:}") String clientSecret) {
+        ClientRegistration google = CommonOAuth2Provider.GOOGLE.getBuilder("google")
+                .clientId(clientId)
+                .clientSecret(clientSecret)
+                .scope("openid", "profile", "email")
+                .build();
+        return new InMemoryClientRegistrationRepository(google);
+    }
+
+    @Bean
+    RememberMeServices rememberMeServices(
+            UserDetailsService users,
+            @Value("${manaforge.auth.remember-me-key:manaforge-local-remember-me-key}") String key) {
+        var services = new TokenBasedRememberMeServices(key, users);
+        services.setCookieName("MANAFORGE_REMEMBER");
+        services.setAlwaysRemember(true);
+        services.setTokenValiditySeconds(30 * 24 * 60 * 60);
+        return services;
     }
 
     @Bean

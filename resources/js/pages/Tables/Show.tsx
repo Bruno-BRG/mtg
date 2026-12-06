@@ -41,12 +41,12 @@ export default function TablesShow() {
     const navigate = useNavigate();
     const { user } = useSession();
     const table = useApi<TableState>(`/api/tables/${encodeURIComponent(code)}`);
-    const match = useMatch(code);
     const [joinError, setJoinError] = useState<string | null>(null);
     const joining = useRef(false);
     const viewerId = user?.id ?? null;
     const invite = new URLSearchParams(location.search).get('invite');
     const seated = table.data?.seats.some((seat) => seat.user_id !== null && seat.user_id === viewerId) ?? false;
+    const match = useMatch(code, seated);
     const tableLoaded = table.data !== null;
     const setTable = table.setData;
     const refetchMatch = match.refetch;
