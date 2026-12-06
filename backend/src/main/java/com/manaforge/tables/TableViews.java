@@ -29,6 +29,9 @@ public final class TableViews {
 
     public record SeatsResponse(GameTable table, List<Seat> seats) {}
 
+    /** The tuned deck that now sits in the seat, and the seats after it. */
+    public record TunedSeat(long deckId, String deckName, GameTable table, List<Seat> seats) {}
+
     public record TableEnvelope(GameTable table) {}
 
     /** A lobby row: the table's own fields, flattened into the object, plus its seats and host name. */

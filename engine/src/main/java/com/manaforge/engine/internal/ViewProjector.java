@@ -3,6 +3,7 @@ package com.manaforge.engine.internal;
 import com.manaforge.engine.api.EngineTypes.CardView;
 import com.manaforge.engine.api.EngineTypes.CombatLine;
 import com.manaforge.engine.api.EngineTypes.LogLine;
+import com.manaforge.engine.api.EngineTypes.Opening;
 import com.manaforge.engine.api.EngineTypes.MatchView;
 import com.manaforge.engine.api.EngineTypes.PlayerView;
 import com.manaforge.engine.api.EngineTypes.PromptView;
@@ -49,6 +50,13 @@ final class ViewProjector {
     }
 
     /** Records the seats of a newly created game. Must run before the first projection. */
+    private volatile Opening opening;
+
+    /** Records how the first player was decided, so every view of the match carries it. */
+    void opening(Opening decided) {
+        opening = decided;
+    }
+
     void bind(Game game) {
         var players = new ArrayList<Player>();
         game.getPlayers().forEach(players::add);
@@ -84,7 +92,8 @@ final class ViewProjector {
                 forgeRevision,
                 prompt == null ? null : prompt.seat(),
                 combat(game),
-                log(game, seat));
+                log(game, seat),
+                opening);
     }
 
     /** How many lines of the game log a view carries. */
@@ -161,7 +170,8 @@ final class ViewProjector {
                 view.forgeRevision(),
                 prompt == null ? null : prompt.seat(),
                 view.combat(),
-                view.log());
+                view.log(),
+                view.opening());
     }
 
     /** Whether a viewer may see the card's identity: its own hand, or any face-up public zone. */
@@ -340,7 +350,7 @@ final class ViewProjector {
         return null;
     }
 
-    private int seatOf(Player player) {
+    int seatOf(Player player) {
         for (int seat = 0; seat < seats.size(); seat++) {
             if (seats.get(seat) == player) {
                 return seat;

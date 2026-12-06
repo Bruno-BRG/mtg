@@ -22,4 +22,10 @@ public class TestEngines {
     FakeEngineCatalog fakeEngineCatalog() {
         return new FakeEngineCatalog();
     }
+
+    @Bean
+    @Primary
+    FakePriceSource fakePriceSource() {
+        return new FakePriceSource();
+    }
 }

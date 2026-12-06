@@ -2,7 +2,10 @@ package com.manaforge.tables;
 
 import java.time.Instant;
 
-/** A lobby table. Its JSON shape is GameTable in mtg.ts, without the legacy state_json column. */
+/**
+ * A lobby table. Its JSON shape is GameTable in mtg.ts, without the legacy state_json column. bracketMin, bracketMax and
+ * maxDeckPrice (whole US dollars) limit the decks its seats accept; each is null when the table sets no limit.
+ */
 public record GameTable(
         long id,
         String code,
@@ -16,4 +19,13 @@ public record GameTable(
         int activeSeat,
         String currentPhase,
         Instant createdAt,
-        Instant updatedAt) {}
+        Instant updatedAt,
+        Integer bracketMin,
+        Integer bracketMax,
+        Integer maxDeckPrice) {
+
+    /** Whether the table limits its decks at all. */
+    public boolean limitsDecks() {
+        return bracketMin != null || bracketMax != null || maxDeckPrice != null;
+    }
+}

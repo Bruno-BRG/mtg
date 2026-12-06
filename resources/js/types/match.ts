@@ -143,6 +143,16 @@ export interface MatchView {
     combat: CombatLine[];
     /** What happened so far, oldest first: spells cast and resolved, damage, reveals. */
     log: LogLine[];
+    /** How the first player was decided. Null for a match whose opening was not rolled (and before the roll). */
+    opening: Opening | null;
+}
+
+/** The d20 roll for who starts: one roll per seat (indexed by seat), the seat that won it, and who goes first once it chose. */
+export interface Opening {
+    rolls: number[];
+    winner_seat: number;
+    /** Null while the winner is still choosing to play or draw. */
+    first_seat: number | null;
 }
 
 export interface LogLine {
@@ -156,7 +166,7 @@ export const BOT_LEVELS = ['easy', 'medium', 'hard', 'expert'] as const;
 export type BotLevel = (typeof BOT_LEVELS)[number];
 
 /**
- * One seat of a table. It holds a person (user_id and owner_name set), the Forge bot (is_bot), or nothing.
+ * One seat of a table. It holds a person (user_id and owner_name set), a bot (is_bot, named in owner_name), or nothing.
  * Seat 0 belongs to the host. A table has two to four seats. bot_level is set for a bot seat only.
  */
 export interface Seat {
@@ -167,6 +177,8 @@ export interface Seat {
     owner_name: string | null;
     is_bot: boolean;
     bot_level: BotLevel | null;
+    /** The sleeve its cards show: a bot's own, or the seated deck's. */
+    sleeve: string | null;
 }
 
 /** A seat is filled when a person or the bot holds it. A match needs every seat filled and given a deck. */

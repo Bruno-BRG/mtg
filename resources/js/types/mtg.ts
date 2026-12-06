@@ -66,6 +66,13 @@ export interface DeckSummary {
     power: DeckPower;
     cover: DeckCover | null;
     legality: DeckLegality | null;
+    /** What the deck's mainboard and commander cost in US dollars. unpriced counts the cards with no known price. */
+    value: DeckValue | null;
+}
+
+export interface DeckValue {
+    usd: number;
+    unpriced: number;
 }
 
 /** GET /api/decks/{id} */
@@ -76,6 +83,7 @@ export interface DeckDetail {
     owner_name: string;
     can_edit: boolean;
     legality: DeckLegality | null;
+    value: DeckValue | null;
 }
 
 export interface DeckCover {
@@ -112,6 +120,10 @@ export interface GameTable {
     format: string;
     max_players: number;
     starting_life: number;
+    /** The brackets and value (whole US dollars) a seated deck must keep to. Null is no limit. */
+    bracket_min: number | null;
+    bracket_max: number | null;
+    max_deck_price: number | null;
     status: string;
     seats?: Seat[];
     created_at: string;
@@ -144,3 +156,99 @@ export interface TableState {
 export type CardArtMode = 'full' | 'framed';
 
 export type CardFinish = 'standard' | 'foil' | 'gilded' | 'prismatic' | 'ghost' | 'nebula' | 'borderless';
+
+/** How a deck stands against a table's limits. problems is empty when the table accepts it. */
+export interface DeckFit {
+    bracket: number;
+    bracket_label: string;
+    value: DeckValue;
+    problems: string[];
+}
+
+/** One card out of the deck and one card in, with why and what each costs. */
+export interface TuneSwap {
+    out: string;
+    in: string;
+    reason: string;
+    out_price: number | null;
+    in_price: number | null;
+    out_scryfall_id: string | null;
+    in_scryfall_id: string | null;
+    /** How the new card serves the deck: "On plan: Tokens", "Same role: Spot removal". */
+    fit: string;
+    /** The new card's fit with the deck's plan, 0–100. */
+    synergy: number;
+}
+
+/** POST /api/tables/{code}/tune: the swaps that make a deck fit the table. reached is false when they cannot. */
+export interface TunePlan {
+    before: DeckFit;
+    after: DeckFit;
+    swaps: TuneSwap[];
+    reached: boolean;
+    /** The plan the swaps keep to. */
+    archetype: string;
+    themes: string[];
+}
+
+export interface DeckThemeScore {
+    id: string;
+    label: string;
+    blurb: string;
+    cards: number;
+    /** How strongly the deck leans on it, 0–100. */
+    strength: number;
+    commander: boolean;
+    examples: string[];
+}
+
+export interface DeckRoleStat {
+    id: string;
+    label: string;
+    count: number;
+    min: number;
+    max: number;
+    status: 'low' | 'ok' | 'high';
+    cards: string[];
+}
+
+export interface DeckColorStat {
+    color: string;
+    pips: number;
+    pip_share: number;
+    sources: number;
+    source_share: number;
+    status: 'low' | 'ok' | 'high';
+}
+
+export interface DeckCardScore {
+    name: string;
+    scryfall_id: string | null;
+    synergy: number;
+    themes: string[];
+    roles: string[];
+}
+
+/** GET /api/decks/{id}/profile: the deck read as a player reads one. */
+export interface DeckProfile {
+    archetype: string;
+    archetype_blurb: string;
+    themes: DeckThemeScore[];
+    tribe: { type: string; creatures: number; payoffs: number } | null;
+    roles: DeckRoleStat[];
+    mana: {
+        lands: number;
+        land_min: number;
+        land_max: number;
+        nonlands: number;
+        average_cmc: number;
+        curve: number[];
+        mana_rocks_and_dorks: number;
+        colors: DeckColorStat[];
+    };
+    interaction: { total: number; cheap: number; instant_speed: number; rating: string };
+    speed: { label: string; score: number; early_plays: number; fast_mana: number; tutors: number; detail: string };
+    core: DeckCardScore[];
+    weakest: DeckCardScore[];
+    notes: { level: 'good' | 'tip' | 'warn'; text: string }[];
+}

@@ -1,0 +1,187 @@
+# Cards the deck tuner may put into a deck, besides every card of the starter decks. One name a line.
+# Cheap role-players of every colour come first; the power cards after them lift a deck that is below a table's bracket.
+
+# Colourless
+Arcane Signet
+Mind Stone
+Fellwar Stone
+Thought Vessel
+Commander's Sphere
+Wayfarer's Bauble
+Everflowing Chalice
+Hedron Archive
+Swiftfoot Boots
+Lightning Greaves
+Burnished Hart
+Solemn Simulacrum
+Meteor Golem
+Prismatic Lens
+Liquimetal Torque
+Pilgrim's Eye
+Palladium Myr
+Myr Sire
+Bottle Gnomes
+Spine of Ish Sah
+Unstable Obelisk
+Ichor Wellspring
+Mirage Mirror
+Scroll Rack
+Sol Ring
+Mana Vault
+Grim Monolith
+Chrome Mox
+The One Ring
+Ancient Tomb
+
+# Two-colour mana rocks
+Azorius Signet
+Dimir Signet
+Rakdos Signet
+Gruul Signet
+Selesnya Signet
+Orzhov Signet
+Izzet Signet
+Golgari Signet
+Boros Signet
+Simic Signet
+Talisman of Progress
+Talisman of Dominance
+Talisman of Indulgence
+Talisman of Impulse
+Talisman of Unity
+Talisman of Hierarchy
+Talisman of Creativity
+Talisman of Resilience
+Talisman of Conviction
+Talisman of Curiosity
+
+# White
+Swords to Plowshares
+Path to Exile
+Generous Gift
+Wrath of God
+Day of Judgment
+Austere Command
+Return to Dust
+Disenchant
+Sun Titan
+Mentor of the Meek
+Raise the Alarm
+Dismantling Wave
+Valorous Stance
+Sevinne's Reclamation
+Selfless Spirit
+Reconnaissance Mission
+Smothering Tithe
+Enlightened Tutor
+Teferi's Protection
+Esper Sentinel
+Land Tax
+
+# Blue
+Counterspell
+Arcane Denial
+Swan Song
+Negate
+Pongify
+Rapid Hybridization
+Brainstorm
+Ponder
+Preordain
+Opt
+Fact or Fiction
+Thirst for Knowledge
+Mulldrifter
+Windfall
+Mystic Remora
+Reality Shift
+Chart a Course
+Frantic Search
+Rhystic Study
+Cyclonic Rift
+Mystical Tutor
+Force of Will
+Fierce Guardianship
+
+# Black
+Go for the Throat
+Infernal Grasp
+Feed the Swarm
+Murder
+Doom Blade
+Cast Down
+Bloodchief's Thirst
+Damnation
+Toxic Deluge
+Night's Whisper
+Sign in Blood
+Read the Bones
+Phyrexian Arena
+Gray Merchant of Asphodel
+Village Rites
+Skullclamp
+Demonic Tutor
+Vampiric Tutor
+Diabolic Intent
+Deadly Rollick
+Necropotence
+
+# Red
+Chaos Warp
+Blasphemous Act
+Vandalblast
+Lightning Bolt
+Abrade
+Faithless Looting
+Thrill of Possibility
+Big Score
+Unexpected Windfall
+Valakut Awakening
+Goblin Bombardment
+Wild Slash
+Fiery Confluence
+Jeska's Will
+Deflecting Swat
+Gamble
+
+# Green
+Cultivate
+Kodama's Reach
+Rampant Growth
+Nature's Lore
+Three Visits
+Farseek
+Beast Within
+Krosan Grip
+Nature's Claim
+Harmonize
+Guardian Project
+Eternal Witness
+Llanowar Elves
+Elvish Mystic
+Birds of Paradise
+Sakura-Tribe Elder
+Wood Elves
+Return of the Wildspeaker
+Heroic Intervention
+Song of the Dryads
+Sylvan Library
+Worldly Tutor
+Survival of the Fittest
+
+# Multicolour
+Assassin's Trophy
+Anguished Unmaking
+Despark
+Mortify
+Putrefy
+Vindicate
+Kolaghan's Command
+Growth Spiral
+Dovin's Veto
+Utter End
+Abrupt Decay
+Electrolyze
+Fact or Fiction
+Lightning Helix
+Terminate

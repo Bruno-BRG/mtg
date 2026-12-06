@@ -6,6 +6,10 @@ import com.manaforge.tables.TableRequests.BotSeatRequest;
 import com.manaforge.tables.TableRequests.CreateTableRequest;
 import com.manaforge.tables.TableRequests.JoinTableRequest;
 import com.manaforge.tables.TableRequests.SeatDeckRequest;
+import com.manaforge.tables.TableRequests.TunePlanRequest;
+import com.manaforge.tables.TableRequests.TuneSeatRequest;
+import com.manaforge.tables.TableViews.TunedSeat;
+import com.manaforge.decks.DeckTuner.TunePlan;
 import com.manaforge.tables.TableRequests.UpdateTableRequest;
 import com.manaforge.tables.TableViews.MatchEnvelope;
 import com.manaforge.tables.TableViews.SeatsResponse;
@@ -91,6 +95,26 @@ class TableController {
             @PathVariable("seat") int seat,
             @Valid @RequestBody SeatDeckRequest in) {
         return tables.setSeatDeck(principal, code, seat, in.deckId());
+    }
+
+    /** The swaps that would make a deck fit this table's limits. Nothing changes. */
+    @PostMapping("/{code}/tune")
+    TunePlan tunePlan(
+            @AuthenticationPrincipal AuthPrincipal principal,
+            @PathVariable("code") String code,
+            @Valid @RequestBody TunePlanRequest in) {
+        return tables.tunePlan(principal, code, in.deckId());
+    }
+
+    /** Saves the tuned copy of a deck as a new deck and seats it. */
+    @PostMapping("/{code}/seats/{seat}/tune")
+    ResponseEntity<TunedSeat> tuneSeat(
+            @AuthenticationPrincipal AuthPrincipal principal,
+            @PathVariable("code") String code,
+            @PathVariable("seat") int seat,
+            @Valid @RequestBody TuneSeatRequest in) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(tables.tuneSeat(principal, code, seat, in.deckId(), in.name()));
     }
 
     @PostMapping("/{code}/seats/{seat}/bot")

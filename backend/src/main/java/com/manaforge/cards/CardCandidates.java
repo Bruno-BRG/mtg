@@ -25,7 +25,8 @@ public class CardCandidates {
             + " AND LOWER(type_line) NOT LIKE 'phenomenon%'"
             + " AND LOWER(type_line) NOT LIKE 'vanguard%'"
             + " AND LOWER(type_line) NOT LIKE 'dungeon%'"
-            + " AND LOWER(type_line) NOT LIKE 'attraction%'";
+            + " AND LOWER(type_line) NOT LIKE 'attraction%'"
+            + " AND LOWER(type_line) NOT IN (" + CardRepository.NOT_GAME_TYPES + ")";
 
     private static final String SELECT = String.join(", ",
             "id", "scryfall_id", "name", "mana_cost", "cmc", "type_line", "oracle_text", "flavor_text", "colors",
@@ -112,6 +113,55 @@ public class CardCandidates {
             if (byName.size() >= limit) {
                 break;
             }
+            byName.putIfAbsent(card.name().toLowerCase(java.util.Locale.ROOT), card);
+        }
+        return List.copyOf(byName.values());
+    }
+    /**
+     * Every card, one printing per name, that matches any hint inside the colour identity: the wide net the tuner
+     * ranks by synergy itself. Read in catalog order rather than by name, so no part of the alphabet is favoured,
+     * and capped at {@code rows} printings.
+     */
+    public List<CardRecord> broad(Filter filter, int rows) {
+        List<String> any = new ArrayList<>();
+        Map<String, Object> params = new LinkedHashMap<>();
+        for (int i = 0; i < filter.textHints().size(); i++) {
+            any.add("LOWER(oracle_text) LIKE :text" + i + " ESCAPE '!'");
+            params.put("text" + i, filter.textHints().get(i));
+        }
+        for (int i = 0; i < filter.typeHints().size(); i++) {
+            any.add("LOWER(type_line) LIKE :type" + i + " ESCAPE '!'");
+            params.put("type" + i, filter.typeHints().get(i));
+        }
+        if (any.isEmpty()) {
+            return List.of();
+        }
+        StringBuilder sql = new StringBuilder("SELECT ").append(SELECT)
+                .append(" FROM cards WHERE (").append(String.join(" OR ", any)).append(")");
+        for (char color : COLORS.toCharArray()) {
+            if (!filter.identity().contains(String.valueOf(color))) {
+                sql.append(" AND color_identity NOT LIKE '%").append(color).append("%'");
+            }
+        }
+        sql.append(NOT_PLAYABLE).append(" AND LOWER(type_line) NOT LIKE '%basic%'");
+        // Silver-border and acorn cards (stickers, tickets, attractions) are not played outside their own sets.
+        sql.append(" AND LOWER(set_code) NOT IN ('ugl', 'unh', 'ust', 'und', 'unf', 'sunf', 'unk', 'punk', 'ulst', 'pcel')")
+                .append(" AND COALESCE(oracle_text, '') NOT LIKE '%{TK}%' AND LOWER(COALESCE(oracle_text, '')) NOT LIKE '%sticker%'");
+        if (filter.excludeLands()) {
+            sql.append(" AND LOWER(type_line) NOT LIKE '%land%'");
+        }
+        if (!filter.exclude().isEmpty()) {
+            sql.append(" AND LOWER(name) NOT IN (:exclude)");
+            params.put("exclude", filter.exclude());
+        }
+        sql.append(" ORDER BY id LIMIT :rows");
+        params.put("rows", rows);
+        JdbcClient.StatementSpec statement = jdbc.sql(sql.toString());
+        for (Map.Entry<String, Object> param : params.entrySet()) {
+            statement = statement.param(param.getKey(), param.getValue());
+        }
+        Map<String, CardRecord> byName = new LinkedHashMap<>();
+        for (CardRecord card : statement.query((rs, row) -> CardRepository.read(rs, "")).list()) {
             byName.putIfAbsent(card.name().toLowerCase(java.util.Locale.ROOT), card);
         }
         return List.copyOf(byName.values());

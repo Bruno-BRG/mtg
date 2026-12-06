@@ -10,23 +10,41 @@ public final class TableRequests {
 
     private TableRequests() {}
 
-    /** maxPlayers is the number of seats, from two to four. It cannot change after the table is made. */
+    /**
+     * maxPlayers is the number of seats, from two to four. It cannot change after the table is made. bracketMin and
+     * bracketMax (1 to 5) and maxDeckPrice (whole US dollars) limit the decks the seats accept; leave them out for none.
+     */
     public record CreateTableRequest(
             @NotBlank @Size(max = 80) String name,
             @Size(max = 32) String format,
             @Min(1) @Max(999) Integer startingLife,
-            @Min(2) @Max(4) Integer maxPlayers) {}
+            @Min(2) @Max(4) Integer maxPlayers,
+            @Min(1) @Max(5) Integer bracketMin,
+            @Min(1) @Max(5) Integer bracketMax,
+            @Min(1) @Max(100000) Integer maxDeckPrice) {}
 
-    /** Every field is optional; a missing field keeps its current value. */
+    /**
+     * Every field is optional; a missing field keeps its current value. For the deck limits, bracketMin 1, bracketMax 5
+     * and maxDeckPrice 0 remove the limit.
+     */
     public record UpdateTableRequest(
             @Size(max = 80) String name,
             @Size(max = 32) String format,
-            @Min(1) @Max(999) Integer startingLife) {}
+            @Min(1) @Max(999) Integer startingLife,
+            @Min(1) @Max(5) Integer bracketMin,
+            @Min(1) @Max(5) Integer bracketMax,
+            @Min(0) @Max(100000) Integer maxDeckPrice) {}
 
     /** The invite link carries the token; a friend sends it to take an open seat. */
     public record JoinTableRequest(@NotBlank @Size(max = 64) String inviteToken) {}
 
     public record SeatDeckRequest(@NotNull Long deckId) {}
+
+    /** A deck to check against the table's limits. */
+    public record TunePlanRequest(@NotNull Long deckId) {}
+
+    /** Saves the tuned deck under name and seats it. */
+    public record TuneSeatRequest(@NotNull Long deckId, @NotBlank @Size(max = 120) String name) {}
 
     /** level is easy, medium, hard or expert; it may be left out. */
     public record BotSeatRequest(@Size(max = 16) String level) {}

@@ -27,7 +27,8 @@ public final class DeckViews {
             long totalCards,
             DeckPower power,
             DeckCover cover,
-            Legality legality) {}
+            Legality legality,
+            DeckValue value) {}
 
     /** The card a deck is pictured by. */
     public record DeckCover(String scryfallId, String name, boolean isCommander) {}
@@ -62,7 +63,8 @@ public final class DeckViews {
             DeckPower power,
             String ownerName,
             boolean canEdit,
-            Legality legality) {}
+            Legality legality,
+            DeckValue value) {}
 
     public record ImportResult(DeckRecord deck, int imported, List<String> unresolved) {}
 

@@ -61,6 +61,11 @@ class DeckController {
         return decks.show(principal, id);
     }
 
+    @GetMapping("/{id}/profile")
+    DeckProfile profile(@AuthenticationPrincipal AuthPrincipal principal, @PathVariable("id") long id) {
+        return decks.profile(principal, id);
+    }
+
     @PatchMapping("/{id}")
     DeckEnvelope update(
             @AuthenticationPrincipal AuthPrincipal principal,

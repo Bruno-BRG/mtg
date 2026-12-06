@@ -1,13 +1,17 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Archive, ArrowLeft, Bot, Copy, RefreshCw, Swords, UserPlus, UserRound } from 'lucide-react';
+import { Archive, ArrowLeft, Bot, Copy, RefreshCw, Scale, Swords, UserPlus, UserRound, Wand2 } from 'lucide-react';
 import { api, ApiError, errorMessage } from '../../lib/api';
 import { analyzeDeck } from '../../lib/deckAnalytics';
 import { useApi } from '../../lib/useApi';
+import { deckLimits, fitsLimits, hasLimits, limitsLine, shortPrice, type DeckLimits } from '../../lib/tableRules';
 import { BOT_LEVELS, seatFilled, type BotLevel, type MatchView, type Seat } from '../../types/match';
 import type { DeckDetail, DeckSummary, GameTable, LastMatch } from '../../types/mtg';
 import { ColorIdentityPips, ManaPip } from '../ManaSymbols';
 import { ProxyCard } from '../ProxyCard';
+import { SleeveBack } from '../SleeveBack';
+import { TuneDeckModal } from './TuneDeckModal';
+import { DeckProfilePanel, deckRevision } from '../DeckProfilePanel';
 import { TiltCard } from '../TiltCard';
 
 const CURVE_LABELS = ['0', '1', '2', '3', '4', '5', '6', '7+'];
@@ -28,6 +32,31 @@ function startProblem(failure: unknown): StartProblem {
 interface DeckOption {
     id: number;
     name: string;
+    /** Known for the decks listed from the API; a deck known only by its seat has neither. */
+    bracket?: number;
+    usd?: number | null;
+    /** The deck's own name, without the owner shown in the list. */
+    deckName?: string;
+}
+
+function optionOf(entry: DeckSummary, name: string): DeckOption {
+    return {
+        id: entry.deck.id,
+        name,
+        deckName: entry.deck.name,
+        bracket: entry.power.bracket,
+        usd: entry.value?.usd ?? null,
+    };
+}
+
+function fits(limits: DeckLimits, option: DeckOption | undefined): boolean {
+    return option === undefined || fitsLimits(limits, option.bracket, option.usd);
+}
+
+interface TuneTarget {
+    seat: number;
+    deckId: number;
+    deckName: string;
 }
 
 /** The deck choices for a seat, including the seat's own deck when it is not one of the choices (a public deck). */
@@ -63,7 +92,7 @@ interface TableReadyRoomProps {
 }
 
 /**
- * Before the match starts. The host fills the seats with friends (through invite links) or the Forge bot,
+ * Before the match starts. The host fills the seats with friends (through invite links) or bots,
  * every seat chooses its deck, and the host starts the match once every seat is filled and has a deck.
  */
 export function TableReadyRoom({
@@ -82,6 +111,8 @@ export function TableReadyRoom({
     const viewerSeat = seats.find((seat) => viewerId !== null && seat.user_id === viewerId) ?? null;
     const viewerSeatNumber = viewerSeat?.seat ?? null;
     const tablePath = `/api/tables/${encodeURIComponent(table.code)}`;
+    const limits = deckLimits(table);
+    const limited = hasLimits(limits);
 
     const ownDecks = useApi<{ decks: DeckSummary[] }>(viewerSeat !== null ? '/api/decks' : null);
     const publicDecks = useApi<{ decks: DeckSummary[] }>(viewerSeat !== null ? '/api/decks?scope=public' : null);
@@ -91,17 +122,22 @@ export function TableReadyRoom({
     const handedOverDeck = handedOver.data?.deck;
     if (handedOverDeck) offered.set(handedOverDeck.id, { id: handedOverDeck.id, name: handedOverDeck.name });
     for (const entry of ownDecks.data?.decks ?? []) {
-        offered.set(entry.deck.id, { id: entry.deck.id, name: entry.deck.name });
+        offered.set(entry.deck.id, optionOf(entry, entry.deck.name));
     }
     for (const entry of publicDecks.data?.decks ?? []) {
         // Other players' decks are offered only in this table's format; a match refuses a deck that breaks its own format.
         if (entry.deck.format === table.format && !offered.has(entry.deck.id)) {
-            offered.set(entry.deck.id, { id: entry.deck.id, name: `${entry.deck.name} · ${entry.owner_name}` });
+            offered.set(entry.deck.id, optionOf(entry, `${entry.deck.name} · ${entry.owner_name}`));
         }
     }
     const choices: DeckOption[] = [...offered.values()];
     // Only the viewer's own decks are chosen for them automatically; other decks are picked on purpose.
-    const ownDeckId = ownDecks.data?.decks[0]?.deck.id ?? null;
+    // The first of the viewer's decks that fits the table, so a seat does not start with a deck it must tune.
+    const ownDecksList = ownDecks.data?.decks ?? [];
+    const ownDeckId =
+        ownDecksList.find((entry) => fits(limits, offered.get(entry.deck.id)))?.deck.id ??
+        ownDecksList[0]?.deck.id ??
+        null;
     const defaultDeckId = initialPlayerDeckId ?? ownDeckId;
 
     const analysisDeckId = viewerSeat?.deck_id ?? null;
@@ -111,6 +147,8 @@ export function TableReadyRoom({
     const [starting, setStarting] = useState(false);
     const [problem, setProblem] = useState<StartProblem | null>(null);
     const [copied, setCopied] = useState(false);
+    const [tuning, setTuning] = useState<TuneTarget | null>(null);
+    const [notice, setNotice] = useState<string | null>(null);
     const defaulted = useRef(new Set<string>());
     const navigate = useNavigate();
 
@@ -141,11 +179,31 @@ export function TableReadyRoom({
         }
     }
 
-    function chooseDeck(seat: number, deckId: number) {
-        return run(
-            () => api.put(`${tablePath}/seats/${seat}/deck`, { deck_id: deckId }),
-            'That deck could not be chosen for this seat.',
-        );
+    /** Seats a deck. A deck the table's limits refuse opens Tune deck instead, with the swaps that make it fit. */
+    async function chooseDeck(seat: number, deckId: number) {
+        const option = offered.get(deckId);
+        const deckName = option?.deckName ?? option?.name ?? `Deck ${deckId}`;
+        if (limited && !fits(limits, option)) {
+            setTuning({ seat, deckId, deckName });
+            return;
+        }
+        setBusy(true);
+        setProblem(null);
+        try {
+            await api.put(`${tablePath}/seats/${seat}/deck`, { deck_id: deckId });
+            onChanged();
+        } catch (failure) {
+            if (failure instanceof ApiError && failure.status === 422 && failure.errors.deck_id) {
+                setTuning({ seat, deckId, deckName });
+            } else {
+                setProblem({
+                    kind: 'message',
+                    text: errorMessage(failure, 'That deck could not be chosen for this seat.'),
+                });
+            }
+        } finally {
+            setBusy(false);
+        }
     }
 
     // A filled seat that has no deck yet gets the default deck once: the viewer's own seat, and the bots the host fills.
@@ -217,6 +275,31 @@ export function TableReadyRoom({
                     <p className="mt-1 font-mono text-[11px] text-ink-faint">Code: {table.code}</p>
                 </div>
 
+                <DeckLimitsBar
+                    limits={limits}
+                    editable={isHost}
+                    disabled={busy}
+                    onSave={(next) =>
+                        void run(
+                            () =>
+                                api.patch(tablePath, {
+                                    bracket_min: next.min,
+                                    bracket_max: next.max,
+                                    max_deck_price: next.price ?? 0,
+                                }),
+                            'The deck limits could not be changed.',
+                        )
+                    }
+                />
+                {notice && (
+                    <p
+                        role="status"
+                        className="mb-4 rounded-md border border-gold/40 bg-surface-1 px-4 py-2 text-xs text-ink"
+                    >
+                        {notice}
+                    </p>
+                )}
+
                 {joinError && (
                     <p
                         role="alert"
@@ -269,14 +352,20 @@ export function TableReadyRoom({
                         const open = !seatFilled(seat);
                         const canPick = mine || (isHost && seat.is_bot);
                         const title = seat.is_bot
-                            ? 'Forge bot'
+                            ? (seat.owner_name ?? 'Bot')
                             : person
                               ? mine
                                   ? 'You'
                                   : (seat.owner_name ?? 'Player')
                               : 'Open seat';
+                        const seated = seat.deck_id !== null ? offered.get(seat.deck_id) : undefined;
+                        const offLimits =
+                            limited && seat.deck_id !== null && seated !== undefined && !fits(limits, seated);
                         const icon = seat.is_bot ? (
-                            <Bot size={16} className="text-ink-faint" />
+                            <span className="ready-bot-sleeve" title={`${title}'s sleeve`}>
+                                <SleeveBack sleeveId={seat.sleeve} compact />
+                                <Bot size={12} className="ready-bot-badge" />
+                            </span>
                         ) : open ? (
                             <UserPlus size={16} className="text-ink-faint" />
                         ) : (
@@ -287,6 +376,15 @@ export function TableReadyRoom({
                                 {icon}
                                 <div className="min-w-0 flex-1">
                                     <strong className="block truncate">{title}</strong>
+                                    {seated?.bracket !== undefined && (
+                                        <small className={offLimits ? 'text-[#f3a3a3]' : undefined}>
+                                            Bracket {seated.bracket}
+                                            {seated.usd !== null &&
+                                                seated.usd !== undefined &&
+                                                ` · ${shortPrice(seated.usd)}`}
+                                            {offLimits && ' · does not fit this table'}
+                                        </small>
+                                    )}
                                     {!canPick && (
                                         <small>
                                             {open ? 'Waiting for a player' : (seat.deck_name ?? 'No deck yet')}
@@ -313,9 +411,24 @@ export function TableReadyRoom({
                                             label={`Deck for ${title}`}
                                             value={seat.deck_id}
                                             options={optionsFor(choices, seat)}
+                                            limits={limited ? limits : null}
                                             disabled={busy}
                                             onChange={(deckId) => void chooseDeck(seat.seat, deckId)}
                                         />
+                                    )}
+                                    {canPick && offLimits && seat.deck_id !== null && (
+                                        <SeatButton
+                                            disabled={busy}
+                                            onClick={() =>
+                                                setTuning({
+                                                    seat: seat.seat,
+                                                    deckId: seat.deck_id as number,
+                                                    deckName: seat.deck_name ?? 'Deck',
+                                                })
+                                            }
+                                        >
+                                            <Wand2 className="h-3 w-3" /> Tune deck
+                                        </SeatButton>
                                     )}
                                     {isHost && open && (
                                         <SeatButton
@@ -379,6 +492,22 @@ export function TableReadyRoom({
                 </section>
                 {problem && <StartNotice problem={problem} />}
             </main>
+            {tuning && (
+                <TuneDeckModal
+                    tablePath={tablePath}
+                    seat={tuning.seat}
+                    deckId={tuning.deckId}
+                    deckName={tuning.deckName}
+                    rulesLine={limitsLine(limits)}
+                    onClose={() => setTuning(null)}
+                    onTuned={(deckName) => {
+                        setTuning(null);
+                        setNotice(`${deckName} is saved to your decks and sits in seat ${tuning.seat + 1}.`);
+                        ownDecks.reload();
+                        onChanged();
+                    }}
+                />
+            )}
             <footer className="ready-footer">
                 <span className="text-sm text-ink-muted">
                     {filled} of {seats.length} seats filled
@@ -408,6 +537,117 @@ export function TableReadyRoom({
                 )}
             </footer>
         </div>
+    );
+}
+
+const BRACKETS = [1, 2, 3, 4, 5];
+
+/** The table's deck limits. The host can change them while no match runs. */
+function DeckLimitsBar({
+    limits,
+    editable,
+    disabled,
+    onSave,
+}: {
+    limits: DeckLimits;
+    editable: boolean;
+    disabled: boolean;
+    onSave: (limits: DeckLimits) => void;
+}) {
+    const [editing, setEditing] = useState(false);
+    const [draft, setDraft] = useState(limits);
+    useEffect(() => setDraft(limits), [limits.min, limits.max, limits.price]);
+    const select = 'rounded border border-line bg-void px-2 py-1 text-xs text-ink focus:border-gold focus:outline-none';
+    return (
+        <section
+            aria-label="Deck limits"
+            className="mb-5 flex flex-wrap items-center gap-3 rounded-md border border-line bg-surface-1 px-4 py-3"
+        >
+            <Scale size={16} className="text-gold" />
+            <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-ink">{limitsLine(limits)}</p>
+                <p className="text-xs text-ink-muted">
+                    {hasLimits(limits)
+                        ? 'Seats take decks within these limits. A deck outside them can be tuned to fit.'
+                        : 'This table takes decks of any bracket and value.'}
+                </p>
+            </div>
+            {editable && !editing && (
+                <SeatButton disabled={disabled} onClick={() => setEditing(true)}>
+                    Change
+                </SeatButton>
+            )}
+            {editable && editing && (
+                <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+                    <label className="flex items-center gap-1">
+                        Brackets
+                        <select
+                            className={select}
+                            value={draft.min}
+                            onChange={(event) => {
+                                const min = Number(event.target.value);
+                                setDraft({ ...draft, min, max: Math.max(min, draft.max) });
+                            }}
+                        >
+                            {BRACKETS.map((b) => (
+                                <option key={b} value={b}>
+                                    {b}
+                                </option>
+                            ))}
+                        </select>
+                        to
+                        <select
+                            className={select}
+                            value={draft.max}
+                            onChange={(event) => {
+                                const max = Number(event.target.value);
+                                setDraft({ ...draft, max, min: Math.min(max, draft.min) });
+                            }}
+                        >
+                            {BRACKETS.map((b) => (
+                                <option key={b} value={b}>
+                                    {b}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+                    <label className="flex items-center gap-1">
+                        Max $
+                        <input
+                            type="number"
+                            min={1}
+                            max={100000}
+                            placeholder="any"
+                            value={draft.price ?? ''}
+                            onChange={(event) =>
+                                setDraft({
+                                    ...draft,
+                                    price: event.target.value === '' ? null : Number(event.target.value),
+                                })
+                            }
+                            className={`${select} w-20`}
+                        />
+                    </label>
+                    <SeatButton
+                        disabled={disabled}
+                        onClick={() => {
+                            setEditing(false);
+                            onSave(draft);
+                        }}
+                    >
+                        Save
+                    </SeatButton>
+                    <SeatButton
+                        onClick={() => {
+                            setEditing(false);
+                            setDraft(limits);
+                        }}
+                    >
+                        Cancel
+                    </SeatButton>
+                </div>
+            )}
+        </section>
     );
 }
 
@@ -454,31 +694,45 @@ function LevelSelect({
     );
 }
 
+function optionLabel(deck: DeckOption, limits: DeckLimits | null): string {
+    const facts: string[] = [];
+    if (deck.bracket !== undefined) facts.push(`B${deck.bracket}`);
+    if (deck.usd !== null && deck.usd !== undefined) facts.push(shortPrice(deck.usd));
+    const base = facts.length ? `${deck.name} · ${facts.join(' · ')}` : deck.name;
+    return limits && !fits(limits, deck) ? `${base} — tune to fit` : base;
+}
+
 function DeckSelect({
     label,
     value,
     options,
+    limits,
     disabled,
     onChange,
 }: {
     label: string;
     value: number | null;
     options: DeckOption[];
+    /** The table's limits, when it has any: decks outside them are listed last, marked to tune. */
+    limits: DeckLimits | null;
     disabled: boolean;
     onChange: (deckId: number) => void;
 }) {
+    const ordered = limits
+        ? [...options.filter((deck) => fits(limits, deck)), ...options.filter((deck) => !fits(limits, deck))]
+        : options;
     return (
         <select
             aria-label={label}
             value={value ?? ''}
             disabled={disabled || options.length === 0}
             onChange={(event) => onChange(Number(event.target.value))}
-            className="max-w-[200px] rounded border border-line bg-void px-2 py-1 text-xs text-ink focus:border-gold focus:outline-none"
+            className="w-full min-w-0 max-w-full truncate rounded border border-line bg-void px-2 py-1 text-xs text-ink focus:border-gold focus:outline-none"
         >
             {value === null && <option value="">Choose a deck</option>}
-            {options.map((deck) => (
+            {ordered.map((deck) => (
                 <option key={deck.id} value={deck.id}>
-                    {deck.name}
+                    {optionLabel(deck, limits)}
                 </option>
             ))}
         </select>
@@ -584,6 +838,7 @@ function DeckAnalysis({ detail, format }: { detail: DeckDetail; format: string }
                         </div>
                     )}
                 </dl>
+                <DeckProfilePanel deckId={detail.deck.id} revision={deckRevision(cards)} compact />
                 <div className="ready-charts">
                     <section aria-label="Mana curve">
                         <h3 className="font-display text-lg">Mana curve</h3>

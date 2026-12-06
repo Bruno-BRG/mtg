@@ -161,6 +161,53 @@ public record DeckPower(int bracket, String label, int score, int gameChangers, 
         return new DeckPower(bracket, label(bracket), finalScore, gc, combos);
     }
 
+    /**
+     * What raises a deck's bracket in this card alone, strongest first: Game changer, Mass land denial, Extra turn,
+     * Fast mana, Tutor. Empty for a card that adds no bracket weight of its own.
+     */
+    public static List<String> flags(CardRecord card) {
+        List<String> names = baseNames(card.name());
+        String oracle = card.oracleText().toLowerCase(Locale.ROOT);
+        boolean isLand = card.typeLine().toLowerCase(Locale.ROOT).contains("land");
+        List<String> flags = new ArrayList<>();
+        if (listed(names, GAME_CHANGERS)) {
+            flags.add("Game changer");
+        }
+        if (listed(names, MASS_LAND_DENIAL) || containsAny(oracle, MASS_LAND_PHRASES)) {
+            flags.add("Mass land denial");
+        }
+        if (listed(names, EXTRA_TURNS) || oracle.contains("take an extra turn")) {
+            flags.add("Extra turn");
+        }
+        if (listed(names, FAST_MANA)) {
+            flags.add("Fast mana");
+        }
+        if (!isLand && isTutor(oracle)) {
+            flags.add("Tutor");
+        }
+        return flags;
+    }
+
+    /** The names (as given) of the cards that complete a two-card combo with another card among them. */
+    public static Set<String> comboPieces(Set<String> names) {
+        Set<String> lowered = new HashSet<>();
+        for (String name : names) {
+            lowered.addAll(baseNames(name));
+        }
+        Set<String> pieces = new HashSet<>();
+        for (String[] pair : COMBOS) {
+            if (lowered.contains(pair[0].toLowerCase(Locale.ROOT)) && lowered.contains(pair[1].toLowerCase(Locale.ROOT))) {
+                for (String name : names) {
+                    List<String> base = baseNames(name);
+                    if (base.contains(pair[0].toLowerCase(Locale.ROOT)) || base.contains(pair[1].toLowerCase(Locale.ROOT))) {
+                        pieces.add(name);
+                    }
+                }
+            }
+        }
+        return pieces;
+    }
+
     private static double cmcAdjustment(double avgCmc) {
         if (avgCmc <= 2.1) {
             return 12.0;

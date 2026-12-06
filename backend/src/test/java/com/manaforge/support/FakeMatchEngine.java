@@ -25,7 +25,7 @@ public class FakeMatchEngine implements MatchEngine {
     public static MatchView sample(String matchId, long revision, String status, boolean finished) {
         return new MatchView(
                 matchId, 0, revision, 1, "MAIN1", 0, finished, null, status,
-                List.of(), List.of(), null, "test", null, List.of(), List.of());
+                List.of(), List.of(), null, "test", null, List.of(), List.of(), null);
     }
 
     @Override
@@ -95,6 +95,6 @@ public class FakeMatchEngine implements MatchEngine {
         return new MatchView(
                 view.matchId(), seat, view.revision(), view.turn(), view.phase(), view.activeSeat(),
                 view.finished(), view.winnerSeat(), view.status(), view.players(), view.stack(), view.prompt(),
-                view.forgeRevision(), view.waitingSeat(), view.combat(), view.log());
+                view.forgeRevision(), view.waitingSeat(), view.combat(), view.log(), view.opening());
     }
 }

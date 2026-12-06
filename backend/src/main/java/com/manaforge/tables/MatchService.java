@@ -57,6 +57,7 @@ public class MatchService {
     private final EngineCatalog catalog;
     private final TransactionTemplate transactions;
     private final ManaForgeProperties properties;
+    private final TableDecks tableDecks;
 
     public MatchService(
             TableService tableService,
@@ -66,7 +67,8 @@ public class MatchService {
             MatchEngine engine,
             EngineCatalog catalog,
             TransactionTemplate transactions,
-            ManaForgeProperties properties) {
+            ManaForgeProperties properties,
+            TableDecks tableDecks) {
         this.tableService = tableService;
         this.tables = tables;
         this.decks = decks;
@@ -75,6 +77,7 @@ public class MatchService {
         this.catalog = catalog;
         this.transactions = transactions;
         this.properties = properties;
+        this.tableDecks = tableDecks;
     }
 
     public MatchView start(AuthPrincipal principal, String code) {
@@ -141,6 +144,7 @@ public class MatchService {
         if (empty || noDeck) {
             throw ApiException.invalid("seats", "Every seat needs a player or a bot, and a deck, before the match can start.");
         }
+        rows = fitDecks(table, rows);
         var seats = new ArrayList<SeatSpec>();
         var taken = new HashMap<String, Integer>();
         for (SeatRow row : rows) {
@@ -174,7 +178,7 @@ public class MatchService {
 
     /** A seat's name at the table. Two seats never share a name, so the engine can tell them apart in its views. */
     private static String seatName(SeatRow row, Map<String, Integer> taken) {
-        String base = row.bot() ? Seat.BOT_NAME : row.userName() == null ? UNNAMED_PLAYER : row.userName();
+        String base = row.bot() ? row.botDisplayName() : row.userName() == null ? UNNAMED_PLAYER : row.userName();
         int count = taken.merge(base, 1, Integer::sum);
         return count == 1 ? base : base + " " + count;
     }
@@ -188,6 +192,31 @@ public class MatchService {
             throw new UnsupportedDeck("Some cards are not in the Forge card database yet.", unresolved);
         }
         catalog.check(specs);
+    }
+
+    /**
+     * Checks every deck against the table's limits. A bot whose deck no longer fits takes one that does; a person's deck
+     * that does not fit stops the start.
+     */
+    private List<SeatRow> fitDecks(GameTable table, List<SeatRow> rows) {
+        if (!DeckRules.of(table).any()) {
+            return rows;
+        }
+        boolean changed = false;
+        for (SeatRow row : rows) {
+            if (row.bot()) {
+                long fitting = tableDecks.botDeckFitting(table, row.deckId());
+                if (fitting != row.deckId()) {
+                    tables.setSeatDeck(table.id(), row.seat(), fitting);
+                    changed = true;
+                }
+            } else {
+                DeckRecord deck = decks.find(row.deckId())
+                        .orElseThrow(() -> ApiException.invalid("decks", "A chosen deck no longer exists."));
+                tableDecks.requireEligible(table, deck);
+            }
+        }
+        return changed ? tables.seatRows(table.id()) : rows;
     }
 
     /** A deck must follow the official rules of its own format. Casual decks have none to break. */

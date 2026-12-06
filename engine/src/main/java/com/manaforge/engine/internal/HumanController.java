@@ -400,15 +400,7 @@ final class HumanController extends PlayerControllerAi {
 
     @Override
     public Player chooseStartingPlayer(boolean firstGame) {
-        if (!interactive()) {
-            return super.chooseStartingPlayer(firstGame);
-        }
-        var offers = List.of(
-                new Offer("play_first", "Play first", null, null),
-                new Offer("draw_first", "Draw first", null, null));
-        return pick("play_or_draw", "Play or draw?", offers) == 0
-                ? player
-                : player.getGame().getNextPlayerAfter(player);
+        return match.fixture() ? super.chooseStartingPlayer(firstGame) : match.startingPlayer(player.getGame());
     }
 
     @Override

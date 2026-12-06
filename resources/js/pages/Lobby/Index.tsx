@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Archive, Bot, Play, Plus, Search, X } from 'lucide-react';
+import { Archive, Bot, Play, Plus, Search, X, Scale } from 'lucide-react';
 import { AppLayout } from '../../layouts/AppLayout';
 import { ColorIdentityPips } from '../../components/ManaSymbols';
 import { api, errorMessage } from '../../lib/api';
+import { deckLimits, hasLimits, limitsLine } from '../../lib/tableRules';
 import { AvatarMark } from '../../components/AvatarMark';
 import { cardArtUrl } from '../../lib/cardArt';
 import { useSession } from '../../lib/session';
@@ -31,9 +32,20 @@ const inputClass =
 function summarize(table: GameTable): TableSummary {
     const seats = (table.seats ?? [])
         .filter(seatFilled)
-        .map((seat) => ({ name: seat.is_bot ? 'Forge bot' : (seat.owner_name ?? 'Player'), isBot: seat.is_bot }));
+        .map((seat) => ({
+            name: seat.is_bot ? (seat.owner_name ?? 'Bot') : (seat.owner_name ?? 'Player'),
+            isBot: seat.is_bot,
+        }));
     return { table, seats };
 }
+
+const BRACKET_CHOICES: [string, string][] = [
+    ['1', '1 · Exhibition'],
+    ['2', '2 · Core'],
+    ['3', '3 · Upgraded'],
+    ['4', '4 · Optimized'],
+    ['5', '5 · cEDH'],
+];
 
 export default function LobbyIndex() {
     usePageTitle('Play — ManaForge');
@@ -54,6 +66,9 @@ export default function LobbyIndex() {
         format: 'commander',
         players: '2',
         deck_id: '',
+        bracket_min: '1',
+        bracket_max: '5',
+        max_deck_price: '',
     });
 
     const openHostModal = () => {
@@ -69,6 +84,9 @@ export default function LobbyIndex() {
                 name: hostForm.data.name,
                 format: hostForm.data.format,
                 max_players: Number(hostForm.data.players),
+                bracket_min: Number(hostForm.data.bracket_min),
+                bracket_max: Number(hostForm.data.bracket_max),
+                max_deck_price: hostForm.data.max_deck_price ? Number(hostForm.data.max_deck_price) : null,
             },
             onSuccess: ({ table }) => {
                 setShowHostModal(false);
@@ -236,7 +254,7 @@ export default function LobbyIndex() {
                         <p className="section-title text-[11px] text-ink-faint">Goldfish</p>
                         <h2 className="mt-2 text-xl text-ink">Test an opening hand</h2>
                         <p className="mt-1 text-sm text-ink-muted">
-                            One match against the Forge bot. Mulligan, play lands, cast your commander.
+                            One match against a bot. Mulligan, play lands, cast your commander.
                         </p>
                     </div>
                     <button
@@ -306,6 +324,12 @@ export default function LobbyIndex() {
                                 <div className="flex flex-wrap gap-1.5">
                                     <span className="chip">{table.starting_life} life</span>
                                     <span className="chip">{table.max_players} players</span>
+                                    {hasLimits(deckLimits(table)) && (
+                                        <span className="chip" title="Decks this table accepts">
+                                            <Scale className="h-3 w-3" strokeWidth={1.75} />
+                                            {limitsLine(deckLimits(table))}
+                                        </span>
+                                    )}
                                     {botSeats > 0 && (
                                         <span className="chip">
                                             <Bot className="h-3 w-3" strokeWidth={1.75} />
@@ -375,7 +399,7 @@ export default function LobbyIndex() {
 
                         <h2 className="section-title text-base">Host a table</h2>
                         <p className="mt-1 text-sm text-ink-muted">
-                            Friends join with an invite link. Empty seats can be filled with the Forge bot.
+                            Friends join with an invite link. Empty seats can be filled with bots.
                         </p>
 
                         <form onSubmit={handleHostTable} className="mt-6 space-y-4">
@@ -417,6 +441,62 @@ export default function LobbyIndex() {
                                     <option value="4">4 players</option>
                                 </select>
                             </label>
+
+                            <fieldset className="grid grid-cols-3 gap-3">
+                                <legend className="mb-1.5 text-sm font-medium text-ink-muted">
+                                    Decks allowed <span className="text-xs text-ink-faint">(bracket and value)</span>
+                                </legend>
+                                <label className="block">
+                                    <span className="mb-1 block text-xs text-ink-faint">Lowest bracket</span>
+                                    <select
+                                        value={hostForm.data.bracket_min}
+                                        onChange={(e) => {
+                                            hostForm.setData('bracket_min', e.target.value);
+                                            if (Number(e.target.value) > Number(hostForm.data.bracket_max)) {
+                                                hostForm.setData('bracket_max', e.target.value);
+                                            }
+                                        }}
+                                        className={inputClass}
+                                    >
+                                        {BRACKET_CHOICES.map(([value, label]) => (
+                                            <option key={value} value={value}>
+                                                {label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+                                <label className="block">
+                                    <span className="mb-1 block text-xs text-ink-faint">Highest bracket</span>
+                                    <select
+                                        value={hostForm.data.bracket_max}
+                                        onChange={(e) => {
+                                            hostForm.setData('bracket_max', e.target.value);
+                                            if (Number(e.target.value) < Number(hostForm.data.bracket_min)) {
+                                                hostForm.setData('bracket_min', e.target.value);
+                                            }
+                                        }}
+                                        className={inputClass}
+                                    >
+                                        {BRACKET_CHOICES.map(([value, label]) => (
+                                            <option key={value} value={value}>
+                                                {label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+                                <label className="block">
+                                    <span className="mb-1 block text-xs text-ink-faint">Max deck value ($)</span>
+                                    <input
+                                        type="number"
+                                        min={1}
+                                        max={100000}
+                                        placeholder="Any"
+                                        value={hostForm.data.max_deck_price}
+                                        onChange={(e) => hostForm.setData('max_deck_price', e.target.value)}
+                                        className={inputClass}
+                                    />
+                                </label>
+                            </fieldset>
 
                             <label className="block">
                                 <span className="mb-1.5 block text-sm font-medium text-ink-muted">Deck</span>

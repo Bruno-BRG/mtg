@@ -11,8 +11,10 @@ import { TableCard } from './TableCard';
 
 interface OpponentSeatProps {
     player: PlayerView;
-    /** True when the Forge bot holds this seat, false when another person does. */
+    /** True when a bot holds this seat, false when another person does. */
     bot: boolean;
+    /** The sleeve on the seat's cards: the bot's own, or the deck's. */
+    sleeveId?: string | null;
     active: boolean;
     phaseLabel: string;
     onInspect: (card: CardView) => void;
@@ -35,6 +37,7 @@ function Counter({ icon, value, tone, title }: { icon: React.ReactNode; value: n
 export const OpponentSeat: React.FC<OpponentSeatProps> = ({
     player,
     bot,
+    sleeveId,
     active,
     phaseLabel,
     onInspect,
@@ -111,7 +114,7 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
                                             transform: `rotate(${(i - (arr.length - 1) / 2) * 6}deg)`,
                                         }}
                                     >
-                                        <SleeveBack compact />
+                                        <SleeveBack sleeveId={sleeveId} compact />
                                     </div>
                                 ))}
                             </div>
@@ -123,7 +126,7 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
                             data-library-seat={player.seat}
                         >
                             <div className="relative w-[34px]">
-                                <SleeveStack count={player.library_size} />
+                                <SleeveStack sleeveId={sleeveId} count={player.library_size} />
                                 <Layers className="absolute inset-0 m-auto h-3 w-3 text-ink drop-shadow" />
                             </div>
                             <span>Lib {player.library_size}</span>

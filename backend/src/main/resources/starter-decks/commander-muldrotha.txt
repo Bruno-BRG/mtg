@@ -1,0 +1,95 @@
+Commander
+1 Muldrotha, the Gravetide
+
+Deck
+4 Swamp
+4 Forest
+3 Island
+1 Command Tower
+1 Zagoth Triome
+1 Opulent Palace
+1 Overgrown Tomb
+1 Breeding Pool
+1 Watery Grave
+1 Woodland Cemetery
+1 Hinterland Harbor
+1 Drowned Catacomb
+1 Llanowar Wastes
+1 Yavimaya Coast
+1 Underground River
+1 Dimir Aqueduct
+1 Golgari Rot Farm
+1 Simic Growth Chamber
+1 Jungle Hollow
+1 Dismal Backwater
+1 Thornwood Falls
+1 Bojuka Bog
+1 Exotic Orchard
+1 Path of Ancestry
+1 Myriad Landscape
+1 Evolving Wilds
+1 Terramorphic Expanse
+1 Ash Barrens
+1 Stitcher's Supplier
+1 Satyr Wayfinder
+1 Mulch
+1 Grisly Salvage
+1 Mesmeric Fiend
+1 Ravenous Chupacabra
+1 Eternal Witness
+1 Spore Frog
+1 Sakura-Tribe Elder
+1 Wood Elves
+1 Ramunap Excavator
+1 World Shaper
+1 Lord of Extinction
+1 Hapless Researcher
+1 Fleshbag Marauder
+1 Plaguecrafter
+1 Siren Stormtamer
+1 Glen Elendra Archmage
+1 Hostage Taker
+1 Massacre Wurm
+1 Grave Titan
+1 Phyrexian Altar
+1 Ashnod's Altar
+1 Skullclamp
+1 Sylvan Library
+1 Animate Dead
+1 Reanimate
+1 Living Death
+1 Life from the Loam
+1 Crucible of Worlds
+1 Evolution Sage
+1 Fact or Fiction
+1 Counterspell
+1 Assassin's Trophy
+1 Putrefy
+1 Pernicious Deed
+1 Toxic Deluge
+1 Mystic Remora
+1 Sol Ring
+1 Golgari Signet
+1 Simic Signet
+1 Dimir Signet
+1 Gravecrawler
+1 Bloodghast
+1 Golgari Grave-Troll
+1 Uro, Titan of Nature's Wrath
+1 Avenger of Zendikar
+1 Ulvenwald Hydra
+1 Rampant Growth
+1 Nature's Lore
+1 Three Visits
+1 Feed the Swarm
+1 Cultivate
+1 Arcane Signet
+1 Infernal Grasp
+1 Kodama's Reach
+1 Arcane Denial
+1 Mind Stone
+1 Go for the Throat
+1 Swan Song
+1 Fellwar Stone
+1 Farseek
+1 Negate

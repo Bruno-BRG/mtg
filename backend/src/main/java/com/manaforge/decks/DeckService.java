@@ -17,6 +17,7 @@ import com.manaforge.decks.DeckViews.ImportResult;
 import com.manaforge.decks.DeckViews.Summary;
 import com.manaforge.engine.api.EngineCatalog;
 import com.manaforge.engine.api.EngineTypes.FormatReport;
+import com.manaforge.prices.CardPrices;
 import com.manaforge.web.ApiException;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -38,11 +39,13 @@ public class DeckService {
     private final DeckRepository decks;
     private final CardRepository cards;
     private final EngineCatalog catalog;
+    private final CardPrices prices;
 
-    public DeckService(DeckRepository decks, CardRepository cards, EngineCatalog catalog) {
+    public DeckService(DeckRepository decks, CardRepository cards, EngineCatalog catalog, CardPrices prices) {
         this.decks = decks;
         this.cards = cards;
         this.catalog = catalog;
+        this.prices = prices;
     }
 
     /** The caller's own decks, or every public deck when scope is "public". */
@@ -59,8 +62,11 @@ public class DeckService {
     private List<Summary> summaries(List<DeckRecord> found) {
         Map<Long, List<DeckCardRow>> rows = decks.cardRowsFor(found.stream().map(DeckRecord::id).toList());
         Map<Long, String> owners = decks.ownerNames(found.stream().map(DeckRecord::userId).toList());
+        Set<String> names = new HashSet<>();
+        rows.values().forEach(list -> names.addAll(DeckValue.names(list)));
+        Map<String, Double> priced = prices.usd(names);
         return found.stream()
-                .map(deck -> summary(deck, rows.getOrDefault(deck.id(), List.of()), owners))
+                .map(deck -> summary(deck, rows.getOrDefault(deck.id(), List.of()), owners, priced))
                 .toList();
     }
 
@@ -77,7 +83,17 @@ public class DeckService {
                 DeckPower.estimate(entries(rows)),
                 ownerName(decks.ownerNames(List.of(deck.userId())), deck.userId()),
                 canEdit,
-                legality(deck, rows));
+                legality(deck, rows),
+                DeckValue.of(rows, prices));
+    }
+
+    /** The deck read as a player reads one: plan, themes, roles, mana, speed and what to look at. */
+    public DeckProfile profile(AuthPrincipal principal, long id) {
+        DeckRecord deck = decks.find(id).orElseThrow(() -> ApiException.notFound("Deck not found."));
+        if (!deck.isPublic() && deck.userId() != principal.id()) {
+            throw ApiException.notFound("Deck not found.");
+        }
+        return DeckProfile.of(entries(decks.cardRows(id)), deck.format());
     }
 
     @Transactional
@@ -91,6 +107,45 @@ public class DeckService {
                 cosmetics.sleeve(),
                 cosmetics.playmat(),
                 false);
+        return decks.find(id).orElseThrow();
+    }
+
+    /**
+     * A copy of a deck with the tuner's swaps made: each swap takes one copy of its out card from the mainboard and puts
+     * one copy of its in card there. The copy belongs to owner, keeps the source's format and look, and is public when
+     * asked (a bot's tuned deck is, so its table can read it).
+     */
+    @Transactional
+    public DeckRecord copyWithSwaps(long ownerId, long sourceId, String name, List<DeckTuner.Swap> swaps, boolean isPublic) {
+        DeckRecord source = decks.find(sourceId).orElseThrow(() -> ApiException.notFound("Deck not found."));
+        long id = decks.insert(ownerId, name.strip(), source.format(), "Tuned from " + source.name() + ".",
+                source.sleeveStyle(), source.playmatStyle(), isPublic);
+        Map<String, Integer> out = new HashMap<>();
+        for (DeckTuner.Swap swap : swaps) {
+            out.merge(swap.out(), 1, Integer::sum);
+        }
+        for (DeckCardRow row : decks.cardRows(sourceId)) {
+            int quantity = row.quantity();
+            if (row.zone().equals("mainboard") && out.getOrDefault(row.card().name(), 0) > 0) {
+                int take = Math.min(quantity, out.get(row.card().name()));
+                quantity -= take;
+                out.merge(row.card().name(), -take, Integer::sum);
+            }
+            if (quantity > 0) {
+                decks.insertCard(id, row.cardId(), quantity, row.zone(), row.finish());
+            }
+        }
+        for (DeckTuner.Swap swap : swaps) {
+            CardRecord card = cards.findByNameOrFrontFace(lower(swap.in()))
+                    .orElseThrow(() -> new IllegalStateException("The tuner chose a card the catalog lacks: " + swap.in()));
+            Optional<DeckCardRow> same = decks.findCardInZone(id, card.id(), "mainboard");
+            if (same.isPresent()) {
+                decks.setCardQuantity(same.get().id(), same.get().quantity() + 1, same.get().finish());
+            } else {
+                decks.insertCard(id, card.id(), 1, "mainboard", "standard");
+            }
+        }
+        decks.updateIdentity(id, source.colorIdentity(), source.commanderName());
         return decks.find(id).orElseThrow();
     }
 
@@ -280,7 +335,7 @@ public class DeckService {
         decks.updateIdentity(deckId, orderColors(colors), commander);
     }
 
-    private Summary summary(DeckRecord deck, List<DeckCardRow> rows, Map<Long, String> owners) {
+    private Summary summary(DeckRecord deck, List<DeckCardRow> rows, Map<Long, String> owners, Map<String, Double> priced) {
         long total = rows.stream().mapToLong(DeckCardRow::quantity).sum();
         return new Summary(
                 deck,
@@ -288,7 +343,8 @@ public class DeckService {
                 total,
                 DeckPower.estimate(entries(rows)),
                 cover(rows),
-                legality(deck, rows));
+                legality(deck, rows),
+                DeckValue.of(rows, priced));
     }
 
     /** The card a deck is pictured by: its commander, or else its most striking spell. */
@@ -323,7 +379,7 @@ public class DeckService {
         return rarity * 100 + spell * 10 + Math.min((int) card.cmc(), 9);
     }
 
-    private static List<DeckPower.Entry> entries(List<DeckCardRow> rows) {
+    static List<DeckPower.Entry> entries(List<DeckCardRow> rows) {
         return rows.stream()
                 .map(row -> new DeckPower.Entry(row.card(), row.quantity(), row.zone()))
                 .toList();

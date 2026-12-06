@@ -42,6 +42,12 @@ final class EngineBot extends LobbyPlayerAi {
         }
 
         @Override
+        public Player chooseStartingPlayer(boolean firstGame) {
+            var match = EngineLock.current();
+            return match == null || match.fixture() ? super.chooseStartingPlayer(firstGame) : match.startingPlayer(getGame());
+        }
+
+        @Override
         public List<SpellAbility> chooseSpellAbilityToPlay() {
             EngineLock.checkBudget();
             List<SpellAbility> plays = super.chooseSpellAbilityToPlay();

@@ -34,6 +34,11 @@ final class EngineLock {
 
     private EngineLock() {}
 
+    /** The match whose step runs now, or null outside a match step. Only the thread holding the lock may call this. */
+    static MatchRuntime current() {
+        return stepMatch;
+    }
+
     /** Tests use smaller budgets to reach the limits quickly. Production keeps the defaults. */
     static void setLimits(long stepNanos, long matchNanos) {
         stepLimit = stepNanos;

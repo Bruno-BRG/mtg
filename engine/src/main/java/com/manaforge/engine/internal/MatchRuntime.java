@@ -8,6 +8,7 @@ import com.manaforge.engine.api.EngineTypes.JournalEntry;
 import com.manaforge.engine.api.EngineTypes.SeatSpec;
 import com.manaforge.engine.api.EngineTypes.MatchView;
 import com.manaforge.engine.api.EngineTypes.OptionView;
+import com.manaforge.engine.api.EngineTypes.Opening;
 import com.manaforge.engine.api.EngineTypes.PromptView;
 import com.manaforge.engine.api.MatchJournal;
 import forge.deck.Deck;
@@ -169,6 +170,54 @@ final class MatchRuntime {
 
     Game game() {
         return game;
+    }
+
+    private int[] rolls;
+    private int rollWinner = -1;
+
+    /**
+     * Decides who goes first: every seat rolls a d20 from the match's own random stream (ties roll again), and the winner
+     * chooses to play or draw. A person is asked; a bot plays first. Replaces Forge's coin flip, so the answer is the same
+     * whichever controller Forge happens to ask.
+     */
+    Player startingPlayer(Game game) {
+        int count = seats.size();
+        if (rolls == null) {
+            rolls = new int[count];
+            var contenders = new ArrayList<Integer>();
+            for (int seat = 0; seat < count; seat++) {
+                contenders.add(seat);
+            }
+            while (true) {
+                int best = 0;
+                for (int seat : contenders) {
+                    rolls[seat] = random().nextInt(20) + 1;
+                    best = Math.max(best, rolls[seat]);
+                }
+                final int top = best;
+                contenders.removeIf(seat -> rolls[seat] != top);
+                if (contenders.size() == 1) {
+                    rollWinner = contenders.get(0);
+                    break;
+                }
+            }
+        }
+        var list = new ArrayList<Integer>();
+        for (int roll : rolls) {
+            list.add(roll);
+        }
+        projector.opening(new Opening(List.copyOf(list), rollWinner, null));
+        boolean first = true;
+        if (isHuman(rollWinner)) {
+            var offers = List.of(
+                    new Offer("play_first", "Play first", null, null),
+                    new Offer("draw_first", "Draw first", null, null));
+            first = ask(rollWinner, "play_or_draw", "You won the roll: play or draw?", offers) == 0;
+        }
+        Player winner = projector.player(rollWinner);
+        Player chosen = first ? winner : game.getNextPlayerAfter(winner);
+        projector.opening(new Opening(List.copyOf(list), rollWinner, projector.seatOf(chosen)));
+        return chosen;
     }
 
     boolean fixture() {
