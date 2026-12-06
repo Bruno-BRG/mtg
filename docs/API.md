@@ -64,7 +64,7 @@ Deck legality (`legality: { legal, problems }`, in `DeckSummary` and `DeckDetail
 | PATCH | `/api/tables/{code}` | `{ name?, format?, starting_life? }` | `200 { table }` (host only) |
 | POST | `/api/tables/{code}/join` | `{ invite_token }` | `200` with the table detail. The caller takes the first open seat. `403` for an unknown token; `409` when the caller already has a seat, the table is full, or a match is open. |
 | POST | `/api/tables/{code}/invite` | — | `200` with the table detail and a new `invite_token`. The old link stops working. (host only) |
-| POST | `/api/tables/{code}/close` | — | `204`. The host closes the table: it leaves `GET /api/tables`, takes no more players or changes (`409`), and its matches stay in the journal. `409` while a match is open. Closing a closed table is harmless. `403` for anyone but the host. |
+| POST | `/api/tables/{code}/close` | — | `204`. The host closes the table: it leaves `GET /api/tables`, takes no more players or changes (`409`), and its matches stay in the journal. `409` while a match is open, unless every seat besides the host's is a bot: then the host may close at any time and the open match is marked `abandoned`. Closing a closed table is harmless. `403` for anyone but the host. |
 | PUT | `/api/tables/{code}/seats/{seat}/deck` | `{ deck_id }` | `200 { table, seats }`. The person in the seat chooses it; the host chooses a bot seat's deck. The deck must be the caller's own or public (`403` otherwise). `409` while a match is open. |
 | POST | `/api/tables/{code}/seats/{seat}/bot` | `{ level? }` | `200 { table, seats }`. The host gives an open seat to the Forge bot at `level` (`easy`, `medium`, `hard` or `expert`; `medium` when left out). The bot takes a ManaForge starter deck of the table's format, if one exists (`deck_id` is `null` otherwise). For a seat the bot already holds, `level` changes how it plays and the deck stays. `409` when a person holds it, `422` (`errors.level`) for an unknown level. (host only) |
 | DELETE | `/api/tables/{code}/seats/{seat}` | — | `200 { table, seats }`. The host empties any seat but seat 0; a person may leave their own seat. `409` for seat 0 and while a match is open. |
@@ -79,6 +79,7 @@ A table has two to four seats; seat 0 is the host's. `Seat` is `{ seat, user_id,
 | --- | --- | --- | --- |
 | GET | `/api/tables/{code}/match` | — | `200 { match: MatchView \| null }`. Restores the match from the journal after a restart. |
 | POST | `/api/tables/{code}/match/choices` | `{ revision, prompt_id, option_id }` | `200 { match: MatchView }`. `409` stale, `422` illegal. |
+| POST | `/api/tables/{code}/match/concede` | — | `200 { match: MatchView }`. Any person seated at the table gives up the open match: their seat loses through Forge, and the other seats play on (two seats: the other seat wins at once). It takes effect at the match's next decision, or at once while a decision waits. Asking again changes nothing. `403` for anyone not seated, `404` with no open match, `409` once the match is over. |
 | GET | `/api/tables/{code}/match/stream?since=<revision>` | — | `text/event-stream`. Event `match` carries a `MatchView` on every change. A `: connected` comment is sent as the stream opens, and a `: keepalive` comment every 15 s. |
 
 Only the viewer's own seat view is ever sent, and `seat` names that seat. Every other seat is an opponent in `players`. An opponent's hand is never present; only its size is.
@@ -123,7 +124,7 @@ Clients must echo `revision` and `prompt_id` from the latest `prompt`. A `409` r
 ```
 
 `prompt` is `null` unless the seat owes a decision. `status` is `running`, `waiting`, `finished`, or `error`.
-Option `kind` values: `pass`, `play_land`, `cast`, `activate`, `target`, `mode`, `choose_card`, `choose_player`,
+Option `kind` values: `pass`, `pass_turn` (pass every step until this seat's next main phase, unless a spell waits on the stack), `play_land`, `cast`, `activate`, `target`, `mode`, `choose_card`, `choose_player`,
 `decline`, `confirm`, `keep`, `mulligan`, `play_first`, `draw_first`, `attack`, `no_attack`, `block`, `no_block`, `other`.
 Prompt `kind` values: `priority`, `target`, `mode`, `choose_card`, `choose_player`, `mulligan`, `play_or_draw`,
 `attackers`, `blockers`, `confirm`, `other`.

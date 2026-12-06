@@ -291,6 +291,27 @@ class TableApiTest extends ApiTest {
     }
 
     @Test
+    void anySeatedPersonMayConcedeButAStrangerMayNot() throws Exception {
+        MockHttpSession host = register("Host");
+        MockHttpSession guest = register("Guest");
+        MockHttpSession stranger = register("Stranger");
+        String card = unique("Plains");
+        insertCard(card);
+        long deck = importDeck(host, "White", card);
+        setDeckPublic(host, deck, true);
+        String code = createTable(host, "Conceding");
+        setSeatDeck(host, code, 0, deck, 200);
+        join(guest, code, token(host, code), 200);
+        setSeatDeck(guest, code, 1, deck, 200);
+        startMatch(host, code, 201);
+
+        call(csrfPost("/api/tables/{code}/match/concede", code), stranger, 403);
+        call(csrfPost("/api/tables/{code}/match/concede", code), guest, 200);
+
+        assertThat(engine.conceded).containsExactly(1);
+    }
+
+    @Test
     void seatsCannotChangeWhileAMatchRuns() throws Exception {
         MockHttpSession host = register("Host");
         MockHttpSession guest = register("Guest");
@@ -416,19 +437,43 @@ class TableApiTest extends ApiTest {
     }
 
     @Test
-    void aTableWithAMatchRunningCannotBeClosedUntilTheMatchEnds() throws Exception {
+    void aTableWithAPersonBesideTheHostCannotBeClosedUntilTheMatchEnds() throws Exception {
+        MockHttpSession host = register("Host");
+        MockHttpSession guest = register("Guest");
+        String card = unique("Forest");
+        insertCard(card);
+        long hostDeck = importDeck(host, "Green", card);
+        long guestDeck = importDeck(guest, "Red", card);
+        String code = createTable(host, "Busy");
+        String invite = token(host, code);
+        setSeatDeck(host, code, 0, hostDeck, 200);
+        join(guest, code, invite, 200);
+        setSeatDeck(guest, code, 1, guestDeck, 200);
+        startMatch(host, code, 201);
+
+        call(csrfPost("/api/tables/{code}/close", code), host, 409);
+        assertThat(call(get("/api/tables"), host, 200).toString()).contains(code);
+    }
+
+    @Test
+    void aTableWithOnlyBotsBesideTheHostClosesMidMatchAndItsMatchIsAbandoned() throws Exception {
         MockHttpSession host = register("Host");
         String card = unique("Forest");
         insertCard(card);
         long deck = importDeck(host, "Green", card);
-        String code = createTable(host, "Busy");
+        String code = createTable(host, "Solo");
         setSeatDeck(host, code, 0, deck, 200);
         fillWithBot(host, code, 1, 200);
         setSeatDeck(host, code, 1, deck, 200);
         startMatch(host, code, 201);
 
-        call(csrfPost("/api/tables/{code}/close", code), host, 409);
-        assertThat(call(get("/api/tables"), host, 200).toString()).contains(code);
+        call(csrfPost("/api/tables/{code}/close", code), host, 204);
+        assertThat(call(get("/api/tables"), host, 200).toString()).doesNotContain(code);
+        String status = jdbc.sql("SELECT status FROM matches WHERE table_code = :code")
+                .param("code", code)
+                .query(String.class)
+                .single();
+        assertThat(status).isEqualTo("abandoned");
     }
 
     private String token(MockHttpSession host, String code) throws Exception {

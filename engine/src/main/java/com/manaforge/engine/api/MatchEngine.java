@@ -30,6 +30,13 @@ public interface MatchEngine {
     MatchView submit(String matchId, int seat, long revision, long promptId, int optionId);
 
     /**
+     * The seat gives up the match. Forge then removes the seat from the game: in a two-seat match the other seat wins
+     * at once, and in a larger one the rest of the game goes on. Answers the seat's view once the engine settles again.
+     * Only a person's seat may concede, and a seat that already conceded changes nothing.
+     */
+    MatchView concede(String matchId, int seat);
+
+    /**
      * Waits until the seat's view has changed since sinceRevision, or until timeout. Empty on timeout.
      * Used by the event stream; it never advances the engine.
      */

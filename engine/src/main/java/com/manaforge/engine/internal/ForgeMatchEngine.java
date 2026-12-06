@@ -112,6 +112,20 @@ final class ForgeMatchEngine implements MatchEngine {
         return viewOf(match, seat);
     }
 
+    /** Only a person's seat may concede. The engine applies it at its next decision, or at once if it is waiting on one. */
+    @Override
+    public MatchView concede(String matchId, int seat) {
+        requireSeatNumber(matchId, seat);
+        MatchRuntime match = open(matchId);
+        requireSeat(match, matchId, seat);
+        if (!match.isHuman(seat)) {
+            throw new IllegalChoice("A bot does not concede.");
+        }
+        match.concede(seat);
+        match.awaitSettled(WAIT);
+        return viewOf(match, seat);
+    }
+
     @Override
     public Optional<MatchView> awaitChange(String matchId, int seat, long sinceRevision, Duration timeout) {
         requireSeatNumber(matchId, seat);

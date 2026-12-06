@@ -48,6 +48,11 @@ class MatchController {
         return new MatchEnvelope(matches.choose(principal, code, in));
     }
 
+    @PostMapping("/concede")
+    MatchEnvelope concede(@AuthenticationPrincipal AuthPrincipal principal, @PathVariable("code") String code) {
+        return new MatchEnvelope(matches.concede(principal, code));
+    }
+
     /**
      * Server-sent events: one "match" event per change in the host's view, and a keepalive comment every
      * 15 seconds. The request never blocks the servlet thread; a virtual thread does the waiting.
