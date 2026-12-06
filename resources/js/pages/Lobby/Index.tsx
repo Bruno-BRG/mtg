@@ -23,7 +23,7 @@ interface TableSummary {
     seats: Seat[];
 }
 
-const FORMATS = ['any', 'commander', 'standard', 'modern', 'pauper', 'casual'] as const;
+const FORMATS = ['any', 'commander', 'brawl', 'standard', 'modern', 'pauper', 'casual'] as const;
 
 const inputClass =
     'w-full rounded-md border border-line bg-void px-3 py-2.5 text-sm text-ink placeholder:text-ink-faint focus:border-gold focus:outline-none';
@@ -422,6 +422,7 @@ export default function LobbyIndex() {
                                     className={inputClass}
                                 >
                                     <option value="commander">Commander (40 life)</option>
+                                    <option value="brawl">Brawl (40 life)</option>
                                     <option value="standard">Standard (20 life)</option>
                                     <option value="modern">Modern (20 life)</option>
                                     <option value="pauper">Pauper (20 life)</option>

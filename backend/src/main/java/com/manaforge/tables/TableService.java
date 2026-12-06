@@ -377,8 +377,10 @@ public class TableService {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
+    /** Brawl is played with Commander's life total: the engine picks the game type from the commander zone. */
     private static int defaultLife(String format) {
-        return "commander".equalsIgnoreCase(format) ? COMMANDER_LIFE : DEFAULT_LIFE;
+        boolean commanderLife = "commander".equalsIgnoreCase(format) || "brawl".equalsIgnoreCase(format);
+        return commanderLife ? COMMANDER_LIFE : DEFAULT_LIFE;
     }
 
     private static String text(String field, String value) {

@@ -3,6 +3,7 @@ package com.manaforge.engine.api;
 import com.manaforge.engine.api.EngineTypes.DeckLines;
 import com.manaforge.engine.api.EngineTypes.DeckSpec;
 import com.manaforge.engine.api.EngineTypes.FormatReport;
+import com.manaforge.engine.api.EngineTypes.PackCard;
 
 import java.util.List;
 
@@ -22,10 +23,16 @@ public interface EngineCatalog {
     void check(List<DeckSpec> decks);
 
     /**
-     * The official rules of a deck format ("commander", "standard", "pioneer", "modern", "pauper"), checked
+     * The official rules of a deck format ("commander", "brawl", "standard", "pioneer", "modern", "pauper"), checked
      * with Forge's own rules objects. "casual" has no rules and is always legal. Cards Forge does not know are
      * left out of the counts and named in deckProblems. Throws EngineUnavailable while the card database loads and
      * IllegalArgumentException for a format name this engine does not know.
      */
     FormatReport formatReport(String format, DeckLines deck);
+
+    /**
+     * Opens one booster pack of a random Standard set, as Forge's booster generator prints it, and names each card.
+     * Throws EngineUnavailable while the card database loads.
+     */
+    List<PackCard> openPack();
 }

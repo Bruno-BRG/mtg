@@ -16,6 +16,9 @@ public final class EngineTypes {
     /** One line of a saved deck. Resolved to a Forge rules object by name, preferring set + collector number. */
     public record CardRef(String name, String setCode, String collectorNumber, int quantity) {}
 
+    /** One card a booster pack printed: its name and the printing Forge put in the pack. */
+    public record PackCard(String name, String setCode, String collectorNumber) {}
+
     /**
      * Mainboard plus command zone. Sideboard and maybeboard are not sent to the engine.
      * Commander decks carry one or two commanders; constructed decks carry none.
