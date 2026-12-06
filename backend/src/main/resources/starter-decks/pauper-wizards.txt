@@ -1,0 +1,25 @@
+Deck
+18 Island
+6 Mountain
+4 Academy Journeymage
+4 Clever Conjurer
+1 Coastal Drake
+1 Combat Courier
+4 Crackling Cyclops
+4 Divining Duelist
+3 Erratic Visionary
+1 Fractured Powerstone
+1 Ghitu Slinger
+1 Manta Ray
+1 Moonbow Illusionist
+1 Phantasmal Mount
+1 Psionic Snoop
+1 Rodeo Pyromancers
+1 Soothsayer Adept
+1 Spellweaver Duo
+1 Spidersilk Net
+1 Sylvok Lifestaff
+1 Venerated Teacher
+1 Vodalian Serpent
+1 Welder Automaton
+1 Yavimaya Steelcrusher

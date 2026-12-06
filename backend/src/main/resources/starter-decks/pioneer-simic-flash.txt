@@ -1,0 +1,25 @@
+Deck
+9 Forest
+15 Island
+1 Aeromunculus
+1 Beast Whisperer
+4 Cogwork Wrestler
+1 Deeproot Waters
+1 Exit Specialist
+4 Faerie Mastermind
+4 Faerie Vandal
+4 Fleetfeather Cockatrice
+3 Glamermite
+1 Ice Flan
+1 Ignis Scientia
+1 Kalonian Twingrove
+1 Koilos Roc
+1 Maritime Guard
+1 Naga Fleshcrafter
+1 Prowler's Helm
+1 Rattlechains
+1 Skyscanner
+1 Species Gorger
+1 Starlit Mantle
+1 Thriving Rhino
+1 Vile Redeemer

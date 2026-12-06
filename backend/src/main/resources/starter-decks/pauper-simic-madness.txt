@@ -1,0 +1,25 @@
+Deck
+14 Forest
+10 Island
+4 Break Asunder
+1 Bristlepack Sentry
+1 Cat Warriors
+1 Cloudreader Sphinx
+4 Compulsive Research
+1 Dreamscape Artist
+1 Elgaud Shieldmate
+1 Floodbringer
+1 Germinating Wurm
+1 Gilded Scuttler
+1 Gremlin Mine
+1 Kozilek's Predator
+1 Land Leeches
+1 Llanowar Sentinel
+1 Nim Replica
+4 Owlbear
+4 Pilfering Hawk
+3 Quickchange
+1 Silkweaver Elite
+1 Spiked Baloth
+1 Undersea Invader
+1 Warped Tusker

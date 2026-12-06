@@ -1,0 +1,24 @@
+Deck
+24 Island
+1 Aegis Sculptor
+4 Docent of Perfection
+1 Eagle Vision
+1 Erratic Visionary
+4 Faerie Invaders
+1 Foreboding Statue
+1 Icefall Regent
+4 Karfell Harbinger
+1 Nevermaker
+4 Pirate's Cutlass
+3 Proteus Staff
+1 Prying Eyes
+1 Repository Skaab
+1 Rewrite History
+1 Run Ashore
+1 Shrine Steward
+1 Shuriken
+1 Snapcaster Mage
+1 Spell Snare
+1 Ugin, the Ineffable
+1 Vedalken Aethermage
+1 Vodalian Arcanist

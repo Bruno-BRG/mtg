@@ -1,0 +1,25 @@
+Deck
+12 Island
+12 Swamp
+4 Aether Theorist
+1 Callous Bloodmage
+4 Commune with Evil
+4 Cruel Calculations
+4 Demonic Counsel
+1 Duress
+3 Etrata, the Silencer
+1 Falcon, Winged Wonder
+1 Fireforger's Puzzleknot
+1 Golden Guardian
+1 Gran-Gran
+1 Grizzled Angler
+1 Insectoid Exterminator
+1 Mindeye Drake
+1 Neutralizing Blast
+1 Shipwreck Sentry
+1 Sorin's Thirst
+1 Suspicious Stowaway
+1 Thief of Sanity
+1 Tooth Collector
+1 Tragic Banshee
+1 Varragoth, Bloodsky Sire

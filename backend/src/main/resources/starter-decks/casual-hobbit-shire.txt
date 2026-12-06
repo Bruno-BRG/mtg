@@ -1,0 +1,25 @@
+Deck
+12 Forest
+12 Plains
+1 Attercop
+4 Boromir, Warden of the Tower
+4 Brandywine Farmer
+1 East-Mark Cavalier
+4 Elanor Gardner
+4 Enraged Huorn
+3 Faramir, Field Commander
+1 Fíli the Pathfinder
+1 Frodo Baggins
+1 Galadhrim Guide
+1 Gandalf the White
+1 Hobbit's Sting
+1 Mirkwood Channeler
+1 Mushroom Watchdogs
+1 Old Thrush
+1 Peregrin Took
+1 Radagast of Rhosgobel
+1 Radagast the Brown
+1 Samwise Gamgee
+1 Samwise the Stouthearted
+1 Slip On the Ring
+1 Thorin's Last Stand

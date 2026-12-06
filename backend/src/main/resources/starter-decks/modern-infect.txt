@@ -1,0 +1,25 @@
+Deck
+10 Forest
+14 Swamp
+4 Arcbound Ravager
+4 Bebop, Warthog Warrior
+4 Centaur's Herald
+3 Deathless Ancient
+1 Disciple of the Old Ways
+1 Gavony Unhallowed
+1 Gleancrawler
+1 Gnarlid Colony
+1 Lashweed Lurker
+1 Leering Onlooker
+1 Mutilate
+1 Necrogen Rotpriest
+1 Nessian Demolok
+1 Power Conduit
+1 Recover
+4 Rot Wolf
+1 Saddled Rimestag
+1 Sheoldred
+1 Sibsig Icebreakers
+1 Sorin's Vengeance
+1 Underworld Charger
+1 Venomous Brutalizer

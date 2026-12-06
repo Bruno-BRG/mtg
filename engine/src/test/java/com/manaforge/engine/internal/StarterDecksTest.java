@@ -37,13 +37,18 @@ class StarterDecksTest {
         }
 
         Set<String> formats = new TreeSet<>();
+        // Every deck is checked before the test fails, so one run names all the decks that are not legal.
+        StringBuilder illegal = new StringBuilder();
         for (Path file : decks) {
             String name = file.getFileName().toString();
             String format = name.substring(0, name.indexOf('-'));
             formats.add(format);
             FormatReport report = resolver.formatReport(format, read(file));
-            assertThat(report.problems()).as(name).isEmpty();
+            if (!report.problems().isEmpty()) {
+                illegal.append('\n').append(name).append(": ").append(report.problems());
+            }
         }
+        assertThat(illegal.toString()).as("starter decks that are not legal in their format").isEmpty();
         assertThat(formats).containsExactly("casual", "commander", "modern", "pauper", "pioneer", "standard");
     }
 

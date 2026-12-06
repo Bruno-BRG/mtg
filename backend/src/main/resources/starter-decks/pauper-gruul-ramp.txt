@@ -1,0 +1,25 @@
+Deck
+14 Mountain
+10 Forest
+4 Aerie Bowmasters
+4 Anaba Shaman
+4 Blindblast
+4 Blinding Souleater
+3 Burning Sun Cavalry
+1 Fever Charm
+1 Flywheel Racer
+1 Fountain of Ichor
+1 Honored Heirloom
+1 Igneous Elemental
+1 Inspired Tethermage
+1 Izzet Locket
+1 Jaddi Offshoot
+1 Open the Omenpaths
+1 Orcish Mechanics
+1 Orochi Sustainer
+1 Pyre Spawn
+1 Reckless Brute
+1 Shield-Wall Sentinel
+1 Skysnare Spider
+1 Strength in Numbers
+1 Wojek Bodyguard

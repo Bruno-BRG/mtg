@@ -6,6 +6,7 @@ import { useShortTable } from '../../lib/useShortTable';
 import type { CardView, PlayerView } from '../../types/match';
 import { SleeveBack, SleeveStack } from '../SleeveBack';
 import { Battlefield, type CombatRole } from './Battlefield';
+import { LandTally } from './LandTally';
 import { LifeChange } from './TableCues';
 import { TableCard } from './TableCard';
 
@@ -175,6 +176,7 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
                             </div>
                         )}
                     </div>
+                    <LandTally cards={player.battlefield} pool={player.mana_pool} />
                 </div>
 
                 {/* Battlefield: lands at the far edge, creatures toward the middle of the table */}

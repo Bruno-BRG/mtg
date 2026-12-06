@@ -1,0 +1,25 @@
+Deck
+15 Plains
+9 Island
+4 Borg Queen, One Who Is Many
+3 Disruptor Pistol
+1 Faithful Mending
+1 Guinan, Ancient Advisor
+1 Hemmer, Fixing What Is Broken
+4 Hoshi Sato, Exolinguist
+1 Jett Reno, Problem Solver
+1 Lightning Greaves
+1 Live Long and Prosper
+1 Primary Unimatrix Adjunct
+1 Return to Dust
+1 Right of Vengeance
+4 Saavik, Stoic Student
+1 Scotty, Chief Engineer
+1 Stratagem Emulator
+4 Sulu, Heroic Helmsman
+1 Sulu, Space Swashbuckler
+1 Suus Mahna Practitioner
+1 Tuvok, Chief Tactical Officer
+1 U.S.S. Excelsior, Cutting Edge
+1 U.S.S. Farragut, Bold Explorer
+1 Vexing Drone

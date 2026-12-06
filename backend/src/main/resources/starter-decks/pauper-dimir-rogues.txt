@@ -1,0 +1,25 @@
+Deck
+11 Island
+13 Swamp
+4 Aether Theorist
+4 Blade Juggler
+4 Blood Burglar
+1 Boreal Elemental
+1 Costly Plunder
+1 Cruel Cut
+1 Dai Li Censor
+1 Duty-Bound Dead
+4 Faerie Miscreant
+1 Infectious Inquiry
+3 Nath's Buffoon
+1 Nimana Skitter-Sneak
+1 Phyrexian Vivisector
+1 Psionic Snoop
+1 Saheeli's Silverwing
+1 Serum Raker
+1 Silver Myr
+1 Spring Splasher
+1 Stonework Packbeast
+1 Stormkeld Prowler
+1 Tidehollow Strix
+1 Vedalken Aethermage

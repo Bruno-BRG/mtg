@@ -174,6 +174,23 @@ class HumanChoicesTest {
     }
 
     @Test
+    void aCreatureSpellsResolveLineSaysWhatItDoes() {
+        // Mulldrifter cast from hand: the resolve line names the spell, and the log adds its rules text, so the table can
+        // read what the creature brings in before the enters trigger resolves.
+        DeckSpec deck = new DeckSpec("Draw", List.of(card("Island", 24), card("Mulldrifter", 16)), List.of());
+        MatchView view = drive(engine.start(match("creature-log", 21, deck, basicDeck("Bot"))), "Cast Mulldrifter", "Play Island",
+                state -> state.prompt() != null && state.prompt().title().contains("on the stack"), state -> lands(state) >= 5);
+        for (int step = 0; step < 10 && view.prompt() != null && view.prompt().title().contains("on the stack"); step++) {
+            view = submit(view, view.prompt().options().get(0));
+        }
+
+        assertThat(view.log()).anySatisfy(line -> {
+            assertThat(line.type()).isEqualTo("stack_resolve");
+            assertThat(line.text()).startsWith("Mulldrifter").contains("Flying").doesNotContain("(35)").doesNotContain("[Zone");
+        });
+    }
+
+    @Test
     void brainstormAsksWhichTwoCardsGoBack() {
         DeckSpec deck = new DeckSpec("Storms", List.of(card("Island", 20), card("Brainstorm", 20)), List.of());
         MatchView view = drive(engine.start(match("storm", 12, deck, basicDeck("Bot"))), "Cast Brainstorm", "Play Island",
