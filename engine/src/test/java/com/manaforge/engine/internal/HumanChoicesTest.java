@@ -1,12 +1,8 @@
 package com.manaforge.engine.internal;
 
-import com.manaforge.engine.api.EngineTypes.CombatLine;
 import com.manaforge.engine.api.EngineTypes.DeckSpec;
 import com.manaforge.engine.api.EngineTypes.MatchView;
 import com.manaforge.engine.api.EngineTypes.OptionView;
-import com.manaforge.engine.api.EngineTypes.StackItem;
-import com.manaforge.engine.api.EngineTypes.TableAnchor;
-import com.manaforge.engine.api.EngineTypes.TableLink;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -40,12 +36,10 @@ class HumanChoicesTest {
 
         assertThat(view.prompt().options()).isNotEmpty();
         assertThat(view.prompt().options()).allSatisfy(option -> {
-            assertThat(option.target()).isNull();
             if (!"decline".equals(option.kind())) {
                 assertThat(option.card()).as("a card found travels with its option").isNotNull();
             }
         });
-        assertThat(engine.view(view.matchId(), 1).prompt()).isNull();
         assertThat(view.prompt().options()).extracting(OptionView::label).contains("Opt");
     }
 
@@ -97,24 +91,11 @@ class HumanChoicesTest {
                 .noneMatch(label -> label.contains("Let Forge"));
         OptionView attack = view.prompt().options().stream()
                 .filter(option -> option.label().equals("Attack with Savannah Lions")).findFirst().orElseThrow();
-        var link = new TableLink("attack", new TableAnchor("card", attack.cardId()), new TableAnchor("player", 1));
-        assertThat(view.links()).isEmpty();
         view = submit(view, attack);
 
         assertThat(view.prompt().kind()).isEqualTo("attackers");
         assertThat(view.prompt().options().get(0).label()).startsWith("Attack with 1 creature");
         assertThat(view.prompt().options()).extracting(OptionView::label).contains("Do not attack with Savannah Lions");
-        assertThat(view.combat()).containsExactly(new CombatLine(attack.cardId(), 1, List.of()));
-        assertThat(view.links()).containsExactly(link);
-        assertThat(engine.view(view.matchId(), 1).links()).containsExactly(link);
-
-        OptionView remove = view.prompt().options().stream()
-                .filter(option -> option.label().equals("Do not attack with Savannah Lions")).findFirst().orElseThrow();
-        view = submit(view, remove);
-        assertThat(view.combat()).isEmpty();
-        assertThat(view.links()).isEmpty();
-        view = submit(view, view.prompt().options().stream()
-                .filter(option -> option.label().equals("Attack with Savannah Lions")).findFirst().orElseThrow());
         view = submit(view, view.prompt().options().get(0));
 
         // The attack went through: pass until the Lions' damage lands on the bot.
@@ -136,25 +117,6 @@ class HumanChoicesTest {
         assertThat(view.prompt().options()).extracting(OptionView::label)
                 .contains("Do not block", "Block with Savannah Lions")
                 .noneMatch(label -> label.contains("Let Forge"));
-        OptionView block = view.prompt().options().stream()
-                .filter(option -> option.label().equals("Block with Savannah Lions")).findFirst().orElseThrow();
-        var blocker = new TableAnchor("card", block.cardId());
-        assertThat(view.links()).noneMatch(link -> link.kind().equals("block"));
-        view = submit(view, block);
-        if (view.prompt().title().endsWith("which attacker?")) {
-            assertThat(view.prompt().source()).isEqualTo(blocker);
-            assertThat(view.prompt().options()).allSatisfy(option ->
-                    assertThat(option.target()).isEqualTo(new TableAnchor("card", option.cardId())));
-            view = submit(view, view.prompt().options().getFirst());
-        }
-        CombatLine line = view.combat().stream().filter(row -> row.blockerIds().contains(block.cardId()))
-                .findFirst().orElseThrow();
-        var link = new TableLink("block", blocker, new TableAnchor("card", line.attackerId()));
-        assertThat(view.links()).contains(link);
-        OptionView remove = view.prompt().options().stream()
-                .filter(option -> option.label().equals("Do not block with Savannah Lions")).findFirst().orElseThrow();
-        view = submit(view, remove);
-        assertThat(view.links()).doesNotContain(link);
     }
 
     @Test
@@ -165,14 +127,6 @@ class HumanChoicesTest {
 
         assertThat(view.prompt().title()).contains("Lightning Bolt");
         assertThat(view.prompt().options()).extracting(OptionView::label).hasSizeGreaterThanOrEqualTo(2);
-        assertThat(view.prompt().source()).isNull();
-        var target = new TableAnchor("player", 1);
-        OptionView opponent = view.prompt().options().stream().filter(option -> target.equals(option.target()))
-                .findFirst().orElseThrow();
-        assertThat(engine.view(view.matchId(), 1).prompt()).isNull();
-        view = submit(view, opponent);
-        var stack = new TableAnchor("stack", view.stack().getLast().id());
-        assertThat(view.links()).containsExactly(new TableLink("target", stack, target));
     }
 
     @Test
@@ -190,35 +144,12 @@ class HumanChoicesTest {
         }
 
         assertThat(view.stack()).extracting(item -> item.name()).containsExactly("Lightning Bolt", "Burst Lightning");
-        assertThat(view.stack()).extracting(StackItem::id).containsExactly(1, 2);
-        assertThat(engine.view(view.matchId(), 1).stack()).extracting(StackItem::id).containsExactly(1, 2);
         assertThat(view.prompt().title()).isEqualTo("Burst Lightning is on the stack");
         // Each item says what it is and what it is aimed at, so the whole table can read it before it resolves.
         assertThat(view.stack()).allSatisfy(item -> {
             assertThat(item.kind()).isEqualTo("spell");
             assertThat(item.targets()).hasSize(1);
         });
-    }
-
-    @Test
-    void aCounterspellTargetsTheSameStackInstanceBeforeAndAfterCasting() {
-        DeckSpec deck = new DeckSpec("Counters", List.of(card("Island", 20), card("Opt", 10), card("Dispel", 10)), List.of());
-        MatchView view = drive(engine.start(match("counter", 16, deck, basicDeck("Bot"))), "Cast Opt", "Play Island",
-                state -> state.prompt().title().equals("Opt is on the stack"),
-                state -> lands(state) >= 2 && state.players().getFirst().hand().stream().anyMatch(c -> c.name().equals("Dispel")));
-        var opt = new TableAnchor("stack", view.stack().getLast().id());
-        view = submit(view, view.prompt().options().stream().filter(option -> option.label().startsWith("Cast Dispel"))
-                .findFirst().orElseThrow());
-        assertThat(view.prompt().kind()).isEqualTo("target");
-        assertThat(view.prompt().options()).isNotEmpty().allSatisfy(option -> assertThat(option.target()).isEqualTo(opt));
-        OptionView counter = view.prompt().options().stream().filter(option -> option.label().equals("On the stack: Opt"))
-                .findFirst().orElseThrow();
-        view = submit(view, counter);
-
-        assertThat(view.stack().getFirst().id()).isEqualTo(opt.id());
-        var dispel = new TableAnchor("stack", view.stack().getLast().id());
-        assertThat(dispel).isNotEqualTo(opt);
-        assertThat(view.links()).containsExactly(new TableLink("target", dispel, opt));
     }
 
     @Test

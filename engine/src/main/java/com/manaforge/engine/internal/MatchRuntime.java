@@ -10,11 +10,9 @@ import com.manaforge.engine.api.EngineTypes.MatchView;
 import com.manaforge.engine.api.EngineTypes.OptionView;
 import com.manaforge.engine.api.EngineTypes.Opening;
 import com.manaforge.engine.api.EngineTypes.PromptView;
-import com.manaforge.engine.api.EngineTypes.TableAnchor;
 import com.manaforge.engine.api.MatchJournal;
 import forge.deck.Deck;
 import forge.game.Game;
-import forge.game.GameObject;
 import forge.game.GameRules;
 import forge.game.GameType;
 import forge.game.Match;
@@ -35,6 +33,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Function;
 
 /**
  * One match in memory: its Forge game, random stream, pending prompt and the views last published for each seat.
@@ -67,13 +66,9 @@ final class MatchRuntime {
     /**
      * One answer the engine offers. payload is the Forge object behind it and never leaves the engine. shown is the card
      * the option names, when the seat may see it; the option then carries that card, so the browser can draw a card that
-     * sits in no zone it can see (a card looked at in a library). target is the destination of a targeting choice.
+     * sits in no zone it can see (a card looked at in a library).
      */
-    record Offer(String kind, String label, Integer cardId, Object payload, Card shown, GameObject target) {
-
-        Offer(String kind, String label, Integer cardId, Object payload, Card shown) {
-            this(kind, label, cardId, payload, shown, null);
-        }
+    record Offer(String kind, String label, Integer cardId, Object payload, Card shown) {
 
         Offer(String kind, String label, Integer cardId, Object payload) {
             this(kind, label, cardId, payload, null);
@@ -279,15 +274,11 @@ final class MatchRuntime {
      * as before, unless the seat itself lost or one seat is left.
      */
     int ask(int seat, String kind, String title, List<Offer> offers) {
-        return ask(seat, kind, title, offers, null);
-    }
-
-    int ask(int seat, String kind, String title, List<Offer> offers, GameObject source) {
         ensureNotFailed();
         long promptId = ++promptCounter;
-        Player viewer = playerAt(seat);
+        List<OptionView> options = optionsOf(offers, projector::cardView);
         while (true) {
-            if (viewer.hasLost()) {
+            if (playerAt(seat).hasLost()) {
                 return AUTO_CHOICE;
             }
             if (replay != null && !replay.isEmpty() && isConcession(replay.peek(), promptId)) {
@@ -298,13 +289,12 @@ final class MatchRuntime {
                 incrementAccepted();
                 applyConcession(entry.seat());
             } else if (replay != null && !replay.isEmpty()) {
-                return replayChoice(replay.poll(), seat, promptId, optionsOf(offers, viewer));
+                return replayChoice(replay.poll(), seat, promptId, options);
             } else {
                 replay = null;
                 Integer conceder = nextConcession();
                 if (conceder == null) {
-                    int choice = awaitChoice(seat, promptId, kind, title, optionsOf(offers, viewer),
-                            projector.sourceAnchor(game, viewer, source));
+                    int choice = awaitChoice(seat, promptId, kind, title, options);
                     if (choice != WAKE) {
                         return choice;
                     }
@@ -320,10 +310,10 @@ final class MatchRuntime {
     }
 
     /** Publishes the prompt and parks the match thread until a choice, or a concession, wakes it. */
-    private int awaitChoice(int seat, long promptId, String kind, String title, List<OptionView> options, TableAnchor source) {
+    private int awaitChoice(int seat, long promptId, String kind, String title, List<OptionView> options) {
         long revision = acceptedNow();
         var answer = new CompletableFuture<Integer>();
-        var prompt = new PromptView(promptId, revision, seat, kind, title, options, source);
+        var prompt = new PromptView(promptId, revision, seat, kind, title, options);
         publishWaiting(new PendingPrompt(promptId, revision, seat, prompt, answer));
         int holds = EngineLock.suspend();
         try {
@@ -687,13 +677,12 @@ final class MatchRuntime {
         return new StaleChoice();
     }
 
-    private List<OptionView> optionsOf(List<Offer> offers, Player viewer) {
+    static List<OptionView> optionsOf(List<Offer> offers, Function<Card, CardView> cards) {
         var options = new ArrayList<OptionView>(offers.size());
         for (int id = 0; id < offers.size(); id++) {
             Offer offer = offers.get(id);
-            CardView card = offer.shown() == null ? null : projector.cardView(offer.shown());
-            options.add(new OptionView(id, offer.kind(), offer.label(), offer.cardId(), card,
-                    projector.anchor(game, viewer, offer.target())));
+            CardView card = offer.shown() == null ? null : cards.apply(offer.shown());
+            options.add(new OptionView(id, offer.kind(), offer.label(), offer.cardId(), card));
         }
         return List.copyOf(options);
     }

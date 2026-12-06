@@ -82,7 +82,6 @@ export interface PlayerView {
 }
 
 export interface StackItem {
-    id: number;
     name: string;
     scryfall_id: string | null;
     description: string;
@@ -104,18 +103,6 @@ export interface OptionView {
      * search, a scry) sits in no zone of the view, so this is the only way to draw it.
      */
     card: CardView | null;
-    target?: TableAnchor | null;
-}
-
-export interface TableAnchor {
-    kind: 'card' | 'player' | 'stack';
-    id: number;
-}
-
-export interface TableLink {
-    kind: 'attack' | 'block' | 'target';
-    from: TableAnchor;
-    to: TableAnchor;
 }
 
 /** One attacking creature in the combat under way: the seat it attacks and the creatures blocking it. */
@@ -132,7 +119,6 @@ export interface PromptView {
     kind: PromptKind;
     title: string;
     options: OptionView[];
-    source?: TableAnchor | null;
 }
 
 export interface MatchView {
@@ -149,7 +135,6 @@ export interface MatchView {
     forge_revision: string;
     players: PlayerView[];
     stack: StackItem[];
-    links?: TableLink[];
     /** Null unless the viewing seat owes a decision. */
     prompt: PromptView | null;
     /** The seat that owes the pending decision, whoever views it. Null while none is pending. */

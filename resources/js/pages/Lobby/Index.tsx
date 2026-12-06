@@ -1,8 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Archive, Bot, Play, Plus, Scale, Search } from 'lucide-react';
+import { Archive, Bot, Play, Plus, Search, X, Scale } from 'lucide-react';
 import { AppLayout } from '../../layouts/AppLayout';
-import { Modal } from '../../components/Modal';
 import { ColorIdentityPips } from '../../components/ManaSymbols';
 import { api, errorMessage } from '../../lib/api';
 import { deckLimits, hasLimits, limitsLine } from '../../lib/tableRules';
@@ -31,10 +30,12 @@ const inputClass =
 
 /** Only the seats that hold a person or the bot are shown; the rest are open. */
 function summarize(table: GameTable): TableSummary {
-    const seats = (table.seats ?? []).filter(seatFilled).map((seat) => ({
-        name: seat.is_bot ? (seat.owner_name ?? 'Bot') : (seat.owner_name ?? 'Player'),
-        isBot: seat.is_bot,
-    }));
+    const seats = (table.seats ?? [])
+        .filter(seatFilled)
+        .map((seat) => ({
+            name: seat.is_bot ? (seat.owner_name ?? 'Bot') : (seat.owner_name ?? 'Player'),
+            isBot: seat.is_bot,
+        }));
     return { table, seats };
 }
 
@@ -56,7 +57,6 @@ export default function LobbyIndex() {
     const tableList = tables.data?.tables ?? [];
 
     const [showHostModal, setShowHostModal] = useState(false);
-    const [tableToClose, setTableToClose] = useState<string | null>(null);
     const [format, setFormat] = useState<(typeof FORMATS)[number]>('any');
     const [query, setQuery] = useState('');
     const [onlyMine, setOnlyMine] = useState(false);
@@ -93,14 +93,6 @@ export default function LobbyIndex() {
                 void navigate(`/tables/${table.code}`, { state: { playerDeckId } });
             },
         });
-    };
-
-    const closeTable = () => {
-        if (!tableToClose) return;
-        setTableToClose(null);
-        api.post(`/api/tables/${encodeURIComponent(tableToClose)}/close`)
-            .then(() => tables.reload())
-            .catch((failure: unknown) => showToast(errorMessage(failure, 'The table could not be closed.')));
     };
 
     const launchQuickPlaytest = (deck?: Deck) => {
@@ -353,7 +345,21 @@ export default function LobbyIndex() {
                                             <button
                                                 type="button"
                                                 aria-label={`Close table ${table.code}`}
-                                                onClick={() => setTableToClose(table.code)}
+                                                onClick={() => {
+                                                    if (
+                                                        !window.confirm(
+                                                            'Close this table? It leaves the lobby list. Its past matches stay saved.',
+                                                        )
+                                                    )
+                                                        return;
+                                                    api.post(`/api/tables/${encodeURIComponent(table.code)}/close`)
+                                                        .then(() => tables.reload())
+                                                        .catch((failure: unknown) =>
+                                                            showToast(
+                                                                errorMessage(failure, 'The table could not be closed.'),
+                                                            ),
+                                                        );
+                                                }}
                                                 className="inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-[13px] text-ink-muted transition-colors hover:text-danger"
                                             >
                                                 <Archive size={14} /> Close
@@ -373,183 +379,175 @@ export default function LobbyIndex() {
                 </div>
             )}
 
-            {tableToClose && (
-                <Modal
-                    title="Close this table?"
-                    description="It leaves the lobby list. Its past matches stay saved."
-                    size="compact"
-                    onClose={() => setTableToClose(null)}
-                >
-                    <div className="flex flex-wrap justify-end gap-2">
-                        <button
-                            type="button"
-                            onClick={() => setTableToClose(null)}
-                            className="min-h-10 rounded-md border border-line-strong px-3 text-sm text-ink hover:bg-surface-3"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            type="button"
-                            onClick={closeTable}
-                            className="min-h-10 rounded-md bg-danger-deep px-3 text-sm font-semibold text-white hover:bg-danger-deep/80"
-                        >
-                            Close table
-                        </button>
-                    </div>
-                </Modal>
-            )}
-
             {showHostModal && (
-                <Modal
-                    title="Host a table"
-                    description="Friends join with an invite link. Empty seats can be filled with bots."
-                    onClose={() => setShowHostModal(false)}
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+                    onClick={() => setShowHostModal(false)}
                 >
-                    <form onSubmit={handleHostTable} className="space-y-4">
-                        <label className="block">
-                            <span className="mb-1.5 block text-sm font-medium text-ink-muted">Name</span>
-                            <input
-                                type="text"
-                                required
-                                value={hostForm.data.name}
-                                onChange={(e) => hostForm.setData('name', e.target.value)}
-                                className={inputClass}
-                            />
-                        </label>
+                    <div
+                        className="relative w-full max-w-lg rounded-xl border border-line bg-surface-1 p-6 shadow-2xl"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <button
+                            type="button"
+                            onClick={() => setShowHostModal(false)}
+                            aria-label="Close"
+                            className="absolute right-4 top-4 rounded-md p-1.5 text-ink-faint hover:bg-surface-2 hover:text-ink"
+                        >
+                            <X className="h-4 w-4" />
+                        </button>
 
-                        <label className="block">
-                            <span className="mb-1.5 block text-sm font-medium text-ink-muted">Format</span>
-                            <select
-                                value={hostForm.data.format}
-                                onChange={(e) => hostForm.setData('format', e.target.value)}
-                                className={inputClass}
-                            >
-                                <option value="commander">Commander (40 life)</option>
-                                <option value="brawl">Brawl (40 life)</option>
-                                <option value="standard">Standard (20 life)</option>
-                                <option value="modern">Modern (20 life)</option>
-                                <option value="pauper">Pauper (20 life)</option>
-                                <option value="casual">Casual (20 life)</option>
-                            </select>
-                        </label>
+                        <h2 className="section-title text-base">Host a table</h2>
+                        <p className="mt-1 text-sm text-ink-muted">
+                            Friends join with an invite link. Empty seats can be filled with bots.
+                        </p>
 
-                        <label className="block">
-                            <span className="mb-1.5 block text-sm font-medium text-ink-muted">Seats</span>
-                            <select
-                                value={hostForm.data.players}
-                                onChange={(e) => hostForm.setData('players', e.target.value)}
-                                className={inputClass}
-                            >
-                                <option value="2">2 players</option>
-                                <option value="3">3 players</option>
-                                <option value="4">4 players</option>
-                            </select>
-                        </label>
-
-                        <fieldset className="grid grid-cols-3 gap-3">
-                            <legend className="mb-1.5 text-sm font-medium text-ink-muted">
-                                Decks allowed <span className="text-xs text-ink-faint">(bracket and value)</span>
-                            </legend>
+                        <form onSubmit={handleHostTable} className="mt-6 space-y-4">
                             <label className="block">
-                                <span className="mb-1 block text-xs text-ink-faint">Lowest bracket</span>
-                                <select
-                                    value={hostForm.data.bracket_min}
-                                    onChange={(e) => {
-                                        hostForm.setData('bracket_min', e.target.value);
-                                        if (Number(e.target.value) > Number(hostForm.data.bracket_max)) {
-                                            hostForm.setData('bracket_max', e.target.value);
-                                        }
-                                    }}
-                                    className={inputClass}
-                                >
-                                    {BRACKET_CHOICES.map(([value, label]) => (
-                                        <option key={value} value={value}>
-                                            {label}
-                                        </option>
-                                    ))}
-                                </select>
-                            </label>
-                            <label className="block">
-                                <span className="mb-1 block text-xs text-ink-faint">Highest bracket</span>
-                                <select
-                                    value={hostForm.data.bracket_max}
-                                    onChange={(e) => {
-                                        hostForm.setData('bracket_max', e.target.value);
-                                        if (Number(e.target.value) < Number(hostForm.data.bracket_min)) {
-                                            hostForm.setData('bracket_min', e.target.value);
-                                        }
-                                    }}
-                                    className={inputClass}
-                                >
-                                    {BRACKET_CHOICES.map(([value, label]) => (
-                                        <option key={value} value={value}>
-                                            {label}
-                                        </option>
-                                    ))}
-                                </select>
-                            </label>
-                            <label className="block">
-                                <span className="mb-1 block text-xs text-ink-faint">Max deck value ($)</span>
+                                <span className="mb-1.5 block text-sm font-medium text-ink-muted">Name</span>
                                 <input
-                                    type="number"
-                                    min={1}
-                                    max={100000}
-                                    placeholder="Any"
-                                    value={hostForm.data.max_deck_price}
-                                    onChange={(e) => hostForm.setData('max_deck_price', e.target.value)}
+                                    type="text"
+                                    required
+                                    value={hostForm.data.name}
+                                    onChange={(e) => hostForm.setData('name', e.target.value)}
                                     className={inputClass}
                                 />
                             </label>
-                        </fieldset>
 
-                        <label className="block">
-                            <span className="mb-1.5 block text-sm font-medium text-ink-muted">Deck</span>
-                            {myDecks.length > 0 ? (
+                            <label className="block">
+                                <span className="mb-1.5 block text-sm font-medium text-ink-muted">Format</span>
                                 <select
-                                    value={hostForm.data.deck_id}
-                                    onChange={(e) => hostForm.setData('deck_id', e.target.value)}
+                                    value={hostForm.data.format}
+                                    onChange={(e) => hostForm.setData('format', e.target.value)}
                                     className={inputClass}
                                 >
-                                    {myDecks.map((d) => (
-                                        <option key={d.id} value={d.id}>
-                                            {d.name} ({d.format})
-                                        </option>
-                                    ))}
+                                    <option value="commander">Commander (40 life)</option>
+                                    <option value="brawl">Brawl (40 life)</option>
+                                    <option value="standard">Standard (20 life)</option>
+                                    <option value="modern">Modern (20 life)</option>
+                                    <option value="pauper">Pauper (20 life)</option>
+                                    <option value="casual">Casual (20 life)</option>
                                 </select>
-                            ) : (
-                                <span className="text-sm text-ink-muted">
-                                    Import a deck first.{' '}
-                                    <Link to="/decks" className="text-gold underline underline-offset-4">
-                                        Open decks
-                                    </Link>
-                                </span>
+                            </label>
+
+                            <label className="block">
+                                <span className="mb-1.5 block text-sm font-medium text-ink-muted">Seats</span>
+                                <select
+                                    value={hostForm.data.players}
+                                    onChange={(e) => hostForm.setData('players', e.target.value)}
+                                    className={inputClass}
+                                >
+                                    <option value="2">2 players</option>
+                                    <option value="3">3 players</option>
+                                    <option value="4">4 players</option>
+                                </select>
+                            </label>
+
+                            <fieldset className="grid grid-cols-3 gap-3">
+                                <legend className="mb-1.5 text-sm font-medium text-ink-muted">
+                                    Decks allowed <span className="text-xs text-ink-faint">(bracket and value)</span>
+                                </legend>
+                                <label className="block">
+                                    <span className="mb-1 block text-xs text-ink-faint">Lowest bracket</span>
+                                    <select
+                                        value={hostForm.data.bracket_min}
+                                        onChange={(e) => {
+                                            hostForm.setData('bracket_min', e.target.value);
+                                            if (Number(e.target.value) > Number(hostForm.data.bracket_max)) {
+                                                hostForm.setData('bracket_max', e.target.value);
+                                            }
+                                        }}
+                                        className={inputClass}
+                                    >
+                                        {BRACKET_CHOICES.map(([value, label]) => (
+                                            <option key={value} value={value}>
+                                                {label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+                                <label className="block">
+                                    <span className="mb-1 block text-xs text-ink-faint">Highest bracket</span>
+                                    <select
+                                        value={hostForm.data.bracket_max}
+                                        onChange={(e) => {
+                                            hostForm.setData('bracket_max', e.target.value);
+                                            if (Number(e.target.value) < Number(hostForm.data.bracket_min)) {
+                                                hostForm.setData('bracket_min', e.target.value);
+                                            }
+                                        }}
+                                        className={inputClass}
+                                    >
+                                        {BRACKET_CHOICES.map(([value, label]) => (
+                                            <option key={value} value={value}>
+                                                {label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+                                <label className="block">
+                                    <span className="mb-1 block text-xs text-ink-faint">Max deck value ($)</span>
+                                    <input
+                                        type="number"
+                                        min={1}
+                                        max={100000}
+                                        placeholder="Any"
+                                        value={hostForm.data.max_deck_price}
+                                        onChange={(e) => hostForm.setData('max_deck_price', e.target.value)}
+                                        className={inputClass}
+                                    />
+                                </label>
+                            </fieldset>
+
+                            <label className="block">
+                                <span className="mb-1.5 block text-sm font-medium text-ink-muted">Deck</span>
+                                {myDecks.length > 0 ? (
+                                    <select
+                                        value={hostForm.data.deck_id}
+                                        onChange={(e) => hostForm.setData('deck_id', e.target.value)}
+                                        className={inputClass}
+                                    >
+                                        {myDecks.map((d) => (
+                                            <option key={d.id} value={d.id}>
+                                                {d.name} ({d.format})
+                                            </option>
+                                        ))}
+                                    </select>
+                                ) : (
+                                    <span className="text-sm text-ink-muted">
+                                        Import a deck first.{' '}
+                                        <Link to="/decks" className="text-gold underline underline-offset-4">
+                                            Open decks
+                                        </Link>
+                                    </span>
+                                )}
+                            </label>
+
+                            {hostForm.errors._form && (
+                                <p role="alert" className="text-xs text-danger">
+                                    {hostForm.errors._form}
+                                </p>
                             )}
-                        </label>
 
-                        {hostForm.errors._form && (
-                            <p role="alert" className="text-xs text-danger">
-                                {hostForm.errors._form}
-                            </p>
-                        )}
-
-                        <div className="flex justify-end gap-2 pt-2">
-                            <button
-                                type="button"
-                                onClick={() => setShowHostModal(false)}
-                                className="rounded-full px-4 py-2 text-sm font-medium text-ink-muted hover:text-ink"
-                            >
-                                Cancel
-                            </button>
-                            <button
-                                type="submit"
-                                disabled={hostForm.processing}
-                                className="btn-primary rounded px-5 py-2 text-sm font-semibold"
-                            >
-                                {hostForm.processing ? 'Creating…' : 'Create table'}
-                            </button>
-                        </div>
-                    </form>
-                </Modal>
+                            <div className="flex justify-end gap-2 pt-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowHostModal(false)}
+                                    className="rounded-full px-4 py-2 text-sm font-medium text-ink-muted hover:text-ink"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={hostForm.processing}
+                                    className="btn-primary rounded px-5 py-2 text-sm font-semibold"
+                                >
+                                    {hostForm.processing ? 'Creating…' : 'Create table'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
             )}
         </AppLayout>
     );

@@ -1,10 +1,9 @@
 import React, { useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { Search } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import { errorMessage } from '../../lib/api';
 import { useApi, usePageTitle } from '../../lib/useApi';
 import { AppLayout } from '../../layouts/AppLayout';
-import { Modal } from '../../components/Modal';
 import { ManaCost, ManaPip } from '../../components/ManaSymbols';
 import { ProxyCard, type ProxyCardArtMode } from '../../components/ProxyCard';
 import { useCardArtMode } from '../../lib/cardArt';
@@ -193,26 +192,30 @@ export default function CardsIndex() {
 
             {/* Card Inspector Modal */}
             {selectedCard && (
-                <Modal
-                    title={selectedCard.name}
-                    description={selectedCard.type_line}
-                    size="wide"
-                    onClose={() => setSelectedCard(null)}
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4"
+                    onClick={() => setSelectedCard(null)}
                 >
-                    <div className="grid min-w-0 grid-cols-1 gap-5 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-7">
+                    <div
+                        className="relative grid w-full max-w-4xl grid-cols-1 gap-6 rounded-lg border border-line bg-surface-1 shadow-2xl p-6 md:grid-cols-[310px_1fr] md:gap-8 md:p-8"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <button
+                            type="button"
+                            onClick={() => setSelectedCard(null)}
+                            aria-label="Close card inspector"
+                            className="absolute right-4 top-4 rounded-md p-1.5 text-ink-faint hover:bg-surface-2 hover:text-ink"
+                        >
+                            <X className="h-4 w-4" />
+                        </button>
+
                         <div className="flex items-start justify-center md:items-center">
-                            <ProxyCard
-                                card={selectedCard}
-                                finish={modalFinish}
-                                artMode={artMode}
-                                size="xl"
-                                className="max-w-full"
-                            />
+                            <ProxyCard card={selectedCard} finish={modalFinish} artMode={artMode} size="xl" />
                         </div>
 
                         <div className="flex min-w-0 flex-col justify-between gap-5">
                             <div className="space-y-4">
-                                <div>
+                                <div className="pr-8">
                                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium uppercase tracking-wide text-gold">
                                         <span>
                                             {selectedCard.set_name || selectedCard.set_code?.toUpperCase()}
@@ -230,10 +233,12 @@ export default function CardsIndex() {
                                     </div>
 
                                     <div className="mt-1.5 flex flex-wrap items-center justify-between gap-3">
+                                        <h2 className="text-2xl font-semibold text-ink">{selectedCard.name}</h2>
                                         {selectedCard.mana_cost && <ManaCost cost={selectedCard.mana_cost} size="md" />}
                                     </div>
 
                                     <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                                        <p className="text-sm font-medium text-ink-muted">{selectedCard.type_line}</p>
                                         {selectedCard.power !== null &&
                                         selectedCard.toughness !== null &&
                                         selectedCard.power !== '' &&
@@ -288,7 +293,7 @@ export default function CardsIndex() {
                             </div>
                         </div>
                     </div>
-                </Modal>
+                </div>
             )}
         </AppLayout>
     );

@@ -4,19 +4,8 @@ import com.manaforge.engine.api.EngineExceptions.IllegalChoice;
 import com.manaforge.engine.api.EngineExceptions.MatchNotFound;
 import com.manaforge.engine.api.EngineExceptions.StaleChoice;
 import com.manaforge.engine.api.EngineExceptions.UnsupportedDeck;
-import com.manaforge.engine.api.EngineTypes.CardView;
-import com.manaforge.engine.api.EngineTypes.CombatLine;
 import com.manaforge.engine.api.EngineTypes.DeckSpec;
 import com.manaforge.engine.api.EngineTypes.MatchView;
-import com.manaforge.engine.api.EngineTypes.TableAnchor;
-import com.manaforge.engine.api.EngineTypes.TableLink;
-import forge.StaticData;
-import forge.game.card.Card;
-import forge.game.card.CounterEnumType;
-import forge.game.combat.Combat;
-import forge.game.phase.PhaseType;
-import forge.game.player.Player;
-import forge.game.zone.ZoneType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -88,38 +77,6 @@ class MatchBoundaryTest {
     }
 
     @Test
-    void combatLinksUseTheActualPlaneswalkerAndBattleDefenders() {
-        var combatEngine = engine(journal, game -> {
-            new DividedDamageFixture().arrange(game);
-            Player human = game.getPlayers().get(0);
-            Player bot = game.getPlayers().get(1);
-            Card lions = addPermanent(human, "Savannah Lions");
-            Card bear = addPermanent(human, "Grizzly Bears");
-            Card planeswalker = addPermanent(bot, "Gideon of the Trials");
-            planeswalker.setCounters(CounterEnumType.LOYALTY, 3);
-            Card battle = addPermanent(human, "Invasion of Zendikar");
-            battle.setCounters(CounterEnumType.DEFENSE, 3);
-            battle.setProtectingPlayer(bot);
-
-            game.getPhaseHandler().devModeSet(PhaseType.COMBAT_DECLARE_BLOCKERS, human);
-            var combat = new Combat(human);
-            game.getPhaseHandler().setCombat(combat);
-            combat.addAttacker(lions, planeswalker);
-            combat.addAttacker(bear, battle);
-        });
-        MatchView view = combatEngine.start(match(ID, 1, basicDeck("Human"), basicDeck("Bot")));
-        var lions = permanent(view, 0, "Savannah Lions");
-        var bear = permanent(view, 0, "Grizzly Bears");
-        var planeswalker = permanent(view, 1, "Gideon of the Trials");
-        var battle = permanent(view, 0, "Invasion of Zendikar");
-
-        assertThat(view.links()).containsExactlyInAnyOrder(
-                new TableLink("attack", lions, planeswalker), new TableLink("attack", bear, battle));
-        assertThat(view.combat()).containsExactlyInAnyOrder(
-                new CombatLine(lions.id(), 1, List.of()), new CombatLine(bear.id(), 0, List.of()));
-    }
-
-    @Test
     void aRepeatedChoiceIsStale() {
         MatchView view = started();
         long promptId = view.prompt().promptId();
@@ -175,17 +132,5 @@ class MatchBoundaryTest {
 
     private MatchView started() {
         return toPriority(engine, engine.start(match(ID, 3, basicDeck("A"), basicDeck("B"))));
-    }
-
-    private static Card addPermanent(Player player, String name) {
-        Card card = Card.fromPaperCard(StaticData.instance().getCommonCards().getCard(name), player);
-        player.getZone(ZoneType.Battlefield).add(card);
-        return card;
-    }
-
-    private static TableAnchor permanent(MatchView view, int seat, String name) {
-        int id = view.players().get(seat).battlefield().stream()
-                .filter(card -> card.name().equals(name)).findFirst().map(CardView::id).orElseThrow();
-        return new TableAnchor("card", id);
     }
 }

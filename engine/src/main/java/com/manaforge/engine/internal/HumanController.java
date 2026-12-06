@@ -328,9 +328,9 @@ final class HumanController extends PlayerControllerAi {
                 offers.add(new Offer("confirm", "Confirm targets", null, null));
             }
             for (GameObject target : options) {
-                offers.add(new Offer("target", targetLabel(target), cardId(target), target, null, target));
+                offers.add(new Offer("target", targetLabel(target), cardId(target), target));
             }
-            int choice = match.ask(seat, "target", "Choose target for " + spell.getHostCard().getName(), offers, spell);
+            int choice = pick("target", "Choose target for " + spell.getHostCard().getName(), offers);
             if (done && choice == 0) {
                 break;
             }
@@ -516,14 +516,10 @@ final class HumanController extends PlayerControllerAi {
     }
 
     private Offer cardOffer(String kind, String label, Card card, Object payload) {
-        return cardOffer(kind, label, card, payload, null);
-    }
-
-    private Offer cardOffer(String kind, String label, Card card, Object payload, GameObject target) {
         if (!seenInChoice(card)) {
-            return new Offer(kind, "Hidden card #" + card.getId(), null, payload, null, target);
+            return new Offer(kind, "Hidden card #" + card.getId(), null, payload);
         }
-        return new Offer(kind, label, card.getId(), payload, card, target);
+        return new Offer(kind, label, card.getId(), payload, card);
     }
 
     private static String titleOr(String title, String fallback) {
@@ -802,7 +798,7 @@ final class HumanController extends PlayerControllerAi {
                         ? targets.get(0)
                         : chooseOne("target", "target", "Attack with " + creature.getName() + ": whom?", targets,
                                 defender -> defender instanceof Card card ? card.getName() + " #" + card.getId() : defender.getName(),
-                                defender -> defender instanceof Card card ? card : null, false, creature, defender -> defender);
+                                defender -> defender instanceof Card card ? card : null, false);
                 combat.addAttacker(creature, chosen);
                 problem = null;
             }
@@ -856,7 +852,7 @@ final class HumanController extends PlayerControllerAi {
                 Card chosen = attackers.size() == 1
                         ? attackers.get(0)
                         : chooseOne("blockers", "block", "Block with " + creature.getName() + ": which attacker?", attackers,
-                                attacker -> "Block " + attacker.getName(), attacker -> attacker, false, creature, attacker -> attacker);
+                                attacker -> "Block " + attacker.getName(), attacker -> attacker, false);
                 combat.addBlocker(chosen, creature);
                 problem = null;
             }
@@ -981,11 +977,6 @@ final class HumanController extends PlayerControllerAi {
     /** One item among several, each an option of its own. Null when the seat may decline and does, or nothing is offered. */
     private <T> T chooseOne(String promptKind, String optionKind, String title, List<T> items, Function<T, String> label,
             Function<T, Card> shown, boolean optional) {
-        return chooseOne(promptKind, optionKind, title, items, label, shown, optional, null, item -> null);
-    }
-
-    private <T> T chooseOne(String promptKind, String optionKind, String title, List<T> items, Function<T, String> label,
-            Function<T, Card> shown, boolean optional, GameObject source, Function<T, ? extends GameObject> target) {
         if (items.isEmpty()) {
             return null;
         }
@@ -996,10 +987,10 @@ final class HumanController extends PlayerControllerAi {
         for (T item : items) {
             Card card = shown.apply(item);
             offers.add(card == null
-                    ? new Offer(optionKind, label.apply(item), null, item, null, target.apply(item))
-                    : cardOffer(optionKind, label.apply(item), card, item, target.apply(item)));
+                    ? new Offer(optionKind, label.apply(item), null, item)
+                    : cardOffer(optionKind, label.apply(item), card, item));
         }
-        int choice = match.ask(seat, promptKind, titleOr(title, "Choose"), offers, source);
+        int choice = pick(promptKind, titleOr(title, "Choose"), offers);
         return optional && choice == 0 ? null : items.get(choice - (optional ? 1 : 0));
     }
 
@@ -1206,7 +1197,7 @@ final class HumanController extends PlayerControllerAi {
             return super.chooseTarget(sa, allTargets);
         }
         return chooseOne("target", "target", "Choose a target", allTargets, pair -> targetLabel(pair.getRight()),
-                pair -> pair.getRight() instanceof Card card ? card : null, false, sa, pair -> pair.getRight());
+                pair -> pair.getRight() instanceof Card card ? card : null, false);
     }
 
     /** Arcane spells to splice onto this one. */

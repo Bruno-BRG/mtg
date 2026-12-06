@@ -1,8 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Check, Layers, Play, Search, Users } from 'lucide-react';
+import { Check, Layers, Play, Search, Users, X } from 'lucide-react';
 import { AppLayout } from '../../layouts/AppLayout';
-import { Modal } from '../../components/Modal';
 import { ColorIdentityPips } from '../../components/ManaSymbols';
 import { SleeveBack } from '../../components/SleeveBack';
 import { api, errorMessage } from '../../lib/api';
@@ -435,134 +434,165 @@ export default function DecksIndex() {
 
             {/* Import Deck Modal */}
             {showImport && (
-                <Modal
-                    title="Import a deck"
-                    description={
-                        <>
-                            Paste decklists in Moxfield, Archidekt, MTGGoldfish, or Arena format (
-                            <code>1 Sol Ring</code>, <code>4x Lightning Bolt</code>).
-                        </>
-                    }
-                    onClose={() => setShowImport(false)}
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+                    onClick={() => setShowImport(false)}
                 >
-                    <form onSubmit={handleImport} className="space-y-4">
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                            <div className="sm:col-span-2">
-                                <label className="mb-1.5 block text-sm font-medium text-ink-muted">Deck Name</label>
+                    <div
+                        className="relative w-full max-w-2xl rounded-lg border border-line bg-surface-1 p-6 shadow-2xl"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <button
+                            type="button"
+                            onClick={() => setShowImport(false)}
+                            aria-label="Close modal"
+                            className="absolute right-4 top-4 rounded-md p-1.5 text-ink-faint hover:bg-surface-2 hover:text-ink"
+                        >
+                            <X className="h-4 w-4" />
+                        </button>
+
+                        <h2 className="text-lg font-semibold text-ink">Import a deck</h2>
+                        <p className="mt-1 text-xs text-ink-muted">
+                            Paste decklists in Moxfield, Archidekt, MTGGoldfish, or Arena format (`1 Sol Ring`, `4x
+                            Lightning Bolt`).
+                        </p>
+
+                        <form onSubmit={handleImport} className="mt-5 space-y-4">
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                <div className="sm:col-span-2">
+                                    <label className="mb-1.5 block text-sm font-medium text-ink-muted">Deck Name</label>
+                                    <input
+                                        type="text"
+                                        required
+                                        value={importForm.data.name}
+                                        onChange={(e) => importForm.setData('name', e.target.value)}
+                                        placeholder="e.g. Atraxa Superfriends"
+                                        className="w-full rounded-md border border-line bg-void px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-faint focus:border-gold focus:outline-none"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="mb-1.5 block text-sm font-medium text-ink-muted">Format</label>
+                                    <select
+                                        value={importForm.data.format}
+                                        onChange={(e) => importForm.setData('format', e.target.value)}
+                                        className="w-full rounded-md border border-line bg-void px-3.5 py-2.5 text-sm text-ink focus:border-gold focus:outline-none"
+                                    >
+                                        <option value="commander">Commander / EDH</option>
+                                        <option value="standard">Standard (60)</option>
+                                        <option value="modern">Modern (60)</option>
+                                        <option value="pauper">Pauper (60)</option>
+                                        <option value="pioneer">Pioneer (60)</option>
+                                        <option value="casual">Casual</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div>
+                                <div className="mb-1.5 flex items-center justify-between">
+                                    <label className="text-sm font-medium text-ink-muted">Card List</label>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            importForm.setData({
+                                                name: importForm.data.name || 'Atraxa Proliferate Proxy',
+                                                format: 'commander',
+                                                raw_list: SAMPLE_COMMANDER_LIST,
+                                            });
+                                        }}
+                                        className="text-xs font-medium text-gold transition hover:text-gold-soft"
+                                    >
+                                        Use a sample list
+                                    </button>
+                                </div>
+                                <textarea
+                                    required
+                                    rows={10}
+                                    value={importForm.data.raw_list}
+                                    onChange={(e) => importForm.setData('raw_list', e.target.value)}
+                                    placeholder={
+                                        "Commander\n1 Atraxa, Praetors' Voice\n\nDeck\n1 Sol Ring\n1 Arcane Signet..."
+                                    }
+                                    className="w-full rounded-md border border-line bg-void p-3.5 font-mono text-xs text-ink placeholder:text-ink-faint focus:border-gold focus:outline-none"
+                                />
+                            </div>
+
+                            {Object.values(importForm.errors)[0] && (
+                                <p role="alert" className="text-sm text-danger">
+                                    {Object.values(importForm.errors)[0]}
+                                </p>
+                            )}
+                            <button
+                                type="submit"
+                                disabled={importForm.processing}
+                                className="btn-primary w-full rounded-md py-2.5 text-sm font-semibold"
+                            >
+                                {importForm.processing ? 'Importing…' : 'Import Deck'}
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {/* Create Empty Deck Modal */}
+            {showCreate && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+                    onClick={() => setShowCreate(false)}
+                >
+                    <div
+                        className="relative w-full max-w-md rounded-lg border border-line bg-surface-1 p-6 shadow-2xl"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <button
+                            type="button"
+                            onClick={() => setShowCreate(false)}
+                            aria-label="Close modal"
+                            className="absolute right-4 top-4 rounded-md p-1.5 text-ink-faint hover:bg-surface-2 hover:text-ink"
+                        >
+                            <X className="h-4 w-4" />
+                        </button>
+                        <h2 className="text-lg font-semibold text-ink">New deck</h2>
+                        <form onSubmit={handleCreate} className="mt-4 space-y-4">
+                            <div>
+                                <label className="mb-1.5 block text-sm font-medium text-ink-muted">Name</label>
                                 <input
                                     type="text"
                                     required
-                                    value={importForm.data.name}
-                                    onChange={(e) => importForm.setData('name', e.target.value)}
-                                    placeholder="e.g. Atraxa Superfriends"
+                                    value={createForm.data.name}
+                                    onChange={(e) => createForm.setData('name', e.target.value)}
+                                    placeholder="e.g. Izzet Spellslinger"
                                     className="w-full rounded-md border border-line bg-void px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-faint focus:border-gold focus:outline-none"
                                 />
                             </div>
                             <div>
                                 <label className="mb-1.5 block text-sm font-medium text-ink-muted">Format</label>
                                 <select
-                                    value={importForm.data.format}
-                                    onChange={(e) => importForm.setData('format', e.target.value)}
+                                    value={createForm.data.format}
+                                    onChange={(e) => createForm.setData('format', e.target.value)}
                                     className="w-full rounded-md border border-line bg-void px-3.5 py-2.5 text-sm text-ink focus:border-gold focus:outline-none"
                                 >
                                     <option value="commander">Commander / EDH</option>
                                     <option value="standard">Standard (60)</option>
                                     <option value="modern">Modern (60)</option>
                                     <option value="pauper">Pauper (60)</option>
-                                    <option value="pioneer">Pioneer (60)</option>
                                     <option value="casual">Casual</option>
                                 </select>
                             </div>
-                        </div>
-
-                        <div>
-                            <div className="mb-1.5 flex items-center justify-between">
-                                <label className="text-sm font-medium text-ink-muted">Card List</label>
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        importForm.setData({
-                                            name: importForm.data.name || 'Atraxa Proliferate Proxy',
-                                            format: 'commander',
-                                            raw_list: SAMPLE_COMMANDER_LIST,
-                                        });
-                                    }}
-                                    className="text-xs font-medium text-gold transition hover:text-gold-soft"
-                                >
-                                    Use a sample list
-                                </button>
-                            </div>
-                            <textarea
-                                required
-                                rows={10}
-                                value={importForm.data.raw_list}
-                                onChange={(e) => importForm.setData('raw_list', e.target.value)}
-                                placeholder={
-                                    "Commander\n1 Atraxa, Praetors' Voice\n\nDeck\n1 Sol Ring\n1 Arcane Signet..."
-                                }
-                                className="w-full rounded-md border border-line bg-void p-3.5 font-mono text-xs text-ink placeholder:text-ink-faint focus:border-gold focus:outline-none"
-                            />
-                        </div>
-
-                        {Object.values(importForm.errors)[0] && (
-                            <p role="alert" className="text-sm text-danger">
-                                {Object.values(importForm.errors)[0]}
-                            </p>
-                        )}
-                        <button
-                            type="submit"
-                            disabled={importForm.processing}
-                            className="btn-primary w-full rounded-md py-2.5 text-sm font-semibold"
-                        >
-                            {importForm.processing ? 'Importing…' : 'Import Deck'}
-                        </button>
-                    </form>
-                </Modal>
-            )}
-
-            {/* Create Empty Deck Modal */}
-            {showCreate && (
-                <Modal title="New deck" size="compact" onClose={() => setShowCreate(false)}>
-                    <form onSubmit={handleCreate} className="space-y-4">
-                        <div>
-                            <label className="mb-1.5 block text-sm font-medium text-ink-muted">Name</label>
-                            <input
-                                type="text"
-                                required
-                                value={createForm.data.name}
-                                onChange={(e) => createForm.setData('name', e.target.value)}
-                                placeholder="e.g. Izzet Spellslinger"
-                                className="w-full rounded-md border border-line bg-void px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-faint focus:border-gold focus:outline-none"
-                            />
-                        </div>
-                        <div>
-                            <label className="mb-1.5 block text-sm font-medium text-ink-muted">Format</label>
-                            <select
-                                value={createForm.data.format}
-                                onChange={(e) => createForm.setData('format', e.target.value)}
-                                className="w-full rounded-md border border-line bg-void px-3.5 py-2.5 text-sm text-ink focus:border-gold focus:outline-none"
+                            {Object.values(createForm.errors)[0] && (
+                                <p role="alert" className="text-sm text-danger">
+                                    {Object.values(createForm.errors)[0]}
+                                </p>
+                            )}
+                            <button
+                                type="submit"
+                                disabled={createForm.processing}
+                                className="btn-primary w-full rounded-md py-2.5 text-sm font-semibold"
                             >
-                                <option value="commander">Commander / EDH</option>
-                                <option value="standard">Standard (60)</option>
-                                <option value="modern">Modern (60)</option>
-                                <option value="pauper">Pauper (60)</option>
-                                <option value="casual">Casual</option>
-                            </select>
-                        </div>
-                        {Object.values(createForm.errors)[0] && (
-                            <p role="alert" className="text-sm text-danger">
-                                {Object.values(createForm.errors)[0]}
-                            </p>
-                        )}
-                        <button
-                            type="submit"
-                            disabled={createForm.processing}
-                            className="btn-primary w-full rounded-md py-2.5 text-sm font-semibold"
-                        >
-                            {createForm.processing ? 'Creating…' : 'Create deck'}
-                        </button>
-                    </form>
-                </Modal>
+                                {createForm.processing ? 'Creating…' : 'Create deck'}
+                            </button>
+                        </form>
+                    </div>
+                </div>
             )}
         </AppLayout>
     );

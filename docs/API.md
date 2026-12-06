@@ -117,42 +117,27 @@ Clients must echo `revision` and `prompt_id` from the latest `prompt`. A `409` r
     { "seat": 1, "name": "Forge bot", "life": 40, "hand_size": 7, "library_size": 50,
       "hand": [], "battlefield": [], "graveyard": [], "exile": [], "command": [], "mana_pool": {} }
   ],
-  "stack": [{ "id": 1, "name": "Lightning Bolt", "scryfall_id": "…", "description": "Lightning Bolt → Forge bot",
-              "controller_seat": 0, "kind": "spell", "targets": ["Forge bot"] }],
-  "links": [{ "kind": "target", "from": { "kind": "stack", "id": 1 }, "to": { "kind": "player", "id": 1 } }],
+  "stack": [{ "name": "Lightning Bolt", "scryfall_id": "…", "description": "Lightning Bolt → Grizzly Bears", "controller_seat": 0 }],
   "prompt": {
     "prompt_id": 9, "revision": 12, "seat": 0, "kind": "priority",
-    "title": "Lightning Bolt is on the stack", "source": null,
+    "title": "You have priority",
     "options": [
-      { "id": 0, "kind": "pass", "label": "Resolve", "card_id": null, "card": null, "target": null }
+      { "id": 0, "kind": "pass", "label": "Pass priority", "card_id": null, "card": null },
+      { "id": 1, "kind": "play_land", "label": "Play Plains", "card_id": 101, "card": { "id": 101, "name": "Plains", "…": "…" } }
     ]
   },
   "waiting_seat": 0,
-  "combat": [],
-  "log": [{ "type": "stack_add", "text": "You cast Lightning Bolt targeting Forge bot" }],
+  "combat": [{ "attacker_id": 204, "defender_seat": 0, "blocker_ids": [] }],
   "opening": { "rolls": [16, 3], "winner_seat": 0, "first_seat": 0 }
 }
 ```
 
 `prompt` is `null` unless the seat owes a decision. `status` is `running`, `waiting`, `finished`, or `error`.
-`stack` lists the bottom first. Its last item resolves next. Each item's numeric `id` is its 1-based position from
-the bottom. IDs agree across seats and journal replay of the same stack state. They are scoped to the current view
-and may be reassigned as the stack changes. Each item also has a `kind` (`spell`, `ability` or `trigger`) and
-`targets` (names, empty when untargeted).
+`stack` lists the bottom first: its last item is the one that resolves next. Each item has a `kind` (`spell`, `ability` or `trigger`) and `targets` (names, empty when untargeted).
 `log` is the last 80 lines of what happened, oldest first, each `{ "type", "text" }`: Forge's public game log (spells cast and resolved, land plays, combat, damage, life, deaths) plus lines only this seat sees (cards revealed to it). Phase changes and mana are left out.
 `waiting_seat` is the seat whose decision the match waits on (any viewer sees it, the prompt itself only goes to that seat), or `null`.
 `opening` is how the first player was decided: every seat rolls a d20 (ties are rolled again), `rolls` is indexed by seat, and `winner_seat` chooses to play or draw. A person is asked (prompt kind `play_or_draw`, options `play_first` and `draw_first`) and `first_seat` is `null` until they answer; a bot always plays first. The rolls come from the match's seeded random stream, so a replay from the journal rolls the same. `null` for a fixture match.
 `combat` lists each attacker with the seat it attacks (for a planeswalker or battle, that permanent's controller; `-1` if unknown) and its blockers; it is empty outside combat.
-`links` lists connections as `{ kind, from, to }`. An `attack` links an attacker to the actual defender, which can be
-a player, planeswalker, or battle. A `block` links a blocker to its attacker. These links include assignments made
-while declaring attackers or blockers, as in `combat`. A `target` links a stack item to a chosen target.
-Each endpoint is `{ kind, id }`, where `kind` is `card`, `player`, or `stack` and `id` is the matching visible
-card ID, player seat, or ID in this view's `stack`. A face-down card can serve as an endpoint through its public placeholder.
-Links are omitted if either endpoint is unavailable to the viewing seat.
-
-A targeting or combat assignment prompt can have a `source`, and its options can have a `target`, with the same
-endpoint shape. Either field is `null` when the corresponding object has no visible endpoint.
-
 An option's `card` is the card it is about, as the viewer may see it, even when that card is in a library (a dig or scry
 shows the cards looked at); it is `null` for an option about no card or a card hidden from the viewer.
 Option `kind` values: `pass`, `pass_turn` (pass every step until this seat's next main phase; offered only with an empty stack), `play_land`, `cast`, `activate`, `target`, `mode`, `choose_card`, `choose_player`,
