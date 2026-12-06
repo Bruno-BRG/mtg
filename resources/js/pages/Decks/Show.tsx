@@ -187,7 +187,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
     const [filterText, setFilterText] = useState('');
     const [sortMode, setSortMode] = useState<'mv' | 'name'>('mv');
     const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-    const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+    const [viewMode, setViewMode] = useState<'grid' | 'curve' | 'list'>('grid');
     const [selectedItem, setSelectedItem] = useState<DeckCardWithCard | null>(null);
     const [showCosmetics, setShowCosmetics] = useState(false);
     const [pickingCommander, setPickingCommander] = useState(false);
@@ -950,6 +950,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                             {(
                                 [
                                     ['grid', 'Cards', LayoutGrid],
+                                    ['curve', 'Curve', Layers],
                                     ['list', 'List', List],
                                 ] as const
                             ).map(([mode, label, Icon]) => (
@@ -1021,6 +1022,51 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                             <p className="mt-1 text-xs text-ink-faint">
                                 {hasActiveFilters ? 'Try clearing the filters.' : 'Add cards with the bar above.'}
                             </p>
+                        </div>
+                    ) : viewMode === 'curve' ? (
+                        <div className="flex items-start gap-3 overflow-x-auto pb-8">
+                            {(['Lands', '0–1', '2', '3', '4', '5', '6+'] as const).map((bucket) => {
+                                const bucketItems = filteredCards.filter((item) => {
+                                    const isLand = item.card.type_line.toLowerCase().includes('land');
+                                    if (bucket === 'Lands') return isLand;
+                                    if (isLand) return false;
+                                    const mv = Math.round(item.card.cmc ?? 0);
+                                    if (bucket === '0–1') return mv <= 1;
+                                    if (bucket === '6+') return mv >= 6;
+                                    return mv === Number(bucket);
+                                });
+                                if (bucketItems.length === 0) return null;
+                                const count = bucketItems.reduce((n, i) => n + i.quantity, 0);
+                                return (
+                                    <div key={bucket} className="flex w-[156px] shrink-0 flex-col">
+                                        <div className="mb-2 flex items-center justify-between border-b border-line pb-1 text-xs font-semibold">
+                                            <span className="text-gold-soft">{bucket}</span>
+                                            <span className="text-ink-faint tabular-nums">{count}</span>
+                                        </div>
+                                        <div className="flex flex-col">
+                                            {bucketItems.map((item, idx) => (
+                                                <button
+                                                    key={item.id}
+                                                    type="button"
+                                                    onClick={() => setSelectedItem(item)}
+                                                    className={`relative text-left transition-transform duration-150 hover:z-30 hover:-translate-y-2 ${
+                                                        idx === 0 ? '' : '-mt-[168px]'
+                                                    }`}
+                                                >
+                                                    <ProxyCard
+                                                        card={item.card}
+                                                        finish={item.finish}
+                                                        sleeveId={deck.sleeve_style}
+                                                        size="sm"
+                                                        interactive={false}
+                                                        quantityBadge={item.quantity}
+                                                    />
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                );
+                            })}
                         </div>
                     ) : (
                         groupedCards.map((group) => {

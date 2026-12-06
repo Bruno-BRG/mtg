@@ -348,7 +348,13 @@ const ProxyCardBase: React.FC<ProxyCardProps> = ({
                             : '0 12px 26px -10px rgba(0,0,0,0.88)',
                 }}
             >
-                {frameless ? (
+                {artMode === 'full' && showRealArt ? (
+                    !imgLoaded ? (
+                        <div className="flex flex-1 items-center justify-center bg-surface-1 px-2 text-center text-[10px] font-medium text-ink-faint">
+                            <span className="line-clamp-2">{card.name}</span>
+                        </div>
+                    ) : null
+                ) : frameless ? (
                     <div className={`proxy-bleed proxy-bleed--${size}`}>
                         <div
                             className="proxy-bleed-art"
@@ -682,7 +688,7 @@ const ProxyCardBase: React.FC<ProxyCardProps> = ({
                         draggable={false}
                         onLoad={() => setLoadedUrl(artUrl)}
                         onError={() => markFailed(artUrl)}
-                        className={`absolute inset-0 z-[15] h-full w-full object-cover transition-opacity duration-300 ${
+                        className={`absolute inset-0 z-[15] h-full w-full object-cover transition-opacity duration-200 ${
                             imgLoaded ? 'opacity-100' : 'opacity-0'
                         }`}
                     />

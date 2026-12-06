@@ -1,0 +1,111 @@
+import React from 'react';
+import { Flame, Moon, Shield, Sparkles, Sun, Swords } from 'lucide-react';
+import { phaseLabel } from '../../lib/matchView';
+
+interface PhaseStop {
+    id: string;
+    label: string;
+    short: string;
+    icon: React.ComponentType<{ className?: string }>;
+    matches: (phase: string) => boolean;
+}
+
+const PHASE_STOPS: PhaseStop[] = [
+    {
+        id: 'begin',
+        label: 'Beginning',
+        short: 'Upkeep',
+        icon: Sun,
+        matches: (p) => p === 'UNTAP' || p === 'UPKEEP' || p === 'DRAW',
+    },
+    {
+        id: 'main1',
+        label: 'Main 1',
+        short: 'Main 1',
+        icon: Sparkles,
+        matches: (p) => p === 'MAIN1',
+    },
+    {
+        id: 'attackers',
+        label: 'Attackers',
+        short: 'Attack',
+        icon: Swords,
+        matches: (p) => p === 'COMBAT_BEGIN' || p === 'COMBAT_DECLARE_ATTACKERS',
+    },
+    {
+        id: 'blockers',
+        label: 'Blockers',
+        short: 'Block',
+        icon: Shield,
+        matches: (p) => p === 'COMBAT_DECLARE_BLOCKERS',
+    },
+    {
+        id: 'damage',
+        label: 'Combat Damage',
+        short: 'Damage',
+        icon: Flame,
+        matches: (p) => p === 'COMBAT_FIRST_STRIKE_DAMAGE' || p === 'COMBAT_DAMAGE' || p === 'COMBAT_END',
+    },
+    {
+        id: 'main2',
+        label: 'Main 2',
+        short: 'Main 2',
+        icon: Sparkles,
+        matches: (p) => p === 'MAIN2',
+    },
+    {
+        id: 'end',
+        label: 'End Step',
+        short: 'End',
+        icon: Moon,
+        matches: (p) => p === 'END_OF_TURN' || p === 'CLEANUP',
+    },
+];
+
+interface PhaseBarProps {
+    phase: string;
+    myTurn: boolean;
+}
+
+/**
+ * MTG Arena-style turn phase rail. Lights up the active step in gold on your turn
+ * and in ember red on an opponent's turn, with the exact Forge step name beside it.
+ */
+export const PhaseBar: React.FC<PhaseBarProps> = ({ phase, myTurn }) => {
+    const normalized = phase.toUpperCase();
+    const activeIndex = PHASE_STOPS.findIndex((stop) => stop.matches(normalized));
+
+    return (
+        <div
+            className="phase-bar flex items-center gap-1"
+            role="group"
+            aria-label={`Current phase: ${phaseLabel(phase)}`}
+        >
+            <div className="flex items-center gap-0.5 rounded-full border border-line bg-void/90 px-1.5 py-0.5">
+                {PHASE_STOPS.map((stop, idx) => {
+                    const Icon = stop.icon;
+                    const isCurrent = idx === activeIndex;
+                    const isPast = activeIndex > -1 && idx < activeIndex;
+                    return (
+                        <div
+                            key={stop.id}
+                            title={isCurrent ? `${stop.label} (${phaseLabel(phase)})` : stop.label}
+                            className={`phase-stop flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold transition-all duration-200 ${
+                                isCurrent
+                                    ? myTurn
+                                        ? 'phase-stop-active-mine bg-gold text-gold-ink shadow-[0_0_12px_rgba(217,178,106,0.65)]'
+                                        : 'phase-stop-active-opp bg-danger-deep text-ink shadow-[0_0_12px_rgba(239,123,134,0.55)]'
+                                    : isPast
+                                      ? 'text-ink-faint/60'
+                                      : 'text-ink-muted'
+                            }`}
+                        >
+                            <Icon className="h-3 w-3 shrink-0" />
+                            <span className={isCurrent ? 'inline' : 'hidden xl:inline'}>{stop.short}</span>
+                        </div>
+                    );
+                })}
+            </div>
+        </div>
+    );
+};

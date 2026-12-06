@@ -57,6 +57,16 @@ export default function LobbyIndex() {
     const tableList = tables.data?.tables ?? [];
 
     const [showHostModal, setShowHostModal] = useState(false);
+    const [showPlayBlade, setShowPlayBlade] = useState(false);
+    const [bladeFormat, setBladeFormat] = useState<string>('commander');
+    const [bladeDeckId, setBladeDeckId] = useState<number | null>(() => {
+        try {
+            const raw = localStorage.getItem('manaforge:last_deck_id');
+            return raw ? Number(raw) : null;
+        } catch {
+            return null;
+        }
+    });
     const [format, setFormat] = useState<(typeof FORMATS)[number]>('any');
     const [query, setQuery] = useState('');
     const [onlyMine, setOnlyMine] = useState(false);
@@ -95,11 +105,18 @@ export default function LobbyIndex() {
         });
     };
 
-    const launchQuickPlaytest = (deck?: Deck) => {
-        const selectedDeck = deck ?? myDecks[0];
+    const launchQuickPlaytest = (deck?: Deck, formatOverride?: string) => {
+        const selectedDeck = deck ?? myDecks.find((d) => d.id === bladeDeckId) ?? myDecks[0];
+        if (selectedDeck) {
+            try {
+                localStorage.setItem('manaforge:last_deck_id', String(selectedDeck.id));
+            } catch {
+                // Ignore storage errors
+            }
+        }
         api.post<{ table: GameTable }>('/api/tables', {
-            name: deck ? `Playtest · ${deck.name}` : 'Instant Playtest',
-            format: selectedDeck?.format ?? 'commander',
+            name: selectedDeck ? `Play · ${selectedDeck.name}` : 'Instant Playtest',
+            format: formatOverride ?? selectedDeck?.format ?? 'commander',
         })
             .then(({ table }) =>
                 navigate(`/tables/${table.code}`, { state: { playerDeckId: selectedDeck?.id ?? null } }),
@@ -133,16 +150,16 @@ export default function LobbyIndex() {
                 <div className="ml-auto flex gap-2">
                     <button
                         type="button"
-                        onClick={() => launchQuickPlaytest()}
-                        className="btn-secondary inline-flex items-center gap-2 rounded px-4 py-2 text-sm font-medium"
+                        onClick={() => setShowPlayBlade(true)}
+                        className="btn-primary inline-flex items-center gap-2 rounded px-5 py-2 text-sm font-bold shadow-[0_0_20px_rgba(217,178,106,0.3)]"
                     >
-                        <Play className="h-3.5 w-3.5" strokeWidth={1.75} />
-                        Play solo
+                        <Play className="h-4 w-4 fill-current" />
+                        Play
                     </button>
                     <button
                         type="button"
                         onClick={openHostModal}
-                        className="btn-primary inline-flex items-center gap-2 rounded px-4 py-2 text-sm font-semibold"
+                        className="btn-secondary inline-flex items-center gap-2 rounded px-4 py-2 text-sm font-medium"
                     >
                         <Plus className="h-4 w-4" strokeWidth={2} />
                         Host a table
@@ -289,57 +306,54 @@ export default function LobbyIndex() {
                         return (
                             <div
                                 key={table.id}
-                                className="group flex flex-col gap-4 rounded-xl border border-line bg-surface-1/90 p-5 transition-colors hover:border-line-strong"
+                                className="rune-frame group flex flex-col justify-between gap-4 rounded-md border border-line bg-surface-1 p-5 transition-colors hover:bg-surface-2/80"
                             >
-                                <div className="flex items-center justify-between">
-                                    <div className="flex -space-x-2">
+                                <div className="flex flex-col gap-3">
+                                    <div className="flex items-center justify-between gap-2 text-[11px] uppercase tracking-[0.14em] text-ink-faint">
+                                        <span className="font-semibold text-gold-soft">
+                                            {table.format} · {table.starting_life} life
+                                        </span>
+                                        <span className="flex items-center gap-1.5 normal-case tracking-normal text-ink-muted">
+                                            <span className="h-1.5 w-1.5 rounded-full bg-ready" />
+                                            {table.status}
+                                        </span>
+                                    </div>
+
+                                    <h3 className="truncate font-display text-lg font-semibold tracking-wide text-ink">
+                                        {table.name}
+                                    </h3>
+
+                                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
                                         {seats.map((seat, idx) => (
-                                            <span
-                                                key={idx}
-                                                title={seat.name}
-                                                className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-surface-1 bg-surface-3 text-xs"
-                                                style={{ boxShadow: 'inset 0 0 0 1.5px #52525b' }}
-                                            >
-                                                <AvatarMark className="h-3.5 w-3.5" />
+                                            <span key={idx} className="inline-flex items-center gap-1.5 text-ink">
+                                                {seat.isBot ? (
+                                                    <Bot className="h-3.5 w-3.5 text-ink-faint" />
+                                                ) : (
+                                                    <AvatarMark className="h-3.5 w-3.5 text-gold" />
+                                                )}
+                                                <span className="max-w-[110px] truncate">{seat.name}</span>
                                             </span>
                                         ))}
-                                        {Array.from({ length: openSeats }).map((_, idx) => (
-                                            <span
-                                                key={`open-${idx}`}
-                                                className="h-7 w-7 rounded-full border-2 border-dashed border-line-strong bg-surface-1"
-                                            />
-                                        ))}
+                                        {openSeats > 0 && (
+                                            <span className="text-ink-faint">
+                                                +{openSeats} open {openSeats === 1 ? 'seat' : 'seats'}
+                                            </span>
+                                        )}
                                     </div>
-                                    <span className="chip">
-                                        <span className="h-1.5 w-1.5 rounded-full bg-ready" />
-                                        {table.status}
-                                    </span>
-                                </div>
 
-                                <div className="min-w-0">
-                                    <h3 className="font-display text-lg capitalize text-ink">{table.format}</h3>
-                                    <p className="truncate text-sm text-ink-muted">{table.name}</p>
-                                </div>
-
-                                <div className="flex flex-wrap gap-1.5">
-                                    <span className="chip">{table.starting_life} life</span>
-                                    <span className="chip">{table.max_players} players</span>
                                     {hasLimits(deckLimits(table)) && (
-                                        <span className="chip" title="Decks this table accepts">
-                                            <Scale className="h-3 w-3" strokeWidth={1.75} />
+                                        <p className="flex items-center gap-1.5 text-xs text-ink-faint">
+                                            <Scale className="h-3.5 w-3.5" strokeWidth={1.75} />
                                             {limitsLine(deckLimits(table))}
-                                        </span>
-                                    )}
-                                    {botSeats > 0 && (
-                                        <span className="chip">
-                                            <Bot className="h-3 w-3" strokeWidth={1.75} />
-                                            {botSeats} {botSeats === 1 ? 'bot' : 'bots'}
-                                        </span>
+                                        </p>
                                     )}
                                 </div>
 
-                                <div className="mt-auto flex items-center justify-between border-t border-line pt-4">
-                                    <span className="font-mono text-xs text-ink-faint">{table.code}</span>
+                                <div className="flex items-center justify-between border-t border-line pt-3.5">
+                                    <span className="font-mono text-xs text-ink-faint">
+                                        {table.code}
+                                        {botSeats > 0 ? ` · ${botSeats} ${botSeats === 1 ? 'bot' : 'bots'}` : ''}
+                                    </span>
                                     <div className="flex items-center gap-2">
                                         {table.host_user_id === user?.id && (
                                             <button
@@ -360,14 +374,14 @@ export default function LobbyIndex() {
                                                             ),
                                                         );
                                                 }}
-                                                className="inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-[13px] text-ink-muted transition-colors hover:text-danger"
+                                                className="inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs text-ink-muted transition-colors hover:text-danger"
                                             >
-                                                <Archive size={14} /> Close
+                                                <Archive size={13} /> Close
                                             </button>
                                         )}
                                         <Link
                                             to={`/tables/${table.code}`}
-                                            className="btn-secondary rounded px-4 py-1.5 text-[13px] font-medium group-hover:border-gold/60"
+                                            className="btn-secondary rounded px-4 py-1.5 text-xs font-semibold uppercase tracking-wider group-hover:border-gold/70 group-hover:text-gold-soft"
                                         >
                                             Open table
                                         </Link>
@@ -376,6 +390,116 @@ export default function LobbyIndex() {
                             </div>
                         );
                     })}
+                </div>
+            )}
+
+            {showPlayBlade && (
+                <div
+                    className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-[2px]"
+                    onClick={() => setShowPlayBlade(false)}
+                >
+                    <aside
+                        onClick={(e) => e.stopPropagation()}
+                        className="flex h-full w-full max-w-md flex-col border-l border-gold/40 bg-surface-1 shadow-2xl"
+                    >
+                        <div className="flex items-center justify-between border-b border-line px-5 py-4">
+                            <div>
+                                <h2 className="font-display text-xl text-gold-soft">Play</h2>
+                                <p className="text-xs text-ink-muted">Choose a format and deck to jump right in</p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setShowPlayBlade(false)}
+                                aria-label="Close Play Blade"
+                                className="rounded p-1.5 text-ink-muted hover:bg-surface-2 hover:text-ink"
+                            >
+                                <X className="h-4 w-4" />
+                            </button>
+                        </div>
+
+                        <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-5">
+                            <div>
+                                <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-faint">
+                                    Format
+                                </p>
+                                <div className="grid grid-cols-3 gap-1.5">
+                                    {FORMATS.filter((f) => f !== 'any').map((f) => (
+                                        <button
+                                            key={f}
+                                            type="button"
+                                            onClick={() => setBladeFormat(f)}
+                                            className={`rounded-md border px-3 py-2 text-xs font-semibold capitalize transition ${
+                                                bladeFormat === f
+                                                    ? 'border-gold bg-gold-dim text-gold-soft'
+                                                    : 'border-line bg-surface-2 text-ink-muted hover:text-ink'
+                                            }`}
+                                        >
+                                            {f}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div className="flex flex-1 flex-col">
+                                <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-faint">
+                                    Select Deck ({myDecks.length})
+                                </p>
+                                {myDecks.length === 0 ? (
+                                    <p className="rounded border border-dashed border-line p-4 text-xs text-ink-muted">
+                                        No saved decks yet. You can still launch a table and pick a starter deck.
+                                    </p>
+                                ) : (
+                                    <div className="grid grid-cols-1 gap-2">
+                                        {myDecks.map((deck) => {
+                                            const active = (bladeDeckId ?? myDecks[0]?.id) === deck.id;
+                                            return (
+                                                <button
+                                                    key={deck.id}
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setBladeDeckId(deck.id);
+                                                        setBladeFormat(deck.format.toLowerCase());
+                                                    }}
+                                                    className={`relative flex items-center gap-3 overflow-hidden rounded-lg border p-3 text-left transition ${
+                                                        active
+                                                            ? 'border-gold bg-gold-dim/70 shadow-[0_0_18px_rgba(217,178,106,0.2)]'
+                                                            : 'border-line bg-surface-2/80 hover:border-line-strong'
+                                                    }`}
+                                                >
+                                                    <div className="min-w-0 flex-1">
+                                                        <p className="truncate text-sm font-semibold text-ink">
+                                                            {deck.name}
+                                                        </p>
+                                                        <div className="mt-0.5 flex items-center gap-2 text-[11px] text-ink-muted">
+                                                            <span className="capitalize">{deck.format}</span>
+                                                            {deck.color_identity && (
+                                                                <ColorIdentityPips identity={deck.color_identity} size="xs" />
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="border-t border-line bg-surface-2/50 p-4">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    const chosen = myDecks.find((d) => d.id === (bladeDeckId ?? myDecks[0]?.id));
+                                    setShowPlayBlade(false);
+                                    launchQuickPlaytest(chosen, bladeFormat);
+                                }}
+                                className="btn-primary flex w-full items-center justify-center gap-2 rounded-md py-3 text-sm font-bold uppercase tracking-wider shadow-[0_6px_24px_rgba(217,178,106,0.35)]"
+                            >
+                                <Play className="h-4 w-4 fill-current" />
+                                Play {bladeFormat}
+                            </button>
+                        </div>
+                    </aside>
                 </div>
             )}
 

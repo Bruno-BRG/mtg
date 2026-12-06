@@ -285,9 +285,44 @@ function crimsonVelvet(): string {
     );
 }
 
+function izzetFoundry(): string {
+    return doc(
+        '0 0 200 280',
+        `<circle cx="100" cy="134" r="64" fill="none" stroke="#4fa3d1" stroke-width="1.4" stroke-opacity=".75"/>
+        <circle cx="100" cy="134" r="46" fill="none" stroke="#e08963" stroke-width="1.1" stroke-dasharray="6 4" stroke-opacity=".8"/>
+        <polygon points="100,72 152,134 100,196 48,134" fill="none" stroke="#4fa3d1" stroke-width="1.1" stroke-opacity=".65"/>
+        <circle cx="100" cy="134" r="18" fill="#4fa3d1" fill-opacity=".18" stroke="#e08963" stroke-width="1.4"/>
+        <circle cx="100" cy="134" r="6" fill="#bae6fd"/>
+        <path d="M100 50V72M100 196V218M28 134H48M152 134H172" stroke="#e08963" stroke-width="1.2" stroke-opacity=".7"/>`,
+    );
+}
+
+function phyrexianOil(): string {
+    return doc(
+        '0 0 200 280',
+        `<circle cx="100" cy="136" r="56" fill="none" stroke="#e2e6ed" stroke-width="2" stroke-opacity=".85"/>
+        <circle cx="100" cy="136" r="46" fill="none" stroke="#8f96a3" stroke-width=".9" stroke-opacity=".5"/>
+        <path d="M100 56V216" stroke="#e2e6ed" stroke-width="2.4" stroke-opacity=".9"/>
+        <path d="M100 56L94 74H106Z M100 216L94 198H106Z" fill="#e2e6ed" fill-opacity=".85"/>`,
+    );
+}
+
+function bloodMoon(): string {
+    return doc(
+        '0 0 200 280',
+        `<circle cx="100" cy="132" r="54" fill="#c84b3e" fill-opacity=".24" stroke="#c84b3e" stroke-width="1.6" stroke-opacity=".85"/>
+        <circle cx="100" cy="132" r="38" fill="#7a1f1b" fill-opacity=".55" stroke="#f0b8a8" stroke-width="1" stroke-opacity=".7"/>
+        <circle cx="114" cy="124" r="30" fill="#170b0d" fill-opacity=".85"/>
+        <circle cx="100" cy="132" r="70" fill="none" stroke="#f0b8a8" stroke-width=".7" stroke-dasharray="2 5" stroke-opacity=".55"/>`,
+    );
+}
+
 const SLEEVE_ART: Record<string, () => string> = {
     'mana-halo': manaHalo,
     'obsidian-dragon': dragonscale,
+    'izzet-foundry': izzetFoundry,
+    'phyrexian-oil': phyrexianOil,
+    'blood-moon': bloodMoon,
     'arcane-gold': gildedEbony,
     'nebula-aurora': astralSlate,
     'kintsugi-onyx': kintsugi,
@@ -501,7 +536,7 @@ function cachedUrl(key: string, build: () => string): string {
 
 export function sleeveArtUrl(id?: string | null): string {
     const sleeve = getSleeve(id);
-    return cachedUrl(`sleeve:${sleeve.id}`, SLEEVE_ART[sleeve.id]);
+    return cachedUrl(`sleeve:${sleeve.id}`, SLEEVE_ART[sleeve.id] ?? manaHalo);
 }
 
 export function playmatArtUrl(id?: string | null): string {

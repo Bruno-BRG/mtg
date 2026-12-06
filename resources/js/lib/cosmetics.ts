@@ -96,6 +96,30 @@ export const SLEEVE_OPTIONS: SleeveOption[] = [
         border: '#9f3b4d',
         accent: '#d89aa5',
     },
+    {
+        id: 'izzet-foundry',
+        name: 'Izzet Foundry',
+        subtitle: 'Cobalt steel & burnished copper filigree',
+        bg: 'linear-gradient(145deg, #0d1a2e 0%, #182c47 52%, #1c1216 100%)',
+        border: '#4fa3d1',
+        accent: '#e08963',
+    },
+    {
+        id: 'phyrexian-oil',
+        name: 'Phyrexian Lacquer',
+        subtitle: 'Pitch-black oil with bone-silver trim',
+        bg: 'linear-gradient(155deg, #09090b 0%, #16161c 50%, #050507 100%)',
+        border: '#8f96a3',
+        accent: '#e2e6ed',
+    },
+    {
+        id: 'blood-moon',
+        name: 'Blood Moon',
+        subtitle: 'Charcoal obsidian & crimson eclipse',
+        bg: 'linear-gradient(150deg, #170b0d 0%, #2b1116 48%, #0b0607 100%)',
+        border: '#c84b3e',
+        accent: '#f0b8a8',
+    },
 ];
 
 // Ids are stored in user profiles and decks, so they stay as they were; only the names and cloth changed.

@@ -20,16 +20,37 @@ export function LifeChange({ life }: { life: number }) {
     );
 }
 
-/** Flashes "Turn N" each time the turn number moves on. The first turn seen does not flash. */
-export function TurnBanner({ turn }: { turn: number }) {
-    const [shown, setShown] = useState({ turn, key: 0 });
-    if (shown.turn !== turn) {
-        setShown({ turn, key: shown.key + 1 });
+/** Flashes a prominent "YOUR TURN" or "{Opponent}'s Turn" banner each time the turn changes. */
+export function TurnBanner({
+    turn,
+    activeSeat,
+    mySeat,
+    seatName,
+}: {
+    turn: number;
+    activeSeat: number;
+    mySeat: number;
+    seatName: (seat: number) => string;
+}) {
+    const marker = `${turn}:${activeSeat}`;
+    const [shown, setShown] = useState({ marker, key: 0 });
+    if (shown.marker !== marker) {
+        setShown({ marker, key: shown.key + 1 });
     }
     if (shown.key === 0) return null;
+    const isMine = activeSeat === mySeat;
     return (
-        <div key={shown.key} aria-hidden="true" className="turn-banner font-display">
-            Turn {shown.turn}
+        <div
+            key={shown.key}
+            aria-hidden="true"
+            className={`turn-banner font-display ${isMine ? 'turn-banner-mine' : 'turn-banner-opp'}`}
+        >
+            <span className="block text-2xl font-bold tracking-[0.14em] uppercase sm:text-3xl">
+                {isMine ? 'Your Turn' : `${seatName(activeSeat)}'s Turn`}
+            </span>
+            <span className="mt-0.5 block text-xs font-sans font-semibold tracking-[0.2em] uppercase opacity-80">
+                Turn {turn}
+            </span>
         </div>
     );
 }

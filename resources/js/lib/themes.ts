@@ -1,0 +1,148 @@
+export interface CommanderTheme {
+    id: string;
+    name: string;
+    subtitle: string;
+    swatch: [string, string];
+    vars: Record<string, string>;
+}
+
+const STORAGE_KEY = 'manaforge:theme';
+
+/**
+ * Commander themes keep the dark obsidian/slate surfaces neutral and high-contrast,
+ * changing only the metallic accent, highlight borders, and secondary rune tone.
+ */
+export const COMMANDER_THEMES: CommanderTheme[] = [
+    {
+        id: 'arcana',
+        name: 'Arcana Gold',
+        subtitle: 'Antique Brass & Obsidian',
+        swatch: ['#d9b26a', '#8c6b32'],
+        vars: {
+            '--color-gold': '#d9b26a',
+            '--color-gold-soft': '#f0d7a2',
+            '--color-gold-deep': '#9c7838',
+            '--color-gold-dim': '#231d12',
+            '--color-gold-ink': '#17120a',
+            '--theme-accent-2': '#8c6b32',
+        },
+    },
+    {
+        id: 'izzet',
+        name: 'Izzet · Tony Stark',
+        subtitle: 'Arc-Blue & Crimson Highlights',
+        swatch: ['#4fa3d1', '#c84b3e'],
+        vars: {
+            '--color-gold': '#5bb2e0',
+            '--color-gold-soft': '#c2e4f7',
+            '--color-gold-deep': '#2b769e',
+            '--color-gold-dim': '#12222e',
+            '--color-gold-ink': '#07131c',
+            '--theme-accent-2': '#c84b3e',
+        },
+    },
+    {
+        id: 'golgari',
+        name: 'Golgari · Meren',
+        subtitle: 'Forest Jade & Burnished Bone',
+        swatch: ['#52b788', '#b7a97a'],
+        vars: {
+            '--color-gold': '#5ec293',
+            '--color-gold-soft': '#c7eedb',
+            '--color-gold-deep': '#2d7a58',
+            '--color-gold-dim': '#11261d',
+            '--color-gold-ink': '#06140e',
+            '--theme-accent-2': '#b7a97a',
+        },
+    },
+    {
+        id: 'rakdos',
+        name: 'Rakdos · Hellfire',
+        subtitle: 'Burnished Ember & Crimson',
+        swatch: ['#d96b43', '#9e2a2b'],
+        vars: {
+            '--color-gold': '#e07a52',
+            '--color-gold-soft': '#f7cfc0',
+            '--color-gold-deep': '#9e4323',
+            '--color-gold-dim': '#291510',
+            '--color-gold-ink': '#170a07',
+            '--theme-accent-2': '#9e2a2b',
+        },
+    },
+    {
+        id: 'azorius',
+        name: 'Azorius · Teferi',
+        subtitle: 'Sapphire & Parchment Silver',
+        swatch: ['#7c8fd6', '#cbd5e1'],
+        vars: {
+            '--color-gold': '#8b9ee0',
+            '--color-gold-soft': '#dce3fa',
+            '--color-gold-deep': '#4b5ea6',
+            '--color-gold-dim': '#161b2e',
+            '--color-gold-ink': '#0a0d1a',
+            '--theme-accent-2': '#cbd5e1',
+        },
+    },
+    {
+        id: 'obsidian',
+        name: 'Obsidian Black',
+        subtitle: 'Pure Black & Classic Gold',
+        swatch: ['#070709', '#d9b26a'],
+        vars: {
+            '--color-void': '#070709',
+            '--color-surface-1': '#101013',
+            '--color-surface-2': '#17171c',
+            '--color-surface-3': '#202026',
+            '--color-line': '#26262e',
+            '--color-line-strong': '#383844',
+            '--color-gold': '#d9b26a',
+            '--color-gold-soft': '#f0d7a2',
+            '--color-gold-deep': '#9c7838',
+            '--color-gold-dim': '#231d12',
+            '--color-gold-ink': '#17120a',
+            '--theme-accent-2': '#8c6b32',
+        },
+    },
+    {
+        id: 'simic',
+        name: 'Simic · Kinnan',
+        subtitle: 'Deep Teal & Seafoam',
+        swatch: ['#3aa8a8', '#52b788'],
+        vars: {
+            '--color-gold': '#46b8b8',
+            '--color-gold-soft': '#bfeaea',
+            '--color-gold-deep': '#237575',
+            '--color-gold-dim': '#102626',
+            '--color-gold-ink': '#061414',
+            '--theme-accent-2': '#52b788',
+        },
+    },
+];
+
+export function getSavedThemeId(): string {
+    try {
+        return localStorage.getItem(STORAGE_KEY) || 'arcana';
+    } catch {
+        return 'arcana';
+    }
+}
+
+export function applyTheme(id: string): void {
+    const theme = COMMANDER_THEMES.find((t) => t.id === id) ?? COMMANDER_THEMES[0];
+    const root = document.documentElement;
+    // Ensure neutral dark surfaces stay crisp and never get tinted monochrome.
+    root.style.removeProperty('--color-void');
+    root.style.removeProperty('--color-surface-1');
+    root.style.removeProperty('--color-surface-2');
+    root.style.removeProperty('--color-surface-3');
+    root.style.removeProperty('--color-line');
+    root.style.removeProperty('--color-line-strong');
+    for (const [prop, value] of Object.entries(theme.vars)) {
+        root.style.setProperty(prop, value);
+    }
+    try {
+        localStorage.setItem(STORAGE_KEY, theme.id);
+    } catch {
+        // Ignore storage errors
+    }
+}

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
-import { AlertTriangle, Archive, Ban, Flag, Heart, Pin, PinOff, Skull, X } from 'lucide-react';
+import { AlertTriangle, Archive, Ban, FastForward, Flag, Heart, MessageCircle, Pin, PinOff, Skull, Volume2, VolumeX, X } from 'lucide-react';
 import { ProxyCard } from '../../components/ProxyCard';
 import { SleeveStack } from '../../components/SleeveBack';
 import { Battlefield, type CombatRole } from '../../components/tabletop/Battlefield';
 import { CardChoice, needsCardChoice } from '../../components/tabletop/CardChoice';
+import { KeywordBadges } from '../../components/tabletop/KeywordBadges';
 import { LandTally } from '../../components/tabletop/LandTally';
 import { ManaPoolBar } from '../../components/tabletop/ManaPoolBar';
 import { GameLog } from '../../components/tabletop/GameLog';
@@ -12,7 +13,9 @@ import { MatchResult } from '../../components/tabletop/MatchResult';
 import { OpeningRoll } from '../../components/tabletop/OpeningRoll';
 import { OptionLabel } from '../../components/tabletop/OptionLabel';
 import { OpponentSeat } from '../../components/tabletop/OpponentSeat';
+import { PhaseBar } from '../../components/tabletop/PhaseBar';
 import { StackOverlay } from '../../components/tabletop/StackOverlay';
+import { TableArrows, type AimingArrow } from '../../components/tabletop/TableArrows';
 import { TableCard } from '../../components/tabletop/TableCard';
 import { CombatBanner, LifeChange, LifeFlash, TableNotices, TurnBanner } from '../../components/tabletop/TableCues';
 import { TableReadyRoom } from '../../components/tabletop/TableReadyRoom';
@@ -21,6 +24,7 @@ import { getPlaymat } from '../../lib/cosmetics';
 import { playmatArtUrl } from '../../lib/cosmeticArt';
 import { AvatarMark } from '../../components/AvatarMark';
 import { cardFromView, isLandView, optionsForCard, phaseLabel, toManaPool } from '../../lib/matchView';
+import { isMuted, setMuted, tableSounds } from '../../lib/tableSounds';
 import { useTableMotion, zoneOf } from '../../lib/tableMotion';
 import { useShortTable } from '../../lib/useShortTable';
 import { useSession } from '../../lib/session';
@@ -180,6 +184,23 @@ function MatchTable({
     const [handPinned, setHandPinned] = useState(false);
     /** The card a finger is holding: a small preview that closes when the hold ends. */
     const [peek, setPeek] = useState<CardView | null>(null);
+    /** Desktop hover card preview on the side of the screen (MTG Arena style). */
+    const [hoveredCard, setHoveredCard] = useState<CardView | null>(null);
+    /** Sound mute state persisted in localStorage. */
+    const [muted, setMutedState] = useState<boolean>(() => isMuted());
+    /** MTG Arena-style Auto-Pass toggle: automatically passes priority until the turn changes. */
+    const [autoPass, setAutoPass] = useState(false);
+    /** Quick Emotes menu & active floating emote bubble. */
+    const [emoteOpen, setEmoteOpen] = useState(false);
+    const [activeEmote, setActiveEmote] = useState<string | null>(null);
+    const prevSoundState = useRef<{ turn: number; activeSeat: number; stackLen: number; combatLen: number; myLife: number | null; finished: boolean } | null>(null);
+    /** Live MTG Arena-style aiming arrow when targeting or dragging an attacker. */
+    const [aiming, setAiming] = useState<AimingArrow | null>(null);
+    /** The card being cast/activated while we are picking targets, so it can float above the board as the arrow origin. */
+    const [castingCard, setCastingCard] = useState<CardView | null>(null);
+    /** Card ids clicked as targets during the current targeting sequence, so they stay visibly marked until confirmed. */
+    const [pickedTargetIds, setPickedTargetIds] = useState<number[]>([]);
+    const attackDragRef = useRef<{ cardId: number; option: OptionView; fromX: number; fromY: number } | null>(null);
     const fieldRef = useRef<HTMLDivElement>(null);
     useTableMotion(fieldRef, view);
     const short = useShortTable();
@@ -189,7 +210,143 @@ function MatchTable({
     const opponents = view.players.filter((player) => player.seat !== mySeat);
     const prompt = view.prompt;
     const optionsByCard = optionsForCard(prompt);
-    const plainOptions = prompt?.options.filter((option) => option.card_id === null) ?? [];
+    const isTargetingPrompt = prompt?.kind === 'target' || prompt?.kind === 'choose_player';
+    const targetableCardIds = new Set<number>(
+        isTargetingPrompt
+            ? (prompt?.options.filter((o) => o.card_id !== null).map((o) => o.card_id as number) ?? [])
+            : [],
+    );
+    const targetOptionBySeat = new Map<number, OptionView>();
+    if (isTargetingPrompt && prompt) {
+        for (const option of prompt.options) {
+            if (option.card_id !== null) continue;
+            const norm = option.label.trim().toLowerCase();
+            const matched = view.players.find((p) => {
+                const name = p.name.trim().toLowerCase();
+                return norm === name || (p.seat === mySeat && (norm === 'you' || norm === playerName.trim().toLowerCase()));
+            });
+            if (matched && !targetOptionBySeat.has(matched.seat)) {
+                targetOptionBySeat.set(matched.seat, option);
+            }
+        }
+    }
+    const targetSeatOptionIds = new Set(Array.from(targetOptionBySeat.values()).map((o) => o.id));
+    const plainOptions =
+        prompt?.options.filter((option) => option.card_id === null && !targetSeatOptionIds.has(option.id)) ?? [];
+
+    // Synthesized MTG Arena sound cues on key match state transitions.
+    useEffect(() => {
+        const myLife = me?.life ?? null;
+        const isFinished = view.finished || view.status === 'finished';
+        const prev = prevSoundState.current;
+        prevSoundState.current = {
+            turn: view.turn,
+            activeSeat: view.active_seat,
+            stackLen: view.stack.length,
+            combatLen: view.combat.length,
+            myLife,
+            finished: isFinished,
+        };
+        if (!prev) return;
+        if (isFinished && !prev.finished) {
+            if (view.winner_seat === mySeat) tableSounds.victory();
+            else tableSounds.defeat();
+            return;
+        }
+        if (view.turn !== prev.turn || view.active_seat !== prev.activeSeat) {
+            setAutoPass(false);
+            if (view.active_seat === mySeat) tableSounds.yourTurn();
+            else tableSounds.opponentTurn();
+        }
+        if (view.stack.length > prev.stackLen) tableSounds.spellCast();
+        if (view.combat.length > 0 && prev.combatLen === 0) tableSounds.attack();
+        if (myLife !== null && prev.myLife !== null && myLife !== prev.myLife) {
+            if (myLife < prev.myLife) tableSounds.damage();
+            else tableSounds.lifeGain();
+        }
+    }, [view.turn, view.active_seat, view.stack.length, view.combat.length, me?.life, view.finished, view.status, view.winner_seat, mySeat]);
+
+    // Auto-Pass: automatically pass priority when enabled and a pass option is offered.
+    useEffect(() => {
+        if (!autoPass || busy || !prompt || prompt.kind !== 'priority') return;
+        const passOpt = prompt.options.find((o) => o.kind === 'pass');
+        if (!passOpt) return;
+        const timer = window.setTimeout(() => void choose(passOpt), 180);
+        return () => window.clearTimeout(timer);
+    }, [autoPass, busy, prompt?.prompt_id]);
+
+    function toggleMute() {
+        const next = !muted;
+        setMutedState(next);
+        setMuted(next);
+    }
+
+    function sendEmote(text: string) {
+        setEmoteOpen(false);
+        setActiveEmote(text);
+        window.setTimeout(() => setActiveEmote((curr) => (curr === text ? null : curr)), 2800);
+    }
+
+    // Clear floating cast card and picked target highlights once targeting finishes.
+    useEffect(() => {
+        if (!isTargetingPrompt) {
+            setCastingCard(null);
+            setPickedTargetIds([]);
+        }
+    }, [isTargetingPrompt]);
+
+    // Live cyan aiming arrow while choosing a target on the board, originating from the floating spell card.
+    useEffect(() => {
+        if (!isTargetingPrompt || choosingCards) {
+            setAiming((prev) => (prev?.tone === 'target' ? null : prev));
+            return;
+        }
+        const onMove = (e: PointerEvent) => {
+            const anchorEl =
+                document.querySelector<HTMLElement>('[data-floating-source="true"]') ??
+                document.querySelector<HTMLElement>('[data-stack-top="true"]') ??
+                document.querySelector<HTMLElement>(`[data-seat-target="${mySeat}"]`);
+            const rect = anchorEl?.getBoundingClientRect();
+            const fromX = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
+            const fromY = rect ? rect.top + rect.height / 2 : window.innerHeight - 160;
+            setAiming({ fromX, fromY, toX: e.clientX, toY: e.clientY, tone: 'target' });
+        };
+        window.addEventListener('pointermove', onMove, { passive: true });
+        return () => {
+            window.removeEventListener('pointermove', onMove);
+            setAiming((prev) => (prev?.tone === 'target' ? null : prev));
+        };
+    }, [isTargetingPrompt, mySeat, prompt?.prompt_id]);
+
+    // Drag-to-attack arrow when declaring attackers.
+    useEffect(() => {
+        if (prompt?.kind !== 'attackers') {
+            attackDragRef.current = null;
+            setAiming((prev) => (prev?.tone === 'attack' ? null : prev));
+            return;
+        }
+        const onMove = (e: PointerEvent) => {
+            const drag = attackDragRef.current;
+            if (!drag) return;
+            setAiming({ fromX: drag.fromX, fromY: drag.fromY, toX: e.clientX, toY: e.clientY, tone: 'attack' });
+        };
+        const onUp = (e: PointerEvent) => {
+            const drag = attackDragRef.current;
+            if (!drag) return;
+            attackDragRef.current = null;
+            setAiming(null);
+            const target = document.elementFromPoint(e.clientX, e.clientY);
+            if (target?.closest('.arena-seat') || target?.closest('[data-seat-target]')) {
+                void choose(drag.option);
+            }
+        };
+        window.addEventListener('pointermove', onMove, { passive: true });
+        window.addEventListener('pointerup', onUp);
+        return () => {
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+        };
+    }, [prompt?.kind, prompt?.prompt_id]);
     /** Every permanent fighting in the combat under way, with its part in it. */
     const combat = combatRoles(view);
     /** A choice about cards the table does not show (a dig, a scry) or that places cards opens its own window. */
@@ -234,23 +391,23 @@ function MatchTable({
         (me?.hand.some(isLandView) ?? false) &&
         !(prompt?.options.some((option) => option.kind === 'play_land') ?? false);
     const handHint =
-        prompt?.kind === 'choose_card' && selectedCard === null
+        prompt?.kind === 'choose_card'
             ? 'Tap the card you choose'
-            : selectedCard === null && landDropUsed
+            : landDropUsed
               ? 'Land already played this turn'
               : optionsByCard.size === 0
-                ? 'Hold a card to peek'
-                : selectedCard === null
-                  ? 'Drag to play · hold to peek'
-                  : selectedOptions.length === 0
-                    ? 'Nothing to play with this card'
-                    : 'Choose an action for the selected card';
+                ? 'Right-click or hold a card to inspect'
+                : 'Click or drag to play · right-click / hold to inspect';
 
     // Eight cards fit a tablet's hand row only when they are a little narrower than on a desktop.
     const handCardWidth = short ? 110 : typeof window !== 'undefined' && window.innerWidth < 1024 ? 116 : 140;
 
     async function choose(option: OptionView) {
         if (!prompt || busy) return;
+        if (option.kind === 'cast' || option.kind === 'activate') {
+            const source = option.card ?? (option.card_id !== null ? findCard(view, option.card_id) : null);
+            if (source) setCastingCard(source);
+        }
         setBusy(true);
         setNotice(null);
         try {
@@ -303,14 +460,46 @@ function MatchTable({
         }
     }
 
-    /** A tap selects the card; its actions appear on the bar above the hand. A second tap acts on it. */
+    /** Direct MTG Arena-style click: 1 action executes immediately; multiple or none open the card inspector. */
     function tapCard(card: CardView) {
         if (busy) return;
-        if (selectedId !== card.id) {
-            setSelection({ cardId: card.id, promptId: prompt?.prompt_id ?? null });
+        const options = optionsByCard.get(card.id) ?? [];
+        if (options.length === 1) {
+            if (isTargetingPrompt && targetableCardIds.has(card.id)) {
+                setPickedTargetIds((prev) => (prev.includes(card.id) ? prev : [...prev, card.id]));
+            }
+            void choose(options[0]);
             return;
         }
-        playOrDetails(card);
+        setInspected(card);
+    }
+
+    function targetSeat(seat: number) {
+        const option = targetOptionBySeat.get(seat);
+        if (option) void choose(option);
+    }
+
+    function targetCard(card: CardView) {
+        const options = optionsByCard.get(card.id) ?? [];
+        if (options.length === 1) {
+            setPickedTargetIds((prev) => (prev.includes(card.id) ? prev : [...prev, card.id]));
+            void choose(options[0]);
+        } else if (options.length > 1) {
+            setInspected(card);
+        }
+    }
+
+    function startAttackDrag(card: CardView, e: React.PointerEvent) {
+        if (prompt?.kind !== 'attackers' || busy) return;
+        const attackOpt = (optionsByCard.get(card.id) ?? []).find((o) => o.kind === 'attack');
+        if (!attackOpt) return;
+        const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+        attackDragRef.current = {
+            cardId: card.id,
+            option: attackOpt,
+            fromX: rect.left + rect.width / 2,
+            fromY: rect.top + rect.height / 2,
+        };
     }
 
     /** One action plays at once. Several, or none, open the card's details, which list them. */
@@ -416,6 +605,15 @@ function MatchTable({
                     )}
                     <span className="font-bold text-gold">Turn {view.turn}</span>
                     <span className="text-ink-muted">{phaseLabel(view.phase)}</span>
+                    <button
+                        type="button"
+                        onClick={toggleMute}
+                        title={muted ? 'Unmute sound effects' : 'Mute sound effects'}
+                        aria-label={muted ? 'Unmute sound effects' : 'Mute sound effects'}
+                        className="rounded border border-line bg-surface-2 p-1.5 text-ink-muted hover:bg-surface-3 hover:text-ink"
+                    >
+                        {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5 text-gold" />}
+                    </button>
                     {!finished && (
                         <span className="flex items-center gap-1.5 text-[10px] text-ink-faint">
                             <span
@@ -463,7 +661,13 @@ function MatchTable({
                     </p>
                 )}
 
-                {prompt && !choosingCards && !respondingToStack && !choosingOpening && (
+                {prompt &&
+                    !choosingCards &&
+                    !respondingToStack &&
+                    !choosingOpening &&
+                    prompt.kind !== 'priority' &&
+                    prompt.kind !== 'attackers' &&
+                    prompt.kind !== 'blockers' && (
                     <div className="prompt-bar relative z-50 flex flex-wrap items-center justify-between gap-3 rounded-md border border-gold-deep/60 bg-gold-dim px-4 py-2.5">
                         <div className="text-xs text-gold-soft">
                             <span className="font-semibold">{prompt.title}</span>
@@ -523,38 +727,91 @@ function MatchTable({
                                 active={view.active_seat === opponent.seat}
                                 phaseLabel={phaseLabel(view.phase)}
                                 onInspect={(card) => setInspected(card)}
+                                onHover={setHoveredCard}
+                                onHold={(card) => setPeek(card)}
+                                onHoldEnd={() => setPeek(null)}
                                 onOpenZone={(seat, zoneName) => setZone({ seat, zone: zoneName })}
                                 combat={combat}
+                                targetableSeat={targetOptionBySeat.has(opponent.seat)}
+                                onTargetSeat={targetSeat}
+                                targetableCardIds={targetableCardIds}
+                                selectedTargetCardIds={new Set(pickedTargetIds)}
+                                onTargetCard={targetCard}
                             />
                         ))}
                     </div>
                 )}
 
-                <div className="arena-turn flex flex-wrap items-center justify-between gap-3 px-3 py-2">
+                <div className="arena-turn flex flex-wrap items-center justify-between gap-2 px-3 py-1.5">
                     <div className="flex flex-wrap items-center gap-1.5">
                         {view.players.map((player) => {
                             const isActive = view.active_seat === player.seat;
+                            const isMe = player.seat === mySeat;
                             return (
                                 <span
                                     key={player.seat}
-                                    className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition ${
+                                    className={`flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] transition ${
                                         isActive
-                                            ? 'border-gold bg-gold-dim font-semibold text-gold-soft'
+                                            ? isMe
+                                                ? 'border-gold bg-gold-dim font-semibold text-gold-soft shadow-[0_0_12px_rgba(217,178,106,0.35)]'
+                                                : 'border-danger-deep bg-[#261217] font-semibold text-danger shadow-[0_0_12px_rgba(239,123,134,0.3)]'
                                             : 'border-line text-ink-muted'
                                     }`}
                                 >
-                                    {isActive && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-gold" />}
-                                    {player.seat === mySeat ? 'You' : player.name}
+                                    {isActive && (
+                                        <span
+                                            className={`h-1.5 w-1.5 animate-pulse rounded-full ${
+                                                isMe ? 'bg-gold' : 'bg-danger'
+                                            }`}
+                                        />
+                                    )}
+                                    {isMe ? 'You' : player.name}
                                 </span>
                             );
                         })}
                     </div>
+                    <PhaseBar phase={view.phase} myTurn={view.active_seat === mySeat} />
                     <span className="text-xs text-ink-muted">{statusLine(view, mySeat, seatName)}</span>
                 </div>
 
-                <div className="arena-player grid gap-4 md:min-h-0 md:flex-[7] md:grid-cols-[150px_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)_auto] lg:flex-[5] lg:grid-cols-[180px_minmax(0,1fr)_188px] lg:grid-rows-[minmax(0,1fr)]">
+                <div
+                    className={`arena-player grid gap-4 p-1 transition md:min-h-0 md:flex-[7] md:grid-cols-[150px_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)_auto] lg:flex-[5] lg:grid-cols-[180px_minmax(0,1fr)_188px] lg:grid-rows-[minmax(0,1fr)] ${
+                        view.active_seat === mySeat ? 'arena-player-active' : ''
+                    }`}
+                >
                     <aside className="flex flex-col gap-2.5">
-                        <div className="flex items-center gap-2.5">
+                        <div
+                            data-seat-target={mySeat}
+                            onClick={targetOptionBySeat.has(mySeat) ? () => targetSeat(mySeat) : () => setEmoteOpen((o) => !o)}
+                            role="button"
+                            tabIndex={0}
+                            title={targetOptionBySeat.has(mySeat) ? `Target ${playerName}` : 'Click for quick emotes'}
+                            className={`relative flex cursor-pointer items-center gap-2.5 rounded p-1 transition hover:bg-surface-2/60 ${
+                                targetOptionBySeat.has(mySeat) ? 'targetable-ring bg-surface-2/80' : ''
+                            }`}
+                        >
+                            {activeEmote && (
+                                <div className="pointer-events-none absolute -top-9 left-0 z-40 rounded-full border border-gold/70 bg-surface-1 px-3 py-1 text-xs font-semibold text-gold-soft shadow-xl">
+                                    {activeEmote}
+                                </div>
+                            )}
+                            {emoteOpen && !targetOptionBySeat.has(mySeat) && (
+                                <div
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="absolute top-12 left-0 z-50 flex flex-wrap gap-1 rounded-lg border border-line-strong bg-surface-1 p-2 shadow-2xl w-[176px]"
+                                >
+                                    {['Hello!', 'Nice!', 'Thinking…', 'Oops', 'Good Game'].map((em) => (
+                                        <button
+                                            key={em}
+                                            type="button"
+                                            onClick={() => sendEmote(em)}
+                                            className="rounded-full border border-line bg-surface-2 px-2.5 py-1 text-[11px] font-medium text-ink hover:border-gold hover:text-gold-soft"
+                                        >
+                                            {em}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
                             <div
                                 className="flex h-10 w-10 items-center justify-center rounded border border-line bg-void text-lg"
                                 style={{ boxShadow: 'inset 0 0 0 1px #52525b88' }}
@@ -562,7 +819,14 @@ function MatchTable({
                                 <AvatarMark id={avatarIcon} className="h-5 w-5" />
                             </div>
                             <div className="min-w-0">
-                                <p className="truncate text-sm font-semibold text-ink">{playerName}</p>
+                                <div className="flex items-center gap-1.5">
+                                    <p className="truncate text-sm font-semibold text-ink">{playerName}</p>
+                                    {view.active_seat === mySeat && (
+                                        <span className="turn-badge-mine shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider">
+                                            Your Turn
+                                        </span>
+                                    )}
+                                </div>
                                 <p className="text-[10px] text-ink-faint">
                                     Hand {me.hand_size} · Library {me.library_size}
                                 </p>
@@ -603,19 +867,39 @@ function MatchTable({
                             actionable={(card) => (optionsByCard.get(card.id)?.length ?? 0) > 0}
                             empty="Nothing on your battlefield yet. Drag a card here to play it."
                             className="flex-1 pt-1 pb-7"
-                            renderCard={(card, width, row, role) => (
-                                <BoardCard
-                                    card={card}
-                                    width={width}
-                                    zone={zoneOf(
-                                        mySeat,
-                                        row === 'front' ? 'creatures' : isLandView(card) ? 'lands' : 'other',
-                                    )}
-                                    combat={role}
-                                    {...boardProps(card)}
-                                    sleeveId={sleeveId}
-                                />
-                            )}
+                            renderCard={(card, width, row, role) => {
+                                const canAttack =
+                                    prompt?.kind === 'attackers' &&
+                                    (optionsByCard.get(card.id)?.some((o) => o.kind === 'attack') ?? false);
+                                const isTarget = targetableCardIds.has(card.id);
+                                return (
+                                    <div
+                                        onPointerDown={canAttack ? (e) => startAttackDrag(card, e) : undefined}
+                                        onMouseEnter={() => setHoveredCard(card)}
+                                        onMouseLeave={() => setHoveredCard((c) => (c?.id === card.id ? null : c))}
+                                        className={
+                                            isTarget
+                                                ? 'targetable-ring relative rounded'
+                                                : canAttack
+                                                  ? 'attacker-ready-ring relative rounded'
+                                                  : 'relative'
+                                        }
+                                    >
+                                        <BoardCard
+                                            card={card}
+                                            width={width}
+                                            zone={zoneOf(
+                                                mySeat,
+                                                row === 'front' ? 'creatures' : isLandView(card) ? 'lands' : 'other',
+                                            )}
+                                            combat={role}
+                                            {...boardProps(card)}
+                                            sleeveId={sleeveId}
+                                        />
+                                        <KeywordBadges card={card} />
+                                    </div>
+                                );
+                            }}
                         />
                     </section>
 
@@ -710,46 +994,7 @@ function MatchTable({
                             </button>
                         </div>
                     </div>
-                    <div className="mb-1 flex h-8 items-center justify-center">
-                        {selectedCard && (
-                            <div
-                                role="toolbar"
-                                aria-label={`Actions for ${selectedCard.name}`}
-                                className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-line-strong bg-surface-1 py-0.5 pr-1 pl-3 shadow-lg"
-                            >
-                                <span className="max-w-[9rem] truncate text-[11px] font-semibold text-gold-soft">
-                                    {selectedCard.name}
-                                </span>
-                                {selectedOptions.length > 0 && (
-                                    <button
-                                        type="button"
-                                        disabled={busy}
-                                        onClick={() => playOrDetails(selectedCard)}
-                                        className="btn-primary rounded-full px-3 py-1 text-[11px] font-semibold whitespace-nowrap disabled:opacity-40"
-                                    >
-                                        {playLabel(selectedOptions)}
-                                    </button>
-                                )}
-                                <button
-                                    type="button"
-                                    onClick={() => setInspected(selectedCard)}
-                                    className="rounded-full border border-line-strong bg-surface-2 px-3 py-1 text-[11px] font-semibold whitespace-nowrap text-ink hover:bg-surface-3"
-                                >
-                                    See details
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setSelection(null)}
-                                    aria-label="Clear selection"
-                                    title="Clear selection"
-                                    className="rounded-full p-1 text-ink-muted hover:text-ink"
-                                >
-                                    <X className="h-3 w-3" />
-                                </button>
-                            </div>
-                        )}
-                    </div>
-                    <div className="hand-row flex min-h-[200px] items-end justify-start overflow-x-auto px-4 pt-12 pb-5 sm:justify-center">
+                    <div className="hand-row -mt-4 flex min-h-[168px] items-end justify-start overflow-x-auto px-4 pt-8 pb-4 sm:justify-center">
                         {me.hand.length === 0 ? (
                             <p className="my-auto rounded border border-line bg-surface-1 px-4 py-1.5 text-xs text-ink-muted">
                                 Your hand is empty.
@@ -789,10 +1034,66 @@ function MatchTable({
                 </div>
             </div>
 
-            <TurnBanner turn={view.turn} />
+            {/* MTG Arena-style bottom-right action dock for combat & priority, clear of the hand */}
+            {prompt &&
+                !choosingCards &&
+                !respondingToStack &&
+                !choosingOpening &&
+                (prompt.kind === 'attackers' || prompt.kind === 'blockers' || prompt.kind === 'priority') &&
+                plainOptions.length > 0 && (
+                    <div className="fixed right-2 bottom-2 z-30 flex flex-col items-end gap-1.5 sm:right-5 sm:bottom-5 sm:gap-2">
+                        {prompt.kind === 'priority' && (
+                            <button
+                                type="button"
+                                onClick={() => setAutoPass((v) => !v)}
+                                title="Automatically pass priority until the turn changes"
+                                className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold shadow-lg transition ${
+                                    autoPass
+                                        ? 'border-gold bg-gold text-gold-ink'
+                                        : 'border-line-strong bg-surface-1/90 text-ink-muted hover:text-ink'
+                                }`}
+                            >
+                                <FastForward className="h-3 w-3" />
+                                Auto-Pass {autoPass ? 'ON' : 'OFF'}
+                            </button>
+                        )}
+                        {plainOptions.map((option) => (
+                            <button
+                                key={option.id}
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void choose(option)}
+                                className={
+                                    option.kind === 'pass_turn'
+                                        ? 'rounded-md border border-gold/70 bg-surface-1/95 px-4 py-2 text-xs font-semibold text-gold-soft shadow-xl backdrop-blur-sm hover:bg-surface-2 disabled:opacity-40'
+                                        : 'btn-primary rounded-md px-5 py-2.5 text-sm font-bold shadow-[0_6px_24px_rgba(217,178,106,0.35)] disabled:opacity-40'
+                                }
+                            >
+                                <OptionLabel label={option.label} />
+                            </button>
+                        ))}
+                    </div>
+                )}
+
+            <TurnBanner turn={view.turn} activeSeat={view.active_seat} mySeat={mySeat} seatName={seatName} />
             <LifeFlash life={me.life} />
             <CombatBanner view={view} mySeat={mySeat} />
             <TableNotices view={view} mySeat={mySeat} />
+            {isTargetingPrompt && !choosingCards && castingCard && (
+                <div
+                    data-floating-source="true"
+                    className="pointer-events-none fixed bottom-28 left-1/2 z-40 -translate-x-1/2 rounded-lg border border-sky-400/70 bg-surface-1/90 p-1.5 shadow-[0_0_32px_rgba(56,189,248,0.55)] backdrop-blur-sm"
+                >
+                    <ProxyCard
+                        card={cardFromView(castingCard)}
+                        sleeveId={sleeveId}
+                        size="sm"
+                        interactive={false}
+                        className="!w-[116px]"
+                    />
+                </div>
+            )}
+            <TableArrows combat={view.combat} stack={view.stack} players={view.players} aiming={aiming} />
             <GameLog lines={view.log ?? []} />
             {!finished && (
                 <OpeningRoll
@@ -813,6 +1114,7 @@ function MatchTable({
                 mySeat={mySeat}
                 busy={busy}
                 onChoose={(option) => void choose(option)}
+                autoCollapse={isTargetingPrompt}
             />
 
             {prompt && choosingCards && (
@@ -832,6 +1134,22 @@ function MatchTable({
                     onClose={() => setZone(null)}
                     onInspect={setInspected}
                 />
+            )}
+
+            {hoveredCard && !inspected && !peek && (
+                <div className="pointer-events-none fixed top-20 left-4 z-40 hidden lg:block">
+                    <div className="rounded-lg border border-gold/40 bg-surface-1/95 p-1.5 shadow-2xl backdrop-blur-sm">
+                        <ProxyCard
+                            card={cardFromView(hoveredCard)}
+                            sleeveId={sleeveId}
+                            size="lg"
+                            interactive={false}
+                            faceDown={hoveredCard.face_down}
+                            counters={hoveredCard.counters.length}
+                            className="!w-[224px]"
+                        />
+                    </div>
+                </div>
             )}
 
             {peek && <CardPeek card={peek} />}
@@ -888,25 +1206,32 @@ function BoardCard({
 }) {
     const playable = options.length > 0;
     return (
-        <TableCard
-            card={cardFromView(card)}
-            sleeveId={sleeveId}
-            width={width}
-            cardId={card.id}
-            zone={zone}
-            tapped={card.tapped}
-            faceDown={card.face_down}
-            counters={card.counters.length}
-            playable={playable}
-            selected={selected}
-            title={card.name}
-            onClick={onTap}
-            onHold={onHold}
-            onHoldEnd={onHoldEnd}
-            onDetails={onDetails}
-            onDrop={onDrop}
-            combat={combat}
-        />
+        <div
+            onContextMenu={(e) => {
+                e.preventDefault();
+                onDetails();
+            }}
+        >
+            <TableCard
+                card={cardFromView(card)}
+                sleeveId={sleeveId}
+                width={width}
+                cardId={card.id}
+                zone={zone}
+                tapped={card.tapped}
+                faceDown={card.face_down}
+                counters={card.counters.length}
+                playable={playable}
+                selected={selected}
+                title={card.name}
+                onClick={onTap}
+                onHold={onHold}
+                onHoldEnd={onHoldEnd}
+                onDetails={onDetails}
+                onDrop={onDrop}
+                combat={combat}
+            />
+        </div>
     );
 }
 
@@ -1016,6 +1341,9 @@ function CardInspector({
     onChoose: (option: OptionView) => void;
     onClose: () => void;
 }) {
+    const uniqueOptions = options.filter(
+        (opt, idx, arr) => arr.findIndex((o) => o.kind === opt.kind && o.label === opt.label) === idx,
+    );
     return (
         <div
             className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-4"
@@ -1033,7 +1361,7 @@ function CardInspector({
                     onClick={onClose}
                     autoFocus
                     aria-label="Close card"
-                    className="absolute -top-3 -right-3 z-10 rounded border border-line-strong bg-surface-2 p-1.5 text-ink-muted shadow-lg hover:bg-surface-3 hover:text-ink"
+                    className="absolute -top-3 -right-3 z-30 rounded border border-line-strong bg-surface-2 p-1.5 text-ink-muted shadow-lg hover:bg-surface-3 hover:text-ink"
                 >
                     <X className="h-4 w-4" />
                 </button>
@@ -1047,9 +1375,9 @@ function CardInspector({
                     className="!w-[min(340px,80vw)]"
                 />
 
-                {options.length > 0 && (
+                {uniqueOptions.length > 0 && (
                     <div className="flex flex-wrap justify-center gap-2">
-                        {options.map((option) => (
+                        {uniqueOptions.map((option) => (
                             <button
                                 key={option.id}
                                 type="button"

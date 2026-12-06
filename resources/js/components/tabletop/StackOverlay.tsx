@@ -17,6 +17,8 @@ interface StackOverlayProps {
     mySeat: number;
     busy: boolean;
     onChoose: (option: OptionView) => void;
+    /** Auto-collapse to a slim pill while the player is picking a target on the board. */
+    autoCollapse?: boolean;
 }
 
 const KIND = {
@@ -59,6 +61,7 @@ export const StackOverlay: React.FC<StackOverlayProps> = ({
     mySeat,
     busy,
     onChoose,
+    autoCollapse = false,
 }) => {
     const [collapsed, setCollapsed] = useState(false);
     const top = stack.length > 0 ? stack[stack.length - 1] : null;
@@ -67,6 +70,8 @@ export const StackOverlay: React.FC<StackOverlayProps> = ({
     useEffect(() => setCollapsed(false), [topKey]);
 
     if (!top) return null;
+
+    const isCollapsed = collapsed || autoCollapse;
 
     const mine = prompt !== null && prompt.kind === 'priority';
     const resolve = mine ? prompt.options.find((option) => option.kind === 'pass') : undefined;
@@ -77,16 +82,17 @@ export const StackOverlay: React.FC<StackOverlayProps> = ({
             ? `Waiting for ${seatName(waitingSeat)} to respond…`
             : null;
 
-    if (collapsed) {
+    if (isCollapsed) {
         return (
             <button
                 type="button"
+                data-stack-top="true"
                 onClick={() => setCollapsed(false)}
-                className="stack-window-pill fixed top-16 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-gold/60 bg-surface-1 px-4 py-1.5 text-xs font-semibold text-gold-soft shadow-2xl"
+                className="stack-window-pill fixed top-16 right-4 z-40 flex items-center gap-2 rounded-full border border-gold/60 bg-surface-1 px-4 py-1.5 text-xs font-semibold text-gold-soft shadow-2xl"
             >
                 <span>On the stack: {top.name}</span>
                 {mine && (
-                    <span className="rounded-full bg-gold px-2 py-0.5 text-[10px] text-gold-ink">Your answer</span>
+                    <span className="rounded-full bg-gold px-2 py-0.5 text-[10px] text-gold-ink">Resolve</span>
                 )}
                 <ChevronDown className="h-3.5 w-3.5" />
             </button>
@@ -102,7 +108,7 @@ export const StackOverlay: React.FC<StackOverlayProps> = ({
             role={mine ? 'dialog' : undefined}
             data-kind={top.kind}
             data-mine={ownerIsMe ? 'true' : 'false'}
-            className="stack-window fixed top-16 left-1/2 z-40 flex w-[min(480px,calc(100vw-1.5rem))] -translate-x-1/2 flex-col overflow-hidden rounded-lg border border-gold/50 bg-surface-1 shadow-2xl"
+            className="stack-window fixed top-16 right-4 z-40 flex max-h-[calc(100dvh-5.5rem)] w-[min(300px,calc(100vw-2rem))] flex-col overflow-hidden rounded-lg border border-gold/60 bg-surface-1/95 shadow-2xl backdrop-blur-sm"
         >
             <div className="stack-window-bar flex items-center justify-between gap-2 px-3 py-1.5">
                 <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em]">
@@ -120,43 +126,43 @@ export const StackOverlay: React.FC<StackOverlayProps> = ({
                 </button>
             </div>
 
-            <div className="flex items-start gap-4 p-3">
-                <div key={topKey} className="stack-window-card shrink-0">
+            <div className="flex flex-col items-center gap-2.5 overflow-y-auto p-3">
+                <p className="flex w-full items-center gap-2 text-[11px] font-semibold text-gold-soft">
+                    <span className="stack-owner-dot shrink-0" aria-hidden="true">
+                        {(ownerIsMe ? 'Y' : seatName(top.controller_seat).charAt(0)).toUpperCase()}
+                    </span>
+                    <span className="truncate">{declaration(top, mySeat, seatName)}</span>
+                </p>
+
+                <div key={topKey} data-stack-top="true" className="stack-window-card shrink-0">
                     <ProxyCard
                         card={stackCard(top)}
                         sleeveId={sleeveId}
-                        size="sm"
+                        size="lg"
                         interactive={false}
-                        className="!w-[124px]"
+                        className="!w-[168px] shadow-xl sm:!w-[236px]"
                     />
                 </div>
-                <div className="flex min-w-0 flex-1 flex-col gap-2">
-                    <h3 className="font-display text-lg leading-tight text-ink">{top.name}</h3>
-                    <p className="flex items-center gap-2 text-[11px] font-semibold text-gold-soft">
-                        <span className="stack-owner-dot" aria-hidden="true">
-                            {(ownerIsMe ? 'Y' : seatName(top.controller_seat).charAt(0)).toUpperCase()}
-                        </span>
-                        {declaration(top, mySeat, seatName)}
+
+                {top.targets.length > 0 && (
+                    <ul className="flex w-full flex-wrap justify-center gap-1.5" aria-label="Targets">
+                        {top.targets.map((target, index) => (
+                            <li
+                                key={`${index}-${target}`}
+                                className="stack-target flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                            >
+                                <Crosshair className="h-3 w-3" />
+                                {target}
+                            </li>
+                        ))}
+                    </ul>
+                )}
+
+                {top.description && top.description !== top.name && (
+                    <p className="w-full rounded border border-line bg-void/70 px-2.5 py-2 text-xs leading-snug text-ink">
+                        {renderOracleWithSymbols(readable(top.name, top.description))}
                     </p>
-                    {top.targets.length > 0 && (
-                        <ul className="flex flex-wrap gap-1.5" aria-label="Targets">
-                            {top.targets.map((target, index) => (
-                                <li
-                                    key={`${index}-${target}`}
-                                    className="stack-target flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
-                                >
-                                    <Crosshair className="h-3 w-3" />
-                                    {target}
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                    {top.description && top.description !== top.name && (
-                        <p className="line-clamp-5 text-xs leading-snug text-ink">
-                            {renderOracleWithSymbols(readable(top.name, top.description))}
-                        </p>
-                    )}
-                </div>
+                )}
             </div>
 
             {below.length > 0 && (

@@ -39,19 +39,21 @@ export const SleeveBack: React.FC<SleeveBackProps> = ({ sleeveId, className = ''
                     aria-hidden="true"
                 />
 
-                {/* Printed keylines, the border of the design */}
+                {/* Ornate engraved keylines & corner filigree */}
                 <svg viewBox="0 0 200 280" className="absolute inset-0 h-full w-full" aria-hidden="true">
+                    {/* Outer metallic frame */}
                     <rect
-                        x="10"
-                        y="10"
-                        width="180"
-                        height="260"
-                        rx="3"
+                        x="9"
+                        y="9"
+                        width="182"
+                        height="262"
+                        rx="4"
                         fill="none"
                         stroke={sleeve.border}
-                        strokeOpacity="0.7"
-                        strokeWidth="1.4"
+                        strokeOpacity="0.85"
+                        strokeWidth="1.6"
                     />
+                    {/* Inner hairline */}
                     <rect
                         x="16"
                         y="16"
@@ -60,23 +62,52 @@ export const SleeveBack: React.FC<SleeveBackProps> = ({ sleeveId, className = ''
                         rx="2"
                         fill="none"
                         stroke={sleeve.accent}
-                        strokeOpacity="0.28"
-                        strokeWidth="0.6"
+                        strokeOpacity="0.38"
+                        strokeWidth="0.75"
+                    />
+                    {/* Corner diamond flourishes */}
+                    <g fill={sleeve.accent} fillOpacity="0.75" stroke={sleeve.border} strokeWidth="0.7">
+                        <polygon points="16,9 21,16 16,23 11,16" />
+                        <polygon points="184,9 189,16 184,23 179,16" />
+                        <polygon points="16,257 21,264 16,271 11,264" />
+                        <polygon points="184,257 189,264 184,271 179,264" />
+                    </g>
+                    {/* Top & bottom center filigree ticks */}
+                    <path
+                        d="M 80 16 L 100 10 L 120 16 M 80 264 L 100 270 L 120 264"
+                        fill="none"
+                        stroke={sleeve.accent}
+                        strokeOpacity="0.65"
+                        strokeWidth="1.1"
+                    />
+                    {/* Subtle center arcane ring */}
+                    <circle
+                        cx="100"
+                        cy="132"
+                        r="46"
+                        fill="none"
+                        stroke={sleeve.accent}
+                        strokeOpacity="0.22"
+                        strokeWidth="0.9"
+                        strokeDasharray="3 3"
                     />
                 </svg>
 
-                {/* A faint matte light across the sleeve; no glow */}
+                {/* Crisp diagonal foil glint */}
                 <div
                     className="pointer-events-none absolute inset-0"
                     style={{
                         background:
-                            'linear-gradient(115deg, transparent 34%, rgba(255,255,255,0.06) 48%, transparent 62%)',
+                            'linear-gradient(125deg, transparent 28%, rgba(255,255,255,0.09) 46%, rgba(255,255,255,0.02) 52%, transparent 66%)',
                     }}
                 />
 
                 {!compact && (
-                    <div className="absolute inset-x-0 bottom-[20px] text-center">
-                        <span className="font-display text-[9px] italic opacity-85" style={{ color: sleeve.accent }}>
+                    <div className="absolute inset-x-0 bottom-[22px] text-center">
+                        <span
+                            className="font-display text-[8.5px] font-semibold uppercase tracking-[0.22em] opacity-90"
+                            style={{ color: sleeve.accent }}
+                        >
                             ManaForge
                         </span>
                     </div>

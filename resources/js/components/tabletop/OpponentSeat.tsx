@@ -6,6 +6,7 @@ import { useShortTable } from '../../lib/useShortTable';
 import type { CardView, PlayerView } from '../../types/match';
 import { SleeveBack, SleeveStack } from '../SleeveBack';
 import { Battlefield, type CombatRole } from './Battlefield';
+import { KeywordBadges } from './KeywordBadges';
 import { LandTally } from './LandTally';
 import { LifeChange } from './TableCues';
 import { TableCard } from './TableCard';
@@ -19,9 +20,22 @@ interface OpponentSeatProps {
     active: boolean;
     phaseLabel: string;
     onInspect: (card: CardView) => void;
+    onHover?: (card: CardView | null) => void;
+    onHold?: (card: CardView) => void;
+    onHoldEnd?: () => void;
     onOpenZone: (seat: number, zone: 'graveyard' | 'exile') => void;
     /** Every permanent fighting in the combat under way, with its part in it. */
     combat: Map<number, CombatRole>;
+    /** True when this opponent is a legal target for the current prompt. */
+    targetableSeat?: boolean;
+    /** Called when the player clicks this opponent as a target. */
+    onTargetSeat?: (seat: number) => void;
+    /** Card ids on this opponent's board that can be targeted right now. */
+    targetableCardIds?: Set<number>;
+    /** Card ids on this opponent's board that are currently selected/locked as a target. */
+    selectedTargetCardIds?: Set<number>;
+    /** Called when the player clicks a targetable opponent card. */
+    onTargetCard?: (card: CardView) => void;
 }
 
 function Counter({ icon, value, tone, title }: { icon: React.ReactNode; value: number; tone: string; title: string }) {
@@ -42,28 +56,65 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
     active,
     phaseLabel,
     onInspect,
+    onHover,
+    onHold,
+    onHoldEnd,
     onOpenZone,
     combat,
+    targetableSeat = false,
+    onTargetSeat,
+    targetableCardIds,
+    selectedTargetCardIds,
+    onTargetCard,
 }) => {
     const short = useShortTable();
     const topGraveyard = player.graveyard[0];
     const commander = player.command[0];
 
-    const renderPermanent = (view: CardView, width: number, zone: string, role?: CombatRole) => (
-        <TableCard
-            key={view.id}
-            card={cardFromView(view)}
-            width={width}
-            cardId={view.id}
-            zone={zone}
-            tapped={view.tapped}
-            faceDown={view.face_down}
-            counters={view.counters.length}
-            title={view.name}
-            combat={role}
-            onClick={() => onInspect(view)}
-        />
-    );
+    const renderPermanent = (view: CardView, width: number, zone: string, role?: CombatRole) => {
+        const isTargetable = targetableCardIds?.has(view.id) ?? false;
+        const isSelectedTarget = selectedTargetCardIds?.has(view.id) ?? false;
+        return (
+            <div
+                key={view.id}
+                onMouseEnter={onHover ? () => onHover(view) : undefined}
+                onMouseLeave={onHover ? () => onHover(null) : undefined}
+                onContextMenu={(e) => {
+                    e.preventDefault();
+                    onInspect(view);
+                }}
+                className={
+                    isSelectedTarget
+                        ? 'relative rounded ring-2 ring-amber-300 shadow-[0_0_22px_rgba(251,191,36,0.85)]'
+                        : isTargetable
+                          ? 'targetable-ring relative rounded'
+                          : 'relative'
+                }
+            >
+                <TableCard
+                    card={cardFromView(view)}
+                    width={width}
+                    cardId={view.id}
+                    zone={zone}
+                    tapped={view.tapped}
+                    faceDown={view.face_down}
+                    counters={view.counters.length}
+                    title={isTargetable ? `Target ${view.name}` : view.name}
+                    combat={role}
+                    playable={isTargetable}
+                    onClick={() => (isTargetable && onTargetCard ? onTargetCard(view) : onInspect(view))}
+                    onHold={onHold ? () => onHold(view) : undefined}
+                    onHoldEnd={onHoldEnd}
+                />
+                <KeywordBadges card={view} />
+                {isSelectedTarget && (
+                    <span className="pointer-events-none absolute -top-2 left-1/2 z-10 -translate-x-1/2 rounded-full bg-amber-300 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-void shadow">
+                        Targeted
+                    </span>
+                )}
+            </div>
+        );
+    };
 
     return (
         <div
@@ -75,7 +126,16 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
             <div className="flex min-h-0 flex-1 flex-col gap-2 @2xl:flex-row @2xl:gap-3">
                 <div className="flex shrink-0 flex-col gap-2 @2xl:w-[188px]">
                     {/* Identity and life */}
-                    <div className="flex items-center gap-2">
+                    <div
+                        data-seat-target={player.seat}
+                        onClick={targetableSeat && onTargetSeat ? () => onTargetSeat(player.seat) : undefined}
+                        role={targetableSeat ? 'button' : undefined}
+                        tabIndex={targetableSeat ? 0 : undefined}
+                        className={`flex items-center gap-2 rounded p-1 transition ${
+                            targetableSeat ? 'targetable-ring bg-surface-2/80' : ''
+                        }`}
+                        title={targetableSeat ? `Target ${player.name}` : undefined}
+                    >
                         <div
                             className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-line bg-void"
                             style={{ boxShadow: 'inset 0 0 0 1px #52525b88' }}
@@ -83,7 +143,14 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
                             {bot ? <Bot className="h-4 w-4 text-gold" /> : <UserRound className="h-4 w-4 text-gold" />}
                         </div>
                         <div className="min-w-0 flex-1">
-                            <p className="truncate text-xs font-semibold text-ink">{player.name}</p>
+                            <div className="flex items-center gap-1.5">
+                                <p className="truncate text-xs font-semibold text-ink">{player.name}</p>
+                                {active && (
+                                    <span className="turn-badge-opp shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider">
+                                        Turn
+                                    </span>
+                                )}
+                            </div>
                             <p className="truncate text-[10px] text-ink-faint">
                                 {active ? `Playing · ${phaseLabel}` : 'Waiting'}
                             </p>

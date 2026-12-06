@@ -1,10 +1,12 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { LogOut } from 'lucide-react';
+import { LogOut, Palette } from 'lucide-react';
+import { ArcaneBackdrop } from '../components/ArcaneBackdrop';
 import { AvatarMark } from '../components/AvatarMark';
 import { getAvatar } from '../lib/cosmetics';
 import { errorMessage } from '../lib/api';
 import { useSession } from '../lib/session';
+import { applyTheme, COMMANDER_THEMES, getSavedThemeId } from '../lib/themes';
 
 interface AppLayoutProps {
     children: React.ReactNode;
@@ -17,6 +19,12 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fullWidth = fals
     const { user, toast, logout, showToast } = useSession();
     const navigate = useNavigate();
     const currentPath = useLocation().pathname;
+    const [themeId, setThemeId] = useState<string>(() => getSavedThemeId());
+    const [themeOpen, setThemeOpen] = useState(false);
+
+    useEffect(() => {
+        applyTheme(themeId);
+    }, [themeId]);
 
     const navItems = [
         { href: '/', label: 'Play', active: currentPath === '/' || currentPath.startsWith('/tables') },
@@ -40,17 +48,22 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fullWidth = fals
                     <img
                         src={backdropArt}
                         alt=""
-                        className="h-full w-full scale-110 transform-gpu object-cover opacity-35 blur-3xl"
+                        className="h-full w-full scale-110 transform-gpu object-cover opacity-20 blur-3xl"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-b from-void/40 via-void/70 to-void" />
+                    <div className="absolute inset-0 bg-gradient-to-b from-void/50 via-void/75 to-void" />
                 </div>
             )}
+            <ArcaneBackdrop />
 
             <header className="sticky top-0 z-40 border-b border-line/70 bg-void/95 pointer-fine:bg-void/80 pointer-fine:backdrop-blur-md">
                 <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-3 px-3 sm:gap-8 sm:px-8">
                     <Link to="/" className="flex items-center gap-2.5">
-                        <span className="flex h-6 w-6 items-center justify-center" aria-hidden="true">
-                            <span className="h-3 w-3 rotate-45 border-[1.5px] border-gold" />
+                        <span className="flex items-center gap-0.5" aria-hidden="true" title="ManaForge">
+                            <span className="h-2 w-2 rounded-full bg-[#f5e6c8] ring-1 ring-black/40" />
+                            <span className="h-2 w-2 rounded-full bg-[#4fa3d1] ring-1 ring-black/40" />
+                            <span className="h-2 w-2 rounded-full bg-[#7c6f8a] ring-1 ring-black/40" />
+                            <span className="h-2 w-2 rounded-full bg-[#d45d48] ring-1 ring-black/40" />
+                            <span className="h-2 w-2 rounded-full bg-[#4fa36b] ring-1 ring-black/40" />
                         </span>
                         <span className="hidden font-display text-[17px] font-semibold uppercase tracking-[0.18em] text-ink sm:inline">
                             ManaForge
@@ -75,6 +88,54 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fullWidth = fals
                     </nav>
 
                     <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+                        <div className="relative">
+                            <button
+                                type="button"
+                                onClick={() => setThemeOpen((o) => !o)}
+                                title="Choose Commander theme"
+                                aria-label="Choose Commander theme"
+                                className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface-1/80 text-gold transition-colors hover:border-gold/60 hover:bg-surface-2"
+                            >
+                                <Palette className="h-4 w-4" />
+                            </button>
+                            {themeOpen && (
+                                <div className="absolute right-0 mt-2 w-60 rounded-lg border border-line-strong bg-surface-1 p-2 shadow-2xl">
+                                    <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-ink-faint">
+                                        Commander Theme
+                                    </p>
+                                    <div className="mt-1 flex flex-col gap-1">
+                                        {COMMANDER_THEMES.map((t) => (
+                                            <button
+                                                key={t.id}
+                                                type="button"
+                                                onClick={() => {
+                                                    setThemeId(t.id);
+                                                    setThemeOpen(false);
+                                                }}
+                                                className={`flex items-center gap-2.5 rounded-md px-2.5 py-2 text-left transition ${
+                                                    themeId === t.id
+                                                        ? 'bg-gold-dim text-gold-soft ring-1 ring-gold/50'
+                                                        : 'text-ink hover:bg-surface-2'
+                                                }`}
+                                            >
+                                                <span
+                                                    className="h-4 w-4 shrink-0 rounded-full border border-white/20"
+                                                    style={{
+                                                        background: `linear-gradient(135deg, ${t.swatch[0]}, ${t.swatch[1]})`,
+                                                    }}
+                                                />
+                                                <span className="min-w-0 flex-1">
+                                                    <span className="block truncate text-xs font-semibold">{t.name}</span>
+                                                    <span className="block truncate text-[10px] text-ink-faint">
+                                                        {t.subtitle}
+                                                    </span>
+                                                </span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
                         {user ? (
                             <>
                                 <Link
