@@ -1,4 +1,5 @@
 import type { Card, DeckCardWithCard } from '../types/mtg';
+import twoCardWins from '../../../backend/src/main/resources/bracket/two-card-wins.txt?raw';
 
 export type ManaColor = 'W' | 'U' | 'B' | 'R' | 'G' | 'C';
 
@@ -72,53 +73,61 @@ export interface DeckAnalyticsResult {
     tuningTips: TuningTip[];
 }
 
+/** Wizards’ official Game Changers (the Scryfall is:game-changer tag). Mirrored in DeckPower.java. */
 export const GAME_CHANGERS: readonly string[] = [
-    'Rhystic Study',
+    'Ad Nauseam',
+    'Ancient Tomb',
+    'Aura Shards',
+    'Biorhythm',
+    "Bolas's Citadel",
+    'Braids, Cabal Minion',
+    'Chrome Mox',
+    'Coalition Victory',
+    'Consecrated Sphinx',
+    'Crop Rotation',
     'Cyclonic Rift',
     'Demonic Tutor',
-    'Vampiric Tutor',
-    'Imperial Seal',
-    'Mystical Tutor',
-    'Enlightened Tutor',
-    'Worldly Tutor',
-    'Fierce Guardianship',
-    'Deflecting Swat',
-    'Deadly Rollick',
-    'Force of Will',
-    'Force of Negation',
-    'Smothering Tithe',
-    'The One Ring',
-    'Ancient Tomb',
-    "Gaea's Cradle",
-    'Mana Vault',
-    'Grim Monolith',
-    'Chrome Mox',
-    'Mox Diamond',
-    "Jeska's Will",
-    "Bolas's Citadel",
-    "Teferi's Protection",
-    "Thassa's Oracle",
-    'Ad Nauseam',
-    'Underworld Breach',
-    'Esper Sentinel',
-    'Trouble in Pairs',
     'Drannith Magistrate',
-    'Opposition Agent',
-    'Notion Thief',
-    'Expropriate',
-    'Vorinclex, Voice of Hunger',
-    'Jin-Gitaxias, Core Augur',
-    'Survival of the Fittest',
-    'Demonic Consultation',
-    'Tainted Pact',
-    'Necropotence',
+    'Enlightened Tutor',
+    'Farewell',
+    'Field of the Dead',
+    'Fierce Guardianship',
+    'Force of Will',
+    "Gaea's Cradle",
+    'Gamble',
+    'Gifts Ungiven',
+    'Glacial Chasm',
     'Grand Arbiter Augustin IV',
+    'Grim Monolith',
+    'Humility',
+    'Imperial Seal',
+    'Intuition',
+    "Jeska's Will",
+    "Lion's Eye Diamond",
+    'Mana Vault',
+    "Mishra's Workshop",
+    'Mox Diamond',
+    'Mystical Tutor',
+    'Narset, Parter of Veils',
+    'Natural Order',
+    'Necropotence',
+    'Notion Thief',
+    'Opposition Agent',
+    'Orcish Bowmasters',
+    'Panoptic Mirror',
+    'Rhystic Study',
+    'Seedborn Muse',
+    "Serra's Sanctum",
+    'Smothering Tithe',
+    'Survival of the Fittest',
+    "Teferi's Protection",
     'Tergrid, God of Fright',
-    'Armageddon',
-    'Ravages of War',
-    'Winter Orb',
-    'Static Orb',
-    'Stasis',
+    "Thassa's Oracle",
+    'The One Ring',
+    'The Tabernacle at Pendrell Vale',
+    'Underworld Breach',
+    'Vampiric Tutor',
+    'Worldly Tutor',
 ];
 
 export const FAST_MANA: readonly string[] = [
@@ -166,68 +175,22 @@ const EXTRA_TURN_NAMES: readonly string[] = [
     "Karn's Temporal Sundering",
 ];
 
-export const KNOWN_COMBOS: readonly ComboDefinition[] = [
-    {
-        name: 'Oracle Consultation (ThOracle)',
-        cards: ["Thassa's Oracle", 'Demonic Consultation'],
-        description: 'Exiles your entire library and wins immediately on the devotion trigger.',
-    },
-    {
-        name: 'Tainted Oracle Pact',
-        cards: ["Thassa's Oracle", 'Tainted Pact'],
-        description: 'Exiles your library in a singleton deck for an instant win on ETB.',
-    },
-    {
-        name: 'Exquisite Blood + Sanguine Bond',
-        cards: ['Exquisite Blood', 'Sanguine Bond'],
-        description: 'Infinite life gain and life loss loop to drain the entire table.',
-    },
-    {
-        name: 'Vito + Exquisite Blood',
-        cards: ['Vito, Thorn of the Dusk Rose', 'Exquisite Blood'],
-        description: 'Any life gain or opponent damage starts a lethal infinite drain loop.',
-    },
-    {
-        name: 'Heliod + Walking Ballista',
-        cards: ['Heliod, Sun-Crowned', 'Walking Ballista'],
-        description: 'With lifelink on Walking Ballista, deals infinite damage to all opponents.',
-    },
-    {
-        name: 'Isochron Scepter + Dramatic Reversal',
-        cards: ['Dramatic Reversal', 'Isochron Scepter'],
-        description: 'Generates infinite mana and untaps with mana rocks producing 3+ mana.',
-    },
-    {
-        name: 'Kiki-Jiki + Zealous Conscripts',
-        cards: ['Kiki-Jiki, Mirror Breaker', 'Zealous Conscripts'],
-        description: 'Creates infinite hasty tokens for lethal combat on the same turn.',
-    },
-    {
-        name: 'Mikaeus + Triskelion',
-        cards: ['Mikaeus, the Unhallowed', 'Triskelion'],
-        description: 'Infinite Undying loop dealing unlimited lethal damage.',
-    },
-    {
-        name: 'Niv-Mizzet, Parun + Curiosity',
-        cards: ['Niv-Mizzet, Parun', 'Curiosity'],
-        description: 'Draws cards and deals 1 damage in a loop until opponents or library run out.',
-    },
-    {
-        name: 'Splinter Twin + Pestermite',
-        cards: ['Splinter Twin', 'Pestermite'],
-        description: 'Classic infinite copy loop with Haste and Flying.',
-    },
-    {
-        name: 'Kinnan + Basalt Monolith',
-        cards: ['Kinnan, Bonder Prodigy', 'Basalt Monolith'],
-        description: 'Generates infinite colorless mana to activate Kinnan or close out the game.',
-    },
-    {
-        name: "Underworld Breach + Lion's Eye Diamond",
-        cards: ['Underworld Breach', "Lion's Eye Diamond"],
-        description: 'Recursive graveyard engine for infinite mana and storm count.',
-    },
-];
+/**
+ * Two-card combos that win or lose the game outright, one "A | B | results" line each. Shared with the backend
+ * through backend/src/main/resources/bracket/two-card-wins.txt, generated from Commander Spellbook by
+ * tools/bracket/build-two-card-wins.mjs.
+ */
+export const KNOWN_COMBOS: readonly ComboDefinition[] = twoCardWins
+    .split(/\r?\n/)
+    .filter((line) => line.trim() !== '')
+    .map((line) => {
+        const [a = '', b = '', results = ''] = line.split(' | ');
+        return {
+            name: `${a.trim()} + ${b.trim()}`,
+            cards: [a.trim(), b.trim()],
+            description: results.trim() || 'Wins the game.',
+        };
+    });
 
 const GAME_CHANGER_SET = new Set(GAME_CHANGERS.map((n) => normalizeName(n)));
 const FAST_MANA_SET = new Set(FAST_MANA.map((n) => normalizeName(n)));
@@ -425,6 +388,53 @@ const BRACKET_META: Record<BracketNumber, { roman: BracketRoman; label: string; 
     },
 };
 
+/**
+ * The bracket for a deck, as DeckPower.bracketFor in the backend. The cards set a floor (Game Changers, mass land
+ * denial, extra turns, two-card wins); the power score sets the intent band; the higher one wins. Tutors and fast
+ * mana count toward the score only.
+ */
+export function bracketFor(
+    score: number,
+    gameChangers: number,
+    massLandDenial: number,
+    extraTurns: number,
+    combos: number,
+): BracketNumber {
+    let floor = 1;
+    if (gameChangers > 3) {
+        floor = 4;
+    } else if (gameChangers > 0) {
+        floor = 3;
+    }
+    if (massLandDenial > 0) {
+        floor = Math.max(floor, 4);
+    }
+    if (extraTurns >= 2) {
+        floor = Math.max(floor, 4);
+    } else if (extraTurns === 1) {
+        floor = Math.max(floor, 2);
+    }
+    if (combos >= 2) {
+        floor = Math.max(floor, 4);
+    } else if (combos === 1) {
+        floor = Math.max(floor, 3);
+    }
+
+    let intent: number;
+    if (score >= 88) {
+        intent = gameChangers >= 4 || combos >= 1 ? 5 : 4;
+    } else if (score >= 68) {
+        intent = 4;
+    } else if (score >= 48) {
+        intent = 3;
+    } else if (score >= 24) {
+        intent = 2;
+    } else {
+        intent = 1;
+    }
+    return Math.max(floor, intent) as BracketNumber;
+}
+
 export function analyzeDeck(cards: DeckCardWithCard[], format: string): DeckAnalyticsResult {
     const playableItems = cards.filter((item) => item.zone !== 'sideboard' && item.zone !== 'maybeboard');
 
@@ -572,40 +582,13 @@ export function analyzeDeck(cards: DeckCardWithCard[], format: string): DeckAnal
         score = Math.max(5, Math.min(100, Math.round(score)));
     }
 
-    let bracket: BracketNumber = 2;
-    if (
-        (gameChangers.length >= 6 && fastMana.length >= 4 && roleCounts.tutors >= 3 && averageCmc <= 2.6) ||
-        (score >= 84 && completeCombos.length >= 1 && fastMana.length >= 3)
-    ) {
-        bracket = 5;
-    } else if (
-        gameChangers.length >= 4 ||
-        massLandDenial.length > 0 ||
-        (completeCombos.length >= 1 && (roleCounts.tutors >= 2 || fastMana.length >= 3)) ||
-        score >= 64
-    ) {
-        bracket = 4;
-    } else if (
-        gameChangers.length >= 1 ||
-        completeCombos.length >= 1 ||
-        roleCounts.tutors >= 2 ||
-        fastMana.length >= 2 ||
-        extraTurns.length >= 2 ||
-        score >= 42
-    ) {
-        bracket = 3;
-    } else if (
-        totalCards > 0 &&
-        gameChangers.length === 0 &&
-        fastMana.length === 0 &&
-        roleCounts.tutors === 0 &&
-        completeCombos.length === 0 &&
-        (averageCmc >= 3.4 || score <= 22)
-    ) {
-        bracket = 1;
-    } else {
-        bracket = 2;
-    }
+    const bracket = bracketFor(
+        score,
+        gameChangers.length,
+        massLandDenial.length,
+        extraTurns.length,
+        completeCombos.length,
+    );
 
     const reasons: string[] = [];
     if (gameChangers.length > 0) {
