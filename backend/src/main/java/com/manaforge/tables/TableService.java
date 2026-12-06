@@ -20,6 +20,7 @@ import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -114,7 +115,8 @@ public class TableService {
 
     /**
      * The host closes the table. It leaves the lobby list and takes no more players or changes. Its matches stay in
-     * the journal. A match that is still running must end first.
+     * the journal. A match that is still running must end first, unless every seat besides the host's is a bot: then
+     * the host may close at any time, and that match is abandoned.
      */
     @Transactional
     public void close(AuthPrincipal principal, String code) {
@@ -123,8 +125,19 @@ public class TableService {
             throw ApiException.forbidden("Only the host can close this table.");
         }
         tables.lock(table.id());
-        requireNoOpenMatch(code, "Finish the match on this table before you close it.");
+        journal.findOpenByTable(code).ifPresent(match -> {
+            if (hasPersonBesideHost(table)) {
+                throw ApiException.conflict("Finish the match on this table before you close it.");
+            }
+            journal.setStatus(match.matchId(), "abandoned");
+        });
         tables.close(table.id());
+    }
+
+    /** A seat that a person other than the host holds. Only a table without one may be closed in the middle of a match. */
+    private boolean hasPersonBesideHost(GameTable table) {
+        return seats(table).stream()
+                .anyMatch(seat -> seat.userId() != null && !Objects.equals(seat.userId(), table.hostUserId()));
     }
 
     /** The host makes a new invite link. The link it replaces stops working. */

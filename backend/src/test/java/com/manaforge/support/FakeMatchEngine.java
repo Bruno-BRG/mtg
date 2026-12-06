@@ -17,6 +17,8 @@ public class FakeMatchEngine implements MatchEngine {
     public final List<MatchSpec> started = new ArrayList<>();
     public final List<Integer> submittedSeats = new ArrayList<>();
     public RuntimeException submitFailure;
+    public final List<Integer> conceded = new ArrayList<>();
+    public RuntimeException concedeFailure;
     public Optional<MatchView> changeOnWait = Optional.empty();
     private final Map<String, MatchView> views = new HashMap<>();
 
@@ -60,6 +62,21 @@ public class FakeMatchEngine implements MatchEngine {
     }
 
     @Override
+    public MatchView concede(String matchId, int seat) {
+        conceded.add(seat);
+        if (concedeFailure != null) {
+            throw concedeFailure;
+        }
+        MatchView current = views.get(matchId);
+        if (current == null) {
+            throw new MatchNotFound(matchId);
+        }
+        MatchView next = sample(matchId, current.revision() + 1, "finished", true);
+        views.put(matchId, next);
+        return withSeat(next, seat);
+    }
+
+    @Override
     public Optional<MatchView> awaitChange(String matchId, int seat, long sinceRevision, Duration timeout) {
         return changeOnWait.map(view -> withSeat(view, seat));
     }
@@ -68,6 +85,8 @@ public class FakeMatchEngine implements MatchEngine {
         started.clear();
         submittedSeats.clear();
         submitFailure = null;
+        conceded.clear();
+        concedeFailure = null;
         changeOnWait = Optional.empty();
         views.clear();
     }

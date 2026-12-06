@@ -51,6 +51,11 @@ final class ViewProjector {
         seats = List.copyOf(players);
     }
 
+    /** The Forge player of a seat. Kept from game start, so it stays reachable after that player loses. */
+    Player player(int seat) {
+        return seats.get(seat);
+    }
+
     /** The view for one seat. The prompt is attached only when it belongs to that seat. */
     MatchView project(Game game, int seat, long revision, String status, PromptView prompt) {
         var phase = game.getPhaseHandler().getPhase();

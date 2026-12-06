@@ -15,6 +15,7 @@ import forge.game.card.CardCollection;
 import forge.game.card.CardCollectionView;
 import forge.game.combat.Combat;
 import forge.game.combat.CombatUtil;
+import forge.game.phase.PhaseType;
 import forge.game.player.DelayedReveal;
 import forge.game.player.Player;
 import forge.game.spellability.AbilitySub;
@@ -35,10 +36,17 @@ final class HumanController extends PlayerControllerAi {
 
     /** Payload of the "let Forge choose a play" option. It is not a spell ability. */
     private static final Object LET_FORGE_CHOOSE = new Object();
+    /** Payload of the "pass turn" option. It is not a spell ability. */
+    private static final Object PASS_TURN = new Object();
 
     private final MatchRuntime match;
     private final int seat;
     private boolean assistedCast;
+    /**
+     * The turn on which "pass turn" was chosen, or -1. Until this seat's next main phase, priority passes without
+     * asking, except while a spell waits on the stack: then the seat is asked, so it can respond.
+     */
+    private int passingFrom = -1;
 
     HumanController(Game game, Player player, LobbyPlayerAi lobby, MatchRuntime match, int seat) {
         super(game, player, lobby);
@@ -106,8 +114,25 @@ final class HumanController extends PlayerControllerAi {
         return match.fixture() ? fixturePriority() : deckPriority();
     }
 
+    /** Whether "pass turn" is still in force: the seat is not asked, and nothing waits on the stack. */
+    private boolean skipsPriority(Game game) {
+        if (passingFrom < 0) {
+            return false;
+        }
+        var phases = game.getPhaseHandler();
+        if (phases.getTurn() > passingFrom && phases.getPlayerTurn() == player && phases.getPhase() == PhaseType.MAIN1) {
+            passingFrom = -1;
+            return false;
+        }
+        return game.getStack().isEmpty();
+    }
+
     private List<SpellAbility> deckPriority() {
         var game = player.getGame();
+        if (skipsPriority(game)) {
+            assistedCast = false;
+            return null;
+        }
         var offers = new ArrayList<Offer>();
         offers.add(new Offer("pass", "Pass priority", null, null));
         offers.add(new Offer("other", "Let Forge choose a play", null, LET_FORGE_CHOOSE));
@@ -130,9 +155,14 @@ final class HumanController extends PlayerControllerAi {
             assistedCast = false;
             return null;
         }
+        offers.add(new Offer("pass_turn", "Pass turn", null, PASS_TURN));
         int choice = pick("priority", "You have priority", offers);
         Object payload = offers.get(choice).payload();
         assistedCast = payload == LET_FORGE_CHOOSE;
+        if (payload == PASS_TURN) {
+            passingFrom = game.getPhaseHandler().getTurn();
+            return null;
+        }
         if (payload == null) {
             return null;
         }
@@ -407,6 +437,55 @@ final class HumanController extends PlayerControllerAi {
             }
             for (Card card : cards) {
                 offers.add(new Offer("choose_card", targetLabel(card), cardId(card), card));
+            }
+            int choice = pick("choose_card", title, offers);
+            if (canFinish && choice == 0) {
+                break;
+            }
+            selected.add(cards.remove(choice - (canFinish ? 1 : 0)));
+        }
+        return selected;
+    }
+
+    /**
+     * The cleanup discard when the hand is over its limit (CR 514.1). The player picks what goes. Forge picks only for a
+     * seat that is not live: the fixture path and Forge's simulated copies.
+     */
+    @Override
+    public CardCollectionView chooseCardsToDiscardToMaximumHandSize(int numDiscard) {
+        if (!live()) {
+            return super.chooseCardsToDiscardToMaximumHandSize(numDiscard);
+        }
+        String title = numDiscard == 1 ? "Discard a card to hand size" : "Discard " + numDiscard + " cards to hand size";
+        return chooseDiscards(player.getCardsIn(ZoneType.Hand), numDiscard, numDiscard, title);
+    }
+
+    /**
+     * A discard that an effect makes this seat choose: its own discard, or a card it may choose from another hand. A card
+     * the seat cannot see is left to Forge, since the browser must not name it.
+     */
+    @Override
+    public CardCollection chooseCardsToDiscardFrom(Player discarder, SpellAbility sa, CardCollection validCards,
+            int min, int max, DelayedReveal delayedReveal) {
+        if (!live() || validCards.isEmpty() || validCards.stream().anyMatch(card -> !ViewProjector.visibleTo(card, player))) {
+            return super.chooseCardsToDiscardFrom(discarder, sa, validCards, min, max, delayedReveal);
+        }
+        return chooseDiscards(validCards, min, max, "Choose cards to discard");
+    }
+
+    /** Asks for cards one at a time until min to max are chosen. Each card is an option of its own, labelled as a discard. */
+    private CardCollection chooseDiscards(CardCollectionView options, int min, int max, String title) {
+        var cards = new ArrayList<Card>();
+        options.forEach(cards::add);
+        var selected = new CardCollection();
+        while (!cards.isEmpty() && selected.size() < max) {
+            boolean canFinish = selected.size() >= min;
+            var offers = new ArrayList<Offer>();
+            if (canFinish) {
+                offers.add(new Offer("confirm", "Confirm discards", null, null));
+            }
+            for (Card card : cards) {
+                offers.add(new Offer("choose_card", "Discard " + card.getName(), cardId(card), card));
             }
             int choice = pick("choose_card", title, offers);
             if (canFinish && choice == 0) {

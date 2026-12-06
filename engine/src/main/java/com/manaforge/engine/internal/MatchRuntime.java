@@ -14,12 +14,14 @@ import forge.game.Game;
 import forge.game.GameRules;
 import forge.game.GameType;
 import forge.game.Match;
+import forge.game.player.Player;
 import forge.game.player.RegisteredPlayer;
 import forge.util.MyRandom;
 
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Random;
@@ -44,6 +46,16 @@ final class MatchRuntime {
     static final String WAITING = "waiting";
     static final String FINISHED = "finished";
     static final String ERROR = "error";
+
+    /** The answer a prompt takes when its seat has already lost: the first offer, so the game can move on. */
+    static final int AUTO_CHOICE = 0;
+
+    /** Journal marker of a concession. Forge option ids are never negative, so the marker cannot clash with a choice. */
+    static final int CONCEDE_OPTION = -1;
+    static final String CONCEDE_KEY = "concede";
+
+    /** Completes a waiting prompt so a concession that arrived meanwhile is applied before the game goes on. */
+    private static final int WAKE = -2;
 
     private static final System.Logger LOG = System.getLogger(MatchRuntime.class.getName());
 
@@ -95,6 +107,9 @@ final class MatchRuntime {
     private PendingPrompt pending;
     private final MatchView[] settled;
     private RuntimeException failure;
+    // Monitor: seats that asked to concede, and those whose request the match thread has not applied yet.
+    private final Set<Integer> requested = new HashSet<>();
+    private final ArrayDeque<Integer> conceding = new ArrayDeque<>();
 
     // Match thread only, under EngineLock: the engine time this match has used, and the reason a budget stopped it.
     private long engineNanos;
@@ -194,17 +209,47 @@ final class MatchRuntime {
     /**
      * Called by a human seat's controller on the match thread, with EngineLock held. Returns the index of the offer
      * chosen. During a recovery replay the recorded choice is taken without waiting; otherwise the game waits for that seat.
+     * A concession requested meanwhile is applied here, journaled at this prompt, and the prompt then waits for its seat
+     * as before, unless the seat itself lost or one seat is left.
      */
     int ask(int seat, String kind, String title, List<Offer> offers) {
         ensureNotFailed();
         long promptId = ++promptCounter;
         List<OptionView> options = optionsOf(offers);
-        if (replay != null) {
-            if (!replay.isEmpty()) {
-                return replayChoice(replay.poll(), seat, promptId, options);
+        while (true) {
+            if (playerAt(seat).hasLost()) {
+                return AUTO_CHOICE;
             }
-            replay = null;
+            if (replay != null && !replay.isEmpty() && isConcession(replay.peek(), promptId)) {
+                JournalEntry entry = replay.poll();
+                if (entry.seat() < 0 || entry.seat() >= seats.size()) {
+                    throw diverged("The journal names seat " + entry.seat() + " in concession " + entry.seq() + ".");
+                }
+                incrementAccepted();
+                applyConcession(entry.seat());
+            } else if (replay != null && !replay.isEmpty()) {
+                return replayChoice(replay.poll(), seat, promptId, options);
+            } else {
+                replay = null;
+                Integer conceder = nextConcession();
+                if (conceder == null) {
+                    int choice = awaitChoice(seat, promptId, kind, title, options);
+                    if (choice != WAKE) {
+                        return choice;
+                    }
+                    continue;
+                }
+                journalConcession(conceder, promptId);
+                applyConcession(conceder);
+            }
+            if (seatsInGame() <= 1) {
+                return AUTO_CHOICE;
+            }
         }
+    }
+
+    /** Publishes the prompt and parks the match thread until a choice, or a concession, wakes it. */
+    private int awaitChoice(int seat, long promptId, String kind, String title, List<OptionView> options) {
         long revision = acceptedNow();
         var answer = new CompletableFuture<Integer>();
         var prompt = new PromptView(promptId, revision, seat, kind, title, options);
@@ -220,6 +265,89 @@ final class MatchRuntime {
         } finally {
             EngineLock.resume(this, holds);
         }
+    }
+
+    /**
+     * Records that a person gives up their seat. The request is applied on the match thread: at once when the engine is
+     * waiting on a prompt, otherwise at its next prompt. A seat that already asked changes nothing.
+     */
+    void concede(int seat) {
+        CompletableFuture<Integer> waiting = null;
+        monitor.lock();
+        try {
+            if (failure != null) {
+                throw new EngineUnavailable("The match stopped after an engine error.");
+            }
+            if (FINISHED.equals(status)) {
+                throw new IllegalChoice("The match is over.");
+            }
+            if (!requested.add(seat)) {
+                return;
+            }
+            conceding.add(seat);
+            if (pending != null) {
+                waiting = pending.answer();
+                pending = null;
+                status = RUNNING;
+                changed.signalAll();
+            }
+        } finally {
+            monitor.unlock();
+        }
+        if (waiting != null) {
+            waiting.complete(WAKE);
+        }
+    }
+
+    /** Takes the next seat that asked to concede, or null. Under the monitor, so a request is never lost. */
+    private Integer nextConcession() {
+        monitor.lock();
+        try {
+            return conceding.poll();
+        } finally {
+            monitor.unlock();
+        }
+    }
+
+    /** Writes a concession to the journal before it is applied, as a choice is written before the engine moves on. */
+    private void journalConcession(int seat, long promptId) {
+        journal.append(matchId, new JournalEntry(Math.toIntExact(acceptedNow() + 1), seat, promptId,
+                CONCEDE_OPTION, CONCEDE_KEY));
+        incrementAccepted();
+    }
+
+    /** Forge's own concession: the seat loses, and Forge removes it at its next state check. The rest of the game goes on. */
+    private void applyConcession(int seat) {
+        Player player = playerAt(seat);
+        if (!player.hasLost()) {
+            player.concede();
+        }
+    }
+
+    private Player playerAt(int seat) {
+        return projector.player(seat);
+    }
+
+    /** Seats whose player has not lost, by concession or otherwise. */
+    private int seatsInGame() {
+        int count = 0;
+        for (int seat = 0; seat < seats.size(); seat++) {
+            if (!playerAt(seat).hasLost()) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static boolean isConcession(JournalEntry entry, long promptId) {
+        return entry.optionId() == CONCEDE_OPTION && CONCEDE_KEY.equals(entry.optionKey())
+                && entry.promptId() == promptId;
+    }
+
+    private ReplayDivergence diverged(String message) {
+        var divergence = new ReplayDivergence(message);
+        fail(divergence);
+        return divergence;
     }
 
     private int replayChoice(JournalEntry entry, int seat, long promptId, List<OptionView> options) {

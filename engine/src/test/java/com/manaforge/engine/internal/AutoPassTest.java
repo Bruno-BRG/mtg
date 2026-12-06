@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Timeout;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
+import static com.manaforge.engine.internal.EngineTestKit.answerFirst;
 import static com.manaforge.engine.internal.EngineTestKit.basicDeck;
 import static com.manaforge.engine.internal.EngineTestKit.card;
 import static com.manaforge.engine.internal.EngineTestKit.engine;
@@ -21,8 +22,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Timeout(value = 10, unit = TimeUnit.MINUTES)
 class AutoPassTest {
 
-    /** The option kinds a seat answers before the game itself starts asking it things. */
-    private static final List<String> OPENING_KINDS = List.of("keep", "mulligan", "play_first", "draw_first");
+    /**
+     * The option kinds an idle seat answers: the opening decisions, and the discard it owes at a cleanup over seven
+     * cards (CR 514.1). Nothing else is asked of it.
+     */
+    private static final List<String> IDLE_KINDS = List.of("keep", "mulligan", "play_first", "draw_first", "choose_card");
 
     private final EngineTestKit.InMemoryJournal journal = new EngineTestKit.InMemoryJournal();
     private final ForgeMatchEngine engine = engine(journal);
@@ -33,10 +37,14 @@ class AutoPassTest {
         DeckSpec thragtusks = new DeckSpec("Thragtusks", List.of(card("Thragtusk", 40)), List.of());
         MatchView view = toOpeningHand(engine, engine.start(match("auto-pass-idle", 7, thragtusks, basicDeck("Bot"))));
 
-        assertThat(view.prompt()).isNull();
+        // Each draw takes the hand past seven, so the seat owes a discard at cleanup. Any other question fails the test.
+        for (int i = 0; i < 5 && view.prompt() != null; i++) {
+            assertThat(view.prompt().kind()).isEqualTo("choose_card");
+            view = answerFirst(engine, view);
+        }
         var mine = journal.entries("auto-pass-idle").stream().filter(entry -> entry.seat() == 0).toList();
         assertThat(mine).isNotEmpty();
-        assertThat(mine).allMatch(entry -> OPENING_KINDS.contains(entry.optionKey().split("\\|", -1)[0]));
+        assertThat(mine).allMatch(entry -> IDLE_KINDS.contains(entry.optionKey().split("\\|", -1)[0]));
     }
 
     @Test

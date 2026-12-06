@@ -2,6 +2,7 @@ import React from 'react';
 import { Bot, Heart, Layers, Skull, CircleDashed, UserRound } from 'lucide-react';
 import { cardFromView, isLandView } from '../../lib/matchView';
 import { zoneOf } from '../../lib/tableMotion';
+import { useShortTable } from '../../lib/useShortTable';
 import type { CardView, PlayerView } from '../../types/match';
 import { SleeveBack, SleeveStack } from '../SleeveBack';
 import { LifeChange } from './TableCues';
@@ -36,6 +37,7 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
     onInspect,
     onOpenZone,
 }) => {
+    const short = useShortTable();
     const lands = player.battlefield.filter(isLandView);
     const nonLands = player.battlefield.filter((view) => !isLandView(view));
     const topGraveyard = player.graveyard[0];
@@ -94,7 +96,7 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
                     title={`Hand: ${player.hand_size}`}
                     data-hand-seat={player.seat}
                 >
-                    <div className="flex h-[42px] items-end">
+                    <div className="seat-hand-fan flex h-[42px] items-end">
                         {Array.from({ length: Math.min(player.hand_size, 7) }).map((_, i, arr) => (
                             <div
                                 key={i}
@@ -161,21 +163,21 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
 
             {/* Battlefield */}
             <div className="arena-seat-field flex flex-col gap-1.5 px-1 py-2">
-                <div className="flex min-h-[84px] flex-wrap items-center gap-1.5">
+                <div className="seat-creatures flex min-h-[84px] flex-wrap items-center gap-1.5">
                     {nonLands.length === 0 ? (
                         <span className="text-[10px] italic text-ink-faint">No creatures or other permanents</span>
                     ) : (
-                        nonLands.map((view) => renderPermanent(view, 58, zoneOf(player.seat, 'battlefield')))
+                        nonLands.map((view) => renderPermanent(view, short ? 46 : 58, zoneOf(player.seat, 'battlefield')))
                     )}
                 </div>
-                <div className="flex min-h-[48px] items-center gap-1 border-t border-line pt-1.5">
+                <div className="seat-lands flex min-h-[48px] items-center gap-1 border-t border-line pt-1.5">
                     <span className="mr-1 text-[9px] uppercase tracking-[0.1em] text-ink-faint">
                         Lands {lands.length}
                     </span>
                     <div className="flex flex-wrap items-center">
                         {lands.map((view) => (
                             <div key={view.id} className="-ml-3 first:ml-0">
-                                {renderPermanent(view, 36, zoneOf(player.seat, 'lands'))}
+                                {renderPermanent(view, short ? 30 : 36, zoneOf(player.seat, 'lands'))}
                             </div>
                         ))}
                     </div>

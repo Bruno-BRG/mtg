@@ -19,6 +19,7 @@ export type PromptKind =
 
 export type OptionKind =
     | 'pass'
+    | 'pass_turn'
     | 'play_land'
     | 'cast'
     | 'activate'

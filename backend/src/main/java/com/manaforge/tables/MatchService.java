@@ -109,6 +109,15 @@ public class MatchService {
         return view;
     }
 
+    /** Any person seated at the table may give up the open match. The engine removes their seat from the game. */
+    public MatchView concede(AuthPrincipal principal, String code) {
+        SeatedMatch match = seatedMatch(principal, code)
+                .orElseThrow(() -> ApiException.notFound("No match is open on this table."));
+        MatchView view = engine.concede(match.matchId(), match.seat());
+        journal.setStatus(match.matchId(), view.status());
+        return view;
+    }
+
     /**
      * The open match and the caller's seat in it, or empty when no match is open. Only people seated at the table
      * may follow its match. Seats do not change while a match is open, so the seat found here is the seat they started in.
