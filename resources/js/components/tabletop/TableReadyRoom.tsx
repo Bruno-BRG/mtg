@@ -8,6 +8,7 @@ import { deckLimits, fitsLimits, hasLimits, limitsLine, shortPrice, type DeckLim
 import { BOT_LEVELS, seatFilled, type BotLevel, type MatchView, type Seat } from '../../types/match';
 import type { DeckDetail, DeckSummary, GameTable, LastMatch } from '../../types/mtg';
 import { ColorIdentityPips, ManaPip } from '../ManaSymbols';
+import { Modal } from '../Modal';
 import { ProxyCard } from '../ProxyCard';
 import { SleeveBack } from '../SleeveBack';
 import { TuneDeckModal } from './TuneDeckModal';
@@ -149,6 +150,7 @@ export function TableReadyRoom({
     const [copied, setCopied] = useState(false);
     const [tuning, setTuning] = useState<TuneTarget | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
+    const [confirmClose, setConfirmClose] = useState(false);
     const defaulted = useRef(new Set<string>());
     const navigate = useNavigate();
 
@@ -167,12 +169,13 @@ export function TableReadyRoom({
 
     /** The host closes the table: it leaves the lobby list, and the lobby is where the host goes next. */
     async function closeTable() {
-        if (!window.confirm('Close this table? It leaves the lobby list. Its past matches stay saved.')) return;
+        if (busy || starting) return;
+        setConfirmClose(false);
         setBusy(true);
         setProblem(null);
         try {
             await api.post(`${tablePath}/close`);
-            navigate('/');
+            void navigate('/');
         } catch (failure) {
             setProblem({ kind: 'message', text: errorMessage(failure, 'The table could not be closed.') });
             setBusy(false);
@@ -508,6 +511,23 @@ export function TableReadyRoom({
                     }}
                 />
             )}
+            {confirmClose && (
+                <Modal
+                    title="Close table?"
+                    description="The table leaves the lobby. Its past matches stay saved."
+                    size="compact"
+                    onClose={() => setConfirmClose(false)}
+                >
+                    <div className="flex flex-wrap justify-end gap-2">
+                        <button type="button" className="arena-action-secondary" onClick={() => setConfirmClose(false)}>
+                            Cancel
+                        </button>
+                        <button type="button" className="arena-action-danger" onClick={() => void closeTable()}>
+                            Close table
+                        </button>
+                    </div>
+                </Modal>
+            )}
             <footer className="ready-footer">
                 <span className="text-sm text-ink-muted">
                     {filled} of {seats.length} seats filled
@@ -517,7 +537,7 @@ export function TableReadyRoom({
                     <div className="flex items-center gap-3">
                         <button
                             type="button"
-                            onClick={() => void closeTable()}
+                            onClick={() => setConfirmClose(true)}
                             disabled={busy || starting}
                             className="inline-flex items-center gap-2 rounded px-4 py-2.5 text-sm text-ink-muted transition-colors hover:text-ink disabled:opacity-40"
                         >

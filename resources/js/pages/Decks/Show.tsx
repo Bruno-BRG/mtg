@@ -24,6 +24,7 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import { AppLayout } from '../../layouts/AppLayout';
+import { Modal } from '../../components/Modal';
 import { ProxyCard } from '../../components/ProxyCard';
 import { TiltCard } from '../../components/TiltCard';
 import { BracketGoalPanel } from '../../components/BracketGoalPanel';
@@ -170,7 +171,12 @@ interface DeckViewProps {
 function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckViewProps) {
     usePageTitle(`${deck.name} — ManaForge`);
     const navigate = useNavigate();
-    const { showToast } = useSession();
+    const { showToast, toast } = useSession();
+    const cardChangeNotice = toast && (
+        <p role="alert" className="shrink-0 border-t border-line px-5 py-3 text-sm text-danger">
+            {toast}
+        </p>
+    );
 
     /** Runs a change, then reloads the deck so the view shows what the server kept. */
     const mutate = (request: Promise<unknown>, after?: () => void) => {
@@ -191,6 +197,9 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
     const [selectedItem, setSelectedItem] = useState<DeckCardWithCard | null>(null);
     const [showCosmetics, setShowCosmetics] = useState(false);
     const [pickingCommander, setPickingCommander] = useState(false);
+    const [confirmDelete, setConfirmDelete] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+    const [deleteError, setDeleteError] = useState<string | null>(null);
 
     const analytics = useMemo(() => analyzeDeck(cards, deck.format), [cards, deck.format]);
 
@@ -389,11 +398,17 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
             .catch((failure: unknown) => showToast(errorMessage(failure, 'The table could not be created.')));
     };
 
-    const deleteDeck = () => {
-        if (!window.confirm(`Delete "${deck.name}" and all of its cards? This cannot be undone.`)) return;
-        api.del(`/api/decks/${deck.id}`)
-            .then(() => navigate('/decks'))
-            .catch((failure: unknown) => showToast(errorMessage(failure, 'The deck could not be deleted.')));
+    const deleteDeck = async () => {
+        if (deleting) return;
+        setDeleting(true);
+        setDeleteError(null);
+        try {
+            await api.del(`/api/decks/${deck.id}`);
+            void navigate('/decks');
+        } catch (failure) {
+            setDeleteError(errorMessage(failure, 'The deck could not be deleted.'));
+            setDeleting(false);
+        }
     };
 
     const saveCosmetics = (e: React.FormEvent) => {
@@ -505,7 +520,10 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                     {canEdit && (
                         <button
                             type="button"
-                            onClick={deleteDeck}
+                            onClick={() => {
+                                setDeleteError(null);
+                                setConfirmDelete(true);
+                            }}
                             className="inline-flex items-center gap-2 rounded-full border border-[#ef4444]/40 bg-[#ef4444]/10 px-4 py-2 text-sm font-medium text-[#f87171] transition-colors hover:bg-[#ef4444]/20"
                         >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -1198,87 +1216,99 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                 </section>
             </div>
 
-            {pickingCommander && (
-                <div
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
-                    onClick={() => setPickingCommander(false)}
+            {confirmDelete && (
+                <Modal
+                    title="Delete deck?"
+                    description={`This permanently deletes “${deck.name}” and all its cards.`}
+                    size="compact"
+                    onClose={() => setConfirmDelete(false)}
+                    closeDisabled={deleting}
                 >
-                    <div
-                        className="w-full max-w-md rounded-xl border border-line bg-surface-1 p-5"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div className="mb-4 flex items-center justify-between">
-                            <h2 className="section-title">Choose commander</h2>
-                            <button
-                                type="button"
-                                onClick={() => setPickingCommander(false)}
-                                aria-label="Close"
-                                className="text-ink-faint hover:text-ink"
-                            >
-                                <X className="h-4 w-4" />
-                            </button>
-                        </div>
-                        <ul className="max-h-[60vh] space-y-1 overflow-y-auto">
-                            {commanderCandidates.map((item) => (
-                                <li key={item.id}>
-                                    <button
-                                        type="button"
-                                        onClick={() => setCommander(item)}
-                                        className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left transition-colors hover:bg-surface-2"
-                                    >
-                                        <img
-                                            src={catalogImageUrl(item.card.scryfall_id, 'art_crop')}
-                                            onError={(event) =>
-                                                fallBackToScryfallImage(event, item.card.scryfall_id, 'art_crop')
-                                            }
-                                            alt=""
-                                            loading="lazy"
-                                            className="h-9 w-12 shrink-0 rounded-[3px] object-cover"
-                                        />
-                                        <span className="min-w-0 flex-1">
-                                            <span className="block text-sm text-ink">{item.card.name}</span>
-                                            <span className="block text-xs text-ink-faint">{item.card.type_line}</span>
-                                        </span>
-                                        {item.card.mana_cost && <ManaCost cost={item.card.mana_cost} size="sm" />}
-                                    </button>
-                                </li>
-                            ))}
-                        </ul>
+                    {deleteError && (
+                        <p role="alert" className="mb-3 text-sm text-danger">
+                            {deleteError}
+                        </p>
+                    )}
+                    <div className="flex flex-wrap justify-end gap-2">
+                        <button
+                            type="button"
+                            disabled={deleting}
+                            onClick={() => setConfirmDelete(false)}
+                            className="min-h-10 rounded-md border border-line-strong px-3 text-sm text-ink hover:bg-surface-3"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="button"
+                            disabled={deleting}
+                            onClick={() => void deleteDeck()}
+                            className="min-h-10 rounded-md bg-danger-deep px-3 text-sm font-semibold text-white hover:bg-danger-deep/80 disabled:opacity-60"
+                        >
+                            {deleting ? 'Deleting…' : 'Delete deck'}
+                        </button>
                     </div>
-                </div>
+                </Modal>
+            )}
+
+            {pickingCommander && (
+                <Modal
+                    title="Choose commander"
+                    size="compact"
+                    onClose={() => setPickingCommander(false)}
+                    footer={cardChangeNotice}
+                >
+                    <ul className="max-h-[60vh] space-y-1 overflow-y-auto">
+                        {commanderCandidates.map((item) => (
+                            <li key={item.id}>
+                                <button
+                                    type="button"
+                                    onClick={() => setCommander(item)}
+                                    className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left transition-colors hover:bg-surface-2"
+                                >
+                                    <img
+                                        src={catalogImageUrl(item.card.scryfall_id, 'art_crop')}
+                                        onError={(event) =>
+                                            fallBackToScryfallImage(event, item.card.scryfall_id, 'art_crop')
+                                        }
+                                        alt=""
+                                        loading="lazy"
+                                        className="h-9 w-12 shrink-0 rounded-[3px] object-cover"
+                                    />
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block text-sm text-ink">{item.card.name}</span>
+                                        <span className="block text-xs text-ink-faint">{item.card.type_line}</span>
+                                    </span>
+                                    {item.card.mana_cost && <ManaCost cost={item.card.mana_cost} size="sm" />}
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                </Modal>
             )}
 
             {/* Card Inspector & Deck Controls Modal */}
             {selectedItem && (
-                <div
-                    className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-4"
-                    onClick={() => setSelectedItem(null)}
+                <Modal
+                    title={selectedItem.card.name}
+                    description={selectedItem.card.type_line}
+                    size="wide"
+                    onClose={() => setSelectedItem(null)}
+                    footer={cardChangeNotice}
                 >
-                    <div
-                        className="relative grid w-full max-w-4xl grid-cols-1 gap-6 rounded-md border border-line bg-surface-1 p-6 md:grid-cols-[310px_1fr] md:gap-8 md:p-8"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <button
-                            type="button"
-                            onClick={() => setSelectedItem(null)}
-                            aria-label="Close card inspector"
-                            className="absolute top-4 right-4 rounded border border-line-strong bg-surface-2 p-1.5 text-ink-muted transition hover:bg-surface-3 hover:text-ink"
-                        >
-                            <X className="h-4 w-4" />
-                        </button>
-
+                    <div className="grid min-w-0 grid-cols-1 gap-5 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-7">
                         <div className="flex items-start justify-center md:items-center">
                             <ProxyCard
                                 card={selectedItem.card}
                                 finish={selectedItem.finish}
                                 sleeveId={deck.sleeve_style}
                                 size="xl"
+                                className="max-w-full"
                             />
                         </div>
 
                         <div className="flex min-w-0 flex-col justify-between gap-5">
                             <div className="space-y-4">
-                                <div className="pr-8">
+                                <div>
                                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-gold">
                                         <span>
                                             {selectedItem.card.set_name || selectedItem.card.set_code?.toUpperCase()}
@@ -1302,16 +1332,12 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                     </div>
 
                                     <div className="mt-1.5 flex flex-wrap items-center justify-between gap-3">
-                                        <h2 className="text-2xl font-semibold text-ink">{selectedItem.card.name}</h2>
                                         {selectedItem.card.mana_cost && (
                                             <ManaCost cost={selectedItem.card.mana_cost} size="md" />
                                         )}
                                     </div>
 
                                     <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                                        <p className="text-sm font-medium text-ink-muted">
-                                            {selectedItem.card.type_line}
-                                        </p>
                                         {selectedItem.card.power !== null &&
                                         selectedItem.card.toughness !== null &&
                                         selectedItem.card.power !== '' &&
@@ -1432,7 +1458,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                             </div>
                         </div>
                     </div>
-                </div>
+                </Modal>
             )}
         </AppLayout>
     );

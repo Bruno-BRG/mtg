@@ -1,218 +1,129 @@
-import React, { useEffect, useState } from 'react';
-import { ChevronDown, ChevronUp, Cog, Crosshair, Hourglass, Sparkles, Zap } from 'lucide-react';
+import { useState } from 'react';
+import { Cog, Crosshair, Layers, Sparkles, Zap } from 'lucide-react';
+import { catalogImageUrl } from '../../lib/cardArt';
 import { stackCard } from '../../lib/matchView';
-import type { OptionView, PromptView, StackItem } from '../../types/match';
+import type { OptionView, StackItem } from '../../types/match';
+import { Modal } from '../Modal';
 import { ProxyCard, renderOracleWithSymbols } from '../ProxyCard';
-import { OptionLabel } from './OptionLabel';
 
-interface StackOverlayProps {
-    /** Bottom first, as the engine sends it. The top of the stack is shown first. */
-    stack: StackItem[];
-    sleeveId?: string | null;
-    seatName: (seat: number) => string;
-    /** The viewer's own pending decision, when it is the priority the stack gives: then the window holds its answers. */
-    prompt: PromptView | null;
-    /** The seat whose answer the table waits for, when it is not the viewer. */
-    waitingSeat: number | null;
-    mySeat: number;
-    busy: boolean;
-    onChoose: (option: OptionView) => void;
-}
+const KIND = { spell: 'Spell', ability: 'Ability', trigger: 'Trigger' };
+const ICON = { spell: Zap, ability: Cog, trigger: Sparkles };
 
-const KIND = {
-    spell: { label: 'Spell', Icon: Zap },
-    ability: { label: 'Ability', Icon: Cog },
-    trigger: { label: 'Trigger', Icon: Sparkles },
-} as const;
-
-/** Forge writes "Bolt (20) - Bolt (20) deals…": the card ids and the doubled name mean nothing to a player. */
 function readable(name: string, text: string): string {
     const plain = text.replace(/\s*\(\d+\)/g, '');
     return plain.startsWith(`${name} - `) ? plain.slice(name.length + 3) : plain;
 }
 
-const VERB = {
-    spell: 'cast',
-    ability: 'activated',
-    trigger: 'triggered',
-} as const;
-
-/** Who did what, for the whole table: "Forge bot activated Llanowar Elves", "You cast Lightning Bolt". */
-function declaration(item: StackItem, mySeat: number, seatName: (seat: number) => string): string {
-    const who = item.controller_seat === mySeat ? 'You' : seatName(item.controller_seat);
-    return item.kind === 'trigger'
-        ? `${who}${who === 'You' ? 'r' : "'s"} ${item.name} triggered`
-        : `${who} ${VERB[item.kind]} ${item.name}`;
-}
-
-/**
- * The response window. While something waits on the stack, every seat sees it here before it resolves. The seat holding
- * priority answers here: Resolve, or a response such as a counterspell. The others see whose answer the table waits for.
- * Once every seat lets it go, Forge resolves the top, and its controller makes any choices it asks for.
- */
-export const StackOverlay: React.FC<StackOverlayProps> = ({
+/** The stack stays on the table while priority and responses stay in the decision bar. */
+export function StackOverlay({
     stack,
+    revision,
     sleeveId,
     seatName,
-    prompt,
     waitingSeat,
-    mySeat,
-    busy,
+    targetFor,
     onChoose,
-}) => {
-    const [collapsed, setCollapsed] = useState(false);
-    const top = stack.length > 0 ? stack[stack.length - 1] : null;
-    // A new object on top opens the window again, so nobody misses it.
-    const topKey = top ? `${stack.length}|${top.name}|${top.controller_seat}` : '';
-    useEffect(() => setCollapsed(false), [topKey]);
+    busy,
+}: {
+    stack: StackItem[];
+    revision: number;
+    sleeveId?: string | null;
+    seatName: (seat: number) => string;
+    waitingSeat: number | null;
+    targetFor: (id: number) => OptionView | undefined;
+    onChoose: (option: OptionView) => void;
+    busy: boolean;
+}) {
+    const [selection, setSelection] = useState<{ id: number; revision: number } | null>(null);
+    const inspected = selection?.revision === revision ? stack.find((item) => item.id === selection.id) : undefined;
 
-    if (!top) return null;
-
-    const mine = prompt !== null && prompt.kind === 'priority';
-    const resolve = mine ? prompt.options.find((option) => option.kind === 'pass') : undefined;
-    const responses = mine ? prompt.options.filter((option) => option.kind !== 'pass') : [];
-    const below = [...stack].reverse().slice(1);
-    const waitingOn =
-        !mine && waitingSeat !== null && waitingSeat !== mySeat
-            ? `Waiting for ${seatName(waitingSeat)} to respond…`
-            : null;
-
-    if (collapsed) {
-        return (
-            <button
-                type="button"
-                onClick={() => setCollapsed(false)}
-                className="stack-window-pill fixed top-16 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-gold/60 bg-surface-1 px-4 py-1.5 text-xs font-semibold text-gold-soft shadow-2xl"
-            >
-                <span>On the stack: {top.name}</span>
-                {mine && (
-                    <span className="rounded-full bg-gold px-2 py-0.5 text-[10px] text-gold-ink">Your answer</span>
-                )}
-                <ChevronDown className="h-3.5 w-3.5" />
-            </button>
-        );
-    }
-
-    const { label: kindLabel, Icon: KindIcon } = KIND[top.kind];
-    const ownerIsMe = top.controller_seat === mySeat;
+    if (!stack.length) return null;
+    // The API lists items in insertion order, with the next to resolve at the end.
+    const items = stack.slice().reverse();
 
     return (
-        <aside
-            aria-label="Stack"
-            role={mine ? 'dialog' : undefined}
-            data-kind={top.kind}
-            data-mine={ownerIsMe ? 'true' : 'false'}
-            className="stack-window fixed top-16 left-1/2 z-40 flex w-[min(480px,calc(100vw-1.5rem))] -translate-x-1/2 flex-col overflow-hidden rounded-lg border border-gold/50 bg-surface-1 shadow-2xl"
-        >
-            <div className="stack-window-bar flex items-center justify-between gap-2 px-3 py-1.5">
-                <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em]">
-                    <KindIcon className="h-3.5 w-3.5" />
-                    {kindLabel} on the stack{stack.length > 1 ? ` · ${stack.length}` : ''}
-                </span>
-                <button
-                    type="button"
-                    onClick={() => setCollapsed(true)}
-                    title="Look at the table"
-                    aria-label="Hide the stack"
-                    className="rounded p-1 hover:bg-black/20"
-                >
-                    <ChevronUp className="h-3.5 w-3.5" />
-                </button>
+        <section className="arena-stack" aria-label="Spell stack">
+            <div className="arena-stack-heading">
+                <Layers size={16} aria-hidden="true" />
+                <h2>Stack</h2>
+                <span>{stack.length}</span>
             </div>
-
-            <div className="flex items-start gap-4 p-3">
-                <div key={topKey} className="stack-window-card shrink-0">
-                    <ProxyCard
-                        card={stackCard(top)}
-                        sleeveId={sleeveId}
-                        size="sm"
-                        interactive={false}
-                        className="!w-[124px]"
-                    />
-                </div>
-                <div className="flex min-w-0 flex-1 flex-col gap-2">
-                    <h3 className="font-display text-lg leading-tight text-ink">{top.name}</h3>
-                    <p className="flex items-center gap-2 text-[11px] font-semibold text-gold-soft">
-                        <span className="stack-owner-dot" aria-hidden="true">
-                            {(ownerIsMe ? 'Y' : seatName(top.controller_seat).charAt(0)).toUpperCase()}
-                        </span>
-                        {declaration(top, mySeat, seatName)}
-                    </p>
-                    {top.targets.length > 0 && (
-                        <ul className="flex flex-wrap gap-1.5" aria-label="Targets">
-                            {top.targets.map((target, index) => (
-                                <li
-                                    key={`${index}-${target}`}
-                                    className="stack-target flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
-                                >
-                                    <Crosshair className="h-3 w-3" />
-                                    {target}
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                    {top.description && top.description !== top.name && (
-                        <p className="line-clamp-5 text-xs leading-snug text-ink">
-                            {renderOracleWithSymbols(readable(top.name, top.description))}
-                        </p>
-                    )}
-                </div>
-            </div>
-
-            {below.length > 0 && (
-                <ol
-                    className="stack-queue mx-3 mb-3 flex flex-col gap-1 rounded border border-line bg-surface-2/60 p-2"
-                    aria-label="Below it"
-                >
-                    {below.map((entry, index) => (
-                        <li key={`${index}-${entry.name}`} className="flex items-center gap-2 text-[11px]">
-                            <span className="w-4 text-center font-bold text-gold">{index + 2}</span>
-                            <span className="min-w-0 flex-1 truncate font-semibold text-ink">{entry.name}</span>
-                            <span className="shrink-0 text-ink-faint">
-                                {entry.controller_seat === mySeat ? 'You' : seatName(entry.controller_seat)}
+            <div className="arena-stack-list" data-link-clip>
+                {items.map((item, index) => {
+                    const option = targetFor(item.id);
+                    const Icon = ICON[item.kind];
+                    return (
+                        <button
+                            key={item.id}
+                            type="button"
+                            className="arena-stack-item"
+                            data-next={index === 0 || undefined}
+                            data-target={Boolean(option) || undefined}
+                            data-table-anchor={`stack:${item.id}`}
+                            aria-label={
+                                option ? `Target ${item.name} on the stack` : `Inspect ${item.name} on the stack`
+                            }
+                            disabled={Boolean(option) && busy}
+                            onClick={() => (option ? onChoose(option) : setSelection({ id: item.id, revision }))}
+                        >
+                            {item.scryfall_id ? (
+                                <img
+                                    src={catalogImageUrl(item.scryfall_id, 'art_crop')}
+                                    alt=""
+                                    loading="lazy"
+                                    className="arena-stack-art"
+                                />
+                            ) : (
+                                <Icon size={16} aria-hidden="true" />
+                            )}
+                            <span className="min-w-0">
+                                <span className="block text-xs text-gold-soft">
+                                    {index === 0 ? 'Up next' : KIND[item.kind]}
+                                </span>
+                                <strong className="block truncate text-sm">{item.name}</strong>
                             </span>
-                        </li>
-                    ))}
-                </ol>
-            )}
-
-            {mine ? (
-                <div className="flex flex-col gap-2 border-t border-line bg-surface-2/40 px-3 py-3">
-                    <p className="text-[11px] text-ink-muted">
-                        {responses.length > 0
-                            ? 'Respond, or let it resolve. You can also tap a highlighted card.'
-                            : 'Nothing you can answer with. Let it resolve when you have read it.'}
-                    </p>
-                    <div className="flex flex-wrap items-stretch gap-2">
-                        {resolve && (
-                            <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => onChoose(resolve)}
-                                className="btn-primary stack-resolve rounded px-6 py-2 text-sm font-bold disabled:opacity-40"
-                            >
-                                Resolve
-                            </button>
-                        )}
-                        {responses.map((option) => (
-                            <button
-                                key={option.id}
-                                type="button"
-                                disabled={busy}
-                                onClick={() => onChoose(option)}
-                                className="max-w-full rounded border border-line-strong bg-surface-2 px-3 py-2 text-xs font-semibold text-ink hover:bg-surface-3 disabled:opacity-40"
-                            >
-                                <OptionLabel label={option.label} />
-                            </button>
-                        ))}
+                        </button>
+                    );
+                })}
+            </div>
+            {waitingSeat !== null && <p className="text-xs text-ink-muted">Waiting for {seatName(waitingSeat)}</p>}
+            {inspected && (
+                <Modal
+                    title={inspected.name}
+                    description={`${KIND[inspected.kind]} · ${seatName(inspected.controller_seat)}`}
+                    onClose={() => setSelection(null)}
+                >
+                    <div className="arena-inspector-grid">
+                        <ProxyCard
+                            card={stackCard(inspected)}
+                            sleeveId={sleeveId}
+                            size="sm"
+                            className="max-w-full"
+                            interactive={false}
+                        />
+                        <div className="space-y-3">
+                            {inspected.description && inspected.description !== inspected.name && (
+                                <p className="arena-card-text">
+                                    {renderOracleWithSymbols(readable(inspected.name, inspected.description))}
+                                </p>
+                            )}
+                            {inspected.targets.length > 0 && (
+                                <ul aria-label="Targets" className="flex flex-wrap gap-1.5">
+                                    {inspected.targets.map((target, index) => (
+                                        <li
+                                            key={`${index}-${target}`}
+                                            className="flex items-center gap-1 rounded-md border border-line-strong bg-void px-2 py-1 text-xs text-ink"
+                                        >
+                                            <Crosshair size={13} aria-hidden="true" />
+                                            {target}
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </div>
                     </div>
-                </div>
-            ) : (
-                <p className="flex items-center gap-2 border-t border-line bg-surface-2/40 px-3 py-3 text-[11px] text-ink-muted">
-                    <Hourglass className="h-3.5 w-3.5 animate-pulse text-gold" />
-                    {waitingOn ?? 'Resolving…'}
-                </p>
+                </Modal>
             )}
-        </aside>
+        </section>
     );
-};
+}

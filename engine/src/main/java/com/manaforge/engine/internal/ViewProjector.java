@@ -8,10 +8,13 @@ import com.manaforge.engine.api.EngineTypes.MatchView;
 import com.manaforge.engine.api.EngineTypes.PlayerView;
 import com.manaforge.engine.api.EngineTypes.PromptView;
 import com.manaforge.engine.api.EngineTypes.StackItem;
+import com.manaforge.engine.api.EngineTypes.TableAnchor;
+import com.manaforge.engine.api.EngineTypes.TableLink;
 import com.manaforge.engine.api.PrintingIndex;
 import forge.card.MagicColor;
 import forge.game.Game;
 import forge.game.GameEntity;
+import forge.game.GameObject;
 import forge.game.GameOutcome;
 import forge.game.card.Card;
 import forge.game.combat.Combat;
@@ -23,10 +26,12 @@ import forge.item.IPaperCard;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Turns Forge objects into the plain records the web layer reads. The opponent's hand is reduced to a count, libraries
@@ -76,6 +81,10 @@ final class ViewProjector {
         for (int index = 0; index < seats.size(); index++) {
             players.add(playerView(index, seat));
         }
+        Player viewer = player(seat);
+        var links = new LinkedHashSet<TableLink>();
+        List<CombatLine> combat = combat(game, viewer, links);
+        List<StackItem> stack = stack(game, viewer, links);
         return new MatchView(
                 matchId,
                 seat,
@@ -87,11 +96,12 @@ final class ViewProjector {
                 over ? winnerSeat(game) : null,
                 status,
                 List.copyOf(players),
-                stack(game),
+                stack,
+                List.copyOf(links),
                 prompt != null && prompt.seat() == seat ? prompt : null,
                 forgeRevision,
                 prompt == null ? null : prompt.seat(),
-                combat(game),
+                combat,
                 log(game, seat),
                 opening);
     }
@@ -166,7 +176,7 @@ final class ViewProjector {
     }
 
     /** The attackers of the combat under way, each with the seat it attacks and its blockers. Empty outside combat. */
-    private List<CombatLine> combat(Game game) {
+    private List<CombatLine> combat(Game game, Player viewer, Set<TableLink> links) {
         Combat combat = game.getCombat();
         if (combat == null) {
             return List.of();
@@ -174,11 +184,20 @@ final class ViewProjector {
         var lines = new ArrayList<CombatLine>();
         for (Card attacker : combat.getAttackers()) {
             GameEntity defender = combat.getDefenderByAttacker(attacker);
+            TableAnchor attackerAnchor = anchor(game, viewer, attacker);
+            TableAnchor defenderAnchor = anchor(game, viewer, defender);
+            if (attackerAnchor != null && defenderAnchor != null) {
+                links.add(new TableLink("attack", attackerAnchor, defenderAnchor));
+            }
             Player defending = defender instanceof Player person ? person
                     : defender instanceof Card card ? card.getController() : null;
             var blockers = new ArrayList<Integer>();
             for (Card blocker : combat.getBlockers(attacker)) {
                 blockers.add(blocker.getId());
+                TableAnchor blockerAnchor = anchor(game, viewer, blocker);
+                if (blockerAnchor != null && attackerAnchor != null) {
+                    links.add(new TableLink("block", blockerAnchor, attackerAnchor));
+                }
             }
             lines.add(new CombatLine(attacker.getId(), defending == null ? -1 : seatOf(defending), List.copyOf(blockers)));
         }
@@ -199,6 +218,7 @@ final class ViewProjector {
                 status,
                 view.players(),
                 view.stack(),
+                view.links(),
                 prompt,
                 view.forgeRevision(),
                 prompt == null ? null : prompt.seat(),
@@ -214,6 +234,57 @@ final class ViewProjector {
         }
         return !card.isFaceDown() && (card.isInZone(ZoneType.Battlefield) || card.isInZone(ZoneType.Exile)
                 || card.isInZone(ZoneType.Graveyard) || card.isInZone(ZoneType.Command) || card.isInZone(ZoneType.Stack));
+    }
+
+    /** Only objects represented in this seat's view have endpoints, including public face-down placeholders. */
+    TableAnchor anchor(Game game, Player viewer, GameObject object) {
+        if (object instanceof Player player) {
+            int seat = seatOf(player);
+            return seat < 0 ? null : new TableAnchor("player", seat);
+        }
+        if (object instanceof SpellAbility spell) {
+            return stackAnchor(game, spell);
+        }
+        if (object instanceof Card card) {
+            Card current = game.getCardState(card, null);
+            // A zone change creates a new object, even when the card keeps the same numeric ID.
+            if (current == null || !current.equalsWithGameTimestamp(card)) {
+                return null;
+            }
+            if (current.isInZone(ZoneType.Stack)) {
+                // Forge can offer either the card or its spell ability. Both use the same stack endpoint.
+                return anchor(game, viewer, game.getStack().getSpellMatchingHost(current));
+            }
+            if ((current.isInZone(ZoneType.Hand) && viewer.getCardsIn(ZoneType.Hand).contains(current))
+                    || current.isInZone(ZoneType.Battlefield) || current.isInZone(ZoneType.Exile)
+                    || current.isInZone(ZoneType.Graveyard) || current.isInZone(ZoneType.Command)) {
+                return new TableAnchor("card", current.getId());
+            }
+        }
+        return null;
+    }
+
+    private static TableAnchor stackAnchor(Game game, SpellAbility spell) {
+        var stack = game.getStack();
+        var target = stack.getInstanceMatchingSpellAbilityID(spell);
+        if (target != null) {
+            int position = stack.size();
+            for (var entry : stack) {
+                if (entry == target) {
+                    return new TableAnchor("stack", position);
+                }
+                position--;
+            }
+        }
+        return null;
+    }
+
+    TableAnchor sourceAnchor(Game game, Player viewer, GameObject source) {
+        if (source instanceof SpellAbility spell) {
+            TableAnchor stack = anchor(game, viewer, spell.getRootAbility());
+            return stack != null ? stack : anchor(game, viewer, spell.getHostCard());
+        }
+        return anchor(game, viewer, source);
     }
 
     static String publicName(Card card) {
@@ -295,8 +366,9 @@ final class ViewProjector {
         return letters.isEmpty() ? null : String.join(",", letters);
     }
 
-    private List<StackItem> stack(Game game) {
+    private List<StackItem> stack(Game game, Player viewer, Set<TableLink> links) {
         var items = new ArrayList<StackItem>();
+        int position = game.getStack().size();
         for (var entry : game.getStack()) {
             SpellAbility spell = entry.getSpellAbility();
             Card host = spell.getHostCard();
@@ -304,8 +376,17 @@ final class ViewProjector {
             String name = down ? FACE_DOWN_NAME : host != null ? host.getName() : "Ability";
             String description = down ? "Face-down spell" : Objects.toString(spell.getStackDescription(), name);
             String scryfallId = host == null || down ? null : scryfallIdOf(host);
-            items.add(new StackItem(name, scryfallId, description, seatOf(spell.getActivatingPlayer()), kindOf(entry, spell),
-                    targetNames(spell)));
+            var from = new TableAnchor("stack", position--);
+            items.add(new StackItem(from.id(), name, scryfallId, description, seatOf(spell.getActivatingPlayer()),
+                    kindOf(entry, spell), targetNames(spell)));
+            for (var choices : spell.getAllTargetChoices()) {
+                for (GameObject target : choices) {
+                    TableAnchor to = anchor(game, viewer, target);
+                    if (to != null) {
+                        links.add(new TableLink("target", from, to));
+                    }
+                }
+            }
         }
         // Forge lists the top first; the API lists the bottom first, so the last item is the one that resolves next.
         java.util.Collections.reverse(items);

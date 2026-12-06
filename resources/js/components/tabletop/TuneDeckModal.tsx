@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, Loader2, Sparkles, TriangleAlert, Wand2, X } from 'lucide-react';
+import { ArrowRight, Loader2, Sparkles, TriangleAlert } from 'lucide-react';
 import { api, errorMessage } from '../../lib/api';
 import { catalogImageUrl } from '../../lib/cardArt';
 import type { DeckFit, TunePlan, TuneSwap } from '../../types/mtg';
+import { Modal } from '../Modal';
 
 interface TuneDeckModalProps {
     tablePath: string;
@@ -112,12 +113,6 @@ export function TuneDeckModal({ tablePath, seat, deckId, deckName, rulesLine, on
         };
     }, [tablePath, deckId]);
 
-    useEffect(() => {
-        const onKey = (event: KeyboardEvent) => event.key === 'Escape' && !saving && onClose();
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-    }, [onClose, saving]);
-
     async function apply() {
         setSaving(true);
         setError(null);
@@ -136,93 +131,14 @@ export function TuneDeckModal({ tablePath, seat, deckId, deckName, rulesLine, on
     const saved = plan ? plan.before.value.usd - plan.after.value.usd : 0;
 
     return (
-        <div
-            className="tune-backdrop fixed inset-0 z-50 flex items-center justify-center p-3"
-            onClick={() => !saving && onClose()}
-        >
-            <div
-                role="dialog"
-                aria-modal="true"
-                aria-label={`Tune ${deckName}`}
-                className="tune-dialog flex max-h-[min(720px,calc(100vh-1.5rem))] w-[min(680px,100%)] flex-col overflow-hidden rounded-lg border border-gold/50 bg-surface-1 shadow-2xl"
-                onClick={(event) => event.stopPropagation()}
-            >
-                <header className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
-                    <div className="min-w-0">
-                        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-gold">
-                            <Wand2 className="h-3.5 w-3.5" /> Tune deck
-                        </p>
-                        <h2 className="mt-1 truncate font-display text-2xl leading-tight text-ink">{deckName}</h2>
-                        <p className="text-xs text-ink-muted">This table: {rulesLine}</p>
-                    </div>
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        disabled={saving}
-                        aria-label="Close"
-                        className="rounded p-1 text-ink-muted hover:bg-surface-3 hover:text-ink"
-                    >
-                        <X className="h-4 w-4" />
-                    </button>
-                </header>
-
-                <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-                    {!plan && !error && (
-                        <p className="flex items-center gap-2 py-10 text-sm text-ink-muted">
-                            <Loader2 className="h-4 w-4 animate-spin text-gold" /> Looking for swaps that fit this
-                            table…
-                        </p>
-                    )}
-                    {plan && (
-                        <>
-                            <div className="grid grid-cols-[1fr_auto_1fr] items-stretch gap-3">
-                                <FitCard title="Now" fit={plan.before} tone="before" />
-                                <ArrowRight className="h-5 w-5 self-center text-gold" aria-hidden="true" />
-                                <FitCard title="After the swaps" fit={plan.after} tone="after" />
-                            </div>
-                            {!plan.reached && (
-                                <p className="mt-3 flex items-start gap-2 rounded border border-danger-deep/60 bg-[#1f1014] px-3 py-2 text-xs text-ink">
-                                    <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#f3a3a3]" />
-                                    The card pool has no swaps that bring this deck within the table's limits. Choose
-                                    another deck, or edit this one by hand.
-                                </p>
-                            )}
-                            {plan.archetype && (
-                                <p className="mt-3 rounded border border-gold/25 bg-gold/5 px-3 py-2 text-xs text-ink-muted">
-                                    Keeps to the deck's plan:{' '}
-                                    <span className="font-semibold text-ink">{plan.archetype}</span>
-                                    {plan.themes.length > 0 && <> · {plan.themes.join(', ')}</>}. Each card that goes
-                                    out is replaced by one that does its job and serves the same themes.
-                                </p>
-                            )}
-                            <div className="mt-4 flex items-center justify-between">
-                                <h3 className="font-display text-lg text-ink">
-                                    {plan.swaps.length} swap{plan.swaps.length === 1 ? '' : 's'}
-                                </h3>
-                                {saved > 0.5 && (
-                                    <span className="text-xs font-semibold text-emerald-300">
-                                        Saves {dollars(saved)}
-                                    </span>
-                                )}
-                            </div>
-                            <ol className="mt-2 flex flex-col gap-1.5">
-                                {plan.swaps.map((swap, index) => (
-                                    <SwapRow key={`${index}-${swap.out}-${swap.in}`} swap={swap} index={index} />
-                                ))}
-                            </ol>
-                        </>
-                    )}
-                    {error && (
-                        <p
-                            role="alert"
-                            className="mt-3 rounded border border-danger-deep/60 bg-[#1f1014] px-3 py-2 text-xs text-ink"
-                        >
-                            {error}
-                        </p>
-                    )}
-                </div>
-
-                <footer className="flex flex-wrap items-end gap-3 border-t border-line bg-surface-2/40 px-5 py-3">
+        <Modal
+            title={`Tune ${deckName}`}
+            description={`This table: ${rulesLine}`}
+            size="wide"
+            onClose={onClose}
+            closeDisabled={saving}
+            footer={
+                <footer className="flex shrink-0 flex-wrap items-end gap-3 border-t border-line bg-surface-2/40 px-5 py-3">
                     <label className="flex min-w-[12rem] flex-1 flex-col gap-1 text-[11px] text-ink-muted">
                         Save as a new deck
                         <input
@@ -250,7 +166,57 @@ export function TuneDeckModal({ tablePath, seat, deckId, deckName, rulesLine, on
                         {plan && plan.swaps.length === 0 ? 'Use this deck' : 'Apply swaps & save'}
                     </button>
                 </footer>
-            </div>
-        </div>
+            }
+        >
+            {!plan && !error && (
+                <p className="flex items-center gap-2 py-10 text-sm text-ink-muted">
+                    <Loader2 className="h-4 w-4 animate-spin text-gold" /> Looking for swaps that fit this table…
+                </p>
+            )}
+            {plan && (
+                <>
+                    <div className="grid grid-cols-[1fr_auto_1fr] items-stretch gap-3">
+                        <FitCard title="Now" fit={plan.before} tone="before" />
+                        <ArrowRight className="h-5 w-5 self-center text-gold" aria-hidden="true" />
+                        <FitCard title="After the swaps" fit={plan.after} tone="after" />
+                    </div>
+                    {!plan.reached && (
+                        <p className="mt-3 flex items-start gap-2 rounded border border-danger-deep/60 bg-[#1f1014] px-3 py-2 text-xs text-ink">
+                            <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#f3a3a3]" />
+                            The card pool has no swaps that bring this deck within the table's limits. Choose another
+                            deck, or edit this one by hand.
+                        </p>
+                    )}
+                    {plan.archetype && (
+                        <p className="mt-3 rounded border border-gold/25 bg-gold/5 px-3 py-2 text-xs text-ink-muted">
+                            Keeps to the deck's plan: <span className="font-semibold text-ink">{plan.archetype}</span>
+                            {plan.themes.length > 0 && <> · {plan.themes.join(', ')}</>}. Each card that goes out is
+                            replaced by one that does its job and serves the same themes.
+                        </p>
+                    )}
+                    <div className="mt-4 flex items-center justify-between">
+                        <h3 className="font-display text-lg text-ink">
+                            {plan.swaps.length} swap{plan.swaps.length === 1 ? '' : 's'}
+                        </h3>
+                        {saved > 0.5 && (
+                            <span className="text-xs font-semibold text-emerald-300">Saves {dollars(saved)}</span>
+                        )}
+                    </div>
+                    <ol className="mt-2 flex flex-col gap-1.5">
+                        {plan.swaps.map((swap, index) => (
+                            <SwapRow key={`${index}-${swap.out}-${swap.in}`} swap={swap} index={index} />
+                        ))}
+                    </ol>
+                </>
+            )}
+            {error && (
+                <p
+                    role="alert"
+                    className="mt-3 rounded border border-danger-deep/60 bg-[#1f1014] px-3 py-2 text-xs text-ink"
+                >
+                    {error}
+                </p>
+            )}
+        </Modal>
     );
 }

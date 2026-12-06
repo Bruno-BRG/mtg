@@ -107,9 +107,15 @@ public final class EngineTypes {
             List<CardView> command,
             Map<String, Integer> manaPool) {}
 
-    /** kind is spell, ability (activated) or trigger; targets are the names of what it was aimed at, empty when it has none. */
-    public record StackItem(String name, String scryfallId, String description, int controllerSeat, String kind,
+    /** id is the item's 1-based position from the bottom. kind is spell, ability (activated) or trigger. */
+    public record StackItem(int id, String name, String scryfallId, String description, int controllerSeat, String kind,
             List<String> targets) {}
+
+    /** A visible card ID, player seat, or stack item ID. */
+    public record TableAnchor(String kind, int id) {}
+
+    /** An attack, block, or stack target between two visible objects. */
+    public record TableLink(String kind, TableAnchor from, TableAnchor to) {}
 
     /**
      * One attacking creature in the combat now under way. defenderSeat is the seat it attacks, or the seat that controls
@@ -124,15 +130,18 @@ public final class EngineTypes {
      * cardId, when present, refers to CardView.id and lets the UI highlight the object.
      * card is the card itself, for a card the seat may see only because the choice shows it to them: a card looked at
      * in a library (a dig, a search, a scry), or a revealed hand. It is set on every option that names a visible card.
+     * target is the visible destination of a targeting choice, or null.
      */
-    public record OptionView(int id, String kind, String label, Integer cardId, CardView card) {}
+    public record OptionView(int id, String kind, String label, Integer cardId, CardView card, TableAnchor target) {}
 
     /**
      * The decision the seat owes right now. revision and promptId must both be echoed on submit.
      * kind uses the same vocabulary as OptionView.kind (priority, target, mode, choose_card, mulligan,
      * play_or_draw, attackers, blockers, confirm, ...). Only the seat that owes it has it in its view.
+     * source is the visible object making a targeting choice, or null.
      */
-    public record PromptView(long promptId, long revision, int seat, String kind, String title, List<OptionView> options) {}
+    public record PromptView(long promptId, long revision, int seat, String kind, String title,
+            List<OptionView> options, TableAnchor source) {}
 
     /**
      * status is one of: running (engine is working), waiting (a prompt is pending),
@@ -152,6 +161,7 @@ public final class EngineTypes {
             String status,
             List<PlayerView> players,
             List<StackItem> stack,
+            List<TableLink> links,
             PromptView prompt,
             String forgeRevision,
             Integer waitingSeat,

@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { ChevronUp, Eye } from 'lucide-react';
+import { ChevronUp } from 'lucide-react';
 import { cardFromView } from '../../lib/matchView';
 import type { CardView, OptionView, PromptView } from '../../types/match';
 import { ProxyCard } from '../ProxyCard';
+import { Modal } from '../Modal';
 import { OptionLabel } from './OptionLabel';
 
 /** Option kinds that place a card somewhere: one card, several answers. */
@@ -15,7 +16,7 @@ const PLACEMENT_KINDS = new Set(['top', 'bottom', 'graveyard', 'confirm', 'decli
  */
 export function needsCardChoice(prompt: PromptView | null, onTable: (id: number) => boolean): boolean {
     if (!prompt || prompt.kind === 'priority') return false;
-    const named = prompt.options.filter((option) => option.card !== null);
+    const named = prompt.options.filter((option) => option.card !== null && option.target?.kind !== 'stack');
     if (named.length === 0) return false;
     return named.some((option) => !onTable(option.card!.id) || PLACEMENT_KINDS.has(option.kind));
 }
@@ -78,90 +79,76 @@ export function CardChoice({
     }
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/75 p-3">
-            <div
-                role="dialog"
-                aria-modal="true"
-                aria-label={prompt.title}
-                className="card-choice relative flex max-h-[calc(100dvh-1.5rem)] w-full max-w-5xl flex-col gap-3 rounded-md border border-gold/50 bg-surface-1 p-4 shadow-2xl"
-            >
-                <div className="flex items-start justify-between gap-3">
-                    <h2 className="font-display text-base text-gold-soft sm:text-lg">{prompt.title}</h2>
-                    <button
-                        type="button"
-                        onClick={() => setLowered(true)}
-                        className="flex shrink-0 items-center gap-1.5 rounded border border-line-strong bg-surface-2 px-2.5 py-1 text-[11px] font-medium text-ink hover:bg-surface-3"
-                    >
-                        <Eye className="h-3.5 w-3.5" />
-                        See the table
-                    </button>
-                </div>
-
-                <div className="flex min-h-0 flex-wrap items-start justify-center gap-4 overflow-y-auto py-1">
-                    {cards.map(({ card, options }) => {
-                        const pickedByTap = options.length === 1 && options[0].label === card.name;
-                        return (
-                            <div key={card.id} className="flex flex-col items-center gap-2" style={{ width }}>
-                                <button
-                                    type="button"
-                                    disabled={busy}
-                                    onClick={() => (pickedByTap ? onChoose(options[0]) : onInspect(card))}
-                                    onContextMenu={(event) => {
-                                        event.preventDefault();
-                                        onInspect(card);
-                                    }}
-                                    title={pickedByTap ? `Choose ${card.name}` : `See ${card.name}`}
-                                    className="card-choice-card w-full rounded-[4.8%/3.4%] transition hover:-translate-y-1 disabled:opacity-60"
-                                >
-                                    <ProxyCard
-                                        card={cardFromView(card)}
-                                        size={width >= 140 ? 'sm' : 'xs'}
-                                        interactive={false}
-                                        counters={card.counters.length}
-                                        className="!w-full"
-                                    />
-                                </button>
-                                <div className="flex w-full flex-col gap-1.5">
-                                    {options.map((option) => (
-                                        <button
-                                            key={option.id}
-                                            type="button"
-                                            disabled={busy}
-                                            onClick={() => onChoose(option)}
-                                            className={`rounded px-2 py-1.5 text-xs font-semibold disabled:opacity-40 ${
-                                                option.kind === 'decline' ||
-                                                option.kind === 'bottom' ||
-                                                option.kind === 'graveyard'
-                                                    ? 'border border-line-strong bg-surface-2 text-ink hover:bg-surface-3'
-                                                    : 'btn-primary'
-                                            }`}
-                                        >
-                                            {pickedByTap ? 'Choose' : optionText(option, card)}
-                                        </button>
-                                    ))}
-                                </div>
-                            </div>
-                        );
-                    })}
-                </div>
-
-                {plain.length > 0 && (
-                    <div className="flex flex-wrap justify-center gap-2 border-t border-line pt-3">
-                        {plain.map((option) => (
+        <Modal
+            title={prompt.title}
+            description="Choose a card or close this window to see the table."
+            size="wide"
+            onClose={() => setLowered(true)}
+        >
+            <div className="flex min-h-0 flex-wrap items-start justify-center gap-4 py-1">
+                {cards.map(({ card, options }) => {
+                    const pickedByTap = options.length === 1 && options[0].label === card.name;
+                    return (
+                        <div key={card.id} className="flex flex-col items-center gap-2" style={{ width }}>
                             <button
-                                key={option.id}
                                 type="button"
                                 disabled={busy}
-                                onClick={() => onChoose(option)}
-                                className="rounded border border-line-strong bg-surface-2 px-4 py-1.5 text-xs font-semibold text-ink hover:bg-surface-3 disabled:opacity-40"
+                                onClick={() => (pickedByTap ? onChoose(options[0]) : onInspect(card))}
+                                onContextMenu={(event) => {
+                                    event.preventDefault();
+                                    onInspect(card);
+                                }}
+                                title={pickedByTap ? `Choose ${card.name}` : `See ${card.name}`}
+                                className="card-choice-card w-full rounded-[4.8%/3.4%] transition hover:-translate-y-1 disabled:opacity-60"
                             >
-                                <OptionLabel label={option.label} />
+                                <ProxyCard
+                                    card={cardFromView(card)}
+                                    size={width >= 140 ? 'sm' : 'xs'}
+                                    interactive={false}
+                                    counters={card.counters.length}
+                                    className="!w-full"
+                                />
                             </button>
-                        ))}
-                    </div>
-                )}
+                            <div className="flex w-full flex-col gap-1.5">
+                                {options.map((option) => (
+                                    <button
+                                        key={option.id}
+                                        type="button"
+                                        disabled={busy}
+                                        onClick={() => onChoose(option)}
+                                        className={`rounded px-2 py-1.5 text-xs font-semibold disabled:opacity-40 ${
+                                            option.kind === 'decline' ||
+                                            option.kind === 'bottom' ||
+                                            option.kind === 'graveyard'
+                                                ? 'border border-line-strong bg-surface-2 text-ink hover:bg-surface-3'
+                                                : 'btn-primary'
+                                        }`}
+                                    >
+                                        {pickedByTap ? 'Choose' : optionText(option, card)}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    );
+                })}
             </div>
-        </div>
+
+            {plain.length > 0 && (
+                <div className="flex flex-wrap justify-center gap-2 border-t border-line pt-3">
+                    {plain.map((option) => (
+                        <button
+                            key={option.id}
+                            type="button"
+                            disabled={busy}
+                            onClick={() => onChoose(option)}
+                            className="rounded border border-line-strong bg-surface-2 px-4 py-1.5 text-xs font-semibold text-ink hover:bg-surface-3 disabled:opacity-40"
+                        >
+                            <OptionLabel label={option.label} />
+                        </button>
+                    ))}
+                </div>
+            )}
+        </Modal>
     );
 }
 

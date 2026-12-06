@@ -1,7 +1,11 @@
 package com.manaforge.engine.internal;
 
+import com.manaforge.engine.api.EngineTypes.CardView;
 import com.manaforge.engine.api.EngineTypes.MatchView;
 import com.manaforge.engine.api.EngineTypes.PlayerView;
+import com.manaforge.engine.api.EngineTypes.TableAnchor;
+import com.manaforge.engine.api.EngineTypes.TableLink;
+import forge.game.zone.ZoneType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -32,10 +36,48 @@ class DividedDamageMatchTest {
         MatchView original = engine.start(match(ID, 1, basicDeck("Human"), basicDeck("Bot")));
 
         MatchView view = act(engine, original, "Cast Fire // Ice → Grizzly Bears");
+        int bearsId = bot(view).battlefield().stream()
+                .filter(card -> card.name().equals("Grizzly Bears")).findFirst().orElseThrow().id();
+        var target = new TableLink("target", new TableAnchor("stack", view.stack().getFirst().id()),
+                new TableAnchor("card", bearsId));
+        assertThat(view.links()).containsExactly(target);
+        assertThat(view.stack().getFirst().targets()).containsExactly("Grizzly Bears");
+
+        MatchView botView = engine.view(ID, 1);
+        assertThat(botView.links()).containsExactly(target);
+        assertThat(botView.stack()).isEqualTo(view.stack());
+        assertThat(botView.players().getFirst().hand()).isEmpty();
+        assertThat(botView.prompt()).isNull();
+
         view = advanceUntil(view, state -> names(bot(state).graveyard()).contains("Grizzly Bears"));
 
         assertThat(view.status()).isNotEqualTo("error");
         assertThat(bot(view).life()).isEqualTo(20);
+        assertThat(view.links()).doesNotContain(target);
+    }
+
+    @Test
+    void aFaceDownTargetUsesThePublicPlaceholder() {
+        var faceDownEngine = engine(journal, game -> {
+            new DividedDamageFixture().arrange(game);
+            game.getPlayers().get(1).getCardsIn(ZoneType.Battlefield).stream()
+                    .filter(card -> card.getName().equals("Grizzly Bears")).findFirst().orElseThrow().turnFaceDown(true);
+        });
+        MatchView original = faceDownEngine.start(match(ID, 1, basicDeck("Human"), basicDeck("Bot")));
+        MatchView view = act(faceDownEngine, original, "Cast Fire // Ice → Face-down card");
+        CardView placeholder = bot(view).battlefield().stream().filter(CardView::faceDown).findFirst().orElseThrow();
+        var target = new TableLink("target", new TableAnchor("stack", view.stack().getFirst().id()),
+                new TableAnchor("card", placeholder.id()));
+        for (int seat = 0; seat < 2; seat++) {
+            MatchView seatView = faceDownEngine.view(ID, seat);
+            assertThat(seatView.links()).containsExactly(target);
+            assertThat(seatView.stack().getFirst().targets()).containsExactly("Face-down card");
+            assertThat(seatView.stack().getFirst().description()).doesNotContain("Grizzly Bears");
+            assertThat(bot(seatView).battlefield()).contains(placeholder);
+        }
+        assertThat(placeholder.name()).isEqualTo("Face-down card");
+        assertThat(placeholder.scryfallId()).isNull();
+        assertThat(placeholder.oracleText()).isNull();
     }
 
     private MatchView advanceUntil(MatchView start, Predicate<MatchView> done) {
