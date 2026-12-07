@@ -8,6 +8,7 @@ import com.manaforge.engine.api.EngineTypes.JournalEntry;
 import com.manaforge.engine.api.EngineTypes.MatchRecord;
 import com.manaforge.engine.api.EngineTypes.MatchSpec;
 import com.manaforge.engine.api.EngineTypes.MatchView;
+import com.manaforge.engine.api.EngineTypes.OptionView;
 import com.manaforge.engine.api.EngineTypes.SeatSpec;
 import com.manaforge.engine.api.MatchEngine;
 import com.manaforge.engine.api.MatchJournal;
@@ -110,6 +111,15 @@ final class ForgeMatchEngine implements MatchEngine {
         match.accept(seat, revision, promptId, optionId, entry -> journal.append(matchId, entry));
         match.awaitSettled(WAIT);
         return viewOf(match, seat);
+    }
+
+    /** Search the pending prompt's full option list. The engine checks the seat owes the prompt and its id is current. */
+    @Override
+    public List<OptionView> searchOptions(String matchId, int seat, long promptId, String query, int limit) {
+        requireSeatNumber(matchId, seat);
+        MatchRuntime match = open(matchId);
+        requireSeat(match, matchId, seat);
+        return match.search(seat, promptId, query, limit);
     }
 
     /** Only a person's seat may concede. The engine applies it at its next decision, or at once if it is waiting on one. */

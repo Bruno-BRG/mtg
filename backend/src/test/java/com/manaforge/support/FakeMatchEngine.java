@@ -3,6 +3,7 @@ package com.manaforge.support;
 import com.manaforge.engine.api.EngineExceptions.MatchNotFound;
 import com.manaforge.engine.api.EngineTypes.MatchSpec;
 import com.manaforge.engine.api.EngineTypes.MatchView;
+import com.manaforge.engine.api.EngineTypes.OptionView;
 import com.manaforge.engine.api.EngineTypes.TableState;
 import com.manaforge.engine.api.MatchEngine;
 import java.time.Duration;
@@ -20,6 +21,12 @@ public class FakeMatchEngine implements MatchEngine {
     public RuntimeException submitFailure;
     public final List<Integer> conceded = new ArrayList<>();
     public RuntimeException concedeFailure;
+    public final List<Search> searches = new ArrayList<>();
+    public List<OptionView> searchResults = List.of();
+    public RuntimeException searchFailure;
+
+    /** One search the web layer asked the engine for, for the endpoint tests. */
+    public record Search(String matchId, int seat, long promptId, String query, int limit) {}
     public Optional<MatchView> changeOnWait = Optional.empty();
     private final Map<String, MatchView> views = new HashMap<>();
 
@@ -63,6 +70,18 @@ public class FakeMatchEngine implements MatchEngine {
     }
 
     @Override
+    public List<OptionView> searchOptions(String matchId, int seat, long promptId, String query, int limit) {
+        searches.add(new Search(matchId, seat, promptId, query, limit));
+        if (searchFailure != null) {
+            throw searchFailure;
+        }
+        if (!views.containsKey(matchId)) {
+            throw new MatchNotFound(matchId);
+        }
+        return searchResults;
+    }
+
+    @Override
     public MatchView concede(String matchId, int seat) {
         conceded.add(seat);
         if (concedeFailure != null) {
@@ -88,6 +107,9 @@ public class FakeMatchEngine implements MatchEngine {
         submitFailure = null;
         conceded.clear();
         concedeFailure = null;
+        searches.clear();
+        searchResults = List.of();
+        searchFailure = null;
         changeOnWait = Optional.empty();
         views.clear();
     }

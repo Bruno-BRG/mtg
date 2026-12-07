@@ -66,7 +66,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 import java.util.function.Function;
-import java.util.Collection;
 import java.util.TreeMap;
 import java.util.function.Predicate;
 
@@ -330,12 +329,13 @@ final class HumanController extends PlayerControllerAi {
     }
 
     /**
-     * Whether the rules allow this spell now. Forge keeps some "can't cast" statics (Experimental Frenzy's hand ban)
-     * outside canPlay, so ask them directly on a look-ahead copy with the zone it would be cast from, as Forge's AI does.
+     * Whether the rules allow this spell or ability now. An activated ability that a static forbids (Pithing Needle's
+     * {@code CantBeActivated}) is not offered. Forge keeps some "can't cast" statics (Experimental Frenzy's hand ban)
+     * outside canPlay, so a spell is checked on a look-ahead copy with the zone it would be cast from, as Forge's AI does.
      */
     private boolean restrictionsAllow(Card card, SpellAbility spell) {
         if (!spell.isSpell()) {
-            return true;
+            return spell.checkRestrictions(player);
         }
         Card lookahead = CardCopyService.getLKICopy(card);
         lookahead.setLastKnownZone(player.getGame().getStackZone());
@@ -1891,14 +1891,14 @@ final class HumanController extends PlayerControllerAi {
                 name -> null, false);
     }
 
-    /** What a prompt may weigh before the whole card-name pool is too large to send; see chooseCardName below. */
-    private static final int CARD_NAME_PROMPT_BUDGET_BYTES = 300_000;
+    /** How many names a prompt shows before the seat searches for the rest. */
+    private static final int DEFAULT_CARD_NAME_OPTIONS = 40;
 
     /**
      * Naming a card (Pithing Needle, Meddling Mage, Cranial Extraction) does not depend on which cards are in the match,
      * so the legal names are the whole card database's faces that pass the effect's filter. That is far more than a
-     * prompt may carry, so the pool is offered only while it fits the budget; otherwise the fallback is the legal names
-     * this seat can already see (public zones and its own hand, never another player's hidden zones).
+     * seat view carries, so the prompt holds every name and the view shows a short default list: the names this seat
+     * can already see, then its own deck's. The browser searches the rest; every name stays answerable.
      */
     @Override
     public String chooseCardName(SpellAbility sa, Predicate<ICardFace> cpp, String valid, String message) {
@@ -1910,25 +1910,41 @@ final class HumanController extends PlayerControllerAi {
         StaticData.instance().getCommonCards().streamAllFaces()
                 .filter(allowed)
                 .forEach(face -> legal.add(face.getName()));
-        if (!legal.isEmpty() && cardNamePromptBytes(legal) <= CARD_NAME_PROMPT_BUDGET_BYTES) {
-            return chooseOne("other", "other", titleOr(message, "Name a card"), new ArrayList<>(legal), name -> name,
-                    name -> null, false);
-        }
-        var visible = nameCandidates(allowed);
-        if (visible.isEmpty()) {
+        if (legal.isEmpty()) {
             return super.chooseCardName(sa, cpp, valid, message);
         }
-        return chooseOne("other", "other", titleOr(message, "Name a card"), new ArrayList<>(visible.keySet()),
-                name -> name, name -> null, false);
-    }
-
-    /** The prompt bytes a list of name options takes: each label plus the JSON around it, and its comma. */
-    private static int cardNamePromptBytes(Collection<String> names) {
-        int bytes = 0;
-        for (String name : names) {
-            bytes += name.getBytes(java.nio.charset.StandardCharsets.UTF_8).length + 72;
+        var visible = nameCandidates(allowed);
+        var offers = new ArrayList<Offer>(legal.size());
+        var byName = new HashMap<String, Offer>(legal.size() * 2);
+        for (String name : legal) {
+            Card shown = visible.get(name);
+            Offer offer = shown == null
+                    ? new Offer("other", name, null, name)
+                    : new Offer("other", name, shown.getId(), name, shown);
+            offers.add(offer);
+            byName.put(name, offer);
         }
-        return bytes;
+        var defaults = new ArrayList<Offer>(DEFAULT_CARD_NAME_OPTIONS);
+        for (String name : visible.keySet()) {
+            if (defaults.size() >= DEFAULT_CARD_NAME_OPTIONS) {
+                break;
+            }
+            Offer offer = byName.get(name);
+            if (offer != null) {
+                defaults.add(offer);
+            }
+        }
+        for (String name : match.deckCardNames(seat)) {
+            if (defaults.size() >= DEFAULT_CARD_NAME_OPTIONS) {
+                break;
+            }
+            Offer offer = byName.get(name);
+            if (offer != null && !defaults.contains(offer)) {
+                defaults.add(offer);
+            }
+        }
+        int choice = match.askSearchable(seat, "other", titleOr(message, "Name a card"), offers, defaults);
+        return (String) offers.get(choice).payload();
     }
 
     /** A search: a tutor, a fetch, a card taken from a zone. The cards found are shown, and the person takes one. */
@@ -2306,11 +2322,11 @@ final class HumanController extends PlayerControllerAi {
     }
 
     /**
-     * Names the seat can already see, each paired with a card id when one is on the board. Public zones plus the
-     * seat's own hand; face-down cards and either library are left out, the same as the seat view.
+     * Names the seat can already see, each with the card it names. Public zones plus the seat's own hand; face-down
+     * cards and either library are left out, the same as the seat view.
      */
-    private Map<String, Integer> nameCandidates(Predicate<ICardFace> cpp) {
-        var candidates = new TreeMap<String, Integer>();
+    private Map<String, Card> nameCandidates(Predicate<ICardFace> cpp) {
+        var candidates = new TreeMap<String, Card>();
         for (Player player : player.getGame().getPlayers()) {
             var zones = new ArrayList<ZoneType>(List.of(ZoneType.Battlefield, ZoneType.Graveyard, ZoneType.Exile,
                     ZoneType.Command, ZoneType.Stack));
@@ -2326,7 +2342,7 @@ final class HumanController extends PlayerControllerAi {
                         if (face == null || !cpp.test(face)) {
                             continue;
                         }
-                        candidates.putIfAbsent(face.getName(), cardId(card));
+                        candidates.putIfAbsent(face.getName(), card);
                     }
                 }
             }

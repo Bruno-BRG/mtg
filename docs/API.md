@@ -85,6 +85,7 @@ A table has two to four seats; seat 0 is the host's. `Seat` is `{ seat, user_id,
 | --- | --- | --- | --- |
 | GET | `/api/tables/{code}/match` | — | `200 { match: MatchView \| null }`. Restores the match from the journal after a restart. |
 | POST | `/api/tables/{code}/match/choices` | `{ revision, prompt_id, option_id }` | `200 { match: MatchView }`. `409` stale, `422` illegal. |
+| GET | `/api/tables/{code}/match/options?prompt_id=<id>&q=<text>&limit=<n>` | — | `200 { options: OptionView[] }`. The pending prompt's options whose label matches `q`, case-insensitively, names that start with `q` first. For a searchable name prompt only. `limit` defaults to 50 and is capped at 100; an empty `q` returns the first options of the prompt. `403` for anyone not seated, `404` with no open match, `409` when `prompt_id` is stale. Every returned option id may be submitted through `/choices`. |
 | POST | `/api/tables/{code}/match/concede` | — | `200 { match: MatchView }`. Any person seated at the table gives up the open match: their seat loses through Forge, and the other seats play on (two seats: the other seat wins at once). It takes effect at the match's next decision, or at once while a decision waits. Asking again changes nothing. `403` for anyone not seated, `404` with no open match, `409` once the match is over. |
 | GET | `/api/tables/{code}/match/stream?since=<revision>` | — | `text/event-stream`. Event `match` carries a `MatchView` on every change. A `: connected` comment is sent as the stream opens, and a `: keepalive` comment every 15 s. |
 
@@ -125,6 +126,7 @@ Clients must echo `revision` and `prompt_id` from the latest `prompt`. A `409` r
   "prompt": {
     "prompt_id": 9, "revision": 12, "seat": 0, "kind": "priority",
     "title": "You have priority",
+    "searchable": false, "option_count": 2,
     "options": [
       { "id": 0, "kind": "pass", "label": "Pass priority", "card_id": null, "card": null },
       { "id": 1, "kind": "play_land", "label": "Play Plains", "card_id": 101, "card": { "id": 101, "name": "Plains", "…": "…" } }
@@ -137,6 +139,11 @@ Clients must echo `revision` and `prompt_id` from the latest `prompt`. A `409` r
 ```
 
 `prompt` is `null` unless the seat owes a decision. `status` is `running`, `waiting`, `finished`, or `error`.
+A `searchable` prompt (a card-name choice such as Pithing Needle or Meddling Mage) offers far more options than a view
+carries: `option_count` is the real number (every legal name in the card database), `options` is a short default list
+(the names the seat can see, then its own deck's, at most 40), and the rest are found with
+`GET /api/tables/{code}/match/options`. Any option id the search returns may be submitted, whether or not it was in
+`options`. For an ordinary prompt `searchable` is `false` and `option_count` equals `options.length`.
 `stack` lists the bottom first: its last item is the one that resolves next. Each item has a `kind` (`spell`, `ability` or `trigger`) and `targets` (names, empty when untargeted).
 `log` is the last 80 lines of what happened, oldest first, each `{ "type", "text" }`: Forge's public game log (spells cast and resolved, land plays, combat, damage, life, deaths) plus lines only this seat sees (cards revealed to it). Phase changes and mana are left out.
 `waiting_seat` is the seat whose decision the match waits on (any viewer sees it, the prompt itself only goes to that seat), or `null`.
@@ -175,7 +182,7 @@ tuck, damage assignment, and attackers (one creature per answer, then a defender
 (one creature per answer, then the attacker it blocks). A cost or choice with no real alternative (the card itself,
 the only legal card, "all of them") is not asked. Still automatic for a person's seat: paying mana (the engine taps
 lands itself), choosing new targets for a copy, shield and prevention bookkeeping, and rare
-dice or sticker effects. A card can be named only if the person can see it.
+dice or sticker effects. A card can be named by searching the whole card database, not only the names the seat can see.
 Because a prompt's `option` key is its kind, label and card, a match in progress from before these prompts existed
 may fail to replay.
 

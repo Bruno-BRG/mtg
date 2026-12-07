@@ -10,6 +10,7 @@ import com.manaforge.engine.api.EngineExceptions.StaleChoice;
 import com.manaforge.engine.api.EngineTypes.BotLevel;
 import com.manaforge.engine.api.EngineTypes.CardRef;
 import com.manaforge.engine.api.EngineTypes.DeckSpec;
+import com.manaforge.engine.api.EngineTypes.OptionView;
 import com.manaforge.engine.api.EngineTypes.SeatSpec;
 import com.manaforge.engine.api.MatchJournal;
 import com.manaforge.support.ApiTest;
@@ -314,6 +315,40 @@ class TableApiTest extends ApiTest {
                         Map.of("revision", 1, "prompt_id", 1, "option_id", 0)), guest, 200);
 
         assertThat(engine.submittedSeats).containsExactly(1);
+    }
+
+    @Test
+    void aSearchablePromptIsSearchedFromTheCallersOwnSeat() throws Exception {
+        MockHttpSession host = register("Host");
+        MockHttpSession guest = register("Guest");
+        MockHttpSession stranger = register("Stranger");
+        String card = unique("Mountain");
+        insertCard(card);
+        long deck = importDeck(host, "Red", card);
+        setDeckPublic(host, deck, true);
+        String code = createTable(host, "Searching");
+        setSeatDeck(host, code, 0, deck, 200);
+        join(guest, code, token(host, code), 200);
+        setSeatDeck(guest, code, 1, deck, 200);
+        String matchId = startMatch(host, code, 201).at("/match/match_id").asText();
+        engine.searchResults = List.of(new OptionView(7, "other", "Lightning Bolt", null, null));
+
+        JsonNode body = call(get("/api/tables/{code}/match/options", code)
+                .param("prompt_id", "3").param("q", "light"), host, 200);
+
+        assertThat(body.at("/options/0/label").asText()).isEqualTo("Lightning Bolt");
+        assertThat(engine.searches).hasSize(1);
+        var search = engine.searches.get(0);
+        assertThat(search.matchId()).isEqualTo(matchId);
+        assertThat(search.seat()).isZero();
+        assertThat(search.promptId()).isEqualTo(3);
+        assertThat(search.query()).isEqualTo("light");
+        assertThat(search.limit()).isEqualTo(50);
+
+        call(get("/api/tables/{code}/match/options", code).param("prompt_id", "3"), stranger, 403);
+
+        engine.searchFailure = new StaleChoice();
+        call(get("/api/tables/{code}/match/options", code).param("prompt_id", "3").param("q", "light"), host, 409);
     }
 
     @Test

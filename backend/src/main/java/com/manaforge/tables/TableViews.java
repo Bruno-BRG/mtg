@@ -3,6 +3,7 @@ package com.manaforge.tables;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import com.manaforge.engine.api.EngineTypes.MatchView;
+import com.manaforge.engine.api.EngineTypes.OptionView;
 import java.util.List;
 
 /** JSON shapes for the table and match endpoints. */
@@ -41,4 +42,7 @@ public final class TableViews {
 
     /** {match: MatchView | null}. The match is null when no match is open on the table. */
     public record MatchEnvelope(MatchView match) {}
+
+    /** The matching options of a searchable prompt, for a card-name search box. */
+    public record OptionsEnvelope(List<OptionView> options) {}
 }

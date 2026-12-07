@@ -2,8 +2,10 @@ package com.manaforge.engine.api;
 
 import com.manaforge.engine.api.EngineTypes.MatchSpec;
 import com.manaforge.engine.api.EngineTypes.MatchView;
+import com.manaforge.engine.api.EngineTypes.OptionView;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -28,6 +30,14 @@ public interface MatchEngine {
      * seat's view at its next decision or at game over.
      */
     MatchView submit(String matchId, int seat, long revision, long promptId, int optionId);
+
+    /**
+     * The options of the pending prompt whose label matches query, case-insensitively, with names that start with the
+     * query first. Only for a searchable prompt: rejects a stale promptId with StaleChoice and a seat that does not owe
+     * the decision with IllegalChoice. Every returned option may be submitted as its id. Empty query returns the first
+     * options of the prompt. limit caps the answer; zero or less means 50, and no answer exceeds 100.
+     */
+    List<OptionView> searchOptions(String matchId, int seat, long promptId, String query, int limit);
 
     /**
      * The seat gives up the match. Forge then removes the seat from the game: in a two-seat match the other seat wins

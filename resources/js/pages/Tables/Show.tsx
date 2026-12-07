@@ -20,6 +20,7 @@ import { SleeveStack } from '../../components/SleeveBack';
 import { ActionDock, type DockHeading } from '../../components/tabletop/ActionDock';
 import { Battlefield, type CombatRole } from '../../components/tabletop/Battlefield';
 import { CardChoice, needsCardChoice } from '../../components/tabletop/CardChoice';
+import { NameSearch } from '../../components/tabletop/NameSearch';
 import { KeywordBadges } from '../../components/tabletop/KeywordBadges';
 import { LandTally } from '../../components/tabletop/LandTally';
 import { FloatingMana, ManaPoolBar } from '../../components/tabletop/ManaPoolBar';
@@ -773,7 +774,7 @@ function MatchTable({
     /** Every permanent fighting in the combat under way, with its part in it. */
     const combat = combatRoles(view);
     /** A choice about cards the table does not show (a dig, a scry) or that places cards opens its own window. */
-    const choosingCards = needsCardChoice(prompt, (id) => findCard(view, id) !== null);
+    const choosingCards = prompt?.searchable ? false : needsCardChoice(prompt, (id) => findCard(view, id) !== null);
     /** While something waits on the stack, the seat answers in the response window instead of the prompt bar. */
     const respondingToStack = prompt?.kind === 'priority' && view.stack.length > 0;
     /** Play or draw is answered on the opening roll screen, not in the prompt bar. */
@@ -875,6 +876,20 @@ function MatchTable({
         } finally {
             setBusy(false);
         }
+    }
+
+    /** Searches the pending card-name prompt for names; only option ids the prompt offers can answer it. */
+    async function searchCardNames(query: string): Promise<OptionView[]> {
+        if (!prompt) return [];
+        const params = new URLSearchParams({
+            prompt_id: String(prompt.prompt_id),
+            q: query,
+            limit: '50',
+        });
+        const body = await api.get<{ options: OptionView[] }>(
+            `/api/tables/${encodeURIComponent(table.code)}/match/options?${params.toString()}`,
+        );
+        return body.options;
     }
 
     /** Gives up the match for the viewer's seat. The engine removes the seat from the game at its next decision. */
@@ -1190,6 +1205,7 @@ function MatchTable({
 
                 {prompt &&
                     !choosingCards &&
+                    !prompt.searchable &&
                     !respondingToStack &&
                     !choosingOpening &&
                     prompt.kind !== 'priority' &&
@@ -1711,6 +1727,16 @@ function MatchTable({
                     busy={busy}
                     onChoose={(option) => void choose(option)}
                     onInspect={setInspected}
+                />
+            )}
+
+            {prompt && prompt.searchable && !choosingOpening && (
+                <NameSearch
+                    key={prompt.prompt_id}
+                    prompt={prompt}
+                    busy={busy}
+                    onSearch={searchCardNames}
+                    onChoose={(option) => void choose(option)}
                 />
             )}
 

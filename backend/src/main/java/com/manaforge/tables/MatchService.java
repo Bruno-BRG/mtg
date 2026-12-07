@@ -17,6 +17,7 @@ import com.manaforge.engine.api.EngineTypes.FormatReport;
 import com.manaforge.engine.api.EngineTypes.MatchRecord;
 import com.manaforge.engine.api.EngineTypes.MatchSpec;
 import com.manaforge.engine.api.EngineTypes.MatchView;
+import com.manaforge.engine.api.EngineTypes.OptionView;
 import com.manaforge.engine.api.EngineTypes.SeatSpec;
 import com.manaforge.engine.api.MatchEngine;
 import com.manaforge.engine.api.MatchJournal;
@@ -111,6 +112,16 @@ public class MatchService {
         MatchView view = engine.submit(match.matchId(), match.seat(), in.revision(), in.promptId(), in.optionId());
         journal.setStatus(match.matchId(), view.status());
         return view;
+    }
+
+    /**
+     * The matching options of the caller's pending prompt, for a card-name search box. Only the caller's own seat is
+     * searched; the engine rejects a stale prompt id.
+     */
+    public List<OptionView> options(AuthPrincipal principal, String code, long promptId, String query, int limit) {
+        SeatedMatch match = seatedMatch(principal, code)
+                .orElseThrow(() -> ApiException.notFound("No match is open on this table."));
+        return engine.searchOptions(match.matchId(), match.seat(), promptId, query, limit);
     }
 
     /** Any person seated at the table may give up the open match. The engine removes their seat from the game. */

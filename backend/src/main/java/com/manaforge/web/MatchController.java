@@ -6,6 +6,7 @@ import com.manaforge.engine.api.MatchEngine;
 import com.manaforge.tables.MatchRequests.ChoiceRequest;
 import com.manaforge.tables.MatchService;
 import com.manaforge.tables.TableViews.MatchEnvelope;
+import com.manaforge.tables.TableViews.OptionsEnvelope;
 import jakarta.validation.Valid;
 import java.io.IOException;
 import java.time.Duration;
@@ -51,6 +52,20 @@ class MatchController {
     @PostMapping("/concede")
     MatchEnvelope concede(@AuthenticationPrincipal AuthPrincipal principal, @PathVariable("code") String code) {
         return new MatchEnvelope(matches.concede(principal, code));
+    }
+
+    /**
+     * The pending prompt's options matching a card-name search. Only the seated caller may search, and the prompt id
+     * must be the current one. An empty query returns the first options of the prompt.
+     */
+    @GetMapping("/options")
+    OptionsEnvelope options(
+            @AuthenticationPrincipal AuthPrincipal principal,
+            @PathVariable("code") String code,
+            @RequestParam(name = "prompt_id") long promptId,
+            @RequestParam(name = "q", defaultValue = "") String query,
+            @RequestParam(name = "limit", defaultValue = "50") int limit) {
+        return new OptionsEnvelope(matches.options(principal, code, promptId, query, limit));
     }
 
     /**

@@ -156,8 +156,12 @@ public final class EngineTypes {
      * The decision the seat owes right now. revision and promptId must both be echoed on submit.
      * kind uses the same vocabulary as OptionView.kind (priority, target, mode, choose_card, mulligan,
      * play_or_draw, attackers, blockers, confirm, pay_mana, ...). Only the seat that owes it has it in its view.
+     * searchable marks a name prompt whose real offers are too many to send: options is a short default list and the
+     * seat finds the rest through MatchEngine.searchOptions. optionCount is how many options the prompt really offers
+     * (equal to options.size() when searchable is false).
      */
-    public record PromptView(long promptId, long revision, int seat, String kind, String title, List<OptionView> options) {}
+    public record PromptView(long promptId, long revision, int seat, String kind, String title, List<OptionView> options,
+            boolean searchable, int optionCount) {}
 
     /**
      * status is one of: running (engine is working), waiting (a prompt is pending),

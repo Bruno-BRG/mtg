@@ -157,6 +157,13 @@ export interface PromptView {
     kind: PromptKind;
     title: string;
     options: OptionView[];
+    /**
+     * True when the prompt really offers more options than `options` carries (a card-name choice): `options` is a
+     * short default list and the rest are found through the search endpoint.
+     */
+    searchable: boolean;
+    /** How many options the prompt really offers, including those not in `options`. */
+    option_count: number;
     /** What the decision is about, on a choice such as "which attacker does this blocker block". */
     source?: TableAnchor | null;
 }

@@ -76,7 +76,8 @@ final class MatchRuntime {
     }
 
     /** A decision a human seat owes. Its future completes with the chosen option id. */
-    record PendingPrompt(long promptId, long revision, int seat, PromptView view, CompletableFuture<Integer> answer) {}
+    record PendingPrompt(long promptId, long revision, int seat, PromptView view, List<OptionView> allOptions,
+            CompletableFuture<Integer> answer) {}
 
     /** Writes one accepted choice to the journal. Called before the engine is released. */
     @FunctionalInterface
@@ -274,9 +275,23 @@ final class MatchRuntime {
      * as before, unless the seat itself lost or one seat is left.
      */
     int ask(int seat, String kind, String title, List<Offer> offers) {
+        return ask(seat, kind, title, offers, null);
+    }
+
+    /**
+     * A prompt whose full list of offers is too long for a seat view (a card-name prompt): the published view carries
+     * defaults and the seat searches the rest. Every offer stays answerable, and a replay matches by the full list.
+     */
+    int askSearchable(int seat, String kind, String title, List<Offer> offers, List<Offer> defaults) {
+        return ask(seat, kind, title, offers, defaults);
+    }
+
+    private int ask(int seat, String kind, String title, List<Offer> offers, List<Offer> defaults) {
         ensureNotFailed();
         long promptId = ++promptCounter;
         List<OptionView> options = optionsOf(offers, card -> projector.cardView(card, playerAt(seat)));
+        boolean searchable = defaults != null;
+        List<OptionView> shown = searchable ? subset(offers, options, defaults) : options;
         while (true) {
             if (playerAt(seat).hasLost()) {
                 return AUTO_CHOICE;
@@ -294,7 +309,7 @@ final class MatchRuntime {
                 replay = null;
                 Integer conceder = nextConcession();
                 if (conceder == null) {
-                    int choice = awaitChoice(seat, promptId, kind, title, options);
+                    int choice = awaitChoice(seat, promptId, kind, title, shown, options, searchable);
                     if (choice != WAKE) {
                         return choice;
                     }
@@ -309,12 +324,32 @@ final class MatchRuntime {
         }
     }
 
+    /** The default options, as the views of the same offers in the full list (so their ids still answer the prompt). */
+    private static List<OptionView> subset(List<Offer> offers, List<OptionView> options, List<Offer> defaults) {
+        var positions = new java.util.IdentityHashMap<Offer, Integer>();
+        for (int i = 0; i < offers.size(); i++) {
+            positions.put(offers.get(i), i);
+        }
+        var picked = new ArrayList<OptionView>(defaults.size());
+        for (Offer offer : defaults) {
+            Integer at = positions.get(offer);
+            if (at == null) {
+                at = offers.indexOf(offer);
+            }
+            if (at >= 0) {
+                picked.add(options.get(at));
+            }
+        }
+        return List.copyOf(picked);
+    }
+
     /** Publishes the prompt and parks the match thread until a choice, or a concession, wakes it. */
-    private int awaitChoice(int seat, long promptId, String kind, String title, List<OptionView> options) {
+    private int awaitChoice(int seat, long promptId, String kind, String title, List<OptionView> options,
+            List<OptionView> allOptions, boolean searchable) {
         long revision = acceptedNow();
         var answer = new CompletableFuture<Integer>();
-        var prompt = new PromptView(promptId, revision, seat, kind, title, options);
-        publishWaiting(new PendingPrompt(promptId, revision, seat, prompt, answer));
+        var prompt = new PromptView(promptId, revision, seat, kind, title, options, searchable, allOptions.size());
+        publishWaiting(new PendingPrompt(promptId, revision, seat, prompt, allOptions, answer));
         int holds = EngineLock.suspend();
         try {
             return answer.get();
@@ -443,7 +478,7 @@ final class MatchRuntime {
             if (revision != pending.revision() || promptId != pending.promptId()) {
                 throw new StaleChoice();
             }
-            List<OptionView> options = pending.view().options();
+            List<OptionView> options = pending.allOptions();
             if (optionId < 0 || optionId >= options.size()) {
                 throw new IllegalChoice("That option was not offered.");
             }
@@ -458,6 +493,82 @@ final class MatchRuntime {
             monitor.unlock();
         }
         answer.complete(optionId);
+    }
+
+    /** Caps on a search answer. A browser asks for about fifty names. */
+    private static final int DEFAULT_SEARCH_LIMIT = 50;
+    private static final int MAX_SEARCH_LIMIT = 100;
+
+    /**
+     * Matching options of the pending prompt, for a searchable prompt's search box. It reads the pending prompt's full
+     * option list and never touches Forge. A stale prompt id, or a seat that does not owe the decision, is rejected.
+     */
+    List<OptionView> search(int seat, long promptId, String query, int limit) {
+        monitor.lock();
+        try {
+            PendingPrompt owed = pending;
+            if (owed == null) {
+                throw notWaiting();
+            }
+            if (owed.seat() != seat) {
+                throw new IllegalChoice("Another seat owes this decision.");
+            }
+            if (owed.promptId() != promptId) {
+                throw new StaleChoice();
+            }
+            return matching(owed.allOptions(), query, limit);
+        } finally {
+            monitor.unlock();
+        }
+    }
+
+    /** Case-insensitive matches, names that start with the query first, capped to the limit. */
+    static List<OptionView> matching(List<OptionView> options, String query, int limit) {
+        int cap = limit <= 0 ? DEFAULT_SEARCH_LIMIT : Math.min(limit, MAX_SEARCH_LIMIT);
+        String needle = query == null ? "" : query.strip().toLowerCase(java.util.Locale.ROOT);
+        if (needle.isEmpty()) {
+            return List.copyOf(options.subList(0, Math.min(cap, options.size())));
+        }
+        var prefix = new ArrayList<OptionView>();
+        var rest = new ArrayList<OptionView>();
+        for (OptionView option : options) {
+            String label = option.label().toLowerCase(java.util.Locale.ROOT);
+            if (label.startsWith(needle)) {
+                prefix.add(option);
+            } else if (label.contains(needle)) {
+                rest.add(option);
+            }
+        }
+        var found = new ArrayList<OptionView>(Math.min(cap, prefix.size() + rest.size()));
+        for (OptionView option : prefix) {
+            if (found.size() >= cap) {
+                return List.copyOf(found);
+            }
+            found.add(option);
+        }
+        for (OptionView option : rest) {
+            if (found.size() >= cap) {
+                break;
+            }
+            found.add(option);
+        }
+        return List.copyOf(found);
+    }
+
+    /** The card names in a seat's own deck lists: its mainboard, commanders and companion. */
+    java.util.Set<String> deckCardNames(int seat) {
+        SeatSpec spec = seats.get(seat);
+        var names = new java.util.LinkedHashSet<String>();
+        for (var ref : spec.deck().mainboard()) {
+            names.add(ref.name());
+        }
+        for (var ref : spec.deck().commanders()) {
+            names.add(ref.name());
+        }
+        if (spec.deck().companion() != null) {
+            names.add(spec.deck().companion().name());
+        }
+        return names;
     }
 
     /** Stops the match, records it as error, and wakes anything waiting on it. Idempotent. */

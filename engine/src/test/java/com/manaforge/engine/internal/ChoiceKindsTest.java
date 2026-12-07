@@ -272,12 +272,12 @@ class ChoiceKindsTest {
     }
 
     @Test
-    void namingALandOffersEveryLegalLandNameNotOnlyTheVisibleOnes() {
-        // Naming does not depend on what is in the match. A land naming effect has a small enough legal pool for the
-        // full list, so a land in neither deck ("Urborg, Tomb of Yawgmoth") is offered by name.
+    void namingALandSearchesEveryLegalLandNameNotOnlyTheVisibleOnes() {
+        // Naming does not depend on what is in the match. The prompt shows a short default list and searches the rest,
+        // so a land in neither deck ("Urborg, Tomb of Yawgmoth") is found by name.
         DeckSpec human = deck("Hamlets", List.of(card("Petrified Hamlet", 24)));
         MatchView view = start("hamlet", 33, human, landDeck("Bot"));
-        view = advance(view, v -> promptIs(v, "other") && labels(v).contains("Urborg, Tomb of Yawgmoth"), v -> {
+        view = advance(view, v -> promptIs(v, "other") && v.prompt().searchable(), v -> {
             if (!promptIs(v, "priority")) {
                 return null;
             }
@@ -285,12 +285,13 @@ class ChoiceKindsTest {
             return land == null ? "Pass priority" : land.label();
         });
 
-        assertThat(labels(view)).contains("Urborg, Tomb of Yawgmoth");
+        assertThat(view.prompt().optionCount()).as("the whole land pool, not just the table").isGreaterThan(500);
+        assertThat(labels(view)).as("a short default list").hasSizeLessThanOrEqualTo(40);
         assertThat(labels(view)).as("the effect names a land, not any card").doesNotContain("Grizzly Bears");
-        assertThat(view.prompt().options().size()).as("the whole land pool, not just the table").isGreaterThan(500);
-
+        OptionView urborg = engine.searchOptions("hamlet", 0, view.prompt().promptId(), "urborg", 50).stream()
+                .filter(option -> "Urborg, Tomb of Yawgmoth".equals(option.label())).findFirst().orElseThrow();
         // The name is accepted and logged, which is public information for a naming effect.
-        view = act(engine, view, "Urborg, Tomb of Yawgmoth");
+        view = engine.submit("hamlet", 0, view.revision(), view.prompt().promptId(), urborg.id());
         assertThat(logContains(view, "Urborg, Tomb of Yawgmoth")).isTrue();
     }
 
