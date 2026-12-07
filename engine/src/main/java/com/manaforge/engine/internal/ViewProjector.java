@@ -209,11 +209,14 @@ final class ViewProjector {
 
     /**
      * Whether a viewer may see the card's identity: its own hand, a hand an effect lets it look at ("Your opponents play
-     * with their hands revealed"), or any face-up public zone.
+     * with their hands revealed"), a library top it may look at, or any face-up public zone.
      */
     static boolean visibleTo(Card card, Player viewer) {
         if (card.isInZone(ZoneType.Hand)) {
             return viewer.getCardsIn(ZoneType.Hand).contains(card) || card.mayPlayerLook(viewer);
+        }
+        if (card.isInZone(ZoneType.Library) && card.mayPlayerLook(viewer)) {
+            return true;
         }
         return !card.isFaceDown() && (card.isInZone(ZoneType.Battlefield) || card.isInZone(ZoneType.Exile)
                 || card.isInZone(ZoneType.Graveyard) || card.isInZone(ZoneType.Command) || card.isInZone(ZoneType.Stack));

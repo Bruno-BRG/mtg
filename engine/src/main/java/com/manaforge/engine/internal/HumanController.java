@@ -24,6 +24,7 @@ import forge.game.card.Card;
 import forge.game.card.CardCollection;
 import forge.game.card.CardCollectionView;
 import forge.game.card.CounterType;
+import forge.game.card.CardCopyService;
 import forge.game.combat.Combat;
 import forge.game.combat.CombatUtil;
 import forge.game.cost.Cost;
@@ -271,6 +272,9 @@ final class HumanController extends PlayerControllerAi {
                         || (!spell.isLandAbility() && !ComputerUtilCost.canPayCost(spell, player, false))) {
                     continue;
                 }
+                if (!restrictionsAllow(card, spell)) {
+                    continue;
+                }
                 if (spell.usesTargeting() && spell.getMinTargets() > 0 && targets(spell).isEmpty()) {
                     continue;
                 }
@@ -315,6 +319,20 @@ final class HumanController extends PlayerControllerAi {
             return null;
         }
         return List.of((SpellAbility) payload);
+    }
+
+    /**
+     * Whether the rules allow this spell now. Forge keeps some "can't cast" statics (Experimental Frenzy's hand ban)
+     * outside canPlay, so ask them directly on a look-ahead copy with the zone it would be cast from, as Forge's AI does.
+     */
+    private boolean restrictionsAllow(Card card, SpellAbility spell) {
+        if (!spell.isSpell()) {
+            return true;
+        }
+        Card lookahead = CardCopyService.getLKICopy(card);
+        lookahead.setLastKnownZone(player.getGame().getStackZone());
+        lookahead.setCastFrom(card.getZone());
+        return spell.checkRestrictions(lookahead, player);
     }
 
     /** The fixture path offers only spells from hand, with the targets already chosen in each option. */
