@@ -45,7 +45,7 @@ class AutoPassTest {
         for (int i = 0; i < 40 && view.prompt() != null; i++) {
             if ("priority".equals(view.prompt().kind())) {
                 // The only priority a seat with no play gets: the bot's spell on the stack, with Resolve its one answer.
-                assertThat(labels(view)).containsExactly("Resolve");
+                assertThat(labels(view)).containsExactly("Resolve", "Full control: off");
                 assertThat(view.stack()).isNotEmpty();
                 assertThat(view.prompt().title()).endsWith("is on the stack");
                 resolved = true;

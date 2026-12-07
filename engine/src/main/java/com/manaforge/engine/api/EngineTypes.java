@@ -120,7 +120,7 @@ public final class EngineTypes {
     /**
      * One answer the seat may give. kind is one of: pass, pass_turn, play_land, cast, activate, target, mode,
      * choose_card, choose_player, decline, confirm, keep, mulligan, play_first, draw_first,
-     * attack, no_attack, block, no_block, top, bottom, graveyard, other.
+     * attack, no_attack, block, no_block, top, bottom, graveyard, auto_pay, pay_pool, tap_mana, other.
      * cardId, when present, refers to CardView.id and lets the UI highlight the object.
      * card is the card itself, for a card the seat may see only because the choice shows it to them: a card looked at
      * in a library (a dig, a search, a scry), or a revealed hand. It is set on every option that names a visible card.
@@ -130,7 +130,7 @@ public final class EngineTypes {
     /**
      * The decision the seat owes right now. revision and promptId must both be echoed on submit.
      * kind uses the same vocabulary as OptionView.kind (priority, target, mode, choose_card, mulligan,
-     * play_or_draw, attackers, blockers, confirm, ...). Only the seat that owes it has it in its view.
+     * play_or_draw, attackers, blockers, confirm, pay_mana, ...). Only the seat that owes it has it in its view.
      */
     public record PromptView(long promptId, long revision, int seat, String kind, String title, List<OptionView> options) {}
 

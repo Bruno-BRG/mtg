@@ -12,6 +12,8 @@ import forge.ai.PlayerControllerAi;
 import forge.card.ColorSet;
 import forge.card.ICardFace;
 import forge.card.MagicColor;
+import forge.card.mana.ManaAtom;
+import forge.card.mana.ManaCost;
 import forge.game.Game;
 import forge.game.GameEntity;
 import forge.game.GameObject;
@@ -26,8 +28,11 @@ import forge.game.combat.CombatUtil;
 import forge.game.cost.Cost;
 import forge.game.cost.CostDecisionMakerBase;
 import forge.game.cost.CostPart;
+import forge.game.cost.CostPartMana;
 import forge.game.cost.CostPartWithList;
 import forge.game.keyword.Keyword;
+import forge.game.mana.ManaConversionMatrix;
+import forge.game.mana.ManaCostBeingPaid;
 import forge.game.phase.PhaseType;
 import forge.game.player.DelayedReveal;
 import forge.game.player.PlaySpellAbility;
@@ -80,6 +85,10 @@ final class HumanController extends PlayerControllerAi {
      * asking, except while a spell waits on the stack: then the seat is asked, so it can respond.
      */
     private int passingFrom = -1;
+    /** Full control: the seat is asked at every step it holds priority, not only where it has a play. Toggled by the person. */
+    private boolean fullControl;
+    /** Trigger answers the person gave "every time" or "never", by card name, so the same trigger is not asked again. */
+    private final Map<String, Boolean> alwaysAnswers = new HashMap<>();
 
     HumanController(Game game, Player player, LobbyPlayerAi lobby, MatchRuntime match, int seat) {
         super(game, player, lobby);
@@ -176,6 +185,9 @@ final class HumanController extends PlayerControllerAi {
      * itself, so a seat holding an instant is not asked at each upkeep, draw and combat step.
      */
     private boolean stopsHere(Game game) {
+        if (fullControl) {
+            return true;
+        }
         var phases = game.getPhaseHandler();
         PhaseType phase = phases.getPhase();
         if (phase == null) {
@@ -221,16 +233,22 @@ final class HumanController extends PlayerControllerAi {
             }
         }
         boolean hasPlay = offers.size() > 1;
-        if (!stackWaits && (!hasPlay || !stopsHere(game))) {
+        if (!stackWaits && !fullControl && (!hasPlay || !stopsHere(game))) {
             // Nothing to play here, or a step the seat does not stop at: it moves on without asking the person.
             return null;
         }
         if (!stackWaits) {
             offers.add(new Offer("pass_turn", "Pass turn", null, PASS_TURN));
         }
+        offers.add(new Offer("full_control", fullControl ? "Full control: on" : "Full control: off", null, FULL_CONTROL));
         String title = stackWaits ? topOfStack(game) + " is on the stack" : "You have priority";
         int choice = pick("priority", title, offers);
         Object payload = offers.get(choice).payload();
+        if (payload == FULL_CONTROL) {
+            // Not an answer to the game: the seat is asked again with the new setting, as the journal records the choice.
+            fullControl = !fullControl;
+            return deckPriority();
+        }
         if (payload == PASS_TURN) {
             passingFrom = game.getPhaseHandler().getTurn();
             return null;
@@ -330,7 +348,12 @@ final class HumanController extends PlayerControllerAi {
             for (GameObject target : options) {
                 offers.add(new Offer("target", targetLabel(target), cardId(target), target));
             }
+            offers.add(new Offer("decline", "Cancel", null, CANCEL));
             int choice = pick("target", "Choose target for " + spell.getHostCard().getName(), offers);
+            if (offers.get(choice).payload() == CANCEL) {
+                // The spell is not cast: Forge returns its card to where it was, and no mana was paid yet.
+                return false;
+            }
             if (done && choice == 0) {
                 break;
             }
@@ -1219,6 +1242,124 @@ final class HumanController extends PlayerControllerAi {
                 : super.getCostDecisionMaker(payer, ability, effect, prompt);
     }
 
+    /**
+     * Mana is paid the way Forge's own desktop pays it: the person taps sources one at a time, spends floating mana, or
+     * lets Forge's auto-payer finish the rest. Auto is always the first option, so a client that auto-pays answers it.
+     */
+    @Override
+    public boolean payManaCost(ManaCost toPay, CostPartMana costPartMana, SpellAbility sa, String prompt,
+            ManaConversionMatrix matrix, boolean effect) {
+        if (!interactive() || sa.getActivatingPlayer() != player) {
+            return super.payManaCost(toPay, costPartMana, sa, prompt, matrix, effect);
+        }
+        return PlaySpellAbility.payManaCost(this, toPay, costPartMana, sa, player, prompt, matrix, effect);
+    }
+
+    @Override
+    public boolean applyManaToCost(ManaCostBeingPaid toPay, SpellAbility ability, String prompt, ManaConversionMatrix matrix,
+            boolean effect) {
+        if (!interactive()) {
+            return super.applyManaToCost(toPay, ability, prompt, matrix, effect);
+        }
+        var pool = player.getManaPool();
+        String name = ability.getHostCard() == null ? "this" : ViewProjector.publicName(ability.getHostCard());
+        while (!toPay.isPaid()) {
+            var offers = new ArrayList<Offer>();
+            if (ComputerUtilMana.canPayManaCost(toPay, ability, player, effect)) {
+                offers.add(new Offer("auto_pay", "Auto pay", null, AUTO_PAY));
+            }
+            for (byte color : ManaAtom.MANATYPES) {
+                if (pool.getAmountOfColor(color) > 0 && toPay.isAnyPartPayableWith(color, pool)) {
+                    offers.add(new Offer("pay_pool", "Spend floating {" + MagicColor.toShortString(color) + "}", null, color));
+                }
+            }
+            for (Card source : player.getCardsIn(ZoneType.Battlefield)) {
+                for (SpellAbility mana : usefulManaAbilities(source, toPay, ability)) {
+                    offers.add(new Offer("tap_mana", source.getName() + " · " + mana.getDescription(), cardId(source), mana));
+                }
+            }
+            offers.add(new Offer("decline", "Cancel", null, null));
+            Object payload = offers.get(pick("pay_mana", "Pay " + toPay.toString(false, pool) + " for " + name, offers))
+                    .payload();
+            if (payload == null) {
+                return false;
+            }
+            if (payload == AUTO_PAY) {
+                return ComputerUtilMana.payManaCost(toPay, ability, player, effect);
+            }
+            if (payload instanceof Byte color) {
+                pool.tryPayCostWithColor(color, ability, toPay, ability.getPayingMana());
+            } else {
+                activateManaSource((SpellAbility) payload, toPay, ability);
+            }
+        }
+        return true;
+    }
+
+    private static final Object AUTO_PAY = new Object();
+    private static final Object CANCEL = new Object();
+    private static final Object FULL_CONTROL = new Object();
+    private static final Object ALWAYS = new Object();
+    private static final Object NEVER = new Object();
+
+    /** The playable mana abilities of a source that can pay some part of what is still owed. */
+    private List<SpellAbility> usefulManaAbilities(Card source, ManaCostBeingPaid toPay, SpellAbility paidFor) {
+        var pool = player.getManaPool();
+        byte canUse = 0;
+        for (byte color : ManaAtom.MANATYPES) {
+            if (toPay.isAnyPartPayableWith(color, pool)) {
+                canUse |= color;
+            }
+        }
+        if (toPay.isAnyPartPayableWith((byte) ManaAtom.GENERIC, pool)) {
+            canUse |= (byte) ManaAtom.GENERIC;
+        }
+        var useful = new ArrayList<SpellAbility>();
+        if (canUse == 0 || source.getController() != player) {
+            return useful;
+        }
+        for (SpellAbility mana : source.getManaAbilities()) {
+            mana.setActivatingPlayer(player);
+            if (mana.canPlay(true) && mana.isManaAbilityFor(paidFor, canUse)) {
+                useful.add(mana);
+            }
+        }
+        return useful;
+    }
+
+    /** Activates one mana ability and spends what it makes on the cost, as Forge's InputPayMana does. */
+    private void activateManaSource(SpellAbility mana, ManaCostBeingPaid toPay, SpellAbility paidFor) {
+        var pool = player.getManaPool();
+        byte canUse = 0;
+        byte needed = 0;
+        for (byte color : ManaAtom.MANATYPES) {
+            if (toPay.isAnyPartPayableWith(color, pool)) {
+                canUse |= color;
+            }
+            if (toPay.needsColor(color, pool)) {
+                needed |= color;
+            }
+        }
+        if (paidFor.tracksManaSpent()) {
+            canUse = ColorSet.WUBRG.getColor();
+            needed = 0;
+        }
+        ColorSet wanted = ColorSet.fromMask(needed == 0 ? canUse : needed);
+        int produced = 0;
+        for (byte color : ManaAtom.MANATYPES) {
+            if (mana.canProduce(MagicColor.toShortString(color)) && wanted.hasAnyColor(color)) {
+                produced |= color;
+            }
+        }
+        mana.setManaExpressChoice(ColorSet.fromMask(produced));
+        if (PlaySpellAbility.playSpellAbility(this, player, mana)) {
+            boolean restrictionsMet = mana.getAllManaParts().stream().allMatch(part -> part.meetsManaRestrictions(paidFor));
+            if (restrictionsMet) {
+                pool.payManaFromAbility(paidFor, toPay, mana);
+            }
+        }
+    }
+
     /** Several ways to play one card (an alternative cost, a flashback): the person picks the one to cast. */
     @Override
     public SpellAbility getAbilityToPlay(Card hostCard, List<SpellAbility> abilities, ITriggerEvent triggerEvent) {
@@ -1350,8 +1491,22 @@ final class HumanController extends PlayerControllerAi {
         if (wrapper.isMandatory() || (inner.hasParam("Cost") && !"0".equals(inner.getParam("Cost")))) {
             return true;
         }
-        return confirmQuestion("Use " + wrapper.getHostCard().getName() + "'s ability? " + wrapper.getStackDescription(),
-                wrapper.getHostCard(), "Yes", "No");
+        var host = wrapper.getHostCard();
+        String name = host.getName();
+        Boolean remembered = alwaysAnswers.get(name);
+        if (remembered != null) {
+            return remembered;
+        }
+        var offers = List.of(
+                cardOffer("confirm", "Yes", host, null),
+                cardOffer("decline", "No", host, null),
+                cardOffer("confirm", "Yes, every time for " + name, host, ALWAYS),
+                cardOffer("decline", "No, never for " + name, host, NEVER));
+        int choice = pick("confirm", "Use " + name + "'s ability? " + wrapper.getStackDescription(), offers);
+        if (choice >= 2) {
+            alwaysAnswers.put(name, choice == 2);
+        }
+        return choice == 0 || choice == 2;
     }
 
     @Override

@@ -142,13 +142,18 @@ An option's `card` is the card it is about, as the viewer may see it, even when 
 shows the cards looked at); it is `null` for an option about no card or a card hidden from the viewer.
 Option `kind` values: `pass`, `pass_turn` (pass every step until this seat's next main phase; offered only with an empty stack), `play_land`, `cast`, `activate`, `target`, `mode`, `choose_card`, `choose_player`,
 `decline`, `confirm`, `keep`, `mulligan`, `play_first`, `draw_first`, `attack`, `no_attack`, `block`, `no_block`,
-`top`, `bottom`, `graveyard` (where a card looked at in a library goes), `other`.
+`top`, `bottom`, `graveyard` (where a card looked at in a library goes), `auto_pay`, `pay_pool`, `tap_mana`, `full_control` (toggles whether the seat is asked at every step; the prompt is asked again), `other`.
 
 Priority stops: with an empty stack a seat is only asked in its own main phases, in declare blockers when it is in the
 combat, and in other seats' end steps; every other step passes for it. While anything is on the stack every seat with
 priority is asked, its first option being `pass` labelled `Resolve`, so each player can read the spell and respond.
 Prompt `kind` values: `priority`, `target`, `mode`, `choose_card`, `choose_player`, `mulligan`, `play_or_draw`,
-`attackers`, `blockers`, `confirm`, `other`.
+`attackers`, `blockers`, `confirm`, `pay_mana`, `other`.
+
+Paying mana: each mana cost a person pays opens a `pay_mana` prompt, asked again until the cost is paid. Its first option
+is `auto_pay` (Forge's auto-payer pays the rest) whenever the rest can be paid that way. Then come `pay_pool` for each
+floating colour that fits the cost, `tap_mana` for each mana ability of a permanent the seat controls that can pay part
+of it (`card_id` is that permanent), and last `decline`, which cancels the spell or ability and refunds what was paid.
 
 Forge's AI never decides for a person's seat; it plays only the bots. Every choice of a person's play is a prompt:
 spell and ability targets, modes, X, optional costs (kicker and the like), the cards paid as a cost (sacrifice, discard,
