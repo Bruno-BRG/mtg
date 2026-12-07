@@ -1,6 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
-import { AlertTriangle, Archive, Ban, FastForward, Flag, Heart, MessageCircle, Pin, PinOff, Skull, Volume2, VolumeX, X } from 'lucide-react';
+import {
+    AlertTriangle,
+    Archive,
+    Ban,
+    FastForward,
+    Flag,
+    Heart,
+    MessageCircle,
+    Pin,
+    PinOff,
+    Skull,
+    Volume2,
+    VolumeX,
+    X,
+} from 'lucide-react';
 import { ProxyCard } from '../../components/ProxyCard';
 import { SleeveStack } from '../../components/SleeveBack';
 import { Battlefield, type CombatRole } from '../../components/tabletop/Battlefield';
@@ -209,6 +223,26 @@ function MatchTable({
     }
     /** MTG Arena-style Auto-Pass toggle: automatically passes priority until the turn changes or a Phase Stop is hit. */
     const [autoPass, setAutoPass] = useState(false);
+    /** MTG Arena-style mana: on, every cost is paid by the engine's auto-payer; off, the person taps the lands they pick. */
+    const [autoPayMana, setAutoPayMana] = useState(() => {
+        try {
+            return localStorage.getItem('manaforge:auto_pay_mana') !== 'off';
+        } catch {
+            return true;
+        }
+    });
+    function toggleAutoPayMana() {
+        setAutoPayMana((on) => {
+            try {
+                localStorage.setItem('manaforge:auto_pay_mana', on ? 'off' : 'on');
+            } catch {
+                // Ignore storage errors
+            }
+            return !on;
+        });
+    }
+    /** Attack with all: declares the next ready attacker each time the attackers prompt comes back, until none is left. */
+    const [attackAll, setAttackAll] = useState(false);
     /** Phase stops clicked on PhaseBar: Auto-Pass pauses whenever entering a stopped phase. */
     const [phaseStops, setPhaseStops] = useState<Set<string>>(() => new Set());
     /** Life-hit shake flag when the viewer takes damage. */
@@ -218,7 +252,14 @@ function MatchTable({
     /** Quick Emotes menu & active floating emote bubble. */
     const [emoteOpen, setEmoteOpen] = useState(false);
     const [activeEmote, setActiveEmote] = useState<string | null>(null);
-    const prevSoundState = useRef<{ turn: number; activeSeat: number; stackLen: number; combatLen: number; myLife: number | null; finished: boolean } | null>(null);
+    const prevSoundState = useRef<{
+        turn: number;
+        activeSeat: number;
+        stackLen: number;
+        combatLen: number;
+        myLife: number | null;
+        finished: boolean;
+    } | null>(null);
     /** Live MTG Arena-style aiming arrow when targeting or dragging an attacker. */
     const [aiming, setAiming] = useState<AimingArrow | null>(null);
     /** The card being cast/activated while we are picking targets, so it can float above the board as the arrow origin. */
@@ -226,6 +267,9 @@ function MatchTable({
     /** Card ids clicked as targets during the current targeting sequence, so they stay visibly marked until confirmed. */
     const [pickedTargetIds, setPickedTargetIds] = useState<number[]>([]);
     const attackDragRef = useRef<{ cardId: number; option: OptionView; fromX: number; fromY: number } | null>(null);
+    /** A blocker dragged onto an attacker: the attacker it is dropped on, answered in the next prompt. */
+    const blockDragRef = useRef<{ option: OptionView; fromX: number; fromY: number } | null>(null);
+    const pendingBlockRef = useRef<number | null>(null);
     const fieldRef = useRef<HTMLDivElement>(null);
     useTableMotion(fieldRef, view);
     const short = useShortTable();
@@ -248,7 +292,9 @@ function MatchTable({
             const norm = option.label.trim().toLowerCase();
             const matched = view.players.find((p) => {
                 const name = p.name.trim().toLowerCase();
-                return norm === name || (p.seat === mySeat && (norm === 'you' || norm === playerName.trim().toLowerCase()));
+                return (
+                    norm === name || (p.seat === mySeat && (norm === 'you' || norm === playerName.trim().toLowerCase()))
+                );
             });
             if (matched && !targetOptionBySeat.has(matched.seat)) {
                 targetOptionBySeat.set(matched.seat, option);
@@ -298,12 +344,24 @@ function MatchTable({
                 tableSounds.lifeGain();
             }
         }
-    }, [view.turn, view.active_seat, view.stack.length, view.combat.length, me?.life, view.finished, view.status, view.winner_seat, mySeat]);
+    }, [
+        view.turn,
+        view.active_seat,
+        view.stack.length,
+        view.combat.length,
+        me?.life,
+        view.finished,
+        view.status,
+        view.winner_seat,
+        mySeat,
+    ]);
 
     // Auto-Pass: automatically pass priority at a readable pace, pausing on Phase Stops, spells on the stack, or combat.
     useEffect(() => {
         if (!autoPass || busy || !prompt || prompt.kind !== 'priority') return;
-        if (view.stack.length > 0 || view.combat.length > 0) {
+        // Stop only when there is an answer to give: a spell to respond to, or a combat with options. A bare Resolve passes.
+        const canAnswer = prompt.options.some((o) => o.kind !== 'pass' && o.kind !== 'full_control');
+        if (canAnswer && (view.stack.length > 0 || view.combat.length > 0)) {
             setAutoPass(false);
             return;
         }
@@ -317,6 +375,13 @@ function MatchTable({
         const timer = window.setTimeout(() => void choose(passOpt), 750);
         return () => window.clearTimeout(timer);
     }, [autoPass, busy, prompt?.prompt_id, view.phase, view.stack.length, view.combat.length, phaseStops]);
+
+    // Auto-pay mana: answer the engine's pay_mana prompt with its auto_pay option, as Arena taps for you.
+    useEffect(() => {
+        if (!autoPayMana || busy || prompt?.kind !== 'pay_mana') return;
+        const auto = prompt.options.find((o) => o.kind === 'auto_pay');
+        if (auto) void choose(auto);
+    }, [autoPayMana, busy, prompt?.prompt_id]);
 
     // MTG Arena keyboard shortcuts: Space = Pass/Resolve/No Attacks/Done, Enter = Pass Turn, Esc = Close Inspector.
     useEffect(() => {
@@ -334,7 +399,8 @@ function MatchTable({
                     prompt.options.find((o) => o.kind === 'pass') ??
                     prompt.options.find((o) => o.kind === 'no_attack') ??
                     prompt.options.find((o) => o.kind === 'no_block') ??
-                    prompt.options.find((o) => o.kind === 'confirm');
+                    prompt.options.find((o) => o.kind === 'confirm') ??
+                    prompt.options.find((o) => o.kind === 'auto_pay');
                 if (primary) {
                     e.preventDefault();
                     void choose(primary);
@@ -371,6 +437,18 @@ function MatchTable({
 
     // Eligible attack options during Declare Attackers (for the "Attack with All" button).
     const attackOptions = prompt?.kind === 'attackers' ? prompt.options.filter((o) => o.kind === 'attack') : [];
+
+    // Attack with all: declare the next ready attacker each time the attackers prompt comes back.
+    useEffect(() => {
+        if (!attackAll) return;
+        if (prompt?.kind !== 'attackers' || attackOptions.length === 0) {
+            setAttackAll(false);
+            return;
+        }
+        if (busy) return;
+        const timer = window.setTimeout(() => void choose(attackOptions[0]), 350);
+        return () => window.clearTimeout(timer);
+    }, [attackAll, busy, prompt?.prompt_id]);
 
     function toggleMute() {
         const next = !muted;
@@ -444,6 +522,48 @@ function MatchTable({
             window.removeEventListener('pointerup', onUp);
         };
     }, [prompt?.kind, prompt?.prompt_id]);
+    // Drag-to-block: a blocker dropped on an attacker picks the block now, and the attacker is answered in the next prompt.
+    useEffect(() => {
+        if (prompt?.kind !== 'blockers') {
+            blockDragRef.current = null;
+            pendingBlockRef.current = null;
+            return;
+        }
+        const pending = pendingBlockRef.current;
+        if (pending !== null) {
+            pendingBlockRef.current = null;
+            const pick = prompt.options.find((o) => o.kind === 'block' && o.card_id === pending);
+            if (pick) void choose(pick);
+        }
+    }, [prompt?.kind, prompt?.prompt_id]);
+
+    useEffect(() => {
+        if (prompt?.kind !== 'blockers') return;
+        const attackerIds = new Set(view.combat.map((line) => line.attacker_id));
+        const onMove = (e: PointerEvent) => {
+            const drag = blockDragRef.current;
+            if (!drag) return;
+            setAiming({ fromX: drag.fromX, fromY: drag.fromY, toX: e.clientX, toY: e.clientY, tone: 'block' });
+        };
+        const onUp = (e: PointerEvent) => {
+            const drag = blockDragRef.current;
+            if (!drag) return;
+            blockDragRef.current = null;
+            setAiming(null);
+            const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-card-id]');
+            const attackerId = Number(hit?.dataset.cardId);
+            if (!attackerIds.has(attackerId)) return;
+            pendingBlockRef.current = attackerId;
+            void choose(drag.option);
+        };
+        window.addEventListener('pointermove', onMove, { passive: true });
+        window.addEventListener('pointerup', onUp);
+        return () => {
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+        };
+    }, [prompt?.kind, prompt?.prompt_id]);
+
     /** Every permanent fighting in the combat under way, with its part in it. */
     const combat = combatRoles(view);
     /** A choice about cards the table does not show (a dig, a scry) or that places cards opens its own window. */
@@ -585,6 +705,12 @@ function MatchTable({
         } else if (options.length > 1) {
             setInspected(card);
         }
+    }
+
+    function startBlockDrag(option: OptionView, e: React.PointerEvent) {
+        if (busy) return;
+        const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+        blockDragRef.current = { option, fromX: rect.left + rect.width / 2, fromY: rect.top + rect.height / 2 };
     }
 
     function startAttackDrag(card: CardView, e: React.PointerEvent) {
@@ -774,49 +900,54 @@ function MatchTable({
                     prompt.kind !== 'priority' &&
                     prompt.kind !== 'attackers' &&
                     prompt.kind !== 'blockers' && (
-                    <div className="prompt-bar relative z-50 flex flex-wrap items-center justify-between gap-3 rounded-md border border-gold-deep/60 bg-gold-dim px-4 py-2.5">
-                        <div className="text-xs text-gold-soft">
-                            <span className="font-semibold">{prompt.title}</span>
-                            {plainOptions.length === 0 && optionsByCard.size > 0 && (
-                                <span className="ml-2 text-ink-muted">
-                                    {selectedId === null
-                                        ? 'Tap a highlighted card to select it. Hold it for details.'
-                                        : prompt?.kind === 'choose_card'
-                                          ? 'Tap the selected card again to choose it. Hold it for details.'
-                                          : 'Tap the selected card again to play it. Hold it for details.'}
-                                </span>
-                            )}
+                        <div className="prompt-bar relative z-50 flex flex-wrap items-center justify-between gap-3 rounded-md border border-gold-deep/60 bg-gold-dim px-4 py-2.5">
+                            <div className="text-xs text-gold-soft">
+                                <span className="font-semibold">{prompt.title}</span>
+                                {prompt.kind === 'pay_mana' && (
+                                    <span className="ml-2 text-ink-muted">
+                                        Tap highlighted lands to pay, or press Space to auto pay.
+                                    </span>
+                                )}
+                                {plainOptions.length === 0 && optionsByCard.size > 0 && (
+                                    <span className="ml-2 text-ink-muted">
+                                        {selectedId === null
+                                            ? 'Tap a highlighted card to select it. Hold it for details.'
+                                            : prompt?.kind === 'choose_card'
+                                              ? 'Tap the selected card again to choose it. Hold it for details.'
+                                              : 'Tap the selected card again to play it. Hold it for details.'}
+                                    </span>
+                                )}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                                {selectedId !== null && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setSelection(null)}
+                                        className="rounded border border-line-strong bg-surface-2 px-3 py-1.5 text-xs font-semibold text-ink hover:bg-surface-3"
+                                    >
+                                        Clear selection
+                                    </button>
+                                )}
+                                {plainOptions.map((option) => (
+                                    <button
+                                        key={option.id}
+                                        type="button"
+                                        disabled={busy}
+                                        onClick={() => void choose(option)}
+                                        className={
+                                            option.kind === 'pass'
+                                                ? 'rounded border border-line-strong bg-surface-2 px-3 py-1.5 text-xs font-semibold text-ink hover:bg-surface-3 disabled:opacity-40'
+                                                : option.kind === 'pass_turn'
+                                                  ? 'rounded border border-gold bg-surface-2 px-3 py-1.5 text-xs font-semibold text-gold-soft hover:bg-surface-3 disabled:opacity-40'
+                                                  : 'btn-primary rounded px-4 py-1.5 text-xs font-semibold disabled:opacity-40'
+                                        }
+                                    >
+                                        <OptionLabel label={option.label} />
+                                    </button>
+                                ))}
+                            </div>
                         </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                            {selectedId !== null && (
-                                <button
-                                    type="button"
-                                    onClick={() => setSelection(null)}
-                                    className="rounded border border-line-strong bg-surface-2 px-3 py-1.5 text-xs font-semibold text-ink hover:bg-surface-3"
-                                >
-                                    Clear selection
-                                </button>
-                            )}
-                            {plainOptions.map((option) => (
-                                <button
-                                    key={option.id}
-                                    type="button"
-                                    disabled={busy}
-                                    onClick={() => void choose(option)}
-                                    className={
-                                        option.kind === 'pass'
-                                            ? 'rounded border border-line-strong bg-surface-2 px-3 py-1.5 text-xs font-semibold text-ink hover:bg-surface-3 disabled:opacity-40'
-                                            : option.kind === 'pass_turn'
-                                              ? 'rounded border border-gold bg-surface-2 px-3 py-1.5 text-xs font-semibold text-gold-soft hover:bg-surface-3 disabled:opacity-40'
-                                              : 'btn-primary rounded px-4 py-1.5 text-xs font-semibold disabled:opacity-40'
-                                    }
-                                >
-                                    <OptionLabel label={option.label} />
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-                )}
+                    )}
 
                 {opponents.length > 0 && (
                     <div
@@ -893,7 +1024,11 @@ function MatchTable({
                     <aside className="flex flex-col gap-2.5">
                         <div
                             data-seat-target={mySeat}
-                            onClick={targetOptionBySeat.has(mySeat) ? () => targetSeat(mySeat) : () => setEmoteOpen((o) => !o)}
+                            onClick={
+                                targetOptionBySeat.has(mySeat)
+                                    ? () => targetSeat(mySeat)
+                                    : () => setEmoteOpen((o) => !o)
+                            }
                             role="button"
                             tabIndex={0}
                             title={targetOptionBySeat.has(mySeat) ? `Target ${playerName}` : 'Click for quick emotes'}
@@ -1000,9 +1135,19 @@ function MatchTable({
                                     prompt?.kind === 'attackers' &&
                                     (optionsByCard.get(card.id)?.some((o) => o.kind === 'attack') ?? false);
                                 const isTarget = targetableCardIds.has(card.id);
+                                const blockOpt =
+                                    prompt?.kind === 'blockers' && me?.battlefield.some((c) => c.id === card.id)
+                                        ? (optionsByCard.get(card.id) ?? []).find((o) => o.kind === 'block')
+                                        : undefined;
                                 return (
                                     <div
-                                        onPointerDown={canAttack ? (e) => startAttackDrag(card, e) : undefined}
+                                        onPointerDown={
+                                            canAttack
+                                                ? (e) => startAttackDrag(card, e)
+                                                : blockOpt
+                                                  ? (e) => startBlockDrag(blockOpt, e)
+                                                  : undefined
+                                        }
                                         onMouseEnter={() => setHoveredCard(card)}
                                         onMouseLeave={() => setHoveredCard((c) => (c?.id === card.id ? null : c))}
                                         className={
@@ -1185,15 +1330,28 @@ function MatchTable({
                                 Auto-Pass {autoPass ? 'ON' : 'OFF'}
                             </button>
                         )}
+                        {prompt.kind === 'priority' && (
+                            <button
+                                type="button"
+                                onClick={toggleAutoPayMana}
+                                title="On: mana is tapped for you. Off: you tap the lands you pick for each cost."
+                                className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold shadow-lg transition ${
+                                    autoPayMana
+                                        ? 'border-gold bg-gold text-gold-ink'
+                                        : 'border-line-strong bg-surface-1/90 text-ink-muted hover:text-ink'
+                                }`}
+                            >
+                                Auto-tap mana {autoPayMana ? 'ON' : 'OFF'}
+                            </button>
+                        )}
                         {prompt.kind === 'attackers' && attackOptions.length > 1 && (
                             <button
                                 type="button"
-                                disabled={busy}
-                                onClick={() => void choose(attackOptions[0])}
-                                title="Declare next available attacker (click repeatedly to send all)"
-                                className="rounded-md border border-danger-deep/80 bg-[#261217]/95 px-4 py-2 text-xs font-bold text-danger shadow-xl hover:bg-[#361820] disabled:opacity-40"
+                                onClick={() => setAttackAll((on) => !on)}
+                                title="Declare every ready attacker, one after another"
+                                className="rounded-md border border-danger-deep/80 bg-[#261217]/95 px-4 py-2 text-xs font-bold text-danger shadow-xl hover:bg-[#361820]"
                             >
-                                Attack ({attackOptions.length} ready)
+                                {attackAll ? 'Stop attacking' : `Attack with all (${attackOptions.length} ready)`}
                             </button>
                         )}
                         {plainOptions.map((option) => (
@@ -1203,7 +1361,7 @@ function MatchTable({
                                 disabled={busy}
                                 onClick={() => void choose(option)}
                                 className={
-                                    option.kind === 'pass_turn'
+                                    option.kind === 'pass_turn' || option.kind === 'full_control'
                                         ? 'rounded-md border border-gold/70 bg-surface-1/95 px-4 py-2 text-xs font-semibold text-gold-soft shadow-xl backdrop-blur-sm hover:bg-surface-2 disabled:opacity-40'
                                         : 'btn-primary rounded-md px-5 py-2.5 text-sm font-bold shadow-[0_6px_24px_rgba(217,178,106,0.35)] disabled:opacity-40'
                                 }
@@ -1293,11 +1451,7 @@ function MatchTable({
                             faceDown={hoveredCard.face_down}
                             counters={hoveredCard.counters.length}
                             className={
-                                cardScale === 'xl'
-                                    ? '!w-[300px]'
-                                    : cardScale === 'large'
-                                      ? '!w-[264px]'
-                                      : '!w-[224px]'
+                                cardScale === 'xl' ? '!w-[300px]' : cardScale === 'large' ? '!w-[264px]' : '!w-[224px]'
                             }
                         />
                     </div>

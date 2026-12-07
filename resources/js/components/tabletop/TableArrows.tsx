@@ -9,7 +9,7 @@ export interface AimingArrow {
     toX: number;
     toY: number;
     /** 'attack' = crimson/gold, 'target' = cyan/gold. */
-    tone: 'attack' | 'target';
+    tone: 'attack' | 'block' | 'target';
 }
 
 interface ArrowSegment {

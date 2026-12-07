@@ -15,6 +15,7 @@ export type PromptKind =
     | 'attackers'
     | 'blockers'
     | 'confirm'
+    | 'pay_mana'
     | 'other';
 
 export type OptionKind =
@@ -40,6 +41,10 @@ export type OptionKind =
     | 'top'
     | 'bottom'
     | 'graveyard'
+    | 'auto_pay'
+    | 'pay_pool'
+    | 'tap_mana'
+    | 'full_control'
     | 'other';
 
 /** A card as one seat may see it. Hidden cards are never sent; only sizes are. */
