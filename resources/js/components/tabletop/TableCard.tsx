@@ -192,8 +192,6 @@ export function TableCard({
             const py = (clientY - rect.top) / rect.height;
             el.style.setProperty('--rx', `${((0.5 - py) * 8 * strength).toFixed(2)}deg`);
             el.style.setProperty('--ry', `${((px - 0.5) * 8 * strength).toFixed(2)}deg`);
-            el.style.setProperty('--gx', `${(px * 100).toFixed(1)}%`);
-            el.style.setProperty('--gy', `${(py * 100).toFixed(1)}%`);
             el.dataset.tilting = '';
         });
     };
@@ -296,7 +294,6 @@ export function TableCard({
                         className="!w-full"
                     />
                 )}
-                <span className="tilt-glare" aria-hidden="true" />
             </div>
             {combat && (
                 <span className="combat-badge" aria-label={combat === 'attacking' ? 'Attacking' : 'Blocking'}>

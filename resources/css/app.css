@@ -438,7 +438,7 @@
 }
 
 /* 3D hover tilt for card grids (see components/TiltCard.tsx) */
-/* A card at rest has no 3D transform and no blended glare: in a grid of a hundred cards, each of those would be a GPU
+/* A card at rest has no 3D transform: in a grid of a hundred cards, each of those would be a GPU
    layer of its own, and scrolling a deck on a tablet would crawl. Only the card under the mouse gets them. */
 .tilt-card {
     position: relative;
@@ -455,18 +455,6 @@
         transform 0.08s linear,
         box-shadow 0.3s ease;
     box-shadow: 0 22px 40px -14px rgb(0 0 0 / 0.9);
-}
-.tilt-glare {
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    display: none;
-    mix-blend-mode: overlay;
-    background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgb(255 255 255 / 0.45), transparent 58%);
-}
-.tilt-card[data-tilting] .tilt-glare {
-    display: block;
 }
 /* A card in a long grid that is off screen is neither laid out nor painted until it scrolls near. */
 .deck-grid-item {
@@ -536,13 +524,6 @@
     box-shadow:
         0 0 0 1.5px var(--color-gold-soft),
         0 0 14px rgb(217 178 106 / 0.35);
-}
-.table-card .tilt-glare {
-    z-index: 30;
-}
-.table-card[data-tilting] .tilt-glare {
-    display: block;
-    opacity: 1;
 }
 @keyframes card-tap {
     0% {
@@ -1165,10 +1146,6 @@
     }
 }
 
-:root[data-card-motion='subtle'] .tilt-glare,
-:root[data-card-motion='off'] .tilt-glare {
-    display: none;
-}
 :root[data-card-motion='off'] :is(.table-card, .table-card-body, .hand-slot, .tilt-card) {
     animation: none;
     transition: none;

@@ -9,7 +9,7 @@ interface TiltCardProps {
 }
 
 /**
- * 3D hover tilt with a moving glare. Writes CSS variables from a single
+ * 3D hover tilt. No glare over the card: it washed out the rules text under the mouse. Writes CSS variables from one
  * animation frame instead of React state, so a grid of cards never re-renders
  * while the pointer moves.
  */
@@ -31,8 +31,6 @@ export function TiltCard({ children, className = '', max = 8 }: TiltCardProps) {
             const py = (clientY - rect.top) / rect.height;
             el.style.setProperty('--rx', `${((0.5 - py) * max * strength).toFixed(2)}deg`);
             el.style.setProperty('--ry', `${((px - 0.5) * max * strength).toFixed(2)}deg`);
-            el.style.setProperty('--gx', `${(px * 100).toFixed(1)}%`);
-            el.style.setProperty('--gy', `${(py * 100).toFixed(1)}%`);
             el.dataset.tilting = '';
         });
     };
@@ -49,7 +47,6 @@ export function TiltCard({ children, className = '', max = 8 }: TiltCardProps) {
     return (
         <div ref={ref} className={`tilt-card ${className}`} onPointerMove={handleMove} onPointerLeave={handleLeave}>
             {children}
-            <span className="tilt-glare" aria-hidden="true" />
         </div>
     );
 }

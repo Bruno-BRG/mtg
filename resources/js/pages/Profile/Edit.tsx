@@ -235,7 +235,7 @@ function ProfileForm({ user }: { user: User }) {
                                 Card motion
                             </label>
                             <p id="card-motion-help" className="mb-2 text-xs text-ink-muted">
-                                Saved on this browser. Off keeps drag and tap controls without tilt or glare.
+                                Saved on this browser. Off keeps drag and tap controls without tilt.
                             </p>
                             <select
                                 id="card-motion"
