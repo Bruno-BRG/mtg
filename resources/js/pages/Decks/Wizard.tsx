@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { ArrowLeft, Check, Loader2, RefreshCw, Search, Sparkles, Trash2, Wand2 } from 'lucide-react';
+import { ArrowLeft, Check, ChevronRight, FileText, Layers, Loader2, RefreshCw, Search, Sparkles, Trash2, Wand2 } from 'lucide-react';
 import { AppLayout } from '../../layouts/AppLayout';
 import { ColorIdentityPips } from '../../components/ManaSymbols';
 import { ProxyCard } from '../../components/ProxyCard';
@@ -55,6 +55,7 @@ export default function DeckWizard() {
 
     const [step, setStep] = useState<1 | 2 | 3>(1);
     const [search, setSearch] = useState('');
+    const [trendTab, setTrendTab] = useState<'trending' | 'new' | 'classic'>('trending');
     const [commanders, setCommanders] = useState<Card[]>([]);
     const [loadingCommanders, setLoadingCommanders] = useState(true);
     const [commander, setCommander] = useState<Card | null>(null);
@@ -79,7 +80,13 @@ export default function DeckWizard() {
     useEffect(() => {
         let cancelled = false;
         setLoadingCommanders(true);
-        const q = search.trim() ? `is:commander ${search.trim()}` : 'is:commander order:edhrec';
+        const defaultQuery =
+            trendTab === 'new'
+                ? 'is:commander order:released'
+                : trendTab === 'classic'
+                  ? 'is:commander year<=2020 order:edhrec'
+                  : 'is:commander order:edhrec';
+        const q = search.trim() ? `is:commander ${search.trim()}` : defaultQuery;
         const timer = window.setTimeout(() => {
             api.get<{ cards: Card[] }>(`/api/cards?q=${encodeURIComponent(q)}&limit=24`)
                 .then((res) => {
@@ -96,7 +103,7 @@ export default function DeckWizard() {
             cancelled = true;
             window.clearTimeout(timer);
         };
-    }, [search]);
+    }, [search, trendTab]);
 
     function pickCommander(card: Card) {
         setCommander(card);
@@ -308,32 +315,175 @@ export default function DeckWizard() {
                 </div>
             </div>
 
-            {/* STEP 1: CHOOSE COMMANDER */}
+            {/* STEP 1: CREATE A DECK HERO + TRENDING COMMANDERS */}
             {step === 1 && (
-                <div className="space-y-6">
-                    <div className="rounded-lg border border-line bg-surface-1/85 p-5">
-                        <h2 className="font-display text-xl text-ink">Who leads the deck?</h2>
-                        <div className="relative mt-3">
-                            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-ink-faint" />
-                            <input
-                                type="text"
-                                value={search}
-                                onChange={(e) => setSearch(e.target.value)}
-                                placeholder="Search commanders by name, color (id:ur), or theme…"
-                                className="w-full rounded-md border border-line bg-void py-2.5 pr-4 pl-10 text-sm text-ink placeholder:text-ink-faint focus:border-gold focus:outline-none"
+                <div className="space-y-8">
+                    {/* Two-column showcase: Build with the Wizard + Quick Start */}
+                    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+                        <div className="rune-frame relative flex min-h-[260px] flex-col justify-end overflow-hidden rounded-xl border border-line bg-surface-1/90 p-6">
+                            {/* Top 3 featured commanders backdrop */}
+                            {commanders.length >= 3 && (
+                                <div
+                                    aria-hidden="true"
+                                    className="pointer-events-none absolute inset-x-4 top-3 grid grid-cols-3 gap-3 opacity-75"
+                                >
+                                    {commanders.slice(0, 3).map((c) => {
+                                        const art = cardArtUrl(c.scryfall_id);
+                                        return (
+                                            <div
+                                                key={c.id}
+                                                className="aspect-[5/6] overflow-hidden rounded-lg border border-white/10 bg-void shadow-xl"
+                                            >
+                                                {art && (
+                                                    <img
+                                                        src={art}
+                                                        alt=""
+                                                        className="h-full w-full object-cover object-top"
+                                                    />
+                                                )}
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                            <div
+                                aria-hidden="true"
+                                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-surface-1 via-surface-1/85 to-transparent"
                             />
+                            <div className="relative z-10 flex flex-col items-start gap-3">
+                                <h2 className="font-display text-2xl font-semibold tracking-wide text-ink">
+                                    Build with the Wizard
+                                </h2>
+                                <p className="max-w-md text-xs text-ink-muted">
+                                    Pick a commander and tune your playstyle, bracket, and role sliders to assemble a full 100-card list.
+                                </p>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        const input = document.getElementById('wizard-commander-search');
+                                        input?.focus();
+                                        input?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                    }}
+                                    className="btn-primary mt-1 inline-flex items-center gap-2 rounded-full px-5 py-2 text-xs font-bold shadow-[0_4px_20px_rgba(217,178,106,0.3)]"
+                                >
+                                    <Wand2 className="h-3.5 w-3.5" />
+                                    Start the Wizard
+                                </button>
+                            </div>
+                        </div>
+
+                        <div className="rune-frame flex flex-col justify-between rounded-xl border border-line bg-surface-1/90 p-6">
+                            <div>
+                                <h2 className="font-display text-lg font-semibold tracking-wide text-ink">
+                                    Start blank
+                                </h2>
+                                <div className="mt-4 divide-y divide-line">
+                                    <button
+                                        type="button"
+                                        onClick={() => document.getElementById('wizard-commander-search')?.focus()}
+                                        className="group flex w-full items-center gap-3 py-3 text-left transition hover:text-gold-soft"
+                                    >
+                                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2 text-gold">
+                                            <Sparkles className="h-4 w-4" />
+                                        </span>
+                                        <span className="min-w-0 flex-1">
+                                            <span className="block text-xs font-semibold text-ink group-hover:text-gold-soft">
+                                                Choose a commander
+                                            </span>
+                                            <span className="block text-[11px] text-ink-faint">
+                                                Pick any legendary creature and customize the 99
+                                            </span>
+                                        </span>
+                                        <ChevronRight className="h-4 w-4 text-ink-faint group-hover:text-gold" />
+                                    </button>
+                                    <Link
+                                        to="/decks"
+                                        className="group flex w-full items-center gap-3 py-3 text-left transition hover:text-gold-soft"
+                                    >
+                                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2 text-gold">
+                                            <FileText className="h-4 w-4" />
+                                        </span>
+                                        <span className="min-w-0 flex-1">
+                                            <span className="block text-xs font-semibold text-ink group-hover:text-gold-soft">
+                                                Paste or import a list
+                                            </span>
+                                            <span className="block text-[11px] text-ink-faint">
+                                                Moxfield, Archidekt, or plain text
+                                            </span>
+                                        </span>
+                                        <ChevronRight className="h-4 w-4 text-ink-faint group-hover:text-gold" />
+                                    </Link>
+                                    <Link
+                                        to="/cards"
+                                        className="group flex w-full items-center gap-3 py-3 text-left transition hover:text-gold-soft"
+                                    >
+                                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2 text-gold">
+                                            <Layers className="h-4 w-4" />
+                                        </span>
+                                        <span className="min-w-0 flex-1">
+                                            <span className="block text-xs font-semibold text-ink group-hover:text-gold-soft">
+                                                Browse the card catalog
+                                            </span>
+                                            <span className="block text-[11px] text-ink-faint">
+                                                Search all cards with Scryfall syntax
+                                            </span>
+                                        </span>
+                                        <ChevronRight className="h-4 w-4 text-ink-faint group-hover:text-gold" />
+                                    </Link>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
+                    {/* Search bar */}
+                    <div className="relative">
+                        <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-ink-faint" />
+                        <input
+                            id="wizard-commander-search"
+                            type="text"
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            placeholder="Search commanders by name, colors (id:ur), or theme…"
+                            className="w-full rounded-lg border border-line bg-surface-1/90 py-3 pr-4 pl-11 text-sm text-ink placeholder:text-ink-faint focus:border-gold focus:outline-none"
+                        />
+                    </div>
+
+                    {/* Ranked Trending Commanders */}
                     <div>
-                        <div className="mb-3 flex items-center justify-between">
-                            <h3 className="text-xs font-bold uppercase tracking-[0.14em] text-ink-faint">
-                                {search.trim() ? 'Matching Commanders' : 'Trending Commanders'}
-                            </h3>
-                            {loadingCommanders && <Loader2 className="h-4 w-4 animate-spin text-gold" />}
+                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                                <h3 className="font-display text-sm font-semibold tracking-wide text-ink">
+                                    {search.trim() ? 'Matching Commanders' : 'Trending Commanders'}
+                                </h3>
+                                {loadingCommanders && <Loader2 className="h-3.5 w-3.5 animate-spin text-gold" />}
+                            </div>
+                            {!search.trim() && (
+                                <div className="flex rounded-full border border-line bg-surface-1 p-0.5 text-xs">
+                                    {(
+                                        [
+                                            ['trending', 'Top trending'],
+                                            ['new', 'New'],
+                                            ['classic', 'Classic'],
+                                        ] as const
+                                    ).map(([id, label]) => (
+                                        <button
+                                            key={id}
+                                            type="button"
+                                            onClick={() => setTrendTab(id)}
+                                            className={`rounded-full px-3 py-1 font-medium transition ${
+                                                trendTab === id
+                                                    ? 'bg-gold-dim font-semibold text-gold-soft'
+                                                    : 'text-ink-muted hover:text-ink'
+                                            }`}
+                                        >
+                                            {label}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
                         </div>
                         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-                            {commanders.map((card) => {
+                            {commanders.map((card, idx) => {
                                 const art = cardArtUrl(card.scryfall_id);
                                 return (
                                     <button
@@ -350,6 +500,11 @@ export default function DeckWizard() {
                                                     loading="lazy"
                                                     className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
                                                 />
+                                            )}
+                                            {!search.trim() && (
+                                                <span className="absolute top-1.5 right-1.5 rounded bg-void/85 px-1.5 py-0.5 text-[10px] font-bold text-gold-soft tabular-nums backdrop-blur-xs">
+                                                    #{idx + 1}
+                                                </span>
                                             )}
                                         </div>
                                         <div className="flex flex-1 flex-col justify-between gap-1.5 p-2.5">
