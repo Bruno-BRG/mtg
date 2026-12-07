@@ -282,7 +282,9 @@ final class HumanController extends PlayerControllerAi {
             }
             for (var spell : card.getAllPossibleAbilities(player, true)) {
                 // canPlay also enforces split second, so no response is offered while such a spell waits on the stack.
-                if (spell.isManaAbility() || !spell.canPlay(true)
+                // An ordinary mana ability is only reachable from a mana prompt; "activate only as an instant" mana
+                // abilities (Lion's Eye Diamond) are played from priority, as Forge's own controller offers them.
+                if ((spell.isManaAbility() && !spell.getRestrictions().isInstantSpeed()) || !spell.canPlay(true)
                         || (!spell.isLandAbility() && !ComputerUtilCost.canPayCost(spell, player, false))) {
                     continue;
                 }
