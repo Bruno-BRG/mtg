@@ -276,7 +276,7 @@ final class MatchRuntime {
     int ask(int seat, String kind, String title, List<Offer> offers) {
         ensureNotFailed();
         long promptId = ++promptCounter;
-        List<OptionView> options = optionsOf(offers, projector::cardView);
+        List<OptionView> options = optionsOf(offers, card -> projector.cardView(card, playerAt(seat)));
         while (true) {
             if (playerAt(seat).hasLost()) {
                 return AUTO_CHOICE;

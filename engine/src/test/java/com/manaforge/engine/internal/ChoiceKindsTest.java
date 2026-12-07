@@ -376,6 +376,10 @@ class ChoiceKindsTest {
         MatchView current = view;
         for (int step = 0; step < 600 && current.prompt() != null && !done.test(current); step++) {
             String label = policy.apply(current);
+            if ("Pass priority".equals(label) && firstOfKind(current, "pass") != null) {
+                // With a spell waiting, the pass button reads "Resolve".
+                label = firstOfKind(current, "pass").label();
+            }
             current = label == null ? answerFirst(engine, current) : act(engine, current, label);
         }
         return current;

@@ -245,10 +245,10 @@ final class HumanController extends PlayerControllerAi {
     }
 
     /** The name of the object on top of the stack, as this seat may name it. */
-    private static String topOfStack(Game game) {
+    private String topOfStack(Game game) {
         var top = game.getStack().peekAbility();
         Card host = top == null ? null : top.getHostCard();
-        return host == null ? "the top of the stack" : ViewProjector.publicName(host);
+        return host == null ? "the top of the stack" : ViewProjector.nameFor(host, player);
     }
 
     private List<SpellAbility> deckPriority() {
@@ -278,7 +278,7 @@ final class HumanController extends PlayerControllerAi {
                 if (spell.usesTargeting() && spell.getMinTargets() > 0 && targets(spell).isEmpty()) {
                     continue;
                 }
-                offers.add(new Offer(priorityKind(spell), priorityLabel(card, spell), cardId(card), spell, card));
+                offers.add(new Offer(priorityKind(spell), priorityLabel(card, spell, player), cardId(card), spell, card));
             }
         }
         boolean hasPlay = offers.size() > 1;
@@ -466,7 +466,7 @@ final class HumanController extends PlayerControllerAi {
         }
         if (target instanceof Card card) {
             return ViewProjector.visibleTo(card, player)
-                    ? card.getName() + " #" + card.getId()
+                    ? ViewProjector.nameFor(card, player) + " #" + card.getId()
                     : "Hidden card #" + card.getId();
         }
         return ((GameEntity) target).getName();
@@ -484,8 +484,8 @@ final class HumanController extends PlayerControllerAi {
         return spell.isLandAbility() ? "play_land" : spell.isSpell() ? "cast" : "activate";
     }
 
-    private static String priorityLabel(Card card, SpellAbility spell) {
-        String face = card.getName();
+    private static String priorityLabel(Card card, SpellAbility spell, Player viewer) {
+        String face = ViewProjector.nameFor(card, viewer);
         if (spell.getCardState() != null && spell.getCardState().getStateName() != card.getCurrentStateName()
                 && (spell.isSpell() || spell.isLandAbility())) {
             // A part of a split, adventure or modal double-faced card plays as its own face, which the card does not
@@ -508,7 +508,7 @@ final class HumanController extends PlayerControllerAi {
             // Cost.toString drops the mana part for a spell, toSimpleString keeps it, so the label shows what the cast
             // really costs (a flashback or escape cost differs from the card's own).
             String cost = spell.getPayCosts() == null ? "" : spell.getPayCosts().toSimpleString();
-            return "Cast " + face + zone + (cost.isBlank() ? "" : " · " + cost);
+            return "Cast " + face + zone + (spell.isCastFaceDown() ? " face down" : "") + (cost.isBlank() ? "" : " · " + cost);
         }
         String description = spell.getDescription();
         return "Activate " + face + zone + (description == null || description.isBlank() ? "" : " · " + description);
@@ -592,48 +592,6 @@ final class HumanController extends PlayerControllerAi {
         return choices;
     }
 
-    /**
-     * "You may cast that card" is the person's choice. Forge asks for a single card through a confirm question, and
-     * its AI would always accept; ask the person instead, so declining is possible and the card stays exiled.
-     */
-    @Override
-    public boolean confirmAction(SpellAbility sa, PlayerActionConfirmMode mode, String message, List<String> options,
-            Card cardToShow, Map<String, Object> params) {
-        if (interactive() && mode == null && sa != null && sa.getApi() == ApiType.Play
-                && (options == null || options.isEmpty())) {
-            var offers = List.of(
-                    new Offer("confirm", "Yes", cardId(cardToShow), Boolean.TRUE),
-                    new Offer("decline", "No", cardId(cardToShow), Boolean.FALSE));
-            return pick("confirm", message == null ? "Play the exiled card?" : message, offers) == 0;
-        }
-        return super.confirmAction(sa, mode, message, options, cardToShow, params);
-    }
-
-    /**
-     * A generic choice (Khans or Dragons, a named mode) is the person's: Forge's AI would otherwise answer it for them.
-     * Picks are taken until {@code num} are made or nothing is left, matching the AI's contract.
-     */
-    @Override
-    public List<SpellAbility> chooseSpellAbilitiesForEffect(List<SpellAbility> spells, SpellAbility sa, String title,
-            int num, Map<String, Object> params) {
-        if (!interactive() || spells.isEmpty()) {
-            return super.chooseSpellAbilitiesForEffect(spells, sa, title, num, params);
-        }
-        var remaining = new ArrayList<>(spells);
-        var chosen = new ArrayList<SpellAbility>();
-        while (!remaining.isEmpty() && chosen.size() < num) {
-            var offers = new ArrayList<Offer>();
-            for (SpellAbility option : remaining) {
-                String label = option.getDescription();
-                offers.add(new Offer("mode", label == null || label.isBlank() ? option.toString() : label, null, option));
-            }
-            SpellAbility picked = (SpellAbility) offers.get(pick("mode", title, offers)).payload();
-            chosen.add(picked);
-            remaining.remove(picked);
-        }
-        return chosen;
-    }
-
     @Override
     public <T extends GameEntity> T chooseSingleEntityForEffect(FCollectionView<T> options, DelayedReveal reveal,
             SpellAbility spell, String title, boolean optional, Player related, Map<String, Object> params) {
@@ -704,7 +662,7 @@ final class HumanController extends PlayerControllerAi {
     /** An option naming an entity. A card the seat may see in this choice travels with the option, image and all. */
     private Offer entityOffer(String kind, GameEntity entity) {
         if (entity instanceof Card card) {
-            return cardOffer(kind, card.getName(), card, card);
+            return cardOffer(kind, ViewProjector.nameFor(card, player), card, card);
         }
         return new Offer(kind, targetLabel(entity), cardId(entity), entity);
     }
@@ -2114,159 +2072,6 @@ final class HumanController extends PlayerControllerAi {
                 option -> option instanceof Card card ? card.getName()
                         : option instanceof Player voter ? voter.getName() : String.valueOf(option),
                 option -> option instanceof Card card ? card : null, false);
-    }
-
-    /** A colour chosen by an effect. The colour of mana a land produces stays with Forge's own controller. */
-    @Override
-    public byte chooseColor(String message, SpellAbility sa, ColorSet colors) {
-        if (!interactive() || sa.getApi() == ApiType.Mana || colors.countColors() < 2) {
-            return super.chooseColor(message, sa, colors);
-        }
-        var offers = new ArrayList<Offer>();
-        for (MagicColor.Color color : colors) {
-            offers.add(new Offer("other", colorLabel(color), null, color.getColorMask()));
-        }
-        return (Byte) offers.get(pick("other", title(message, "Choose a color"), offers)).payload();
-    }
-
-    /** One or more colours chosen by an effect, such as "choose two colours". */
-    @Override
-    public ColorSet chooseColors(String message, SpellAbility sa, int min, int max, ColorSet options) {
-        if (!interactive() || options.countColors() < 2 || max < 1) {
-            return super.chooseColors(message, sa, min, max, options);
-        }
-        var remaining = new ArrayList<MagicColor.Color>();
-        options.forEach(remaining::add);
-        var chosen = new ArrayList<MagicColor.Color>();
-        while (chosen.size() < max && !remaining.isEmpty()) {
-            boolean canFinish = chosen.size() >= min;
-            var offers = new ArrayList<Offer>();
-            if (canFinish) {
-                offers.add(new Offer("confirm", "Confirm colors", null, null));
-            }
-            for (MagicColor.Color color : remaining) {
-                offers.add(new Offer("other", colorLabel(color), null, color));
-            }
-            int choice = pick("other", title(message, "Choose a color"), offers);
-            if (canFinish && choice == 0) {
-                break;
-            }
-            chosen.add(remaining.remove(choice - (canFinish ? 1 : 0)));
-        }
-        return ColorSet.fromEnums(chosen);
-    }
-
-    /** A card type or creature type chosen by an effect. */
-    @Override
-    public String chooseSomeType(String kindOfType, SpellAbility sa, Collection<String> validTypes, boolean isOptional) {
-        if (!interactive() || validTypes.size() < 2) {
-            return super.chooseSomeType(kindOfType, sa, validTypes, isOptional);
-        }
-        var offers = new ArrayList<Offer>();
-        if (isOptional) {
-            offers.add(new Offer("decline", "Decline", null, null));
-        }
-        validTypes.stream().sorted().forEach(type -> offers.add(new Offer("other", type, null, type)));
-        int choice = pick("other", "Choose a " + kindOfType.toLowerCase(), offers);
-        if (isOptional && choice == 0) {
-            return null;
-        }
-        return (String) offers.get(choice - (isOptional ? 1 : 0)).payload();
-    }
-
-    /**
-     * A card name chosen by an effect. The browser has no search box, so the seat is offered the names it can already
-     * see: its own cards and every public zone. Another player's hand and library stay hidden.
-     */
-    @Override
-    public String chooseCardName(SpellAbility sa, Predicate<ICardFace> cpp, String valid, String message) {
-        if (!interactive()) {
-            return super.chooseCardName(sa, cpp, valid, message);
-        }
-        var candidates = nameCandidates(cpp);
-        if (candidates.isEmpty()) {
-            return super.chooseCardName(sa, cpp, valid, message);
-        }
-        var offers = new ArrayList<Offer>();
-        for (var entry : candidates.entrySet()) {
-            offers.add(new Offer("other", entry.getKey(), entry.getValue(), entry.getKey()));
-        }
-        return (String) offers.get(pick("other", title(message, "Choose a card name"), offers)).payload();
-    }
-
-    @Override
-    public String chooseCardName(SpellAbility sa, List<ICardFace> faces, String message) {
-        if (!interactive() || faces.isEmpty()) {
-            return super.chooseCardName(sa, faces, message);
-        }
-        var offers = new ArrayList<Offer>();
-        for (ICardFace face : faces) {
-            if (face != null) {
-                offers.add(new Offer("other", face.getName(), null, face.getName()));
-            }
-        }
-        if (offers.isEmpty()) {
-            return super.chooseCardName(sa, faces, message);
-        }
-        return (String) offers.get(pick("other", title(message, "Choose a card name"), offers)).payload();
-    }
-
-    /** A number chosen by an effect. */
-    @Override
-    public int chooseNumber(SpellAbility sa, String title, int min, int max) {
-        if (!interactive()) {
-            return super.chooseNumber(sa, title, min, max);
-        }
-        if (max <= min) {
-            return min;
-        }
-        var offers = new ArrayList<Offer>();
-        for (int value = min; value <= max; value++) {
-            offers.add(new Offer("other", String.valueOf(value), null, value));
-        }
-        return (Integer) offers.get(pick("other", title(title, "Choose a number"), offers)).payload();
-    }
-
-    @Override
-    public int chooseNumber(SpellAbility sa, String title, List<Integer> values, Player relatedPlayer) {
-        if (!interactive() || values.size() < 2) {
-            return super.chooseNumber(sa, title, values, relatedPlayer);
-        }
-        var offers = new ArrayList<Offer>();
-        for (Integer value : values) {
-            offers.add(new Offer("other", String.valueOf(value), null, value));
-        }
-        return (Integer) offers.get(pick("other", title(title, "Choose a number"), offers)).payload();
-    }
-
-    /** A vote. The options are cards, players or the two named outcomes of the spell. */
-    @Override
-    public Object vote(SpellAbility sa, String prompt, List<Object> options, ListMultimap<Object, Player> votes,
-            Player forPlayer, boolean optional) {
-        if (!interactive() || options.isEmpty() || options.stream().anyMatch(option -> !voteVisible(option))) {
-            return super.vote(sa, prompt, options, votes, forPlayer, optional);
-        }
-        var offers = new ArrayList<Offer>();
-        if (optional) {
-            offers.add(new Offer("decline", "Decline", null, null));
-        }
-        for (Object option : options) {
-            offers.add(new Offer("other", voteLabel(option), voteCardId(option), option));
-        }
-        int choice = pick("other", title(prompt, "Vote"), offers);
-        return optional && choice == 0 ? null : options.get(choice - (optional ? 1 : 0));
-    }
-
-    /** One of two piles. The names of the viewer's own cards are listed; another player's hidden cards are not. */
-    @Override
-    public boolean chooseCardsPile(SpellAbility sa, CardCollectionView pile1, CardCollectionView pile2, String faceUp) {
-        if (!interactive()) {
-            return super.chooseCardsPile(sa, pile1, pile2, faceUp);
-        }
-        var offers = List.of(
-                new Offer("other", pileLabel("Pile 1", pile1), null, Boolean.TRUE),
-                new Offer("other", pileLabel("Pile 2", pile2), null, Boolean.FALSE));
-        return (Boolean) offers.get(pick("other", "Choose a pile", offers)).payload();
     }
 
     private boolean voteVisible(Object option) {

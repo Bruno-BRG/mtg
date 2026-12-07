@@ -69,10 +69,12 @@ public final class EngineTypes {
     public record MatchSpec(String matchId, String tableCode, long seed, List<SeatSpec> seats) {}
 
     /**
-     * A card as one seat may see it. Hidden cards (opponent hand, face-down cards) are never built.
+     * A card as one seat may see it. Hidden cards (opponent hand, and face-down cards that seat may not look at) are
+     * never built; a face-down card the seat may look at carries its front face with faceDown set.
      * scryfallId is null when the printing is not in the catalog. The image is loaded by that id.
      * oracleText, manaCost and colors are the printed face, for a proxy frame drawn from this view. Each is null when
-     * the card has none (a land has no cost) and for a face-down card. Colors is the catalog's form, such as "W,U".
+     * the card has none (a land has no cost) and for a face-down card the seat may not look at. Colors is the catalog's
+     * form, such as "W,U".
      */
     public record CardView(
             int id,
