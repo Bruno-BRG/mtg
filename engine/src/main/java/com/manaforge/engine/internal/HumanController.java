@@ -515,6 +515,48 @@ final class HumanController extends PlayerControllerAi {
         return choices;
     }
 
+    /**
+     * "You may cast that card" is the person's choice. Forge asks for a single card through a confirm question, and
+     * its AI would always accept; ask the person instead, so declining is possible and the card stays exiled.
+     */
+    @Override
+    public boolean confirmAction(SpellAbility sa, PlayerActionConfirmMode mode, String message, List<String> options,
+            Card cardToShow, Map<String, Object> params) {
+        if (interactive() && mode == null && sa != null && sa.getApi() == ApiType.Play
+                && (options == null || options.isEmpty())) {
+            var offers = List.of(
+                    new Offer("confirm", "Yes", cardId(cardToShow), Boolean.TRUE),
+                    new Offer("decline", "No", cardId(cardToShow), Boolean.FALSE));
+            return pick("confirm", message == null ? "Play the exiled card?" : message, offers) == 0;
+        }
+        return super.confirmAction(sa, mode, message, options, cardToShow, params);
+    }
+
+    /**
+     * A generic choice (Khans or Dragons, a named mode) is the person's: Forge's AI would otherwise answer it for them.
+     * Picks are taken until {@code num} are made or nothing is left, matching the AI's contract.
+     */
+    @Override
+    public List<SpellAbility> chooseSpellAbilitiesForEffect(List<SpellAbility> spells, SpellAbility sa, String title,
+            int num, Map<String, Object> params) {
+        if (!interactive() || spells.isEmpty()) {
+            return super.chooseSpellAbilitiesForEffect(spells, sa, title, num, params);
+        }
+        var remaining = new ArrayList<>(spells);
+        var chosen = new ArrayList<SpellAbility>();
+        while (!remaining.isEmpty() && chosen.size() < num) {
+            var offers = new ArrayList<Offer>();
+            for (SpellAbility option : remaining) {
+                String label = option.getDescription();
+                offers.add(new Offer("mode", label == null || label.isBlank() ? option.toString() : label, null, option));
+            }
+            SpellAbility picked = (SpellAbility) offers.get(pick("mode", title, offers)).payload();
+            chosen.add(picked);
+            remaining.remove(picked);
+        }
+        return chosen;
+    }
+
     @Override
     public <T extends GameEntity> T chooseSingleEntityForEffect(FCollectionView<T> options, DelayedReveal reveal,
             SpellAbility spell, String title, boolean optional, Player related, Map<String, Object> params) {
