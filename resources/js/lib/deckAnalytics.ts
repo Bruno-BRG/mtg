@@ -224,7 +224,7 @@ export function classifyCardRoles(card: Card): DeckRole[] {
 
     const isWipe =
         !isLand &&
-        /(destroy all|exile all|each creature gets -|all creatures get -|deals? \d+ damage to each creature|each player sacrifices (all|a|two|half))/i.test(
+        /(destroy all (?!lands)|exile all (?!cards|graveyards)|destroy each (?!land)|each creature gets -|all creatures get -|creatures your opponents control get -|damage to each creature|each player sacrifices (all|a|two|half)|return all [^.]*?to their owners'? hands?)/i.test(
             oracle,
         );
 
@@ -237,12 +237,30 @@ export function classifyCardRoles(card: Card): DeckRole[] {
         roles.push('counters');
     }
 
+    // Read per sentence, so "exile target card from a graveyard" (graveyard hate) or a burn spell aimed only at a
+    // player does not count as an answer to a permanent.
     const isTargetedRemoval =
         !isLand &&
         !isWipe &&
-        /(destroy target|exile target|deals? (?:\d+|x) damage to target|target creature gets -|return target .* to its owner's hand|target opponent sacrifices|target player sacrifices)/i.test(
-            oracle,
-        );
+        oracle
+            .split(/[.\n]/)
+            .some(
+                (sentence) =>
+                    (/(destroy|exile) (?:another |up to (?:one|two|three|x) )?target (?!card|player|land)/.test(
+                        sentence,
+                    ) &&
+                        !sentence.includes('graveyard')) ||
+                    /damage[^.]*? to (?:any target|(?:another |up to (?:one|two|three|x) |each )?(?:other )?target (?:creature|planeswalker|attacking|blocking|nonland|permanent|artifact|tapped|flying|battle))/.test(
+                        sentence,
+                    ) ||
+                    /\bfights? (?:up to one |another )?(?:other )?target/.test(sentence) ||
+                    /target creature (?:an opponent controls )?gets -/.test(sentence) ||
+                    (/return (?:up to (?:one|two) )?(?:another )?target [^.]*?to its owner's hand/.test(sentence) &&
+                        !sentence.includes('you control') &&
+                        !sentence.includes('graveyard')) ||
+                    /(?:target|each) (?:opponent|player) sacrifices/.test(sentence) ||
+                    /gain control of target/.test(sentence),
+            );
 
     if (isTargetedRemoval) {
         roles.push('removal');
@@ -267,9 +285,11 @@ export function classifyCardRoles(card: Card): DeckRole[] {
         roles.push('ramp');
     }
 
+    // An opponent's draw (punisher cards) and a replaced draw ("if you would draw") give you no cards.
+    const ownDraws = oracle.replace(/(?:an )?opponents? draws?[^.]*|would draw[^.]*|can't draw[^.]*/g, ' ');
     const drawsCards =
-        /draw (?:a|an|two|three|four|x|\d+) cards?|draws? (?:a|two|three|x) cards?|whenever .*? draw a card|look at the top .*? put .*? into your hand|exile the top .*? you may play/i.test(
-            oracle,
+        /draw (?:a|an|two|three|four|x|\d+) cards?|draws? (?:a|two|three|x) cards?|whenever .*? draw a card|look at the top .*? put .*? into your hand|exile the top .*? you may play|\binvestigate\b/i.test(
+            ownDraws,
         );
 
     if (!isLand && drawsCards) {

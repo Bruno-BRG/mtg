@@ -71,8 +71,67 @@ class DeckProfileTest {
         int offPlan = profile.synergy(card("Big Rock", "Sorcery", "You gain 1 life.", 3, "G"));
         assertThat(onPlan).isGreaterThan(30);
         assertThat(offPlan).isLessThan(onPlan);
-        assertThat(profile.servedThemes(card("Make Many", "Instant", "Create a 1/1 token.", 1, "G")))
-                .contains("Tokens");
+        assertThat(profile.servedThemes(card("Make Many", "Instant", "Create a 1/1 white Soldier creature token.", 1,
+                "G"))).contains("Tokens");
+        // A Treasure is a token but not a body for a go-wide deck.
+        assertThat(profile.servedThemes(card("Big Score", "Instant", "Draw two cards and create two Treasure tokens.",
+                4, "R"))).doesNotContain("Tokens");
+    }
+
+    private static List<DeckPower.Entry> deckOf(int copies, CardRecord card, List<CardRecord> rest) {
+        List<DeckPower.Entry> deck = new ArrayList<>();
+        deck.add(new DeckPower.Entry(card, copies, "mainboard"));
+        rest.forEach(c -> deck.add(new DeckPower.Entry(c, 1, "mainboard")));
+        deck.add(new DeckPower.Entry(card("Forest", "Basic Land — Forest", "({T}: Add {G}.)", 0, "G"), 36,
+                "mainboard"));
+        return deck;
+    }
+
+    @Test
+    void artifactsWithNothingThatRewardsThemAreNotAnArtifactDeck() {
+        CardRecord rock = card("Mind Stone", "Artifact", "{T}: Add {C}.\n{1}, {T}, Sacrifice this artifact: Draw a card.",
+                2, "");
+        DeckProfile plain = DeckProfile.of(deckOf(14, rock, List.of()), "commander");
+        assertThat(plain.themes()).extracting(DeckProfile.ThemeScore::id).doesNotContain("artifacts");
+
+        CardRecord payoff = card("Reckless Fireweaver", "Creature — Human Artificer",
+                "Whenever an artifact you control enters, this creature deals 1 damage to each opponent.", 2, "R");
+        CardRecord another = card("Thopter Spy Network", "Enchantment",
+                "At the beginning of your upkeep, if you control an artifact, create a 1/1 colorless Thopter artifact "
+                        + "creature token with flying.\nWhenever one or more artifact creatures you control deal combat "
+                        + "damage to a player, draw a card.", 4, "U");
+        DeckProfile artifacts = DeckProfile.of(deckOf(14, rock, List.of(payoff, another)), "commander");
+        DeckProfile.ThemeScore theme = artifacts.themes().stream().filter(t -> t.id().equals("artifacts"))
+                .findFirst().orElseThrow();
+        assertThat(theme.payoffs()).isGreaterThanOrEqualTo(2);
+        assertThat(theme.enablers()).isGreaterThanOrEqualTo(14);
+    }
+
+    @Test
+    void creaturesThatShareATypeByChanceAreNotATribe() {
+        CardRecord human = creature("Village Guard", "Human Soldier", "Vigilance", "2", 2);
+        assertThat(DeckProfile.of(deckOf(14, human, List.of()), "commander").tribe()).isNull();
+
+        CardRecord lord = creature("Thalia's Lieutenant", "Human Soldier",
+                "When this creature enters, put a +1/+1 counter on each other Human you control.\n"
+                        + "Whenever another Human you control enters, put a +1/+1 counter on this creature.", "1", 2);
+        CardRecord banner = card("Champion of the Parish", "Creature — Human Soldier",
+                "Whenever another Human you control enters, put a +1/+1 counter on this creature.", 1, "W");
+        DeckProfile tribal = DeckProfile.of(deckOf(14, human, List.of(lord, banner)), "commander");
+        assertThat(tribal.tribe()).isNotNull();
+        assertThat(tribal.tribe().type()).isEqualTo("Human");
+    }
+
+    @Test
+    void aSeedProfileRanksCardsForTheKeyCard() {
+        CardRecord commander = creature("Lathril, Blade of the Elves", "Elf Noble",
+                "Menace\nWhenever Lathril deals combat damage to a player, create that many 1/1 green Elf Warrior "
+                        + "creature tokens.\n{T}, Tap ten untapped Elves you control: Each opponent loses 10 life.", "2", 4);
+        DeckProfile seed = DeckProfile.seed(commander, "commander");
+        int elf = seed.synergy(creature("Llanowar Elves", "Elf Druid", "{T}: Add {G}.", "1", 1));
+        int bear = seed.synergy(creature("Grizzly Bears", "Bear", "", "2", 2));
+        assertThat(seed.tribe()).isNotNull();
+        assertThat(elf).isGreaterThan(bear);
     }
 
     @Test

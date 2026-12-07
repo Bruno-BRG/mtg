@@ -77,7 +77,11 @@ function ThemeBars({ profile }: { profile: DeckProfile }) {
                 </li>
             )}
             {profile.themes.map((theme) => (
-                <li key={theme.id} className="profile-theme" title={`${theme.blurb}\n${theme.examples.join(', ')}`}>
+                <li
+                    key={theme.id}
+                    className="profile-theme"
+                    title={`${theme.blurb}\n${theme.payoffs} payoffs, ${theme.enablers} enablers\n${theme.examples.join(', ')}`}
+                >
                     <div className="flex items-baseline justify-between gap-2 text-xs">
                         <span className="flex items-center gap-1 font-semibold text-ink">
                             {theme.label}

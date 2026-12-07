@@ -257,17 +257,43 @@ export function deckTheme(cards: DeckCardWithCard[]): Map<string, number> {
             .split(/\s+/)
             .forEach((w) => w && matches.add(w));
         const text = `${card.type_line} ${card.oracle_text}`.toLowerCase();
-        THEME_PHRASES.forEach((p) => text.includes(p) && matches.add(p));
+        THEME_PHRASES.forEach((p) => mentions(text, p) && matches.add(p));
         for (const keyword of matches) bump(keyword, quantity);
     }
     for (const [k, n] of counts) if (n < 3) counts.delete(k);
     return counts;
 }
 
+/** Oracle plurals that do not just add an s, for creature types a deck is built around. */
+const IRREGULAR_PLURALS: Record<string, string> = {
+    elf: 'elves',
+    dwarf: 'dwarves',
+    wolf: 'wolves',
+    werewolf: 'werewolves',
+    fungus: 'fungi',
+    homunculus: 'homunculi',
+    mouse: 'mice',
+    ox: 'oxen',
+};
+
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+
+/** Whether the text names the word or phrase as a whole word (or its plural): "land" is not in "island". */
+function mentions(text: string, phrase: string): boolean {
+    const forms = [escapeRegExp(phrase) + '(?:s|es)?'];
+    if (IRREGULAR_PLURALS[phrase]) forms.push(escapeRegExp(IRREGULAR_PLURALS[phrase]));
+    const start = /^\w/.test(phrase) ? '\\b' : '';
+    return new RegExp(`${start}(?:${forms.join('|')})\\b`).test(text);
+}
+
+/**
+ * How well a card fits the deck's theme: the weight of each of the deck's mechanics and creature types the card
+ * names. Words every deck uses ("enters", "land", "spell") say nothing about a plan, so they do not score.
+ */
 export function synergy(card: Card, theme: Map<string, number>): number {
     const text = `${card.type_line} ${card.oracle_text}`.toLowerCase();
     let score = 0;
-    for (const [k, n] of theme) if (text.includes(k)) score += n;
+    for (const [k, n] of theme) if (!NOT_A_STRATEGY.has(k) && mentions(text, k)) score += n;
     return score;
 }
 

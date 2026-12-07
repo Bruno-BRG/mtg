@@ -31,9 +31,12 @@ public record DeckProfile(
         List<CardScore> weakest,
         List<Note> notes) {
 
-    /** A strategy the deck follows: how many cards serve it and how strongly (0–100) the deck leans on it. */
+    /**
+     * A strategy the deck follows: how many cards serve it and how strongly (0–100) the deck leans on it, with how
+     * many of those cards reward the strategy (payoffs) and how many feed it (enablers).
+     */
     public record ThemeScore(String id, String label, String blurb, int cards, int strength, boolean commander,
-            List<String> examples) {}
+            List<String> examples, int payoffs, int enablers) {}
 
     /** The creature type the deck is built around: its creatures of that type, and the cards that reward it. */
     public record Tribe(String type, int creatures, int payoffs) {}
@@ -103,20 +106,39 @@ public record DeckProfile(
 
         // Themes, weighted by copies; the commander counts four times, as it is always there.
         Map<String, Integer> themeCards = new HashMap<>();
+        Map<String, Integer> themePayoffs = new HashMap<>();
+        Map<String, Integer> themeEnablers = new HashMap<>();
         Map<String, List<String>> themeExamples = new HashMap<>();
         Set<String> commanderThemes = new HashSet<>();
+        Set<String> commanderPayoffs = new HashSet<>();
         int nonlands = 0;
         for (DeckPower.Entry entry : entries) {
             CardRecord card = entry.card();
             boolean commander = entry.zone().equals("commander");
+            int weight = commander ? 4 : entry.quantity();
             if (!CardTags.isLand(card)) {
                 nonlands += entry.quantity();
             }
-            for (String id : CardTags.themes(card)) {
-                themeCards.merge(id, commander ? 4 : entry.quantity(), Integer::sum);
+            Set<String> cardThemes = CardTags.themes(card);
+            for (String id : cardThemes) {
+                themeCards.merge(id, weight, Integer::sum);
                 themeExamples.computeIfAbsent(id, k -> new ArrayList<>()).add(card.name());
                 if (commander) {
                     commanderThemes.add(id);
+                }
+                if (CardTags.isLand(card)) {
+                    themeEnablers.merge(id, entry.quantity(), Integer::sum);
+                    continue;
+                }
+                CardTags.Fit fit = CardTags.fit(card, CardTags.theme(id));
+                if (fit.payoff()) {
+                    themePayoffs.merge(id, entry.quantity(), Integer::sum);
+                    if (commander) {
+                        commanderPayoffs.add(id);
+                    }
+                }
+                if (fit.enabler()) {
+                    themeEnablers.merge(id, entry.quantity(), Integer::sum);
                 }
             }
         }
@@ -124,15 +146,27 @@ public record DeckProfile(
         List<ThemeScore> themes = new ArrayList<>();
         for (Theme theme : CardTags.THEMES) {
             int count = themeCards.getOrDefault(theme.id(), 0);
+            int payoffs = themePayoffs.getOrDefault(theme.id(), 0);
+            int enablers = themeEnablers.getOrDefault(theme.id(), 0);
             boolean onCommander = commanderThemes.contains(theme.id());
             int threshold = (int) Math.round(6 * scale);
             if (count < threshold && !(onCommander && count >= 3)) {
                 continue;
             }
+            // A pile of artifacts with nothing that rewards artifacts is not an artifact deck; a pile of enter
+            // abilities with nothing that blinks them is not a blink deck.
+            boolean gated = switch (theme.gate()) {
+                case PAYOFF -> payoffs >= 2 || commanderPayoffs.contains(theme.id());
+                case ENABLER -> enablers >= 2 || (onCommander && enablers >= 1);
+                case NONE -> true;
+            };
+            if (!gated) {
+                continue;
+            }
             int strength = (int) Math.min(100, Math.round(count * 260.0 / base) + (onCommander ? 15 : 0));
             List<String> examples = themeExamples.get(theme.id()).stream().distinct().limit(6).toList();
             themes.add(new ThemeScore(theme.id(), theme.label(), theme.blurb(), count, strength, onCommander,
-                    examples));
+                    examples, payoffs, enablers));
         }
         themes.sort(Comparator.comparingInt(ThemeScore::strength).reversed().thenComparing(ThemeScore::label));
         if (themes.size() > 5) {
@@ -219,6 +253,24 @@ public record DeckProfile(
                 interaction, speed, core, weakest, notes);
     }
 
+    /**
+     * The plan a deck built around one card would follow, before any other card is chosen: that card's themes, and
+     * its creature type when it rewards that type. Used to rank catalog cards by synergy when there is no deck yet.
+     */
+    public static DeckProfile seed(CardRecord key, String format) {
+        DeckProfile base = of(List.of(new DeckPower.Entry(key, 1, "commander")), format);
+        if (base.tribe() != null) {
+            return base;
+        }
+        String type = CardTags.creatureTypes(key).stream().filter(t -> CardTags.caresAbout(key, t)).findFirst()
+                .orElse(null);
+        if (type == null) {
+            return base;
+        }
+        return new DeckProfile(base.archetype(), base.archetypeBlurb(), base.themes(), new Tribe(type, 1, 1),
+                base.roles(), base.mana(), base.interaction(), base.speed(), base.core(), base.weakest(), base.notes());
+    }
+
     private static final Set<String> KEY_ROLE_LABELS = Set.of(
             "Ramp", "Card draw", "Spot removal", "Board wipes", "Counterspells", "Protection", "Tutors", "Finishers");
 
@@ -252,7 +304,7 @@ public record DeckProfile(
             return (int) Math.round(themeScore * 100);
         }
         double score = themeScore * 45;
-        if (CardTags.creatureTypes(card).stream().anyMatch(t -> t.equalsIgnoreCase(tribe.type()))) {
+        if (CardTags.isOfType(card, tribe.type())) {
             score += 40;
         }
         if (CardTags.caresAbout(card, tribe.type())) {
@@ -270,8 +322,7 @@ public record DeckProfile(
                 served.add(theme.label());
             }
         }
-        if (tribe != null && (CardTags.creatureTypes(card).stream().anyMatch(t -> t.equalsIgnoreCase(tribe.type()))
-                || CardTags.caresAbout(card, tribe.type()))) {
+        if (tribe != null && (CardTags.isOfType(card, tribe.type()) || CardTags.caresAbout(card, tribe.type()))) {
             served.add(tribe.type() + " tribal");
         }
         return served;
@@ -316,14 +367,21 @@ public record DeckProfile(
             return null;
         }
         String chosen = best;
+        // Changelings are every type: they join the count once the type is chosen.
+        int members = bestCount + entries.stream()
+                .filter(e -> CardTags.isCreature(e.card()) && CardTags.isChangeling(e.card())
+                        && !CardTags.creatureTypes(e.card()).stream().anyMatch(t -> t.equalsIgnoreCase(chosen)))
+                .mapToInt(DeckPower.Entry::quantity).sum();
         int payoffs = (int) entries.stream().filter(e -> CardTags.caresAbout(e.card(), chosen)).count();
-        boolean enough = bestCount >= 10 && bestCount * 100 >= creatures * 35;
         boolean commanderCares = entries.stream()
                 .anyMatch(e -> e.zone().equals("commander") && CardTags.caresAbout(e.card(), chosen));
-        if (!enough && !(commanderCares && bestCount >= 6) && !(payoffs >= 3 && bestCount >= 8)) {
+        // Many creatures that share a type by chance (Humans, Wizards) are not a tribal deck without cards that
+        // reward the type.
+        boolean many = members >= 10 && members * 100 >= creatures * 35;
+        if (!(commanderCares && members >= 6) && !(many && payoffs >= 2) && !(payoffs >= 3 && members >= 8)) {
             return null;
         }
-        return new Tribe(chosen, bestCount, payoffs);
+        return new Tribe(chosen, members, payoffs);
     }
 
     private static ManaStats mana(List<DeckPower.Entry> entries, boolean commanderFormat, int total, int ramp) {
@@ -538,6 +596,19 @@ public record DeckProfile(
                     + themes.get(0).label() + "."));
         } else if (themes.isEmpty() && tribe == null) {
             notes.add(new Note("tip", "No clear theme: a few more cards that share a mechanic would make draws more consistent."));
+        }
+        for (ThemeScore theme : themes) {
+            if (theme.strength() < 30) {
+                continue;
+            }
+            CardTags.Theme known = CardTags.theme(theme.id());
+            if (!known.payoffs().isEmpty() && theme.payoffs() < 3 && theme.enablers() >= 8) {
+                notes.add(new Note("tip", theme.label() + ": " + theme.enablers() + " cards feed it but only "
+                        + theme.payoffs() + " reward it. A few more payoffs turn the pieces into an engine."));
+            } else if (!known.enablers().isEmpty() && theme.enablers() < 3 && theme.payoffs() >= 6) {
+                notes.add(new Note("tip", theme.label() + ": " + theme.payoffs() + " payoffs but only "
+                        + theme.enablers() + " cards that set them off. Add enablers so the payoffs do something."));
+            }
         }
         if (tribe != null && tribe.payoffs() < 4) {
             notes.add(new Note("tip", tribe.type() + " tribal with only " + tribe.payoffs()

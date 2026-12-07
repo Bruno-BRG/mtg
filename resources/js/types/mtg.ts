@@ -200,6 +200,10 @@ export interface DeckThemeScore {
     strength: number;
     commander: boolean;
     examples: string[];
+    /** Cards that reward the theme. */
+    payoffs: number;
+    /** Cards that feed it. */
+    enablers: number;
 }
 
 export interface DeckRoleStat {

@@ -308,6 +308,8 @@ class ConstructedWizardController {
             records.put(k.name(), k);
             roles.put(k.name(), "Key card");
         });
+        // The key card's themes and tribe rank the catalog, so the deck is built around it and not beside it.
+        DeckProfile keyPlan = key.map(k -> DeckProfile.seed(k, format)).orElse(null);
 
         // Slots by job: the plan's threats and engines, then interaction and card flow.
         int removal = switch (plan) {
@@ -319,18 +321,18 @@ class ConstructedWizardController {
         int draw = plan.equals("control") || plan.equals("mill") ? 6 : plan.equals("aggro") ? 0 : 3;
         int ramp = plan.equals("ramp") ? 8 : 0;
 
-        fill(format, colors, maxCmc, "(" + removalSql() + ")", removal, "Removal", picked, records, roles, singleton);
-        fill(format, colors, maxCmc, "(" + drawSql() + ")", draw, "Card draw", picked, records, roles, singleton);
+        fill(format, colors, maxCmc, "(" + removalSql() + ")", removal, "Removal", picked, records, roles, singleton, keyPlan);
+        fill(format, colors, maxCmc, "(" + drawSql() + ")", draw, "Card draw", picked, records, roles, singleton, keyPlan);
         if (ramp > 0) {
             fill(format, colors, 4, "(LOWER(oracle_text) LIKE '%add {%' OR LOWER(oracle_text) LIKE '%search your library for a basic land%')",
-                    ramp, "Ramp", picked, records, roles, singleton);
+                    ramp, "Ramp", picked, records, roles, singleton, keyPlan);
         }
         String planSql = planSql(plan, req.tribe(), key.orElse(null));
         int left = spells - total(picked);
-        fill(format, colors, maxCmc, planSql, left, "Game plan", picked, records, roles, singleton);
+        fill(format, colors, maxCmc, planSql, left, "Game plan", picked, records, roles, singleton, keyPlan);
         left = spells - total(picked);
         if (left > 0) {
-            fill(format, colors, maxCmc, "LOWER(type_line) LIKE '%creature%'", left, "Game plan", picked, records, roles, singleton);
+            fill(format, colors, maxCmc, "LOWER(type_line) LIKE '%creature%'", left, "Game plan", picked, records, roles, singleton, keyPlan);
         }
 
         // Lands: on-colour duals first for two or more colours, then basics by pip weight.
@@ -373,11 +375,21 @@ class ConstructedWizardController {
 
     private void fill(
             String format, Set<Character> colors, int maxCmc, String predicate, int need, String role,
-            Map<String, Integer> picked, Map<String, CardRecord> records, Map<String, String> roles, boolean singleton) {
+            Map<String, Integer> picked, Map<String, CardRecord> records, Map<String, String> roles, boolean singleton,
+            DeckProfile keyPlan) {
         if (need <= 0) return;
         int got = 0;
-        for (CardRecord c : candidates(format, colors, maxCmc, predicate, picked.keySet())) {
+        boolean checked = role.equals("Removal") || role.equals("Card draw");
+        List<CardRecord> pool = candidates(format, colors, maxCmc, predicate, picked.keySet());
+        if (keyPlan != null) {
+            // Best fit with the key card first; the colour and rarity order breaks ties.
+            Map<CardRecord, Integer> fit = new HashMap<>();
+            pool.sort(Comparator.comparingInt((CardRecord c) -> -fit.computeIfAbsent(c, keyPlan::synergy)));
+        }
+        for (CardRecord c : pool) {
             if (got >= need) break;
+            // The SQL only narrows the pool: graveyard exile, punisher draws and the like are not the role.
+            if (checked && !has(c, role)) continue;
             int copies = singleton || c.typeLine().toLowerCase(Locale.ROOT).contains("legendary") ? Math.min(2, need - got) : Math.min(4, need - got);
             if (copies <= 0) break;
             picked.put(c.name(), copies);
@@ -447,16 +459,15 @@ class ConstructedWizardController {
         return CardTags.isLand(c);
     }
 
-    private static boolean has(CardRecord c, String goal) {
-        String o = c.oracleText().toLowerCase(Locale.ROOT);
+    /** Whether the card serves a goal, read through {@link CardTags#roles} like every other deck tool. */
+    static boolean has(CardRecord c, String goal) {
+        if (goal.equals("Lands")) return isLandCard(c);
+        if (isLandCard(c)) return false;
+        Set<String> roles = CardTags.roles(c);
         return switch (goal) {
-            case "Lands" -> isLandCard(c);
-            case "Creatures" -> !isLandCard(c) && c.typeLine().toLowerCase(Locale.ROOT).contains("creature");
-            case "Removal" -> !isLandCard(c) && (o.contains("destroy target") || o.contains("exile target")
-                    || o.contains("damage to any target") || o.contains("damage to target creature")
-                    || o.contains("counter target") || o.contains("target creature gets -") || o.contains("fights"));
-            case "Card draw" -> !isLandCard(c) && (o.contains("draw a card") || o.contains("draw two")
-                    || o.contains("draw three") || o.contains("investigate") || o.contains("surveil"));
+            case "Creatures" -> CardTags.isCreature(c);
+            case "Removal" -> roles.contains("removal") || roles.contains("wipe") || roles.contains("counter");
+            case "Card draw" -> roles.contains("draw");
             default -> false;
         };
     }
@@ -699,12 +710,15 @@ class ConstructedWizardController {
     private static String removalSql() {
         return "LOWER(oracle_text) LIKE '%destroy target%' OR LOWER(oracle_text) LIKE '%exile target%' "
                 + "OR LOWER(oracle_text) LIKE '%damage to any target%' OR LOWER(oracle_text) LIKE '%damage to target creature%' "
-                + "OR LOWER(oracle_text) LIKE '%counter target%' OR LOWER(oracle_text) LIKE '%target creature gets -%'";
+                + "OR LOWER(oracle_text) LIKE '%counter target%' OR LOWER(oracle_text) LIKE '%target creature gets -%' "
+                + "OR LOWER(oracle_text) LIKE '%fights%' OR LOWER(oracle_text) LIKE '%damage to target%' "
+                + "OR LOWER(oracle_text) LIKE '%sacrifices a creature%' OR LOWER(oracle_text) LIKE '%to its owner''s hand%'";
     }
 
+    /** A wide net in SQL; {@link #has} decides which cards really draw. Surveil filters draws, it draws no card. */
     private static String drawSql() {
-        return "LOWER(oracle_text) LIKE '%draw two cards%' OR LOWER(oracle_text) LIKE '%draw a card%' "
-                + "OR LOWER(oracle_text) LIKE '%investigate%' OR LOWER(oracle_text) LIKE '%surveil%'";
+        return "LOWER(oracle_text) LIKE '%draw%' OR LOWER(oracle_text) LIKE '%investigate%' "
+                + "OR (LOWER(oracle_text) LIKE '%exile the top%' AND LOWER(oracle_text) LIKE '%you may play%')";
     }
 
     private static String planSql(String plan, String tribe, CardRecord key) {

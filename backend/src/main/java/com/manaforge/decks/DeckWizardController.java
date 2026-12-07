@@ -309,6 +309,7 @@ class DeckWizardController {
         targets.put("Removal", Math.clamp(req.removalTarget(), 0, 18));
         targets.put("Board Wipes", Math.clamp(req.wipeTarget(), 0, 8));
 
+        DeckProfile plan = DeckProfile.seed(commander, "commander");
         for (Map.Entry<String, Integer> t : targets.entrySet()) {
             int added = 0;
             for (Candidate c : ranked) {
@@ -318,7 +319,7 @@ class DeckWizardController {
             }
             // Top up a short role from the catalog, so the slider means something even for thin pages.
             if (added < t.getValue()) {
-                added += topUpRole(t.getKey(), t.getValue() - added, allowed, used, maxCmc, result);
+                added += topUpRole(t.getKey(), t.getValue() - added, allowed, used, maxCmc, plan, result);
             }
         }
         for (Candidate c : ranked) {
@@ -328,7 +329,8 @@ class DeckWizardController {
         }
         int shortBy = nonlandTarget - result.size();
         if (shortBy > 0) {
-            fillFromCatalog("LOWER(type_line) NOT LIKE '%land%' AND cmc <= " + maxCmc, shortBy, allowed, used, "Synergy", result);
+            fillFromCatalog("LOWER(type_line) NOT LIKE '%land%' AND cmc <= " + maxCmc, shortBy, allowed, used,
+                    "Synergy", plan, result);
         }
 
         // Mana base: EDHREC's nonbasic lands by score, as many as the mana base setting allows.
@@ -486,30 +488,18 @@ class DeckWizardController {
         return curve;
     }
 
-    /** Functional role from the oracle text, the way deck builders sort a list. */
+    /**
+     * Functional role, the way deck builders sort a list. Read from {@link CardTags#roles}, so the Wizard counts the
+     * same cards as removal or draw as the deck profile does. Counterspells answer threats, so they fill Removal; ramp
+     * above four mana is too slow to count as ramp.
+     */
     static String roleOf(CardRecord card) {
-        String type = lower(card.typeLine());
-        String o = lower(card.oracleText());
         if (CardTags.isLand(card)) return "Lands";
-        if (o.contains("destroy all") || o.contains("exile all") || o.contains("return all")
-                || (o.contains("each creature") && (o.contains("damage") || o.contains("-")))
-                || o.contains("all creatures get -")) {
-            return "Board Wipes";
-        }
-        if (o.contains("destroy target") || o.contains("exile target") || o.contains("counter target")
-                || (o.contains("deals") && o.contains("damage to target") && !o.contains("target player"))
-                || o.contains("return target nonland permanent") || o.contains("return target creature")) {
-            return "Removal";
-        }
-        if ((o.contains("add {") || o.contains("add one mana") || o.contains("search your library for a basic land")
-                || o.contains("search your library for up to two basic land") || o.contains("put a land card"))
-                && card.cmc() <= 4) {
-            return "Ramp";
-        }
-        if (o.contains("draw a card") || o.contains("draw two") || o.contains("draw three") || o.contains("draws a card")
-                || o.contains("draw cards") || o.contains("investigate")) {
-            return "Card Draw";
-        }
+        Set<String> roles = CardTags.roles(card);
+        if (roles.contains("wipe")) return "Board Wipes";
+        if (roles.contains("removal") || roles.contains("counter")) return "Removal";
+        if (roles.contains("ramp") && card.cmc() <= 4) return "Ramp";
+        if (roles.contains("draw")) return "Card Draw";
         return "Synergy";
     }
 
@@ -679,7 +669,7 @@ class DeckWizardController {
                     Set<String> used = new HashSet<>(deck.keySet());
                     used.addAll(addedKeys);
                     used.addAll(removedKeys);
-                    if (topUpRole(role, 1, allowed, used, 6, extra) == 0) break;
+                    if (topUpRole(role, 1, allowed, used, 6, DeckProfile.seed(commander, "commander"), extra) == 0) break;
                     BuiltEntry e = extra.getFirst();
                     addedKeys.add(lower(e.card().name()));
                     adds.put(lower(e.card().name()), new TuneAdd(e.card(), 1, role, "More " + role.toLowerCase(Locale.ROOT),
@@ -792,54 +782,85 @@ class DeckWizardController {
         Set<String> used = new HashSet<>();
         used.add(lower(commander.name()));
         List<BuiltEntry> result = new ArrayList<>();
+        // With no EDHREC data, the commander's own themes and tribe decide which catalog cards fit best.
+        DeckProfile plan = DeckProfile.seed(commander, "commander");
 
-        topUpRole("Ramp", Math.clamp(req.rampTarget(), 0, 20), allowed, used, maxCmc, result);
-        topUpRole("Card Draw", Math.clamp(req.drawTarget(), 0, 20), allowed, used, maxCmc, result);
-        topUpRole("Removal", Math.clamp(req.removalTarget(), 0, 18), allowed, used, maxCmc, result);
-        topUpRole("Board Wipes", Math.clamp(req.wipeTarget(), 0, 8), allowed, used, maxCmc, result);
+        topUpRole("Ramp", Math.clamp(req.rampTarget(), 0, 20), allowed, used, maxCmc, plan, result);
+        topUpRole("Card Draw", Math.clamp(req.drawTarget(), 0, 20), allowed, used, maxCmc, plan, result);
+        topUpRole("Removal", Math.clamp(req.removalTarget(), 0, 18), allowed, used, maxCmc, plan, result);
+        topUpRole("Board Wipes", Math.clamp(req.wipeTarget(), 0, 8), allowed, used, maxCmc, plan, result);
 
         int synergyNeed = Math.max(0, nonlandTarget - result.size());
         if (synergyNeed > 0) {
             fillFromCatalog("LOWER(type_line) NOT LIKE '%land%' AND cmc <= " + maxCmc + " AND ("
-                    + strategyPredicate(req.strategy()) + ")", synergyNeed, allowed, used, "Synergy", result);
+                    + strategyPredicate(req.strategy()) + ")", synergyNeed, allowed, used, "Synergy", plan, result);
         }
         int remaining = Math.max(0, nonlandTarget - result.size());
         if (remaining > 0) {
-            fillFromCatalog("LOWER(type_line) NOT LIKE '%land%' AND cmc <= " + maxCmc, remaining, allowed, used, "Synergy", result);
+            fillFromCatalog("LOWER(type_line) NOT LIKE '%land%' AND cmc <= " + maxCmc, remaining, allowed, used,
+                    "Synergy", plan, result);
         }
         fillFromCatalog("LOWER(type_line) LIKE '%land%' AND LOWER(type_line) NOT LIKE '%basic%'",
-                Math.min(14, (int) Math.floor(landTarget * 0.4)), allowed, used, "Lands", result);
+                Math.min(14, (int) Math.floor(landTarget * 0.4)), allowed, used, "Lands", null, result);
         addBasics(allowed, null, result);
 
         return new BuildResponse(result, "catalog", null, List.of(), List.of(), curveOf(result),
                 List.of("EDHREC could not be reached, so this list comes from the local catalog by card text."));
     }
 
-    private int topUpRole(String role, int need, Set<Character> allowed, Set<String> used, int maxCmc, List<BuiltEntry> out) {
+    /**
+     * Adds catalog cards for one role. The SQL casts a wide net; {@link #serves} keeps only the cards that do the job
+     * (graveyard exile is not removal, a punisher draw is not card draw), and the deck's plan picks among them.
+     */
+    private int topUpRole(String role, int need, Set<Character> allowed, Set<String> used, int maxCmc, DeckProfile plan,
+            List<BuiltEntry> out) {
         if (need <= 0) return 0;
         String predicate = switch (role) {
-            case "Ramp" -> "LOWER(type_line) NOT LIKE '%land%' AND cmc <= 4 AND (LOWER(oracle_text) LIKE '%add {%' "
-                    + "OR LOWER(oracle_text) LIKE '%search your library for a basic land%')";
+            case "Ramp" -> "LOWER(type_line) NOT LIKE '%land%' AND cmc <= 4 AND (LOWER(oracle_text) LIKE '%add %' "
+                    + "OR LOWER(oracle_text) LIKE '%search your library for%' OR LOWER(oracle_text) LIKE '%treasure%' "
+                    + "OR LOWER(oracle_text) LIKE '%additional land%')";
             case "Card Draw" -> "LOWER(type_line) NOT LIKE '%land%' AND cmc <= " + Math.max(4, maxCmc - 1)
-                    + " AND (LOWER(oracle_text) LIKE '%draw a card%' OR LOWER(oracle_text) LIKE '%draw two cards%')";
-            case "Removal" -> "LOWER(type_line) NOT LIKE '%land%' AND cmc <= 4 AND (LOWER(oracle_text) LIKE '%destroy target%' "
-                    + "OR LOWER(oracle_text) LIKE '%exile target%' OR LOWER(oracle_text) LIKE '%counter target%')";
-            default -> "LOWER(type_line) NOT LIKE '%land%' AND (LOWER(oracle_text) LIKE '%destroy all%' "
-                    + "OR LOWER(oracle_text) LIKE '%exile all%' OR LOWER(oracle_text) LIKE '%return all%')";
+                    + " AND (LOWER(oracle_text) LIKE '%draw%' OR LOWER(oracle_text) LIKE '%investigate%' "
+                    + "OR LOWER(oracle_text) LIKE '%exile the top%')";
+            case "Removal" -> "LOWER(type_line) NOT LIKE '%land%' AND cmc <= 4 AND (LOWER(oracle_text) LIKE '%target%' "
+                    + "OR LOWER(oracle_text) LIKE '%sacrifices%')";
+            default -> "LOWER(type_line) NOT LIKE '%land%' AND (LOWER(oracle_text) LIKE '%all %' "
+                    + "OR LOWER(oracle_text) LIKE '%each %')";
         };
-        return fillFromCatalog(predicate, need, allowed, used, role, out);
+        return fillFromCatalog(predicate, need, allowed, used, role, plan, out);
     }
 
-    private int fillFromCatalog(
-            String predicate, int max, Set<Character> allowed, Set<String> used, String role, List<BuiltEntry> out) {
+    /** Whether a card does the job of a Wizard role. */
+    static boolean serves(CardRecord card, String role) {
+        if (role.equals("Lands")) return CardTags.isLand(card);
+        if (role.equals("Synergy")) return !CardTags.isLand(card);
+        if (CardTags.isLand(card)) return false;
+        Set<String> roles = CardTags.roles(card);
+        return switch (role) {
+            case "Ramp" -> roles.contains("ramp") && card.cmc() <= 4;
+            case "Card Draw" -> roles.contains("draw");
+            case "Removal" -> roles.contains("removal") || roles.contains("counter");
+            case "Board Wipes" -> roles.contains("wipe");
+            default -> true;
+        };
+    }
+
+    private int fillFromCatalog(String predicate, int max, Set<Character> allowed, Set<String> used, String role,
+            DeckProfile plan, List<BuiltEntry> out) {
         if (max <= 0) return 0;
         String sql = "SELECT " + CardRepository.prefixedColumns("c", "")
                 + " FROM cards c WHERE " + BASE_FILTER + " AND " + predicate
-                + " ORDER BY CASE WHEN LOWER(rarity) IN ('rare', 'mythic') THEN 0 ELSE 1 END, id DESC LIMIT 400";
-        List<CardRecord> pool = jdbc.sql(sql).query((rs, row) -> CardRepository.read(rs, "")).list();
+                + " ORDER BY CASE WHEN LOWER(rarity) IN ('rare', 'mythic') THEN 0 ELSE 1 END, id DESC LIMIT 1500";
+        List<CardRecord> pool = new ArrayList<>(jdbc.sql(sql).query((rs, row) -> CardRepository.read(rs, "")).list());
+        if (plan != null) {
+            // Best fit for the commander's plan first; the SQL order (rares, then newest) breaks ties.
+            Map<CardRecord, Integer> fit = new HashMap<>();
+            pool.sort(Comparator.comparingInt((CardRecord c) -> -fit.computeIfAbsent(c, plan::synergy)));
+        }
         int added = 0;
         for (CardRecord c : pool) {
             if (added >= max) break;
+            if (!serves(c, role)) continue;
             if (!fitsIdentity(c.colorIdentity(), allowed)) continue;
             if (DeckPower.isGameChanger(c.name()) || DeckPower.isHighBracketOnly(c.name(), c.oracleText())) continue;
             if (!used.add(lower(c.name()))) continue;
