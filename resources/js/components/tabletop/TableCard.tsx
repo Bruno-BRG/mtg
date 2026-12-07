@@ -1,9 +1,11 @@
 import { cardMotionStrength } from '../../lib/cardMotion';
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Shield, Swords } from 'lucide-react';
+import type { TableCardStyle } from '../../lib/cardStyle';
 import type { Card, CardFinish } from '../../types/mtg';
 import { ProxyCard } from '../ProxyCard';
 import { SleeveBack } from '../SleeveBack';
+import { ArtPermanent } from './ArtPermanent';
 
 export const DROP_ZONE_ATTR = 'data-drop-zone';
 
@@ -36,6 +38,8 @@ interface TableCardProps {
     onDetails?: () => void;
     /** The card's part in the combat under way, if any: it leans toward its foe and wears a badge. */
     combat?: 'attacking' | 'blocking';
+    /** How a battlefield permanent is drawn. Hand and zone cards stay "full". */
+    styleMode?: TableCardStyle;
     children?: React.ReactNode;
 }
 
@@ -82,6 +86,7 @@ export function TableCard({
     onHoldEnd,
     onDetails,
     combat,
+    styleMode = 'full',
     children,
 }: TableCardProps) {
     const ref = useRef<HTMLDivElement>(null);
@@ -97,6 +102,18 @@ export function TableCard({
     const suppressClick = useRef(false);
     /** True from the moment a hold fires until it ends, so the preview it opened can close. */
     const held = useRef(false);
+    const [hit, setHit] = useState(false);
+    const previousMark = useRef(`${counters}|${card.power}|${card.toughness}`);
+
+    // A changed counter or stat means the permanent took damage or was modified.
+    useEffect(() => {
+        const mark = `${counters}|${card.power}|${card.toughness}`;
+        if (mark === previousMark.current) return;
+        previousMark.current = mark;
+        setHit(true);
+        const timer = window.setTimeout(() => setHit(false), 460);
+        return () => window.clearTimeout(timer);
+    }, [counters, card.power, card.toughness]);
 
     useEffect(() => {
         const pending = press;
@@ -262,6 +279,8 @@ export function TableCard({
             data-playable={playable ? '' : undefined}
             data-selected={selected ? '' : undefined}
             data-combat={combat}
+            data-card-style={styleMode}
+            data-hit={hit ? '' : undefined}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
@@ -283,6 +302,8 @@ export function TableCard({
             <div className="table-card-body">
                 {faceDown ? (
                     <SleeveBack sleeveId={sleeveId} compact />
+                ) : styleMode === 'art' ? (
+                    <ArtPermanent card={card} counters={counters} />
                 ) : (
                     <ProxyCard
                         card={card}

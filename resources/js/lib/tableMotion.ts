@@ -152,7 +152,11 @@ function played(el: HTMLElement, from: DOMRect, to: DOMRect): void {
     body?.animate(
         [
             { boxShadow: '0 0 0 0 rgb(217 178 106 / 0), 0 0 0 rgb(0 0 0 / 0)' },
-            { boxShadow: '0 0 0 3px rgb(217 178 106 / 0.75), 0 0 28px rgb(217 178 106 / 0.45), 0 26px 40px rgb(0 0 0 / 0.55)', offset: 0.6 },
+            {
+                boxShadow:
+                    '0 0 0 3px rgb(217 178 106 / 0.75), 0 0 28px rgb(217 178 106 / 0.45), 0 26px 40px rgb(0 0 0 / 0.55)',
+                offset: 0.6,
+            },
             { boxShadow: '0 0 0 0 rgb(217 178 106 / 0), 0 0 0 rgb(0 0 0 / 0)' },
         ],
         { duration: PLAY_MS, easing: 'ease-out' },
@@ -181,13 +185,25 @@ function draw(el: HTMLElement, from: DOMRect, to: DOMRect, delay: number): void 
     );
 }
 
+/** A card that just appeared: it drops onto the table with a small gold flash. */
 function enter(el: HTMLElement): void {
     el.animate(
         [
-            { opacity: 0, transform: 'scale(0.85)' },
-            { opacity: 1, transform: 'scale(1)' },
+            { opacity: 0, transform: 'translateY(-16px) scale(0.88)' },
+            { opacity: 1, transform: 'translateY(0px) scale(1)' },
         ],
-        { duration: ENTER_MS, easing: EASE_OUT },
+        { duration: ENTER_MS + 90, easing: EASE_OUT },
+    );
+    el.querySelector<HTMLElement>('.table-card-body')?.animate(
+        [
+            { boxShadow: '0 0 0 0 rgb(236 209 156 / 0), 0 0 0 rgb(0 0 0 / 0)' },
+            {
+                boxShadow: '0 0 0 2px rgb(236 209 156 / 0.7), 0 0 22px rgb(217 178 106 / 0.4), 0 0 0 rgb(0 0 0 / 0)',
+                offset: 0.35,
+            },
+            { boxShadow: '0 0 0 0 rgb(236 209 156 / 0), 0 0 0 rgb(0 0 0 / 0)' },
+        ],
+        { duration: 520, easing: 'ease-out' },
     );
 }
 

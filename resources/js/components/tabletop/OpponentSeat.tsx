@@ -1,5 +1,6 @@
 import React from 'react';
 import { Bot, Heart, Layers, Skull, CircleDashed, UserRound } from 'lucide-react';
+import type { TableCardStyle } from '../../lib/cardStyle';
 import { cardFromView, hiddenFace } from '../../lib/matchView';
 import { zoneOf } from '../../lib/tableMotion';
 import { useShortTable } from '../../lib/useShortTable';
@@ -42,6 +43,8 @@ interface OpponentSeatProps {
     selectedTargetCardIds?: Set<number>;
     /** Called when the player clicks a targetable opponent card. */
     onTargetCard?: (card: CardView) => void;
+    /** How this seat's battlefield permanents are drawn. */
+    cardStyle?: TableCardStyle;
 }
 
 function Counter({ icon, value, tone, title }: { icon: React.ReactNode; value: number; tone: string; title: string }) {
@@ -75,6 +78,7 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
     onOptionCard,
     selectedTargetCardIds,
     onTargetCard,
+    cardStyle = 'full',
 }) => {
     const short = useShortTable();
     const topGraveyard = player.graveyard[0];
@@ -115,6 +119,7 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
                     title={isTargetable ? `Target ${view.name}` : givesAnswer ? `Block ${view.name}` : view.name}
                     combat={role}
                     playable={isTargetable}
+                    styleMode={cardStyle}
                     onClick={() =>
                         isTargetable && onTargetCard
                             ? onTargetCard(view)

@@ -36,6 +36,7 @@ import { TableCard } from '../../components/tabletop/TableCard';
 import { CombatBanner, LifeChange, LifeFlash, TableNotices, TurnBanner } from '../../components/tabletop/TableCues';
 import { TableReadyRoom } from '../../components/tabletop/TableReadyRoom';
 import { api, ApiError, errorMessage } from '../../lib/api';
+import { readTableCardStyle, setTableCardStyle, type TableCardStyle } from '../../lib/cardStyle';
 import { getPlaymat } from '../../lib/cosmetics';
 import { playmatArtUrl } from '../../lib/cosmeticArt';
 import { AvatarMark } from '../../components/AvatarMark';
@@ -224,6 +225,13 @@ function MatchTable({
         } catch {
             // Ignore storage errors
         }
+    }
+    /** Battlefield style preference: the whole card, or art only. Persisted like the card size. */
+    const [cardStyle, setCardStyle] = useState<TableCardStyle>(() => readTableCardStyle());
+    function toggleCardStyle() {
+        const next: TableCardStyle = cardStyle === 'art' ? 'full' : 'art';
+        setCardStyle(next);
+        setTableCardStyle(next);
     }
     /** MTG Arena-style Auto-Pass toggle: automatically passes priority until the turn changes or a Phase Stop is hit. */
     const [autoPass, setAutoPass] = useState(false);
@@ -1111,6 +1119,20 @@ function MatchTable({
                     </button>
                     <button
                         type="button"
+                        onClick={toggleCardStyle}
+                        aria-pressed={cardStyle === 'art'}
+                        title={
+                            cardStyle === 'art'
+                                ? 'Show the whole card on the battlefield'
+                                : 'Show only the art on the battlefield'
+                        }
+                        className="rounded border border-line bg-surface-2 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-ink-muted hover:border-gold/60 hover:bg-surface-3 hover:text-ink"
+                    >
+                        <span className="max-sm:hidden">Style: </span>
+                        {cardStyle === 'art' ? 'Art' : 'Full'}
+                    </button>
+                    <button
+                        type="button"
                         onClick={toggleMute}
                         title={muted ? 'Unmute sound effects' : 'Mute sound effects'}
                         aria-label={muted ? 'Unmute sound effects' : 'Mute sound effects'}
@@ -1241,6 +1263,7 @@ function MatchTable({
                                 onTargetCard={targetCard}
                                 optionCardIds={blockTargetIds}
                                 onOptionCard={opponentCardAction}
+                                cardStyle={cardStyle}
                             />
                         ))}
                     </div>
@@ -1441,6 +1464,7 @@ function MatchTable({
                                             {...cardProps}
                                             onTap={canBlock ? () => blockWith(card) : cardProps.onTap}
                                             sleeveId={sleeveId}
+                                            styleMode={cardStyle}
                                         />
                                         {canBlock && (
                                             <span className="blocker-ready-badge" title="Can block" aria-hidden="true">
@@ -1750,11 +1774,13 @@ function BoardCard({
     onDetails,
     onDrop,
     combat,
+    styleMode = 'full',
 }: {
     card: CardView;
     width: number;
     zone: string;
     combat?: CombatRole;
+    styleMode?: TableCardStyle;
     options: OptionView[];
     selected: boolean;
     sleeveId: string | null;
@@ -1790,6 +1816,7 @@ function BoardCard({
                 onDetails={onDetails}
                 onDrop={onDrop}
                 combat={combat}
+                styleMode={styleMode}
             />
         </div>
     );
