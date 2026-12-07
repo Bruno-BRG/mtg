@@ -84,7 +84,8 @@ public class DeckService {
                 ownerName(decks.ownerNames(List.of(deck.userId())), deck.userId()),
                 canEdit,
                 legality(deck, rows),
-                DeckValue.of(rows, prices));
+                DeckValue.of(rows, prices),
+                cover(rows));
     }
 
     /** The deck read as a player reads one: plan, themes, roles, mana, speed and what to look at. */
@@ -347,7 +348,10 @@ public class DeckService {
                 DeckValue.of(rows, priced));
     }
 
-    /** The card a deck is pictured by: its commander, or else its most striking spell. */
+    /**
+     * The card a deck is pictured by: its commander; else a legendary creature; else its rarest card, ties going
+     * to the higher mana value. The mainboard is used when it has cards, so a sideboard card is not the face.
+     */
     static DeckCover cover(List<DeckCardRow> rows) {
         DeckCardRow commander = rows.stream()
                 .filter(row -> row.zone().equals("commander"))
@@ -355,9 +359,11 @@ public class DeckService {
                 .orElse(null);
         DeckCardRow pick = commander;
         if (pick == null) {
-            for (DeckCardRow row : rows) {
-                // Ties go to the later row, as max_by_key did in the old code.
-                if (pick == null || rank(row.card()) >= rank(pick.card())) {
+            List<DeckCardRow> main = rows.stream()
+                    .filter(row -> row.zone().equals("mainboard"))
+                    .toList();
+            for (DeckCardRow row : main.isEmpty() ? rows : main) {
+                if (pick == null || rank(row.card()) > rank(pick.card())) {
                     pick = row;
                 }
             }
@@ -369,14 +375,15 @@ public class DeckService {
     }
 
     private static int rank(CardRecord card) {
-        int rarity = switch (card.rarity()) {
+        int legend = CardTags.isCreature(card) && CardTags.type(card).contains("legendary") ? 1 : 0;
+        int rarity = switch (card.rarity() == null ? "" : card.rarity()) {
             case "mythic" -> 4;
             case "rare" -> 3;
             case "uncommon" -> 2;
             default -> 1;
         };
         int spell = CardTags.isLand(card) ? 0 : 1;
-        return rarity * 100 + spell * 10 + Math.min((int) card.cmc(), 9);
+        return legend * 1000 + rarity * 100 + spell * 20 + Math.min((int) card.cmc(), 19);
     }
 
     static List<DeckPower.Entry> entries(List<DeckCardRow> rows) {

@@ -64,7 +64,8 @@ public final class DeckViews {
             String ownerName,
             boolean canEdit,
             Legality legality,
-            DeckValue value) {}
+            DeckValue value,
+            DeckCover cover) {}
 
     public record ImportResult(DeckRecord deck, int imported, List<String> unresolved) {}
 
