@@ -105,7 +105,7 @@ export const ActionDock: React.FC<ActionDockProps> = ({
                     emphasis="primary"
                     busy={busy}
                     label={passLabel}
-                    title={pass.label}
+                    title={`${passLabel} (Space)`}
                     turn={turnTone}
                     className="arena-pill w-full"
                     onClick={() => onChoose(pass)}

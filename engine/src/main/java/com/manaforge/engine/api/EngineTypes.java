@@ -165,10 +165,11 @@ public final class EngineTypes {
      * play_or_draw, attackers, blockers, confirm, pay_mana, ...). Only the seat that owes it has it in its view.
      * searchable marks a name prompt whose real offers are too many to send: options is a short default list and the
      * seat finds the rest through MatchEngine.searchOptions. optionCount is how many options the prompt really offers
-     * (equal to options.size() when searchable is false).
+     * (equal to options.size() when searchable is false). sourceCard is the card the decision is for (the spell or
+     * ability choosing a target), as the seat sees it, or null when there is none or the seat cannot see it.
      */
     public record PromptView(long promptId, long revision, int seat, String kind, String title, List<OptionView> options,
-            boolean searchable, int optionCount) {}
+            boolean searchable, int optionCount, CardView sourceCard) {}
 
     /**
      * status is one of: running (engine is working), waiting (a prompt is pending),

@@ -1,4 +1,4 @@
-import React, { useEffect, useLayoutEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { CombatLine, PlayerView, StackItem } from '../../types/match';
 
 export interface AimingArrow {
@@ -44,6 +44,78 @@ function curvedPath(x1: number, y1: number, x2: number, y2: number): string {
     return `M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}`;
 }
 
+/** Where each combat and targeting arrow runs now, read from the cards' current boxes. */
+function measure(combat: CombatLine[], stack: StackItem[], players: PlayerView[]): ArrowSegment[] {
+    const next: ArrowSegment[] = [];
+    for (const line of combat) {
+        const attacker = centerOf(`[data-card-id="${line.attacker_id}"]`);
+        const defender = centerOf(`[data-seat-target="${line.defender_seat}"]`);
+        if (attacker && defender) {
+            next.push({
+                key: `atk-${line.attacker_id}-${line.defender_seat}`,
+                x1: attacker.x,
+                y1: attacker.y,
+                x2: defender.x,
+                y2: defender.y,
+                tone: 'attack',
+            });
+        }
+        for (const blockerId of line.blocker_ids) {
+            const blocker = centerOf(`[data-card-id="${blockerId}"]`);
+            if (blocker && attacker) {
+                next.push({
+                    key: `blk-${blockerId}-${line.attacker_id}`,
+                    x1: blocker.x,
+                    y1: blocker.y,
+                    x2: attacker.x,
+                    y2: attacker.y,
+                    tone: 'block',
+                });
+            }
+        }
+    }
+
+    // Persistent targeting arrows from the top of the stack to each target (visible to all seats).
+    const topStack = stack.length > 0 ? stack[stack.length - 1] : null;
+    if (topStack && topStack.targets.length > 0) {
+        const origin = centerOf('[data-stack-top="true"]');
+        if (origin) {
+            topStack.targets.forEach((rawTarget, idx) => {
+                const norm = rawTarget
+                    .replace(/\s*\(\d+\)/g, '')
+                    .trim()
+                    .toLowerCase();
+                // A name can name a player, a permanent, or several of them. Draw the arrow only when exactly one
+                // thing on the table matches, so a shared name never points at the wrong target.
+                const candidates: { x: number; y: number }[] = [];
+                for (const player of players) {
+                    if (player.name.trim().toLowerCase() === norm) {
+                        const seat = centerOf(`[data-seat-target="${player.seat}"]`);
+                        if (seat) candidates.push(seat);
+                    }
+                    for (const card of player.battlefield) {
+                        if (card.name.trim().toLowerCase() === norm) {
+                            const target = centerOf(`[data-card-id="${card.id}"]`);
+                            if (target) candidates.push(target);
+                        }
+                    }
+                }
+                if (candidates.length !== 1) return;
+                next.push({
+                    key: `stk-${idx}-${norm}`,
+                    x1: origin.x,
+                    y1: origin.y,
+                    x2: candidates[0].x,
+                    y2: candidates[0].y,
+                    tone: 'target',
+                });
+            });
+        }
+    }
+
+    return next;
+}
+
 interface TableArrowsProps {
     combat: CombatLine[];
     stack: StackItem[];
@@ -60,106 +132,39 @@ interface TableArrowsProps {
  */
 export const TableArrows: React.FC<TableArrowsProps> = React.memo(({ combat, stack, players, aiming }) => {
     const [segments, setSegments] = useState<ArrowSegment[]>([]);
-    const [tick, setTick] = useState(0);
+    const latest = useRef({ combat, stack, players });
+    latest.current = { combat, stack, players };
 
     const combatKey = combat.map((c) => `${c.attacker_id}>${c.defender_seat}:${c.blocker_ids.join(',')}`).join('|');
     const stackKey = stack.length > 0 ? `${stack.length}:${stack[stack.length - 1].targets.join(',')}` : '';
     const hasStaticArrows = combat.length > 0 || (stack.length > 0 && stack[stack.length - 1].targets.length > 0);
 
-    // Recompute arrow geometry on layout changes, window resize, or scroll.
+    // The arrows hang on the cards, not on where the cards were: while any is shown, measure the cards every frame, so
+    // an arrow follows a card through its attack lunge, its tap, a resize or a reflow of the row.
     useEffect(() => {
-        if (!hasStaticArrows) return;
-        let raf = 0;
-        const schedule = () => {
-            cancelAnimationFrame(raf);
-            raf = requestAnimationFrame(() => setTick((t) => t + 1));
-        };
-        window.addEventListener('resize', schedule);
-        window.addEventListener('scroll', schedule, true);
-        const observer = new ResizeObserver(schedule);
-        observer.observe(document.body);
-        return () => {
-            cancelAnimationFrame(raf);
-            window.removeEventListener('resize', schedule);
-            window.removeEventListener('scroll', schedule, true);
-            observer.disconnect();
-        };
-    }, [hasStaticArrows]);
-
-    useLayoutEffect(() => {
         if (!hasStaticArrows) {
             setSegments([]);
             return;
         }
-        const next: ArrowSegment[] = [];
-        for (const line of combat) {
-            const attacker = centerOf(`[data-card-id="${line.attacker_id}"]`);
-            const defender = centerOf(`[data-seat-target="${line.defender_seat}"]`);
-            if (attacker && defender) {
-                next.push({
-                    key: `atk-${line.attacker_id}-${line.defender_seat}`,
-                    x1: attacker.x,
-                    y1: attacker.y,
-                    x2: defender.x,
-                    y2: defender.y,
-                    tone: 'attack',
-                });
+        let raf = 0;
+        let last = '';
+        const frame = () => {
+            const next = measure(latest.current.combat, latest.current.stack, latest.current.players);
+            const signature = next
+                .map(
+                    (seg) =>
+                        `${seg.key}:${Math.round(seg.x1)},${Math.round(seg.y1)},${Math.round(seg.x2)},${Math.round(seg.y2)}`,
+                )
+                .join('|');
+            if (signature !== last) {
+                last = signature;
+                setSegments(next);
             }
-            for (const blockerId of line.blocker_ids) {
-                const blocker = centerOf(`[data-card-id="${blockerId}"]`);
-                if (blocker && attacker) {
-                    next.push({
-                        key: `blk-${blockerId}-${line.attacker_id}`,
-                        x1: blocker.x,
-                        y1: blocker.y,
-                        x2: attacker.x,
-                        y2: attacker.y,
-                        tone: 'block',
-                    });
-                }
-            }
-        }
-
-        // Persistent targeting arrows from the top of the stack to each target (visible to all seats).
-        const topStack = stack.length > 0 ? stack[stack.length - 1] : null;
-        if (topStack && topStack.targets.length > 0) {
-            const origin = centerOf('[data-stack-top="true"]');
-            if (origin) {
-                topStack.targets.forEach((rawTarget, idx) => {
-                    const norm = rawTarget
-                        .replace(/\s*\(\d+\)/g, '')
-                        .trim()
-                        .toLowerCase();
-                    // A name can name a player, a permanent, or several of them. Draw the arrow only when exactly one
-                    // thing on the table matches, so a shared name never points at the wrong target.
-                    const candidates: { x: number; y: number }[] = [];
-                    for (const player of players) {
-                        if (player.name.trim().toLowerCase() === norm) {
-                            const seat = centerOf(`[data-seat-target="${player.seat}"]`);
-                            if (seat) candidates.push(seat);
-                        }
-                        for (const card of player.battlefield) {
-                            if (card.name.trim().toLowerCase() === norm) {
-                                const target = centerOf(`[data-card-id="${card.id}"]`);
-                                if (target) candidates.push(target);
-                            }
-                        }
-                    }
-                    if (candidates.length !== 1) return;
-                    next.push({
-                        key: `stk-${idx}-${norm}`,
-                        x1: origin.x,
-                        y1: origin.y,
-                        x2: candidates[0].x,
-                        y2: candidates[0].y,
-                        tone: 'target',
-                    });
-                });
-            }
-        }
-
-        setSegments(next);
-    }, [combatKey, stackKey, players, hasStaticArrows, tick]);
+            raf = requestAnimationFrame(frame);
+        };
+        frame();
+        return () => cancelAnimationFrame(raf);
+    }, [combatKey, stackKey, hasStaticArrows]);
 
     const all: ArrowSegment[] = aiming
         ? [

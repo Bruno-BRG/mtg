@@ -173,6 +173,8 @@ export interface PromptView {
     option_count: number;
     /** What the decision is about, on a choice such as "which attacker does this blocker block". */
     source?: TableAnchor | null;
+    /** The card asking: on a target prompt, the spell or ability choosing its target. Null when none or hidden. */
+    source_card: CardView | null;
 }
 
 export interface MatchView {

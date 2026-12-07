@@ -128,7 +128,7 @@ Clients must echo `revision` and `prompt_id` from the latest `prompt`. A `409` r
   "prompt": {
     "prompt_id": 9, "revision": 12, "seat": 0, "kind": "priority",
     "title": "You have priority",
-    "searchable": false, "option_count": 2,
+    "searchable": false, "option_count": 2, "source_card": null,
     "options": [
       { "id": 0, "kind": "pass", "label": "Pass priority", "card_id": null, "card": null },
       { "id": 1, "kind": "play_land", "label": "Play Plains", "card_id": 101, "card": { "id": 101, "name": "Plains", "…": "…" } }
@@ -146,6 +146,8 @@ carries: `option_count` is the real number (every legal name in the card databas
 (the names the seat can see, then its own deck's, at most 40), and the rest are found with
 `GET /api/tables/{code}/match/options`. Any option id the search returns may be submitted, whether or not it was in
 `options`. For an ordinary prompt `searchable` is `false` and `option_count` equals `options.length`.
+`source_card` is the card a decision is for, as the seat sees it: on a `target` prompt, the spell or ability choosing
+its target. It is `null` on other prompts and when the seat cannot see that card.
 `stack` lists the bottom first: its last item is the one that resolves next. Each item has a `kind` (`spell`, `ability` or `trigger`) and `targets` (names, empty when untargeted).
 `log` is the last 80 lines of what happened, oldest first, each `{ "type", "text" }`: Forge's public game log (spells cast and resolved, land plays, combat, damage, life, deaths) plus lines only this seat sees (cards revealed to it). Phase changes and mana are left out.
 `waiting_seat` is the seat whose decision the match waits on (any viewer sees it, the prompt itself only goes to that seat), or `null`.

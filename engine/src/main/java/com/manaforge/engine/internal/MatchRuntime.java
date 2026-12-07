@@ -275,7 +275,12 @@ final class MatchRuntime {
      * as before, unless the seat itself lost or one seat is left.
      */
     int ask(int seat, String kind, String title, List<Offer> offers) {
-        return ask(seat, kind, title, offers, null);
+        return ask(seat, kind, title, offers, null, null);
+    }
+
+    /** A prompt about one card, such as a spell or ability choosing its target: the seat's view shows that card. */
+    int askAbout(int seat, Card source, String kind, String title, List<Offer> offers) {
+        return ask(seat, kind, title, offers, null, source);
     }
 
     /**
@@ -283,15 +288,18 @@ final class MatchRuntime {
      * defaults and the seat searches the rest. Every offer stays answerable, and a replay matches by the full list.
      */
     int askSearchable(int seat, String kind, String title, List<Offer> offers, List<Offer> defaults) {
-        return ask(seat, kind, title, offers, defaults);
+        return ask(seat, kind, title, offers, defaults, null);
     }
 
-    private int ask(int seat, String kind, String title, List<Offer> offers, List<Offer> defaults) {
+    private int ask(int seat, String kind, String title, List<Offer> offers, List<Offer> defaults, Card source) {
         ensureNotFailed();
         long promptId = ++promptCounter;
         List<OptionView> options = optionsOf(offers, card -> projector.cardView(card, playerAt(seat)));
         boolean searchable = defaults != null;
         List<OptionView> shown = searchable ? subset(offers, options, defaults) : options;
+        CardView sourceCard = source != null && ViewProjector.visibleTo(source, playerAt(seat))
+                ? projector.cardView(source, playerAt(seat))
+                : null;
         while (true) {
             if (playerAt(seat).hasLost()) {
                 return AUTO_CHOICE;
@@ -309,7 +317,7 @@ final class MatchRuntime {
                 replay = null;
                 Integer conceder = nextConcession();
                 if (conceder == null) {
-                    int choice = awaitChoice(seat, promptId, kind, title, shown, options, searchable);
+                    int choice = awaitChoice(seat, promptId, kind, title, shown, options, searchable, sourceCard);
                     if (choice != WAKE) {
                         return choice;
                     }
@@ -345,10 +353,11 @@ final class MatchRuntime {
 
     /** Publishes the prompt and parks the match thread until a choice, or a concession, wakes it. */
     private int awaitChoice(int seat, long promptId, String kind, String title, List<OptionView> options,
-            List<OptionView> allOptions, boolean searchable) {
+            List<OptionView> allOptions, boolean searchable, CardView sourceCard) {
         long revision = acceptedNow();
         var answer = new CompletableFuture<Integer>();
-        var prompt = new PromptView(promptId, revision, seat, kind, title, options, searchable, allOptions.size());
+        var prompt = new PromptView(promptId, revision, seat, kind, title, options, searchable, allOptions.size(),
+                sourceCard);
         publishWaiting(new PendingPrompt(promptId, revision, seat, prompt, allOptions, answer));
         int holds = EngineLock.suspend();
         try {

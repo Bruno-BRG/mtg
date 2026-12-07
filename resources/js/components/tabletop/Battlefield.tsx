@@ -175,12 +175,6 @@ function Row({
                                 {renderCard(card, width, row, combat.get(card.id))}
                             </div>
                         ))}
-                        <span
-                            className="pile-count"
-                            aria-label={`${pile.cards.length} copies of ${pile.cards[0].name}`}
-                        >
-                            {pile.cards.length} copies
-                        </span>
                     </div>
                 ),
             )}

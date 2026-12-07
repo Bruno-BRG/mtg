@@ -179,6 +179,11 @@ final class HumanController extends PlayerControllerAi {
         return match.ask(seat, kind, title, offers);
     }
 
+    /** A prompt about one card (the spell or ability choosing a target), so the seat sees which card is asking. */
+    private int pickFor(Card source, String kind, String title, List<Offer> offers) {
+        return match.askAbout(seat, source, kind, title, offers);
+    }
+
     /** Declaring attackers is a choice only when some creature could attack. */
     private static boolean hasAttackChoice(Player attacker, Combat combat) {
         for (Card creature : attacker.getCreaturesInPlay()) {
@@ -449,7 +454,7 @@ final class HumanController extends PlayerControllerAi {
                         : new Offer("target", targetLabel(target), cardId(target), target));
             }
             offers.add(new Offer("decline", "Cancel", null, CANCEL));
-            int choice = pick("target", "Choose target for " + spell.getHostCard().getName(), offers);
+            int choice = pickFor(spell.getHostCard(), "target", "Choose target for " + spell.getHostCard().getName(), offers);
             if (offers.get(choice).payload() == CANCEL) {
                 // The spell is not cast: Forge returns its card to where it was, and no mana was paid yet.
                 return false;
@@ -616,7 +621,7 @@ final class HumanController extends PlayerControllerAi {
             return super.chooseNewTargetsFor(ability, filter, optional);
         }
         String name = ability.getHostCard() == null ? "this spell" : ability.getHostCard().getName();
-        int choice = pick("target", "New target for " + name + "?", offers);
+        int choice = pickFor(ability.getHostCard(), "target", "New target for " + name + "?", offers);
         if (offers.get(choice).payload() == KEEP_TARGETS) {
             return null;
         }
@@ -684,7 +689,8 @@ final class HumanController extends PlayerControllerAi {
             if (offers.isEmpty()) {
                 continue;
             }
-            int choice = pick("target", "New target for " + name + " (" + (slot + 1) + " of " + old.size() + ")?", offers);
+            int choice = pickFor(ability.getHostCard(), "target",
+                    "New target for " + name + " (" + (slot + 1) + " of " + old.size() + ")?", offers);
             if (offers.get(choice).payload() != KEEP_TARGETS) {
                 chosen.set(slot, (GameObject) offers.get(choice).payload());
             }

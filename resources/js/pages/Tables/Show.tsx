@@ -7,8 +7,6 @@ import {
     Flag,
     Heart,
     MessageCircle,
-    Pin,
-    PinOff,
     Shield,
     Skull,
     Volume2,
@@ -202,7 +200,6 @@ function MatchTable({
         promptId: number | null;
     } | null>(null);
     const [zone, setZone] = useState<ZoneRef | null>(null);
-    const [handPinned, setHandPinned] = useState(false);
     /** The card a finger is holding: a small preview that closes when the hold ends. */
     const [peek, setPeek] = useState<CardView | null>(null);
     /** Desktop hover card preview on the side of the screen (MTG Arena style). */
@@ -312,6 +309,8 @@ function MatchTable({
     const prompt = view.prompt;
     const optionsByCard = optionsForCard(prompt);
     const isTargetingPrompt = prompt?.kind === 'target' || prompt?.kind === 'choose_player';
+    // The card the target prompt is for, as the engine says; the last card clicked only when the engine names none.
+    const targetSource = prompt?.source_card ?? castingCard;
     const targetableCardIds = new Set<number>(
         isTargetingPrompt
             ? (prompt?.options.filter((o) => o.card_id !== null).map((o) => o.card_id as number) ?? [])
@@ -811,30 +810,6 @@ function MatchTable({
     const selectedInHand = selectedCard !== null && (me?.hand.some((card) => card.id === selectedCard.id) ?? false);
     // On a touch screen a hand card takes two taps to play while the seat holds priority (see handTap).
     const twoTapHand = coarse && prompt?.kind === 'priority';
-    // In my main phase with a land in hand but no land offered, the land drop is already used this turn.
-    const landDropUsed =
-        view.active_seat === mySeat &&
-        view.phase.startsWith('MAIN') &&
-        (me?.hand.some(isLandView) ?? false) &&
-        !(prompt?.options.some((option) => option.kind === 'play_land') ?? false);
-    const handHint =
-        prompt?.kind === 'choose_card'
-            ? 'Tap the card you choose'
-            : landDropUsed
-              ? 'Land already played this turn'
-              : optionsByCard.size === 0
-                ? phone
-                    ? 'Hold a card to inspect'
-                    : 'Right-click or hold a card to inspect'
-                : twoTapHand
-                  ? selectedInHand
-                      ? phone
-                          ? 'Tap again to play'
-                          : 'Tap again to play · hold to inspect'
-                      : phone
-                        ? 'Tap to select'
-                        : 'Tap to select, tap again to play · hold to inspect'
-                  : 'Click or drag to play · right-click / hold to inspect';
 
     // Eight cards fit a tablet's hand row only when they are a little narrower than on a desktop; a phone needs smaller still.
     const baseHandWidth = phone
@@ -1585,24 +1560,10 @@ function MatchTable({
             >
                 <div
                     className={`pointer-events-auto max-w-full rounded-t-md px-4 pt-1 transition-transform duration-300 ease-out ${
-                        handPinned || selectedInHand ? 'translate-y-0' : 'translate-y-[52%] [&:hover]:translate-y-0'
+                        selectedInHand ? 'translate-y-0' : 'translate-y-[52%] [&:hover]:translate-y-0'
                     }`}
                 >
-                    <div className="mb-1 flex items-center justify-center">
-                        <div className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-1 px-3 py-1 text-[11px] text-ink shadow-lg">
-                            <span className="font-semibold text-gold-soft">Hand ({me.hand.length})</span>
-                            <span className="whitespace-nowrap text-[10px] text-ink-muted">{handHint}</span>
-                            <button
-                                type="button"
-                                onClick={() => setHandPinned((pinned) => !pinned)}
-                                title={handPinned ? 'Unpin hand' : 'Keep hand raised'}
-                                className={`rounded p-1 ${handPinned ? 'bg-gold text-gold-ink' : 'text-ink-muted hover:text-ink'}`}
-                            >
-                                {handPinned ? <PinOff className="h-3 w-3" /> : <Pin className="h-3 w-3" />}
-                            </button>
-                        </div>
-                    </div>
-                    <div className="hand-row -mt-4 flex min-h-[168px] items-end justify-start overflow-x-auto px-4 pt-8 pb-4 sm:justify-center">
+                    <div className="hand-row flex min-h-[168px] items-end justify-start overflow-x-auto px-4 pt-8 pb-4 sm:justify-center">
                         {me.hand.length === 0 ? (
                             <p className="my-auto rounded border border-line bg-surface-1 px-4 py-1.5 text-xs text-ink-muted">
                                 Your hand is empty.
@@ -1679,13 +1640,14 @@ function MatchTable({
             <CombatBanner view={view} mySeat={mySeat} />
             <TableNotices view={view} mySeat={mySeat} />
             <TableFlourishes view={view} mySeat={mySeat} sleeveId={sleeveId} />
-            {isTargetingPrompt && !choosingCards && castingCard && (
+            {isTargetingPrompt && !choosingCards && targetSource && (
                 <div
                     data-floating-source="true"
                     className="pointer-events-none fixed bottom-28 left-1/2 z-40 -translate-x-1/2 rounded-lg border border-sky-400/70 bg-surface-1/90 p-1.5 shadow-[0_0_32px_rgba(56,189,248,0.55)] pointer-fine:backdrop-blur-sm"
                 >
                     <ProxyCard
-                        card={cardFromView(castingCard)}
+                        key={targetSource.id}
+                        card={cardFromView(targetSource)}
                         sleeveId={sleeveId}
                         size="sm"
                         interactive={false}

@@ -139,6 +139,25 @@ class ClassicCardsTest {
                 .as("Dragon Fodder resolved").hasSize(2);
     }
 
+    // ---- Target prompts ----
+
+    @Test
+    void aTargetPromptCarriesTheCardThatIsAsking() {
+        // The table shows the spell or ability choosing a target. It must be the one that asks, not the last card the
+        // person clicked: with several abilities in a row the page otherwise kept showing the first.
+        DeckSpec deck = new DeckSpec("Bolts", List.of(card("Mountain", 20), card("Lightning Bolt", 20)), List.of());
+        MatchView view = toPriority(engine, engine.start(match("source", 109, deck, passiveBot())));
+
+        view = advance(view, state -> priority(state) && state.activeSeat() == 0
+                && state.phase().startsWith("MAIN") && castable(state, "Lightning Bolt") != null);
+        assertThat(view.prompt().sourceCard()).isNull();
+        view = submit(view, castable(view, "Lightning Bolt"));
+        view = advance(view, state -> "target".equals(kind(state)));
+
+        assertThat(view.prompt().sourceCard()).isNotNull();
+        assertThat(view.prompt().sourceCard().name()).isEqualTo("Lightning Bolt");
+    }
+
     // ---- Lion's Eye Diamond ----
 
     @Test
