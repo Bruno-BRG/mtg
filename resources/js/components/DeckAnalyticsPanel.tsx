@@ -195,11 +195,13 @@ export const BracketSummaryCard: React.FC<{
                 {analytics.playsLike.slice(1)}
             </p>
 
-            <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-line/70 pt-4 text-[13px]">
+            <dl className="mt-4 grid grid-cols-2 gap-2 border-t border-line/70 pt-4">
                 {rows.map(([label, value]) => (
-                    <div key={label} className="flex items-baseline justify-between gap-2">
-                        <dt className="text-ink-muted">{label}</dt>
-                        <dd className="font-medium text-ink tabular-nums">{value}</dd>
+                    <div key={label} className="min-w-0 rounded border border-line bg-surface-2 px-2.5 py-2">
+                        <dt className="truncate text-[11px] text-ink-muted">{label}</dt>
+                        <dd className="mt-0.5 whitespace-nowrap font-display text-base leading-none text-ink tabular-nums">
+                            {value}
+                        </dd>
                     </div>
                 ))}
             </dl>

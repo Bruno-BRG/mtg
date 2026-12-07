@@ -56,7 +56,7 @@ const GOALS: Goal[] = [
         role: 'Lands',
         min: 14,
         max: 28,
-        rec: [20, 25],
+        rec: [21, 25],
         color: '#a3e635',
         gradient: 'linear-gradient(90deg,#facc15,#a3e635)',
     },

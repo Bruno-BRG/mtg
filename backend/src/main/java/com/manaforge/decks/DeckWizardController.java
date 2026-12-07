@@ -490,7 +490,7 @@ class DeckWizardController {
     static String roleOf(CardRecord card) {
         String type = lower(card.typeLine());
         String o = lower(card.oracleText());
-        if (type.contains("land")) return "Lands";
+        if (CardTags.isLand(card)) return "Lands";
         if (o.contains("destroy all") || o.contains("exile all") || o.contains("return all")
                 || (o.contains("each creature") && (o.contains("damage") || o.contains("-")))
                 || o.contains("all creatures get -")) {
@@ -655,16 +655,24 @@ class DeckWizardController {
             }
         }
 
-        // 2. Roles.
+        // 2. Roles. The role targets share the non-land slots, so a request larger than the room left is capped in order.
+        Map<String, Integer> requested = new LinkedHashMap<>();
+        if (req.ramp() != null) requested.put("Ramp", req.ramp());
+        if (req.draw() != null) requested.put("Card Draw", req.draw());
+        if (req.removal() != null) requested.put("Removal", req.removal());
+        if (req.wipes() != null) requested.put("Board Wipes", req.wipes());
+        int landsWanted = req.lands() != null ? Math.clamp(req.lands(), 20, 60) : landCount(deck, adds);
+        int room = Math.max(0, deck.values().stream().mapToInt(h -> h.quantity).sum() - landsWanted);
         Map<String, Integer> targets = new LinkedHashMap<>();
-        if (req.ramp() != null) targets.put("Ramp", req.ramp());
-        if (req.draw() != null) targets.put("Card Draw", req.draw());
-        if (req.removal() != null) targets.put("Removal", req.removal());
-        if (req.wipes() != null) targets.put("Board Wipes", req.wipes());
+        for (Map.Entry<String, Integer> r : requested.entrySet()) {
+            int capped = Math.min(Math.clamp(r.getValue(), 0, 30), room);
+            targets.put(r.getKey(), capped);
+            room -= capped;
+        }
         for (Map.Entry<String, Integer> t : targets.entrySet()) {
             String role = t.getKey();
             int have = roleCount(deck, adds, role);
-            int delta = Math.clamp(t.getValue(), 0, 30) - have;
+            int delta = t.getValue() - have;
             for (int i = 0; i < delta; i++) {
                 if (!addBest.apply(c -> role.equals(c.role) && !isLand(c.card), "More " + role.toLowerCase(Locale.ROOT))) {
                     List<BuiltEntry> extra = new ArrayList<>();
@@ -704,7 +712,8 @@ class DeckWizardController {
         Set<String> touched = new HashSet<>(targets.keySet());
         for (int i = 0; i < net; i++) {
             if (!removeWeakest.apply(h -> "Synergy".equals(h.role) && !h.basic, "Makes room")
-                    && !removeWeakest.apply(h -> !"Lands".equals(h.role) && !touched.contains(h.role), "Makes room")) break;
+                    && !removeWeakest.apply(h -> !"Lands".equals(h.role) && !touched.contains(h.role), "Makes room")
+                    && !removeWeakest.apply(h -> !"Lands".equals(h.role), "Makes room")) break;
         }
         for (int i = 0; i < -net; i++) {
             if (!addBest.apply(c -> !isLand(c.card) && !touched.contains(c.role), "Best remaining card for the deck")) break;
@@ -856,7 +865,7 @@ class DeckWizardController {
     }
 
     private static boolean isLand(CardRecord card) {
-        return lower(card.typeLine()).contains("land") && !lower(card.typeLine()).contains("//");
+        return CardTags.isLand(card);
     }
 
     private static String lower(String s) {

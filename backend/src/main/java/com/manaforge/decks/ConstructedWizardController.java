@@ -423,8 +423,7 @@ class ConstructedWizardController {
     }
 
     private static boolean isLandCard(CardRecord c) {
-        String t = c.typeLine().toLowerCase(Locale.ROOT);
-        return t.contains("land") && !t.contains("//");
+        return CardTags.isLand(c);
     }
 
     private static boolean has(CardRecord c, String goal) {
@@ -758,7 +757,7 @@ class ConstructedWizardController {
 
     static String roleOf(CardRecord c) {
         String t = c.typeLine().toLowerCase(Locale.ROOT);
-        if (t.contains("land") && !t.contains("//")) return "Lands";
+        if (CardTags.isLand(c)) return "Lands";
         if (t.contains("creature")) return "Creatures";
         if (t.contains("planeswalker")) return "Planeswalkers";
         if (t.contains("instant") || t.contains("sorcery")) return "Spells";

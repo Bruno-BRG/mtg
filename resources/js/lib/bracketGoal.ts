@@ -7,6 +7,7 @@ import {
     type DeckRole,
 } from './deckAnalytics';
 import type { Card, DeckCardWithCard } from '../types/mtg';
+import { isLandType } from './cardType';
 
 export type SubTier = 'low' | 'mid' | 'high';
 
@@ -66,7 +67,7 @@ const nameSet = (list: readonly string[]) => new Set(list.map(norm));
 const GC = nameSet(GAME_CHANGERS);
 const FAST = nameSet(FAST_MANA);
 
-const isLand = (card: Card) => card.type_line.toLowerCase().includes('land');
+const isLand = (card: Card) => isLandType(card.type_line);
 
 function blank(item: DeckCardWithCard, replacement?: Card): DeckCardWithCard {
     if (replacement) return { ...item, quantity: 1, card: replacement };
@@ -310,9 +311,7 @@ const NOT_A_STRATEGY = new Set([
  * The deck's two strongest themes, named the way players name strategies. `keyword` is the word the theme is
  * matched on in card text, which is what the candidate search looks for.
  */
-export function deckStrategyCoverage(
-    cards: DeckCardWithCard[],
-): { name: string; count: number; keyword: string }[] {
+export function deckStrategyCoverage(cards: DeckCardWithCard[]): { name: string; count: number; keyword: string }[] {
     return [...deckTheme(cards.filter(({ zone }) => zone === 'mainboard' || zone === 'commander'))]
         .filter(([k]) => !NOT_A_STRATEGY.has(k))
         .sort((a, b) => b[1] - a[1])

@@ -375,7 +375,7 @@ public class DeckService {
             case "uncommon" -> 2;
             default -> 1;
         };
-        int spell = card.typeLine().toLowerCase(Locale.ROOT).contains("land") ? 0 : 1;
+        int spell = CardTags.isLand(card) ? 0 : 1;
         return rarity * 100 + spell * 10 + Math.min((int) card.cmc(), 9);
     }
 

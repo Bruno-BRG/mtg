@@ -59,7 +59,7 @@ const GOALS: Goal[] = [
         role: 'Lands',
         min: 28,
         max: 44,
-        rec: [34, 38],
+        rec: [35, 38],
         color: '#a3e635',
         gradient: 'linear-gradient(90deg,#facc15,#a3e635)',
     },
@@ -322,8 +322,10 @@ export const DeckWizardPanel: React.FC<DeckWizardPanelProps> = ({ deck, cards, c
                         <span className="h-2 w-2 rounded-full bg-violet-400" /> Synergy
                     </span>
                     <span className="font-display text-lg text-ink tabular-nums">
-                        {synergyPct}
-                        <span className="ml-1 text-[10px] text-ink-faint">{sharePct}% EDHREC picks</span>
+                        {baseline ? synergyPct : '–'}
+                        <span className="ml-1.5 text-[10px] text-ink-faint">
+                            · {baseline ? `${sharePct}% from EDHREC` : 'reading the deck'}
+                        </span>
                     </span>
                 </div>
                 <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-2">
@@ -339,7 +341,7 @@ export const DeckWizardPanel: React.FC<DeckWizardPanelProps> = ({ deck, cards, c
                 {GOALS.map((g) => {
                     const v = value(g);
                     const now = current(g);
-                    const off = v < g.rec[0] || v > g.rec[1];
+                    const off = baseline !== null && (v < g.rec[0] || v > g.rec[1]);
                     return (
                         <div
                             key={g.key}
@@ -352,7 +354,7 @@ export const DeckWizardPanel: React.FC<DeckWizardPanelProps> = ({ deck, cards, c
                                 </span>
                                 <span className="flex items-center gap-2 tabular-nums">
                                     <span className={`font-display text-base ${off ? 'text-amber-300' : 'text-ink'}`}>
-                                        {v}
+                                        {baseline ? v : '–'}
                                     </span>
                                     {v !== now && (
                                         <span className="flex items-center text-[10px] text-ink-faint">
@@ -409,7 +411,7 @@ export const DeckWizardPanel: React.FC<DeckWizardPanelProps> = ({ deck, cards, c
                     onChange={setBracket}
                 />
                 <p className="-mt-2 text-[11px] text-ink-faint">
-                    {baseline?.game_changers ?? 0} Game Changers in deck
+                    {baseline ? baseline.game_changers : '–'} Game Changers in deck
                     {gcCap !== null ? ` · bracket ${bracket} allows ${gcCap === 0 ? 'none' : gcCap}` : ' · no limit'}
                 </p>
                 <WaveformSlider

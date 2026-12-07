@@ -28,6 +28,7 @@ import { ProxyCard } from '../../components/ProxyCard';
 import { TiltCard } from '../../components/TiltCard';
 import { DeckProfilePanel, deckRevision } from '../../components/DeckProfilePanel';
 import { deckStrategyCoverage } from '../../lib/bracketGoal';
+import { frontFace, isLandType } from '../../lib/cardType';
 import { ColorIdentityPips, ManaCost, ManaPip } from '../../components/ManaSymbols';
 import { SleeveBack } from '../../components/SleeveBack';
 import { BracketSummaryCard, DeckAnalyticsPanel } from '../../components/DeckAnalyticsPanel';
@@ -69,14 +70,15 @@ function getListGroupName(item: DeckCardWithCard, zoneFilter: string): string {
         if (item.zone === 'sideboard') return 'Sideboard';
         if (item.zone === 'maybeboard') return 'Maybeboard';
     }
-    const t = item.card.type_line.toLowerCase();
+    // Front face only, and lands first, so a manland groups with the lands it counts as.
+    if (isLandType(item.card.type_line)) return 'Lands';
+    const t = frontFace(item.card.type_line);
     if (t.includes('creature')) return 'Creatures';
     if (t.includes('planeswalker')) return 'Planeswalkers';
     if (t.includes('instant')) return 'Instants';
     if (t.includes('sorcery')) return 'Sorceries';
     if (t.includes('artifact')) return 'Artifacts';
     if (t.includes('enchantment')) return 'Enchantments';
-    if (t.includes('land')) return 'Lands';
     return 'Other';
 }
 
@@ -109,7 +111,7 @@ const TYPE_ROWS = ['Creatures', 'Planeswalkers', 'Instants', 'Sorceries', 'Artif
     (name) => ({ name, icon: TYPE_ICONS[name] }),
 );
 
-const isLand = (item: DeckCardWithCard) => item.card.type_line.toLowerCase().includes('land');
+const isLand = (item: DeckCardWithCard) => isLandType(item.card.type_line);
 
 const ROLE_LABELS: Record<DeckRole, string> = {
     lands: 'Lands',
@@ -215,7 +217,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
     const manaCurve = useMemo(() => {
         const buckets = [0, 0, 0, 0, 0, 0, 0, 0];
         for (const item of cards) {
-            if (item.card.type_line.toLowerCase().includes('land')) continue;
+            if (isLandType(item.card.type_line)) continue;
             const idx = Math.min(7, Math.max(0, Math.round(item.card.cmc)));
             buckets[idx] += item.quantity;
         }
@@ -423,7 +425,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
         for (const item of cards) {
             if (!item.card.scryfall_id) continue;
             const rank = rarityRank[item.card.rarity?.toLowerCase() ?? ''] ?? 0;
-            const isNonLand = item.card.type_line.toLowerCase().includes('land') ? 0 : 1;
+            const isNonLand = isLandType(item.card.type_line) ? 0 : 1;
             const score = rank * 100 + isNonLand * 10 + Math.min(9, Math.round(item.card.cmc));
             if (score > bestScore) {
                 best = item;
@@ -710,7 +712,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                 const count = typeCounts[name] ?? 0;
                                 const active = typeFilter === name;
                                 return (
-                                    <li key={name}>
+                                    <li key={name} className="min-w-0">
                                         <button
                                             type="button"
                                             disabled={count === 0}
@@ -720,7 +722,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                             }`}
                                         >
                                             <Icon className="h-4 w-4 shrink-0 text-ink-faint" strokeWidth={1.75} />
-                                            <span className="flex-1">{name}</span>
+                                            <span className="min-w-0 flex-1 truncate">{name}</span>
                                             <span
                                                 className={`font-display text-base tabular-nums ${count ? 'text-ink' : 'text-ink-faint'}`}
                                             >
@@ -1045,7 +1047,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                         <div className="flex items-start gap-3 overflow-x-auto pb-8">
                             {(['Lands', '0–1', '2', '3', '4', '5', '6+'] as const).map((bucket) => {
                                 const bucketItems = filteredCards.filter((item) => {
-                                    const isLand = item.card.type_line.toLowerCase().includes('land');
+                                    const isLand = isLandType(item.card.type_line);
                                     if (bucket === 'Lands') return isLand;
                                     if (isLand) return false;
                                     const mv = Math.round(item.card.cmc ?? 0);

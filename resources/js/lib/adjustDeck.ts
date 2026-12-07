@@ -2,6 +2,7 @@ import { classifyCardRoles, GAME_CHANGERS } from './deckAnalytics';
 import { deckTheme, synergy } from './bracketGoal';
 import { fetchCandidates } from './candidates';
 import type { Card, DeckCardWithCard } from '../types/mtg';
+import { isLandType } from './cardType';
 
 export interface Preferences {
     pace: number;
@@ -52,7 +53,7 @@ const ROLE_TARGET: Record<'ramp' | 'draw' | 'removal' | 'creature', number> = {
 const GAME_CHANGER_NAMES = new Set(GAME_CHANGERS.map((name) => name.trim().toLowerCase()));
 
 const norm = (name: string) => name.trim().toLowerCase();
-const isLand = (card: Card) => card.type_line.toLowerCase().includes('land');
+const isLand = (card: Card) => isLandType(card.type_line);
 const isBasic = (card: Card) => card.type_line.toLowerCase().includes('basic');
 // Same rule as the composition panel: a land that enters tapped says so in its first ability.
 const entersTapped = (card: Card) => /\benters(?: the battlefield)? tapped\.$/i.test(card.oracle_text.split('\n')[0]);

@@ -84,7 +84,7 @@ public record DeckPower(int bracket, String label, int score, int gameChangers, 
             total += quantity;
 
             String oracle = card.oracleText().toLowerCase(Locale.ROOT);
-            boolean isLand = card.typeLine().toLowerCase(Locale.ROOT).contains("land");
+            boolean isLand = CardTags.isLand(card);
             if (!isLand) {
                 nonLand += quantity;
                 nonLandCmc += card.cmc() * quantity;
@@ -195,7 +195,7 @@ public record DeckPower(int bracket, String label, int score, int gameChangers, 
     public static List<String> flags(CardRecord card) {
         List<String> names = baseNames(card.name());
         String oracle = card.oracleText().toLowerCase(Locale.ROOT);
-        boolean isLand = card.typeLine().toLowerCase(Locale.ROOT).contains("land");
+        boolean isLand = CardTags.isLand(card);
         List<String> flags = new ArrayList<>();
         if (listed(names, GAME_CHANGERS)) {
             flags.add("Game changer");

@@ -1,4 +1,5 @@
 import type { Card, DeckCardWithCard } from '../types/mtg';
+import { isLandType } from './cardType';
 import twoCardWins from '../../../backend/src/main/resources/bracket/two-card-wins.txt?raw';
 
 export type ManaColor = 'W' | 'U' | 'B' | 'R' | 'G' | 'C';
@@ -215,7 +216,7 @@ export function classifyCardRoles(card: Card): DeckRole[] {
     const roles: DeckRole[] = [];
     const typeLine = (card.type_line || '').toLowerCase();
     const oracle = (card.oracle_text || '').toLowerCase();
-    const isLand = typeLine.includes('land');
+    const isLand = isLandType(typeLine);
 
     if (isLand) {
         roles.push('lands');
