@@ -114,7 +114,7 @@ Clients must echo `revision` and `prompt_id` from the latest `prompt`. A `409` r
       "hand": [{ "id": 101, "name": "Lightning Bolt", "set_code": "LEA", "collector_number": "161",
                  "scryfall_id": "…", "type_line": "Instant", "tapped": false, "summoning_sick": false,
                  "face_down": false, "stats": null, "counters": [], "goaded": false, "ring_bearer": false,
-                 "controller_seat": 0 }],
+                 "attached_to": null, "controller_seat": 0 }],
       "battlefield": [], "graveyard": [], "exile": [], "command": [],
       "mana_pool": { "R": 2 }, "library_top": null,
       "dungeon": null, "dungeon_room": null, "ring_level": 0
@@ -167,7 +167,9 @@ and `day_time` is `"day"`, `"night"` or null. Each player also reports the `dung
 `dungeon_room`, both null outside a dungeon. `goaded` marks a creature goaded by an opponent, `ring_bearer` marks
 the Ring-bearer, and `ring_level` is how many times the Ring has tempted that player (0 when it has not). `summoning_sick`
 is public: true for a creature on the battlefield its controller has not controlled continuously since their most recent
-turn began and that lacks haste, false in every other zone and for every non-creature.
+turn began and that lacks haste, false in every other zone and for every non-creature. `attached_to` is the id of the
+permanent an Aura, Equipment or Fortification is attached to; `null` when it is attached to nothing or to a player, and
+for every card off the battlefield. The table draws such a card tucked under that permanent.
 Prompt `kind` values: `priority`, `target`, `mode`, `choose_card`, `choose_player`, `mulligan`, `play_or_draw`,
 `attackers`, `blockers`, `confirm`, `pay_mana`, `other`.
 

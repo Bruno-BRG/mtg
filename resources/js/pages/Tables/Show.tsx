@@ -1033,7 +1033,8 @@ function MatchTable({
         !choosingOpening &&
         (prompt.kind === 'attackers' || prompt.kind === 'blockers' || prompt.kind === 'priority') &&
         (dockOptions.length > 0 || prompt.kind === 'blockers');
-    // A short banner over the dock: who the fight is with, and what to click. The primary answer sits under it.
+    // A short banner over the dock when blocking: who the fight is with, and what to click. Attacking needs none: the
+    // dock's own buttons ("Do not attack", "Attack with all (n)") already say it.
     const dockHeading: DockHeading | null =
         prompt?.kind === 'blockers'
             ? blockFollowUp
@@ -1049,16 +1050,7 @@ function MatchTable({
                       } · ${blockedCount} assigned · click a creature, then an attacker`,
                       tone: 'block',
                   }
-            : prompt?.kind === 'attackers'
-              ? {
-                    title: 'Declare attackers',
-                    detail:
-                        attackOptions.length === 0
-                            ? 'Choose a creature to attack'
-                            : `${attackOptions.length} ready to attack`,
-                    tone: 'attack',
-                }
-              : null;
+            : null;
 
     return (
         <div

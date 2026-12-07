@@ -83,6 +83,11 @@ public final class EngineTypes {
      * form, such as "W,U".
      * summoningSick is public: a creature on the battlefield that its controller has not controlled continuously since
      * their most recent turn began and that lacks haste. False in every other zone and for every non-creature.
+     * attachedTo is the id of the permanent this Aura, Equipment or Fortification is attached to; null when it is attached
+     * to nothing or to a player, and for every card off the battlefield. keywords are the combat keywords the card has
+     * now, granted ones included (an Equipment's trample), lower case: flying, reach, trample, first_strike,
+     * double_strike, deathtouch, lifelink, vigilance, haste, menace, hexproof, shroud, indestructible. Empty for a
+     * face-down card the seat may not look at.
      */
     public record CardView(
             int id,
@@ -101,7 +106,9 @@ public final class EngineTypes {
             String manaCost,
             String colors,
             boolean goaded,
-            boolean ringBearer) {}
+            boolean ringBearer,
+            Integer attachedTo,
+            List<String> keywords) {}
 
     /**
      * One player's public board plus, for the viewing seat only, its own hand. An opponent hand is an empty list unless

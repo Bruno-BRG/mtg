@@ -78,6 +78,13 @@ export interface CardView {
     goaded: boolean;
     /** The creature its controller chose as their Ring-bearer. */
     ring_bearer: boolean;
+    /** The permanent this Aura or Equipment is attached to. Null when attached to nothing or to a player, and off the battlefield. */
+    attached_to: number | null;
+    /**
+     * The combat keywords the card has now, granted ones included (an Equipment's trample): flying, reach, trample,
+     * first_strike, double_strike, deathtouch, lifelink, vigilance, haste, menace, hexproof, shroud, indestructible.
+     */
+    keywords: string[];
 }
 
 export interface PlayerView {

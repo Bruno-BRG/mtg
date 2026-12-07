@@ -369,7 +369,8 @@ final class ViewProjector {
         boolean faceDown = card.isFaceDown();
         if (faceDown && !visibleTo(card, viewer)) {
             return new CardView(card.getId(), FACE_DOWN_NAME, null, null, null, null,
-                    card.isTapped(), summoningSick(card), true, null, List.of(), controller, null, null, null, false, false);
+                    card.isTapped(), summoningSick(card), true, null, List.of(), controller, null, null, null, false, false,
+                    attachedTo(card), List.of());
         }
         CardState front = faceDown ? card.getOriginalState(CardStateName.Original) : null;
         IPaperCard printed = card.getPaperCard();
@@ -386,7 +387,32 @@ final class ViewProjector {
                 front != null ? oracleText(front) : oracleText(card),
                 front != null ? manaCost(front) : manaCost(card),
                 front != null ? colors(front) : colors(card),
-                card.isGoaded(), card.isRingBearer());
+                card.isGoaded(), card.isRingBearer(), attachedTo(card), keywords(card));
+    }
+
+    /** The combat keywords the table shows as badges, in this order. */
+    private static final List<Keyword> BADGE_KEYWORDS = List.of(Keyword.FLYING, Keyword.REACH, Keyword.TRAMPLE,
+            Keyword.FIRST_STRIKE, Keyword.DOUBLE_STRIKE, Keyword.DEATHTOUCH, Keyword.LIFELINK, Keyword.VIGILANCE,
+            Keyword.HASTE, Keyword.MENACE, Keyword.HEXPROOF, Keyword.SHROUD, Keyword.INDESTRUCTIBLE);
+
+    /** The badge keywords the card has now, printed or granted (an Equipment's trample, an anthem's flying). */
+    private static List<String> keywords(Card card) {
+        var held = new ArrayList<String>();
+        for (Keyword keyword : BADGE_KEYWORDS) {
+            if (card.hasKeyword(keyword)) {
+                held.add(keyword.name().toLowerCase(java.util.Locale.ROOT));
+            }
+        }
+        return List.copyOf(held);
+    }
+
+    /** The permanent an attachment is on: public, as the cards sit together on the battlefield. Not a player. */
+    private static Integer attachedTo(Card card) {
+        if (!card.isInZone(ZoneType.Battlefield)) {
+            return null;
+        }
+        Card host = card.getAttachedTo();
+        return host != null && host.isInZone(ZoneType.Battlefield) ? host.getId() : null;
     }
 
     /**

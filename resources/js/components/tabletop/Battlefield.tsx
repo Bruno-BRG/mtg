@@ -5,14 +5,20 @@ import type { CardView } from '../../types/match';
 /** A permanent's part in the combat under way. */
 export type CombatRole = 'attacking' | 'blocking';
 
-/** One spot in a row: a single permanent, or identical lands stacked on each other. */
+/**
+ * One spot in a row: a single permanent, or identical lands stacked on each other. attachments are the Auras and
+ * Equipment on a single permanent, tucked under it as on a real table.
+ */
 interface Pile {
     key: string;
     cards: CardView[];
+    attachments: CardView[];
 }
 
 /** How far each card of a stack of lands peeks out from under the one above it, as a share of the card width. */
 const PILE_PEEK = 0.16;
+/** How far each attachment peeks out above the permanent it is tucked under, as a share of the card height. */
+const ATTACH_PEEK = 0.17;
 /** Card height over width: a full card is portrait, an art-only card is landscape like the art crop. */
 const CARD_RATIO = 1.4;
 const ART_RATIO = 8 / 11;
@@ -57,11 +63,15 @@ export function Battlefield({
 }: BattlefieldProps) {
     const ref = useRef<HTMLDivElement>(null);
     const size = useElementSize(ref);
-    const frontPiles = piles(cards.filter(isCreatureLaneView), actionable, combat);
+    const tucked = attachmentsByHost(cards);
+    const tuckedIds = new Set([...tucked.values()].flat().map((card) => card.id));
+    const loose = cards.filter((card) => !tuckedIds.has(card.id));
+    const frontPiles = piles(loose.filter(isCreatureLaneView), actionable, combat, tucked);
     const backPiles = piles(
-        cards.filter((card) => !isCreatureLaneView(card)),
+        loose.filter((card) => !isCreatureLaneView(card)),
         actionable,
         combat,
+        tucked,
     );
 
     // The front row takes the larger share of the height when it has cards; an empty row gives its space away.
@@ -75,10 +85,26 @@ export function Battlefield({
     const backWidth = fitWidth(backPiles, size.width, size.height * backShare, scale(back), ratio);
 
     const frontRow = frontPiles.length > 0 && (
-        <Row key="front" piles={frontPiles} width={frontWidth} row="front" combat={combat} renderCard={renderCard} />
+        <Row
+            key="front"
+            piles={frontPiles}
+            width={frontWidth}
+            ratio={ratio}
+            row="front"
+            combat={combat}
+            renderCard={renderCard}
+        />
     );
     const backRow = backPiles.length > 0 && (
-        <Row key="back" piles={backPiles} width={backWidth} row="back" combat={combat} renderCard={renderCard} />
+        <Row
+            key="back"
+            piles={backPiles}
+            width={backWidth}
+            ratio={ratio}
+            row="back"
+            combat={combat}
+            renderCard={renderCard}
+        />
     );
 
     return (
@@ -100,12 +126,14 @@ export function Battlefield({
 function Row({
     piles,
     width,
+    ratio,
     row,
     combat,
     renderCard,
 }: {
     piles: Pile[];
     width: number;
+    ratio: number;
     row: 'front' | 'back';
     combat: Map<number, CombatRole>;
     renderCard: BattlefieldProps['renderCard'];
@@ -117,9 +145,15 @@ function Row({
         >
             {piles.map((pile) =>
                 pile.cards.length === 1 ? (
-                    <div key={pile.key} className="battlefield-slot">
-                        {renderCard(pile.cards[0], width, row, combat.get(pile.cards[0].id))}
-                    </div>
+                    <Slot
+                        key={pile.key}
+                        pile={pile}
+                        width={width}
+                        ratio={ratio}
+                        row={row}
+                        combat={combat}
+                        renderCard={renderCard}
+                    />
                 ) : (
                     <div
                         key={pile.key}
@@ -152,20 +186,97 @@ function Row({
 }
 
 /**
+ * A single permanent with the cards attached to it tucked behind, each peeking out above the one in front, the way
+ * MTG Arena and a real table show an equipped or enchanted creature. Each attachment stays clickable on its strip.
+ */
+function Slot({
+    pile,
+    width,
+    ratio,
+    row,
+    combat,
+    renderCard,
+}: {
+    pile: Pile;
+    width: number;
+    ratio: number;
+    row: 'front' | 'back';
+    combat: Map<number, CombatRole>;
+    renderCard: BattlefieldProps['renderCard'];
+}) {
+    const host = pile.cards[0];
+    if (pile.attachments.length === 0) {
+        return <div className="battlefield-slot">{renderCard(host, width, row, combat.get(host.id))}</div>;
+    }
+    const peek = Math.round(width * ratio * ATTACH_PEEK);
+    const count = pile.attachments.length;
+    return (
+        <div
+            className="battlefield-slot battlefield-equipped relative"
+            style={{ paddingTop: peek * count }}
+            title={`${host.name}: ${pile.attachments.map((card) => card.name).join(', ')}`}
+        >
+            {pile.attachments.map((card, index) => (
+                <div
+                    key={card.id}
+                    className="battlefield-attachment absolute left-0"
+                    style={{ top: peek * (count - 1 - index), zIndex: index }}
+                >
+                    {renderCard(card, width, row, undefined)}
+                </div>
+            ))}
+            <div className="relative" style={{ zIndex: count }}>
+                {renderCard(host, width, row, combat.get(host.id))}
+            </div>
+        </div>
+    );
+}
+
+/**
+ * The cards attached to each permanent of this battlefield, by the permanent's id, oldest first. An attachment on an
+ * attachment goes under the permanent at the bottom of the chain. One on a permanent of another seat stays in its own
+ * row, since that permanent is drawn elsewhere.
+ */
+function attachmentsByHost(cards: CardView[]): Map<number, CardView[]> {
+    const byId = new Map(cards.map((card) => [card.id, card]));
+    const result = new Map<number, CardView[]>();
+    for (const card of cards) {
+        let host = card.attached_to != null ? byId.get(card.attached_to) : undefined;
+        for (let depth = 0; host && host.attached_to != null && byId.has(host.attached_to) && depth < 8; depth++) {
+            host = byId.get(host.attached_to);
+        }
+        if (!host || host.id === card.id) continue;
+        result.set(host.id, [...(result.get(host.id) ?? []), card]);
+    }
+    return result;
+}
+
+/**
  * Groups identical permanents into piles: the same name, tapped or untapped, and the same power and toughness. Any kind
  * of card stacks, lands and creatures and tokens alike, so ten copies of one card take the room of one. A card with
- * counters, one that is face down, one in combat, and one with something to do stay on their own, so each stays
- * tappable and its combat role stays visible.
+ * counters, one that is face down, one in combat, one with something to do, and one with cards attached stay on their
+ * own, so each stays tappable and its combat role and attachments stay visible.
  */
-function piles(cards: CardView[], actionable: (card: CardView) => boolean, combat: Map<number, CombatRole>): Pile[] {
+function piles(
+    cards: CardView[],
+    actionable: (card: CardView) => boolean,
+    combat: Map<number, CombatRole>,
+    tucked: Map<number, CardView[]>,
+): Pile[] {
     const result: Pile[] = [];
     const byKey = new Map<string, Pile>();
     // Other permanents first, so artifacts and enchantments sit in the middle of the row and lands toward its ends.
     const ordered = [...cards.filter((card) => !isLandView(card)), ...cards.filter(isLandView)];
     for (const card of ordered) {
-        const stackable = !card.face_down && card.counters.length === 0 && !combat.has(card.id) && !actionable(card);
+        const attachments = tucked.get(card.id) ?? [];
+        const stackable =
+            !card.face_down &&
+            card.counters.length === 0 &&
+            !combat.has(card.id) &&
+            !actionable(card) &&
+            attachments.length === 0;
         if (!stackable) {
-            result.push({ key: `p${card.id}`, cards: [card] });
+            result.push({ key: `p${card.id}`, cards: [card], attachments });
             continue;
         }
         const key = `${card.name}|${card.tapped ? 't' : 'u'}|${card.stats ?? ''}`;
@@ -173,7 +284,7 @@ function piles(cards: CardView[], actionable: (card: CardView) => boolean, comba
         if (pile) {
             pile.cards.push(card);
         } else {
-            const created = { key: `l${key}|${card.id}`, cards: [card] };
+            const created = { key: `l${key}|${card.id}`, cards: [card], attachments: [] };
             byKey.set(key, created);
             result.push(created);
         }
@@ -192,7 +303,9 @@ function fitWidth(row: Pile[], width: number, height: number, [min, max]: [numbe
         const slot = pile.cards[0].tapped ? Math.max(1, ratio) : 1;
         return sum + slot + (pile.cards.length - 1) * PILE_PEEK;
     }, 0);
-    const tallest = row.some((pile) => pile.cards[0].tapped) ? Math.max(1, ratio) : ratio;
+    // Attachments peek out above their permanent, so the row is as tall as its most equipped card.
+    const peeks = Math.max(0, ...row.map((pile) => pile.attachments.length)) * ratio * ATTACH_PEEK;
+    const tallest = (row.some((pile) => pile.cards[0].tapped) ? Math.max(1, ratio) : ratio) + peeks;
     const byWidth = (width - GAP * (row.length - 1)) / units;
     // A height of zero means the seat is not given a height of its own (a phone, where the page scrolls).
     const byHeight = height > 0 ? (height - 4) / tallest : max;
