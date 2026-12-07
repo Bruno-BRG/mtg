@@ -354,27 +354,8 @@ class ConstructedWizardController {
             String format, Set<Character> colors, int maxCmc, String predicate, int need, String role,
             Map<String, Integer> picked, Map<String, CardRecord> records, Map<String, String> roles, boolean singleton) {
         if (need <= 0) return;
-        String sql = "SELECT " + CardRepository.prefixedColumns("c", "") + " FROM cards c WHERE " + PLAYABLE
-                + " AND LOWER(type_line) NOT LIKE '%land%' AND cmc <= " + maxCmc + " AND cmc >= 1 AND " + predicate
-                + commonsOnly(format)
-                + " ORDER BY CASE LOWER(rarity) WHEN 'mythic' THEN 0 WHEN 'rare' THEN 1 WHEN 'uncommon' THEN 2 ELSE 3 END, "
-                + "id DESC LIMIT 1500";
-        List<CardRecord> pool = jdbc.sql(sql).query((rs, row) -> CardRepository.read(rs, "")).list();
-        List<CardRecord> inColors = new ArrayList<>();
-        Set<String> seen = new HashSet<>();
-        for (CardRecord c : pool) {
-            if (!fits(c.colorIdentity(), colors) || !seen.add(c.name()) || picked.containsKey(c.name())) continue;
-            inColors.add(c);
-        }
-        // Pauper keeps commons; the legality check below enforces it, this only avoids wasting the shortlist.
-        List<CardRecord> legal = tuner.legalCards(format, inColors.subList(0, Math.min(inColors.size(), 400)));
-        // Prefer cards that use the deck's colours over colourless filler, and cheaper ones on ties.
-        legal = new ArrayList<>(legal);
-        legal.sort(Comparator.comparingInt((CardRecord c) -> c.colorIdentity().isBlank() ? 1 : 0)
-                .thenComparingInt(c -> "mythic".equalsIgnoreCase(c.rarity()) || "rare".equalsIgnoreCase(c.rarity()) ? 0 : 1)
-                .thenComparingDouble(CardRecord::cmc));
         int got = 0;
-        for (CardRecord c : legal) {
+        for (CardRecord c : candidates(format, colors, maxCmc, predicate, picked.keySet())) {
             if (got >= need) break;
             int copies = singleton || c.typeLine().toLowerCase(Locale.ROOT).contains("legendary") ? Math.min(2, need - got) : Math.min(4, need - got);
             if (copies <= 0) break;
@@ -383,6 +364,282 @@ class ConstructedWizardController {
             roles.put(c.name(), role);
             got += copies;
         }
+    }
+
+    /** Legal nonland cards in the colours that match the predicate, best first, skipping the names given. */
+    private List<CardRecord> candidates(String format, Set<Character> colors, int maxCmc, String predicate, Set<String> skip) {
+        String sql = "SELECT " + CardRepository.prefixedColumns("c", "") + " FROM cards c WHERE " + PLAYABLE
+                + " AND LOWER(type_line) NOT LIKE '%land%' AND cmc <= " + maxCmc + " AND cmc >= 1 AND (" + predicate + ")"
+                + commonsOnly(format)
+                + " ORDER BY CASE LOWER(rarity) WHEN 'mythic' THEN 0 WHEN 'rare' THEN 1 WHEN 'uncommon' THEN 2 ELSE 3 END, "
+                + "id DESC LIMIT 1500";
+        List<CardRecord> pool = jdbc.sql(sql).query((rs, row) -> CardRepository.read(rs, "")).list();
+        List<CardRecord> inColors = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (CardRecord c : pool) {
+            if (!fits(c.colorIdentity(), colors) || !seen.add(c.name()) || skip.contains(c.name())) continue;
+            inColors.add(c);
+        }
+        List<CardRecord> legal = new ArrayList<>(tuner.legalCards(format, inColors.subList(0, Math.min(inColors.size(), 400))));
+        // Cards in the deck's colours before colourless filler, rares before commons, cheaper on ties.
+        legal.sort(Comparator.comparingInt((CardRecord c) -> c.colorIdentity().isBlank() ? 1 : 0)
+                .thenComparingInt(c -> "mythic".equalsIgnoreCase(c.rarity()) || "rare".equalsIgnoreCase(c.rarity()) ? 0 : 1)
+                .thenComparingDouble(CardRecord::cmc));
+        return legal;
+    }
+
+    // ---------------------------------------------------------------- tune a 60-card deck
+
+    record TuneCard(long cardId, int quantity) {}
+
+    record TuneRequest(
+            String format,
+            List<TuneCard> cards,
+            Long archetypeId,
+            Long meta,
+            Integer lands,
+            Integer creatures,
+            Integer removal,
+            Integer draw,
+            Integer curveTop) {}
+
+    record TuneAdd(CardView card, int quantity, String role, String reason, Double averageCopies) {}
+
+    record TuneRemove(long cardId, String name, int quantity, String role, String reason) {}
+
+    record TuneResponse(List<TuneAdd> adds, List<TuneRemove> removes, Map<String, Integer> current, String colors,
+            double averageMv, double archetypeMatch) {}
+
+    private static final class Held {
+        final CardRecord card;
+        int quantity;
+        final double score;
+
+        Held(CardRecord card, int quantity, double score) {
+            this.card = card;
+            this.quantity = quantity;
+            this.score = score;
+        }
+    }
+
+    private static boolean isLandCard(CardRecord c) {
+        String t = c.typeLine().toLowerCase(Locale.ROOT);
+        return t.contains("land") && !t.contains("//");
+    }
+
+    private static boolean has(CardRecord c, String goal) {
+        String o = c.oracleText().toLowerCase(Locale.ROOT);
+        return switch (goal) {
+            case "Lands" -> isLandCard(c);
+            case "Creatures" -> !isLandCard(c) && c.typeLine().toLowerCase(Locale.ROOT).contains("creature");
+            case "Removal" -> !isLandCard(c) && (o.contains("destroy target") || o.contains("exile target")
+                    || o.contains("damage to any target") || o.contains("damage to target creature")
+                    || o.contains("counter target") || o.contains("target creature gets -") || o.contains("fights"));
+            case "Card draw" -> !isLandCard(c) && (o.contains("draw a card") || o.contains("draw two")
+                    || o.contains("draw three") || o.contains("investigate") || o.contains("surveil"));
+            default -> false;
+        };
+    }
+
+    private static String predicateFor(String goal) {
+        return switch (goal) {
+            case "Creatures" -> "LOWER(type_line) LIKE '%creature%'";
+            case "Removal" -> removalSql();
+            case "Card draw" -> drawSql();
+            default -> "1=1";
+        };
+    }
+
+    /**
+     * Swaps that move a 60-card deck toward its goals (lands, creatures, removal, card draw, curve top) and,
+     * when an archetype is named, toward that archetype's recent top-8 lists. Copies move one at a time, the
+     * deck keeps its size, and the browser applies the proposal through the deck card endpoints.
+     */
+    @PostMapping("/tune")
+    TuneResponse tune(@RequestBody TuneRequest req) {
+        String format = req.format() == null ? "casual" : req.format().toLowerCase(Locale.ROOT);
+        if (!FORMATS.contains(format)) format = "casual";
+
+        // The archetype's average copies per card, when one is named.
+        Map<String, Double> archetype = new HashMap<>();
+        if (req.archetypeId() != null && req.meta() != null) {
+            archetype.putAll(averages(meta.decks(format, req.archetypeId(), req.meta(), 4), true));
+        }
+
+        Map<String, Held> deck = new LinkedHashMap<>();
+        int size = 0;
+        if (req.cards() != null) {
+            for (TuneCard tc : req.cards()) {
+                if (tc.quantity() <= 0) continue;
+                Optional<CardRecord> card = cards.findById(tc.cardId());
+                if (card.isEmpty()) continue;
+                size += tc.quantity();
+                Held h = deck.get(card.get().name());
+                if (h != null) h.quantity += tc.quantity();
+                else deck.put(card.get().name(), new Held(card.get(), tc.quantity(), archetype.getOrDefault(key(card.get().name()), 0.0)));
+            }
+        }
+        Set<Character> colors = new HashSet<>();
+        for (Held h : deck.values()) {
+            if (isLandCard(h.card)) continue;
+            for (char ch : h.card.colorIdentity().toUpperCase(Locale.ROOT).toCharArray()) {
+                if ("WUBRG".indexOf(ch) >= 0) colors.add(ch);
+            }
+        }
+
+        Map<String, TuneAdd> adds = new LinkedHashMap<>();
+        Map<String, TuneRemove> removes = new LinkedHashMap<>();
+        Set<String> touched = new HashSet<>();
+
+        // Archetype cards resolved once, best (most copies on average) first.
+        List<CardRecord> archetypePool = new ArrayList<>();
+        if (!archetype.isEmpty()) {
+            List<CardRecord> found = new ArrayList<>();
+            archetype.entrySet().stream()
+                    .sorted(Map.Entry.<String, Double>comparingByValue().reversed())
+                    .forEach(e -> cards.findPlayablePrinting(e.getKey()).ifPresent(found::add));
+            archetypePool.addAll(tuner.legalCards(format, found));
+        }
+
+        java.util.function.BiFunction<java.util.function.Predicate<Held>, String, Boolean> removeOne = (pred, reason) -> {
+            Held worst = null;
+            for (Held h : deck.values()) {
+                if (h.quantity <= 0 || adds.containsKey(h.card.name()) || !pred.test(h)) continue;
+                boolean basic = BASIC_NAMES.contains(key(h.card.name()));
+                boolean worstBasic = worst != null && BASIC_NAMES.contains(key(worst.card.name()));
+                // Lowest archetype score first, then the card with the fewest copies (the least committed), then the dearest.
+                if (worst == null || (basic && !worstBasic)
+                        || (basic == worstBasic && (h.score < worst.score
+                        || (h.score == worst.score && (h.quantity < worst.quantity
+                        || (h.quantity == worst.quantity && h.card.cmc() > worst.card.cmc())))))) {
+                    worst = h;
+                }
+            }
+            if (worst == null) return false;
+            worst.quantity--;
+            TuneRemove prev = removes.get(worst.card.name());
+            removes.put(worst.card.name(), new TuneRemove(worst.card.id(), worst.card.name(),
+                    prev == null ? 1 : prev.quantity() + 1, roleOf(worst.card), prev == null ? reason : prev.reason()));
+            return true;
+        };
+
+        String fmt = format;
+        java.util.function.BiFunction<String, String, Boolean> addOne = (goal, reason) -> {
+            int maxCmc = req.curveTop() == null ? 8 : req.curveTop();
+            // 1. Top up a card the deck already plays, if the archetype plays more copies of it.
+            for (CardRecord c : archetypePool) {
+                if (!"Any".equals(goal) && !has(c, goal)) continue;
+                if (!isLandCard(c) && c.cmc() > maxCmc) continue;
+                if (removes.containsKey(c.name())) continue;
+                Held h = deck.get(c.name());
+                int have = (h == null ? 0 : h.quantity) + (adds.containsKey(c.name()) ? adds.get(c.name()).quantity() : 0);
+                double want = archetype.getOrDefault(key(c.name()), 0.0);
+                if (have >= 4 || have >= Math.ceil(want)) continue;
+                putAdd(adds, c, reason + " · the archetype plays " + String.format(Locale.ROOT, "%.1f", want), want);
+                return true;
+            }
+            // 2. A new card from the catalog that does the job.
+            if ("Lands".equals(goal)) {
+                Character fewest = colors.stream().min(Comparator.comparingInt(ch -> {
+                    Held b = deck.get(BASICS.get(ch));
+                    return b == null ? 0 : b.quantity;
+                })).orElse(null);
+                if (fewest == null) return false;
+                Optional<CardRecord> basic = cards.findPlayablePrinting(BASICS.get(fewest));
+                basic.ifPresent(b -> putAdd(adds, b, reason, null));
+                return basic.isPresent();
+            }
+            // Copies of a card just added first, so new cards come in sets.
+            for (TuneAdd a : adds.values()) {
+                if (a.quantity() < 4 && a.averageCopies() == null && ("Any".equals(goal) || has(cards.findById(a.card().id()).orElseThrow(), goal))
+                        && !a.card().typeLine().toLowerCase(Locale.ROOT).contains("land")) {
+                    putAdd(adds, cards.findById(a.card().id()).orElseThrow(), reason, null);
+                    return true;
+                }
+            }
+            Set<String> skip = new HashSet<>(deck.keySet());
+            skip.addAll(adds.keySet());
+            skip.addAll(removes.keySet());
+            List<CardRecord> pool = candidates(fmt, colors.isEmpty() ? Set.of('W', 'U', 'B', 'R', 'G') : colors,
+                    Math.min(maxCmc, 8), predicateFor("Any".equals(goal) ? "Creatures" : goal), skip);
+            if (pool.isEmpty()) return false;
+            putAdd(adds, pool.getFirst(), reason, null);
+            return true;
+        };
+
+        // Curve: cards above the curve top go first.
+        if (req.curveTop() != null) {
+            touched.add("Curve");
+            while (removeOne.apply(h -> !isLandCard(h.card) && h.card.cmc() > req.curveTop(), "Above your curve top of " + req.curveTop())) {}
+        }
+
+        Map<String, Integer> goals = new LinkedHashMap<>();
+        if (req.lands() != null) goals.put("Lands", req.lands());
+        if (req.creatures() != null) goals.put("Creatures", req.creatures());
+        if (req.removal() != null) goals.put("Removal", req.removal());
+        if (req.draw() != null) goals.put("Card draw", req.draw());
+        for (Map.Entry<String, Integer> g : goals.entrySet()) {
+            String goal = g.getKey();
+            touched.add(goal);
+            int have = count(deck, adds, goal);
+            int delta = g.getValue() - have;
+            for (int i = 0; i < delta; i++) {
+                if (!addOne.apply(goal, "More " + goal.toLowerCase(Locale.ROOT))) break;
+            }
+            for (int i = 0; i < -delta; i++) {
+                if (!removeOne.apply(h -> has(h.card, goal), "Fewer " + goal.toLowerCase(Locale.ROOT))) break;
+            }
+        }
+
+        // Keep the size.
+        int net = adds.values().stream().mapToInt(TuneAdd::quantity).sum() - removes.values().stream().mapToInt(TuneRemove::quantity).sum();
+        for (int i = 0; i < net; i++) {
+            boolean ok = removeOne.apply(h -> !isLandCard(h.card) && touched.stream().noneMatch(t -> has(h.card, t)), "Makes room")
+                    || removeOne.apply(h -> !isLandCard(h.card) || !touched.contains("Lands"), "Makes room");
+            if (!ok) break;
+        }
+        for (int i = 0; i < -net; i++) {
+            if (!addOne.apply("Any", "Fills the slot")) break;
+        }
+
+        Map<String, Integer> current = new LinkedHashMap<>();
+        for (String g : List.of("Lands", "Creatures", "Removal", "Card draw")) current.put(g, count(deck, Map.of(), g));
+        int top = 0;
+        double mvSum = 0;
+        int nonland = 0;
+        for (Held h : deck.values()) {
+            if (h.quantity <= 0 || isLandCard(h.card)) continue;
+            top = Math.max(top, (int) Math.round(h.card.cmc()));
+            mvSum += h.card.cmc() * h.quantity;
+            nonland += h.quantity;
+        }
+        current.put("Curve top", top);
+        current.put("Size", size);
+        double match = 0;
+        if (!archetype.isEmpty() && size > 0) {
+            int shared = 0;
+            for (Held h : deck.values()) shared += Math.min(h.quantity, (int) Math.round(archetype.getOrDefault(key(h.card.name()), 0.0)));
+            match = (double) shared / size;
+        }
+        StringBuilder cs = new StringBuilder();
+        colors.stream().sorted().forEach(cs::append);
+        return new TuneResponse(new ArrayList<>(adds.values()), new ArrayList<>(removes.values()), current, cs.toString(),
+                nonland == 0 ? 0 : mvSum / nonland, match);
+    }
+
+    private static void putAdd(Map<String, TuneAdd> adds, CardRecord c, String reason, Double avg) {
+        TuneAdd prev = adds.get(c.name());
+        adds.put(c.name(), new TuneAdd(CardView.of(c), prev == null ? 1 : prev.quantity() + 1, roleOf(c),
+                prev == null ? reason : prev.reason(), prev == null ? avg : prev.averageCopies()));
+    }
+
+    private int count(Map<String, Held> deck, Map<String, TuneAdd> adds, String goal) {
+        int n = 0;
+        for (Held h : deck.values()) if (has(h.card, goal)) n += h.quantity;
+        for (TuneAdd a : adds.values()) {
+            if (cards.findById(a.card().id()).map(c -> has(c, goal)).orElse(false)) n += a.quantity();
+        }
+        return n;
     }
 
     private void fillLands(String format, Set<Character> colors, int need, Map<String, Integer> picked,
