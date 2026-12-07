@@ -393,6 +393,54 @@ class CombatEffectsTest {
     }
 
     @Test
+    void provokeIsOptionalSoThePersonCanDeclineIt() {
+        DeckSpec human = deckOf("Vorines", "16:Forest", "4:Krosan Vorine");
+        DeckSpec bot = deckOf("Bot Walls", "16:Forest", "8:Wall of Wood");
+        MatchView view = engine.start(match("provoke-decline", 113, human, bot));
+
+        view = drive(view, state -> state.prompt() != null && "confirm".equals(state.prompt().kind())
+                && state.prompt().title().contains("Krosan Vorine"), state -> {
+            if (state.prompt() != null && "priority".equals(state.prompt().kind())) {
+                OptionView vorine = optionStartingWith(state, "Cast Krosan Vorine");
+                if (vorine != null) {
+                    return vorine;
+                }
+                OptionView land = optionStartingWith(state, "Play ");
+                if (land != null) {
+                    return land;
+                }
+                OptionView pass = optionStartingWith(state, "Pass priority");
+                if (pass != null) {
+                    return pass;
+                }
+                OptionView resolve = optionStartingWith(state, "Resolve");
+                return resolve != null ? resolve : firstOption(state);
+            }
+            if ("attackers".equals(state.prompt().kind())) {
+                OptionView add = optionStartingWith(state, "Attack with Krosan Vorine");
+                if (add != null) {
+                    return untappedCreatures(state, 1) >= 1 ? add : optionStartingWith(state, "Do not attack");
+                }
+                OptionView done = attackDone(state);
+                return done != null ? done : firstOption(state);
+            }
+            return firstOption(state);
+        });
+
+        // Provoke is "you may": after the target is chosen the person can still say no. Forge confirms an optional
+        // trigger when it resolves, so the target prompt came first (the person saw it in the drive above).
+        assertThat(view.prompt().kind()).as("the provoke trigger asks whether to use it").isEqualTo("confirm");
+        assertThat(labels(view)).contains("Yes", "No");
+        int turn = view.turn();
+        view = submit(view, view.prompt().options().stream()
+                .filter(option -> "No".equals(option.label())).findFirst().orElseThrow());
+        view = drive(view, state -> state.prompt() == null || state.turn() > turn, CombatEffectsTest::firstOption);
+
+        assertThat(view.log()).as("no creature was forced to block").noneMatch(line -> line.text().contains("blocks Krosan Vorine"));
+        assertThat(names(view.players().get(1).battlefield())).as("the Wall was not forced to block").contains("Wall of Wood");
+    }
+
+    @Test
     void aCreatureCanAttackABattle() {
         DeckSpec human = deckOf("Battles", "16:Plains", "4:Invasion of Gobakhan", "4:Silvercoat Lion");
         MatchView view = engine.start(match("battle", 109, human, lands("Bot")));

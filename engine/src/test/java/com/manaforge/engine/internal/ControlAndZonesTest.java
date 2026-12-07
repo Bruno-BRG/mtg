@@ -185,6 +185,30 @@ class ControlAndZonesTest {
     }
 
     @Test
+    void aTriggeredLibrarySearchIsAnsweredByThePerson() {
+        // A dungeon room that searches ("Secret Entrance") runs as a triggered ability of the dungeon, so the search
+        // does not go through a spell. Wood Elves' enter trigger is the same call on a permanent.
+        DeckSpec human = new DeckSpec("Elves", List.of(card("Forest", 20), card("Wood Elves", 4)), List.of());
+        MatchView view = play(engine.start(match("elves-search", 47, human, basicDeck("Bot"))),
+                option -> option.label().startsWith("Cast Wood Elves"),
+                state -> state.prompt() != null && "choose_card".equals(state.prompt().kind())
+                        && state.prompt().title().toLowerCase(java.util.Locale.ROOT).contains("library"), 400);
+
+        List<OptionView> forests = cardOptions(view);
+        assertThat(forests).isNotEmpty();
+        assertThat(forests).allSatisfy(option -> {
+            assertThat(option.label()).isEqualTo("Forest");
+            assertThat(option.card()).as("a card looked at in the library travels with its option").isNotNull();
+        });
+
+        OptionView picked = forests.get(0);
+        view = submit(view, picked);
+        view = answerUntil(view, state -> state.players().get(0).battlefield().stream()
+                .anyMatch(card -> card.id() == picked.cardId()), 400);
+        assertThat(view.players().get(0).battlefield()).extracting(CardView::id).contains(picked.cardId());
+    }
+
+    @Test
     void sylvanLibraryDrawsTwoAndAsksWhetherToPayLifeOrPutThemBack() {
         MatchView view = play(engine.start(match("sylvan", 15, FOREST_SYLVAN_LIBRARY, basicDeck("Bot"))),
                 option -> option.label().startsWith("Cast Sylvan Library"),

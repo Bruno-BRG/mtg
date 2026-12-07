@@ -239,6 +239,10 @@ class ChoiceKindsTest {
 
         assertThat(labels(view)).contains("Grizzly Bears");
         assertThat(labels(view)).doesNotContain("Emrakul, the Aeons Torn");
+        // Every card name would make a prompt far over the 300 KB budget, so the fallback offers only the names the
+        // seat can see: a legal name that is nowhere on the table ("Lightning Bolt") is not in this prompt.
+        assertThat(labels(view).size()).isLessThan(100);
+        assertThat(labels(view)).doesNotContain("Lightning Bolt");
         view = act(engine, view, "Grizzly Bears");
         view = advance(view, v -> names(player(v, 0).battlefield()).contains("Pithing Needle"), v -> null);
         assertThat(names(player(view, 0).battlefield())).contains("Pithing Needle");
@@ -265,6 +269,29 @@ class ChoiceKindsTest {
         view = act(engine, view, "Grizzly Bears");
         view = advance(view, v -> names(player(v, 0).battlefield()).contains("Meddling Mage"), v -> null);
         assertThat(names(player(view, 0).battlefield())).contains("Meddling Mage");
+    }
+
+    @Test
+    void namingALandOffersEveryLegalLandNameNotOnlyTheVisibleOnes() {
+        // Naming does not depend on what is in the match. A land naming effect has a small enough legal pool for the
+        // full list, so a land in neither deck ("Urborg, Tomb of Yawgmoth") is offered by name.
+        DeckSpec human = deck("Hamlets", List.of(card("Petrified Hamlet", 24)));
+        MatchView view = start("hamlet", 33, human, landDeck("Bot"));
+        view = advance(view, v -> promptIs(v, "other") && labels(v).contains("Urborg, Tomb of Yawgmoth"), v -> {
+            if (!promptIs(v, "priority")) {
+                return null;
+            }
+            OptionView land = firstOfKind(v, "play_land");
+            return land == null ? "Pass priority" : land.label();
+        });
+
+        assertThat(labels(view)).contains("Urborg, Tomb of Yawgmoth");
+        assertThat(labels(view)).as("the effect names a land, not any card").doesNotContain("Grizzly Bears");
+        assertThat(view.prompt().options().size()).as("the whole land pool, not just the table").isGreaterThan(500);
+
+        // The name is accepted and logged, which is public information for a naming effect.
+        view = act(engine, view, "Urborg, Tomb of Yawgmoth");
+        assertThat(logContains(view, "Urborg, Tomb of Yawgmoth")).isTrue();
     }
 
     @Test

@@ -224,6 +224,29 @@ class HandRevealTest {
     }
 
     @Test
+    void kitesailFreebooterMustExileAQualifyingCard() {
+        DeckSpec deck = new DeckSpec("Freebooters",
+                List.of(card("Swamp", 20), card("Kitesail Freebooter", 20)), List.of());
+        MatchView view = castThenAnswer(engine.start(match("freebooter-must", 43, deck, botWithSpells())), "Swamp",
+                "Kitesail Freebooter", HandRevealTest::isCardChoice);
+
+        // The bot's hand holds Enter the Infinite, a noncreature, nonland card, so the choice cannot be skipped.
+        assertThat(view.prompt().options()).isNotEmpty();
+        assertThat(view.prompt().options()).extracting(OptionView::label).doesNotContain("None of these", "Decline");
+        assertThat(view.prompt().options()).allSatisfy(option -> {
+            assertThat(option.card()).isNotNull();
+            assertThat(option.card().typeLine()).doesNotContain("Creature").doesNotContain("Land");
+        });
+
+        OptionView choice = view.prompt().options().get(0);
+        int chosen = choice.cardId();
+        view = submit(view, choice);
+        assertThat(view.players().get(1).exile()).as("the chosen card is exiled").anySatisfy(card -> {
+            assertThat(card.id()).isEqualTo(chosen);
+        });
+    }
+
+    @Test
     void mindRotLeavesTheChoiceToTheDiscardingOpponent() {
         // "Target player discards two cards": the discarder chooses, so the person is never shown their hand nor asked.
         DeckSpec deck = new DeckSpec("Mind Rots", List.of(card("Swamp", 20), card("Mind Rot", 20)), List.of());

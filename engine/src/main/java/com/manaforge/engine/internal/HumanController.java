@@ -2,6 +2,7 @@ package com.manaforge.engine.internal;
 
 import com.google.common.collect.ListMultimap;
 import com.manaforge.engine.internal.MatchRuntime.Offer;
+import forge.StaticData;
 import forge.ai.ComputerUtil;
 import forge.ai.ComputerUtilAbility;
 import forge.ai.ComputerUtilCombat;
@@ -1884,27 +1885,44 @@ final class HumanController extends PlayerControllerAi {
                 name -> null, false);
     }
 
+    /** What a prompt may weigh before the whole card-name pool is too large to send; see chooseCardName below. */
+    private static final int CARD_NAME_PROMPT_BUDGET_BYTES = 300_000;
+
+    /**
+     * Naming a card (Pithing Needle, Meddling Mage, Cranial Extraction) does not depend on which cards are in the match,
+     * so the legal names are the whole card database's faces that pass the effect's filter. That is far more than a
+     * prompt may carry, so the pool is offered only while it fits the budget; otherwise the fallback is the legal names
+     * this seat can already see (public zones and its own hand, never another player's hidden zones).
+     */
     @Override
     public String chooseCardName(SpellAbility sa, Predicate<ICardFace> cpp, String valid, String message) {
         if (!interactive()) {
             return super.chooseCardName(sa, cpp, valid, message);
         }
-        var names = new TreeSet<String>();
-        for (Card card : player.getGame().getCardsInGame()) {
-            if (!ViewProjector.visibleTo(card, player) || card.getRules() == null) {
-                continue;
-            }
-            for (ICardFace face : new ICardFace[] {card.getRules().getMainPart(), card.getRules().getOtherPart()}) {
-                if (face != null && cpp.test(face)) {
-                    names.add(face.getName());
-                }
-            }
+        Predicate<ICardFace> allowed = cpp == null ? face -> true : cpp;
+        var legal = new TreeSet<String>();
+        StaticData.instance().getCommonCards().streamAllFaces()
+                .filter(allowed)
+                .forEach(face -> legal.add(face.getName()));
+        if (!legal.isEmpty() && cardNamePromptBytes(legal) <= CARD_NAME_PROMPT_BUDGET_BYTES) {
+            return chooseOne("other", "other", titleOr(message, "Name a card"), new ArrayList<>(legal), name -> name,
+                    name -> null, false);
         }
-        if (names.isEmpty()) {
+        var visible = nameCandidates(allowed);
+        if (visible.isEmpty()) {
             return super.chooseCardName(sa, cpp, valid, message);
         }
-        return chooseOne("other", "other", titleOr(message, "Name a card"), new ArrayList<>(names), name -> name,
-                name -> null, false);
+        return chooseOne("other", "other", titleOr(message, "Name a card"), new ArrayList<>(visible.keySet()),
+                name -> name, name -> null, false);
+    }
+
+    /** The prompt bytes a list of name options takes: each label plus the JSON around it, and its comma. */
+    private static int cardNamePromptBytes(Collection<String> names) {
+        int bytes = 0;
+        for (String name : names) {
+            bytes += name.getBytes(java.nio.charset.StandardCharsets.UTF_8).length + 72;
+        }
+        return bytes;
     }
 
     /** A search: a tutor, a fetch, a card taken from a zone. The cards found are shown, and the person takes one. */
@@ -2295,16 +2313,14 @@ final class HumanController extends PlayerControllerAi {
             }
             for (ZoneType zone : zones) {
                 for (Card card : player.getCardsIn(zone)) {
-                    if (!ViewProjector.visibleTo(card, this.player)) {
+                    if (!ViewProjector.visibleTo(card, this.player) || card.getRules() == null) {
                         continue;
                     }
-                    ICardFace face = card.getRules().getMainPart();
-                    if (cpp != null && !cpp.test(face)) {
-                        continue;
-                    }
-                    Integer id = cardId(card);
-                    if (candidates.get(face.getName()) == null) {
-                        candidates.put(face.getName(), id);
+                    for (ICardFace face : new ICardFace[] {card.getRules().getMainPart(), card.getRules().getOtherPart()}) {
+                        if (face == null || !cpp.test(face)) {
+                            continue;
+                        }
+                        candidates.putIfAbsent(face.getName(), cardId(card));
                     }
                 }
             }
