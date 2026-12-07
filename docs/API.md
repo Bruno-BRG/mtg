@@ -181,11 +181,16 @@ searches and digs, "you may" confirmations, colours and numbers, ordering, the L
 tuck, damage assignment, and attackers (one creature per answer, then a defender when there is a choice) and blockers
 (one creature per answer, then the attacker it blocks). A cost or choice with no real alternative (the card itself,
 the only legal card, "all of them") is not asked. Splitting a prevention shield, choosing who helps pay an assist
-cost and that helper's share, life bids, and picking a rolled die to ignore or to exchange with a creature's power
-or toughness are prompts too. Still automatic for a person's seat: paying the mana (the engine taps lands itself,
-including the helper's share of an assist cost), choosing new targets for a copy with several targets, the order
-costs are paid in, which interchangeable floating mana is spent, and the Unfinity/Planechase effects that need
-stickers, contraptions, sectors or stored dice to be rerolled and modified. A card can be named by searching the whole card database, not only the names the seat can see.
+cost and that helper's share, life bids, picking a rolled die to ignore or to exchange with a creature's power
+or toughness, the dice a "you may reroll" effect rerolls (Monitor Monitor), which die a result-changing effect
+raises or lowers and in which direction (Xenosquirrels, Night Shift of the Living Dead), and the sector a creature
+joins or an effect names (space sculptor, Space Beleren) are prompts too. Still automatic for a person's seat: paying
+the mana (the engine taps lands itself, including the helper's share of an assist cost), choosing new targets for a
+copy with several targets, the order costs are paid in, and which interchangeable floating mana is spent. No other
+reachable decision is silent: the Unfinity effects that need sticker sheets, contraptions or attractions cannot be
+reached at all, because the match spec carries no deck section for them, and neither can Planechase, because a match
+starts only as constructed or Commander and Forge's planar roll does nothing outside a planar game. A card can be
+named by searching the whole card database, not only the names the seat can see.
 Because a prompt's `option` key is its kind, label and card, a match in progress from before these prompts existed
 may fail to replay.
 

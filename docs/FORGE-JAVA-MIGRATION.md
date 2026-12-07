@@ -102,7 +102,8 @@ Not touched: `.claude/worktrees/forge-headless-prototype/` (a separate worktree 
 | Costs and mana | `chooseCardsForCost`, `payManaCost`, `applyManaToCost`, `payCostToPreventEffect`, `payCostDuringRoll`, `payCombatCost`, `getCostDecisionMaker`, `choosePlayerToAssistPayment`, `helpPayForAssistSpell` |
 | Order and libraries | `orderSimultaneousSa`, `orderAndPlaySimultaneousSa`, `orderMoveToZoneList`, `arrangeForScry`, `arrangeForSurveil`, `willPutCardOnTop`, `tuckCardsViaMulligan` |
 | Combat | `declareAttackers`, `declareBlockers`, `orderBlockers`, `orderBlocker`, `orderAttackers`, `assignCombatDamage`, `divideShield`, `exertAttackers`, `enlistAttackers` |
-| Opening and dice | `chooseStartingPlayer`, `mulliganKeepHand`, `chooseSaToActivateFromOpeningHand`, `chooseRollToIgnore`, `chooseRollToSwap`, `chooseRollSwapValue` |
+| Opening and dice | `chooseStartingPlayer`, `mulliganKeepHand`, `chooseSaToActivateFromOpeningHand`, `chooseRollToIgnore`, `chooseRollToSwap`, `chooseRollSwapValue`, `chooseDiceToReroll`, `chooseRollToModify` |
+| Sectors | `chooseSector` (the space sculptor assignment and Space Beleren's sector abilities) |
 | Reveals | `reveal` (the card-collection overload; cards revealed to this seat) |
 
 **AI by design** — no choice the player can make, or one the engine orders:
@@ -112,10 +113,13 @@ Not touched: `.claude/worktrees/forge-headless-prototype/` (a separate worktree 
 - Identity, display and lifecycle methods are not decisions: `getGame`, `getMatch`, `getPlayer`, `getLobbyPlayer`, `isAI`, `isGuiPlayer`, `isOrderedZone`, `canPlayUnlimitedLands`, `getFullControl`, `isFullControl`, `getAnteResult`, `sideboardsByItself`, `getSideboardingReport`, `complainCardsCantPlayWell`, `cheatShuffle`, `resetAtEndOfTurn`, `autoPassCancel`, `awaitNextInput`, `cancelAwaitNextInput`, `tempShowCards`, `endTempShowCards`, `notifyOfValue`, `revealAnte`, `revealAISkipCards`, `revealUnsupported`, and the delegating `reveal` overloads.
 - `sideboard` and `chooseCardsYouWonToAddToDeck` happen outside a match; decks are built before it starts.
 
-**AI gap** — Forge's AI still answers these for a person. None is reached by the supported constructed/Commander card use yet; they are listed so a later set or format does not silently decide for a seat:
+**AI gap** — Forge's AI still answers these for a person. No deck or match this engine starts can reach them, so they stay listed rather than prompted:
 
-- Unfinity and Planechase: `chooseDiceToReroll`, `chooseRollToModify`, `chooseSector`, `chooseSticker`, `chooseStickerNamePosition`, `chooseCardToKeepStickers`, `chooseContraptionsToCrank`, `chooseSprocket`, `choosePDRollToIgnore`.
-- Extra starting hands: `chooseStartingHand` (only Backup Plan-style effects create the extra hand).
+- Stickers: `chooseSticker`, `chooseStickerNamePosition`, `chooseCardToKeepStickers`. Sticker sheets enter the game only from `DeckSection.Stickers`; the match spec carries a mainboard, commanders and a companion only, so no sheet is ever in play.
+- Contraptions: `chooseContraptionsToCrank`, `chooseSprocket`. Contraptions enter the game only from `DeckSection.Contraptions`, which the match spec does not carry.
+- Attractions: no controller decision at all (visiting is a die roll), and attractions enter from `DeckSection.Attractions`, which the match spec does not carry. Opening one is a no-op with an empty attraction deck.
+- Planechase: `choosePDRollToIgnore`. `MatchRuntime` starts only `GameType.Constructed` or `GameType.Commander`, and Forge's `RollPlanarDiceEffect` does nothing outside a planar game, so even a card that rolls the planar die (Fractured Powerstone) never reaches the choice. Starting a planar game would be a new match mode, not a prompt.
+- Extra starting hands: `chooseStartingHand`. Backup Plan enters from `DeckSection.Conspiracy`, which the match spec does not carry, so no extra hand is drawn.
 - Unreached overload: `chooseSingleCardFace` (the predicate version is not called by any game effect; the list version is prompted).
 
 A `ControllerCoverageTest` fails when a new `PlayerController` method arrives without a prompt or an entry here, and it checks the two overloads Forge's AI also overrides (`chooseNumber` and `chooseBinary` with effect params), which a name-only check would miss.

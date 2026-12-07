@@ -32,9 +32,11 @@ class ControllerCoverageTest {
             // Paying mana and the order costs are paid in: the engine taps lands itself.
             "applyManaToCost", "payManaCost", "orderCosts", "addKeywordCost", "chooseManaFromPool",
             "chooseCardsForConvokeOrImprovise",
-            // Rare effects a match never reaches with the supported sets: dice, stickers, sprockets, ante, sectors.
-            "chooseCardToKeepStickers", "chooseCardsYouWonToAddToDeck", "chooseContraptionsToCrank", "chooseDiceToReroll",
-            "choosePDRollToIgnore", "chooseRollToModify", "chooseSector", "chooseSprocket", "chooseStickerNamePosition",
+            // Rare effects a match cannot reach: stickers and contraptions need a deck section the match spec does not
+            // carry, a planar game cannot be started from it (and Forge's planar roll does nothing outside one), and an
+            // extra starting hand needs a Backup Plan effect.
+            "chooseCardToKeepStickers", "chooseCardsYouWonToAddToDeck", "chooseContraptionsToCrank",
+            "choosePDRollToIgnore", "chooseSprocket", "chooseStickerNamePosition",
             "chooseSticker", "chooseStartingHand", "chooseNewTargetsFor");
 
     @Test

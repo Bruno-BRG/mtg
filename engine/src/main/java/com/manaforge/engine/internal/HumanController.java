@@ -2410,6 +2410,61 @@ final class HumanController extends PlayerControllerAi {
                 choice -> null, false);
     }
 
+    /**
+     * The dice a "you may reroll" effect rerolls (Monitor Monitor): any number of the results, one at a time, then a
+     * confirmation. Choosing none keeps the roll, and the effect's own cost is paid afterwards.
+     */
+    @Override
+    public List<Integer> chooseDiceToReroll(List<Integer> rolls) {
+        if (!interactive() || rolls.isEmpty()) {
+            return super.chooseDiceToReroll(rolls);
+        }
+        var remaining = new ArrayList<>(rolls);
+        var chosen = new ArrayList<Integer>();
+        while (!remaining.isEmpty()) {
+            var offers = new ArrayList<Offer>();
+            offers.add(new Offer("confirm", chosen.isEmpty() ? "Keep the rolls" : "Reroll the chosen dice", null, null));
+            for (Integer roll : remaining) {
+                offers.add(new Offer("other", "Reroll a " + roll, null, roll));
+            }
+            int choice = pick("other", "Choose dice to reroll", offers);
+            if (choice == 0) {
+                break;
+            }
+            chosen.add(remaining.remove(choice - 1));
+        }
+        return chosen;
+    }
+
+    /** Which rolled die an effect raises or lowers by one (Xenosquirrels, Night Shift). Null keeps the rolls. */
+    @Override
+    public Integer chooseRollToModify(List<Integer> rolls) {
+        if (!interactive() || rolls.isEmpty()) {
+            return super.chooseRollToModify(rolls);
+        }
+        var offers = new ArrayList<Offer>();
+        offers.add(new Offer("decline", "Keep the rolls", null, null));
+        for (Integer roll : rolls) {
+            offers.add(new Offer("other", "Modify a roll of " + roll, null, roll));
+        }
+        int choice = pick("other", "Choose a roll to modify", offers);
+        return choice == 0 ? null : (Integer) offers.get(choice).payload();
+    }
+
+    /**
+     * The sector a creature belongs to (space sculptor, Space Beleren's loyalty abilities). For the state-based
+     * assignment Forge names the creature; the effect's own choice names only the three sectors.
+     */
+    @Override
+    public String chooseSector(Card assignee, String ai, List<String> sectors) {
+        if (!interactive() || sectors.isEmpty()) {
+            return super.chooseSector(assignee, ai, sectors);
+        }
+        String title = assignee == null ? "Choose a sector"
+                : "Which sector does " + ViewProjector.nameFor(assignee, player) + " belong to?";
+        return chooseOne("other", "other", title, sectors, sector -> sector, sector -> assignee, false);
+    }
+
     @Override
     public ReplacementEffect chooseSingleReplacementEffect(List<ReplacementEffect> possibleReplacers) {
         if (!interactive() || possibleReplacers.size() < 2) {
