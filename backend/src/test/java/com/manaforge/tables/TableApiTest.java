@@ -8,6 +8,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.manaforge.engine.api.EngineExceptions.StaleChoice;
 import com.manaforge.engine.api.EngineTypes.BotLevel;
+import com.manaforge.engine.api.EngineTypes.CardRef;
+import com.manaforge.engine.api.EngineTypes.DeckSpec;
 import com.manaforge.engine.api.EngineTypes.SeatSpec;
 import com.manaforge.engine.api.MatchJournal;
 import com.manaforge.support.ApiTest;
@@ -236,6 +238,28 @@ class TableApiTest extends ApiTest {
                 .isEqualTo(matchId);
         call(get("/api/tables/{code}/match", code), guest, 403);
         startMatch(guest, code, 403);
+    }
+
+    @Test
+    void theSideboardCardWithTheCompanionKeywordIsSentToTheEngine() throws Exception {
+        MockHttpSession host = register("Host");
+        String main = unique("Forest");
+        String companion = unique("Lurrus");
+        insertCard(main);
+        insertCardWithKeywords(companion, "Companion,Lifelink",
+                "Companion — Each permanent card in your starting deck has mana value 2 or less.");
+        long deck = importDeckText(host, "Companion", "1 " + main + "\nsideboard\n1 " + companion);
+        String code = createTable(host, "Companion");
+        setSeatDeck(host, code, 0, deck, 200);
+        fillWithBot(host, code, 1, 200);
+        setSeatDeck(host, code, 1, deck, 200);
+
+        startMatch(host, code, 201);
+
+        DeckSpec spec = engine.started.get(0).seats().get(0).deck();
+        assertThat(spec.mainboard()).extracting(CardRef::name).containsExactly(main);
+        assertThat(spec.companion()).isNotNull();
+        assertThat(spec.companion().name()).isEqualTo(companion);
     }
 
     @Test

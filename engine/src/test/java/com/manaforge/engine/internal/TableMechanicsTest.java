@@ -7,7 +7,6 @@ import com.manaforge.engine.api.EngineTypes.MatchView;
 import com.manaforge.engine.api.EngineTypes.OptionView;
 import com.manaforge.engine.api.EngineTypes.PlayerView;
 import com.manaforge.engine.api.EngineTypes.PromptView;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -96,19 +95,76 @@ class TableMechanicsTest {
         assertThat(labels(view)).anyMatch(label -> label.startsWith("Cast Thrasios"));
     }
 
-    @Disabled("DeckSpec carries no sideboard, so Forge never sees a companion and no companion effect reaches the command zone.")
     @Test
     void aCompanionCanBePutIntoHandForThree() {
-        DeckSpec mine = deck("Companion",
-                List.of(card("Plains", 20), card("Swamp", 12), card("Lurrus of the Dream-Den", 1)),
-                "Grizzly Bears");
-        MatchView view = start("companion", 3L, mine);
+        // The companion lives outside the game in the sideboard (CR 702.139), not in the starting deck, so it does not
+        // break Lurrus's "each permanent has mana value 2 or less" condition.
+        DeckSpec mine = new DeckSpec("Companion",
+                List.of(card("Plains", 20), card("Swamp", 12)),
+                List.of(card("Grizzly Bears", 1)),
+                card("Lurrus of the Dream-Den", 1));
+        MatchView view = engine.start(match("companion", 3L, mine, botDeck()));
 
-        // Would need: Lurrus in the sideboard, "Choose a companion" when the game starts, then the companion
-        // effect in the command zone offering "Put it into your hand" for {3}.
-        MatchView offered = drive(view, state -> labels(state).stream().anyMatch(label -> label.contains("Put") && label.contains("hand")),
-                playFor(List.of(), List.of("companion")));
-        assertThat(names(human(offered).command())).anyMatch(name -> name.contains("Companion"));
+        // At the start of the game Forge reveals the companion and asks the person to choose it.
+        MatchView offered = drive(view,
+                state -> state.prompt() != null && "priority".equals(state.prompt().kind())
+                        && labels(state).stream().anyMatch(label -> label.startsWith("Put Lurrus of the Dream-Den into your hand")),
+                state -> {
+                    PromptView prompt = state.prompt();
+                    if (prompt != null && "choose_card".equals(prompt.kind())
+                            && optionLabels(prompt).contains("Lurrus of the Dream-Den")) {
+                        return "Lurrus of the Dream-Den";
+                    }
+                    return playFor(List.of(), List.of()).label(state);
+                });
+
+        assertThat(seen).anyMatch(prompt -> prompt != null && "choose_card".equals(prompt.kind())
+                && prompt.title().toLowerCase().contains("companion")
+                && optionLabels(prompt).contains("Lurrus of the Dream-Den"));
+        // The companion is public, so the opponent sees it in this seat's command zone; the effect card behind the {3}
+        // action is engine machinery and stays out of the view.
+        assertThat(names(human(offered).command())).contains("Lurrus of the Dream-Den");
+        assertThat(names(engine.view(offered.matchId(), 1).players().get(0).command()))
+                .contains("Lurrus of the Dream-Den");
+        assertThat(names(human(offered).command())).doesNotContain("Lurrus of the Dream-Den's Companion Effect");
+        assertThat(bot(offered).hand()).isEmpty();
+
+        OptionView offer = offered.prompt().options().stream()
+                .filter(option -> option.label().startsWith("Put Lurrus of the Dream-Den into your hand"))
+                .findFirst().orElseThrow();
+        assertThat(offer.kind()).isEqualTo("activate");
+        assertThat(offer.label()).contains("{3}");
+        MatchView activated = act(engine, offered, offer.label());
+        MatchView inHand = drive(activated,
+                state -> names(human(state).hand()).contains("Lurrus of the Dream-Den"),
+                playFor(List.of(), List.of()));
+
+        assertThat(names(human(inHand).hand())).contains("Lurrus of the Dream-Den");
+        assertThat(names(human(inHand).command())).doesNotContain("Lurrus of the Dream-Den");
+    }
+
+    @Test
+    void aCompanionTheDeckDoesNotAllowIsNotOffered() {
+        // Hill Giant is a permanent with mana value 4, so Lurrus's condition ("each permanent card has mana value 2 or
+        // less") fails and the sideboard card is never revealed as the companion.
+        DeckSpec mine = new DeckSpec("No companion",
+                List.of(card("Plains", 20), card("Swamp", 12), card("Hill Giant", 1)),
+                List.of(card("Grizzly Bears", 1)),
+                card("Lurrus of the Dream-Den", 1));
+        MatchView view = engine.start(match("companion-illegal", 4L, mine, botDeck()));
+
+        MatchView priority = drive(view,
+                state -> state.prompt() != null && "priority".equals(state.prompt().kind()),
+                state -> {
+                    if (state.prompt() != null && "choose_card".equals(state.prompt().kind())) {
+                        return null;
+                    }
+                    return playFor(List.of(), List.of()).label(state);
+                });
+
+        assertThat(seen).noneMatch(prompt -> prompt != null && "choose_card".equals(prompt.kind())
+                && prompt.title().toLowerCase().contains("companion"));
+        assertThat(names(human(priority).command())).doesNotContain("Lurrus of the Dream-Den");
     }
 
     // --- table-wide states ------------------------------------------------------------------------------------

@@ -99,20 +99,32 @@ public abstract class ApiTest {
 
     /** Inserts a catalog printing and returns its Scryfall id. */
     protected String insertCard(String name) {
+        return insertCardWithKeywords(name, "", "Test card.");
+    }
+
+    /** Inserts a catalog printing with its keyword list and Oracle text, and returns its Scryfall id. */
+    protected String insertCardWithKeywords(String name, String keywords, String oracleText) {
         String scryfallId = UUID.randomUUID().toString();
-        jdbc.sql("INSERT INTO cards (scryfall_id, name, oracle_text, type_line, color_identity, colors, rarity, "
+        jdbc.sql("INSERT INTO cards (scryfall_id, name, oracle_text, keywords, type_line, color_identity, colors, rarity, "
                         + "set_code, collector_number, cmc, image_normal, image_art_crop) "
-                        + "VALUES (:scryfallId, :name, 'Test card.', 'Instant', 'R', 'R', 'common', 'tst', '1', 1, "
+                        + "VALUES (:scryfallId, :name, :oracle, :keywords, 'Instant', 'R', 'R', 'common', 'tst', '1', 1, "
                         + "'', '')")
                 .param("scryfallId", scryfallId)
                 .param("name", name)
+                .param("keywords", keywords)
+                .param("oracle", oracleText)
                 .update();
         return scryfallId;
     }
 
     /** Imports a deck of one copy of each named card and returns its id. */
     protected long importDeck(MockHttpSession session, String deckName, String... cardNames) throws Exception {
-        String text = String.join("\n", Arrays.stream(cardNames).map(card -> "1 " + card).toList());
+        return importDeckText(session, deckName, String.join("\n",
+                Arrays.stream(cardNames).map(card -> "1 " + card).toList()));
+    }
+
+    /** Imports a plain-text decklist and returns its id. */
+    protected long importDeckText(MockHttpSession session, String deckName, String text) throws Exception {
         JsonNode body = call(
                 send(post("/api/decks/import"), Map.of("name", deckName, "format", "commander", "text", text)),
                 session,

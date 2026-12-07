@@ -127,6 +127,12 @@ final class DeckResolver implements EngineCatalog {
                 deck.getOrCreate(DeckSection.Commander).add(resolve(line), line.quantity());
             }
         }
+        // Forge only looks for a companion in the sideboard, and only when the deck has that section. A companion
+        // the deck's cards do not allow is ignored there, so Forge's own restriction check stays in charge.
+        CardRef companion = spec.companion();
+        if (companion != null && companion.quantity() > 0) {
+            deck.getOrCreate(DeckSection.Sideboard).add(resolve(companion), companion.quantity());
+        }
         return deck;
     }
 
@@ -222,6 +228,9 @@ final class DeckResolver implements EngineCatalog {
     private static List<CardRef> lines(DeckSpec deck) {
         var lines = new ArrayList<CardRef>(deck.mainboard());
         lines.addAll(deck.commanders());
+        if (deck.companion() != null) {
+            lines.add(deck.companion());
+        }
         return lines;
     }
 

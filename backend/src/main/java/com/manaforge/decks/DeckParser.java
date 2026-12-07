@@ -10,8 +10,9 @@ final class DeckParser {
 
     record Line(int quantity, String name, String zone, String finish) {}
 
-    private static final Set<String> COMMANDER_HEADERS = Set.of("commander", "commanders", "command zone", "companion");
-    private static final Set<String> SIDEBOARD_HEADERS = Set.of("sideboard", "side");
+    private static final Set<String> COMMANDER_HEADERS = Set.of("commander", "commanders", "command zone");
+    // A companion lives outside the game in the sideboard (CR 702.139), so a "Companion" heading is a sideboard.
+    private static final Set<String> SIDEBOARD_HEADERS = Set.of("sideboard", "side", "companion", "companions");
     private static final Set<String> MAYBEBOARD_HEADERS = Set.of("maybeboard", "maybe");
     private static final Set<String> MAINBOARD_HEADERS = Set.of(
             "deck", "mainboard", "main", "maindeck", "creatures", "lands", "instants", "sorceries", "artifacts",

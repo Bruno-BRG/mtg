@@ -1,6 +1,7 @@
 package com.manaforge.tables;
 
 import com.manaforge.auth.AuthPrincipal;
+import com.manaforge.cards.CardRecord;
 import com.manaforge.config.ManaForgeProperties;
 import com.manaforge.decks.DeckCardRow;
 import com.manaforge.decks.DeckFormats;
@@ -238,7 +239,7 @@ public class MatchService {
         DeckRecord deck = decks.find(deckId)
                 .orElseThrow(() -> ApiException.invalid("decks", "A chosen deck no longer exists."));
         List<DeckCardRow> rows = decks.cardRows(deckId);
-        return new DeckSpec(deck.name(), cardRefs(rows, "mainboard"), cardRefs(rows, "commander"));
+        return new DeckSpec(deck.name(), cardRefs(rows, "mainboard"), cardRefs(rows, "commander"), companion(rows));
     }
 
     private static List<CardRef> cardRefs(List<DeckCardRow> rows, String zone) {
@@ -250,5 +251,36 @@ public class MatchService {
                         row.card().collectorNumber(),
                         row.quantity()))
                 .toList();
+    }
+
+    /**
+     * The one sideboard card with the companion keyword (CR 702.139). A companion may live outside the sideboard in
+     * the saved deck under a "companion" zone, so both are accepted. Forge checks the deck's restriction itself.
+     */
+    private static CardRef companion(List<DeckCardRow> rows) {
+        return rows.stream()
+                .filter(row -> row.zone().equals("sideboard") || row.zone().equals("companion"))
+                .filter(row -> isCompanion(row.card()))
+                .findFirst()
+                .map(row -> new CardRef(
+                        row.card().name(),
+                        row.card().setCode(),
+                        row.card().collectorNumber(),
+                        1))
+                .orElse(null);
+    }
+
+    private static boolean isCompanion(CardRecord card) {
+        // The keyword list holds "Companion" (and, for a Doctor, "Doctor's companion"), so compare whole tokens.
+        String keywords = card.keywords() == null ? "" : card.keywords().toLowerCase(Locale.ROOT);
+        for (String keyword : keywords.split("[,\\[\\]\"']")) {
+            if (keyword.strip().equals("companion")) {
+                return true;
+            }
+        }
+        // Older catalog imports may carry no keyword list, so fall back to the Oracle line that starts with the keyword.
+        String oracle = card.oracleText() == null ? "" : card.oracleText().toLowerCase(Locale.ROOT).strip();
+        return oracle.startsWith("companion —") || oracle.startsWith("companion -")
+                || oracle.contains("\ncompanion —") || oracle.contains("\ncompanion -");
     }
 }

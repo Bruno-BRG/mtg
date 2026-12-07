@@ -20,6 +20,7 @@ import forge.game.GameOutcome;
 import forge.game.card.Card;
 import forge.game.card.CardState;
 import forge.game.combat.Combat;
+import forge.game.keyword.Keyword;
 import forge.game.player.Player;
 import forge.game.player.RegisteredPlayer;
 import forge.game.spellability.SpellAbility;
@@ -283,12 +284,29 @@ final class ViewProjector {
                 cards(player.getCardsIn(ZoneType.Battlefield), viewerPlayer),
                 cards(player.getCardsIn(ZoneType.Graveyard), viewerPlayer),
                 cards(player.getCardsIn(ZoneType.Exile), viewerPlayer),
-                cards(player.getCardsIn(ZoneType.Command), viewerPlayer),
+                commandCards(player, viewerPlayer),
                 manaPool(player),
                 libraryTop(player, viewerPlayer),
                 dungeon == null ? null : dungeon.getName(),
                 dungeon == null ? null : dungeon.getCurrentRoom(),
                 player.getNumRingTemptedYou());
+    }
+
+    /**
+     * The command zone as a seat sees it. The companion's granted {3} ability is held on an effect card that is
+     * engine machinery, not a game object, so it is left out; the companion itself is public and stays.
+     */
+    private List<CardView> commandCards(Player owner, Player viewer) {
+        var visible = new ArrayList<Card>();
+        for (Card card : owner.getCardsIn(ZoneType.Command)) {
+            Card source = card.getEffectSource();
+            boolean companionEffect = card.isImmutable() && source != null
+                    && !source.getKeywords(Keyword.COMPANION).isEmpty();
+            if (!companionEffect) {
+                visible.add(card);
+            }
+        }
+        return cards(visible, viewer);
     }
 
     /** The dungeon a player is exploring, kept in the command zone. Its rooms are public. */

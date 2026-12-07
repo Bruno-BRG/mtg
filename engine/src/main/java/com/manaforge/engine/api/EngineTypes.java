@@ -20,10 +20,16 @@ public final class EngineTypes {
     public record PackCard(String name, String setCode, String collectorNumber) {}
 
     /**
-     * Mainboard plus command zone. Sideboard and maybeboard are not sent to the engine.
-     * Commander decks carry one or two commanders; constructed decks carry none.
+     * Mainboard, command zone and the one sideboard card that is the deck's companion (CR 702.139), if any.
+     * The rest of the sideboard and the maybeboard are not sent to the engine. Commander decks carry one or two
+     * commanders; constructed decks carry none. A companion may be null.
      */
-    public record DeckSpec(String name, List<CardRef> mainboard, List<CardRef> commanders) {}
+    public record DeckSpec(String name, List<CardRef> mainboard, List<CardRef> commanders, CardRef companion) {
+        /** A deck without a companion, the common case. */
+        public DeckSpec(String name, List<CardRef> mainboard, List<CardRef> commanders) {
+            this(name, mainboard, commanders, null);
+        }
+    }
 
     /** Every zone of a saved deck that counts toward its format. Maybeboard does not count, so it is not sent. */
     public record DeckLines(List<CardRef> mainboard, List<CardRef> sideboard, List<CardRef> commanders) {}

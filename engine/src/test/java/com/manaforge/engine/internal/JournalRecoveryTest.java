@@ -15,8 +15,10 @@ import org.junit.jupiter.params.provider.EnumSource;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
+import static com.manaforge.engine.internal.EngineTestKit.act;
 import static com.manaforge.engine.internal.EngineTestKit.answerFirst;
 import static com.manaforge.engine.internal.EngineTestKit.basicDeck;
+import static com.manaforge.engine.internal.EngineTestKit.card;
 import static com.manaforge.engine.internal.EngineTestKit.engine;
 import static com.manaforge.engine.internal.EngineTestKit.match;
 import static com.manaforge.engine.internal.EngineTestKit.matchSeats;
@@ -66,6 +68,31 @@ class JournalRecoveryTest {
         if (level == BotLevel.EXPERT) {
             assertThat(FlatMonteCarloPicker.getTotalRollouts()).isGreaterThan(rolloutsBefore);
         }
+
+        MatchView rebuilt = engine(journal).view(ID, 0);
+
+        assertThat(rebuilt).isEqualTo(view);
+    }
+
+    /** The companion is chosen before the first turn; the journal must rebuild that choice and its command zone. */
+    @Test
+    void aMatchWithACompanionReplaysTheSameCompanion() {
+        DeckSpec companionDeck = new DeckSpec("Companion",
+                List.of(card("Plains", 20), card("Swamp", 12)),
+                List.of(card("Grizzly Bears", 1)),
+                card("Lurrus of the Dream-Den", 1));
+        DeckSpec botDeck = new DeckSpec("B",
+                List.of(card("Forest", 24), card("Grizzly Bears", 8)),
+                List.of(card("Grizzly Bears", 1)));
+        var first = engine(journal);
+        MatchView view = first.start(match(ID, 123, companionDeck, botDeck));
+        for (int i = 0; i < 10 && view.prompt() != null && !"priority".equals(view.prompt().kind()); i++) {
+            view = "choose_card".equals(view.prompt().kind())
+                    ? act(first, view, "Lurrus of the Dream-Den")
+                    : answerFirst(first, view);
+        }
+        assertThat(view.players().get(0).command()).extracting(card -> card.name())
+                .contains("Lurrus of the Dream-Den");
 
         MatchView rebuilt = engine(journal).view(ID, 0);
 

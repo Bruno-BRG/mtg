@@ -503,6 +503,12 @@ final class HumanController extends PlayerControllerAi {
         if (spell.isLandAbility()) {
             return "Play " + face;
         }
+        // The companion's {3} action (CR 702.139) is a granted ability, not a card's own; say what it does and what it
+        // costs, since the raw description only repeats the rules text.
+        if (card.isInZone(ZoneType.Command) && spell.getDescription() != null
+                && spell.getDescription().startsWith("Companion")) {
+            return "Put " + face + " into your hand · " + shownCost(card, spell);
+        }
         // A spell or ability played from a graveyard or from exile says so: the cost alone does not tell the seat where
         // the card is being played from.
         String zone = card.isInZone(ZoneType.Graveyard) ? " from your graveyard"
