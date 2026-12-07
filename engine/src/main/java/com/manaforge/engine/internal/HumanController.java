@@ -786,6 +786,11 @@ final class HumanController extends PlayerControllerAi {
         if (!live() || validCards.isEmpty()) {
             return super.chooseCardsToDiscardFrom(discarder, sa, validCards, min, max, delayedReveal);
         }
+        if (delayedReveal != null && discarder != player) {
+            // "Target opponent reveals their hand. You choose a card from it": the whole hand is shown, the prompt offers
+            // only the cards the effect allows.
+            noteRevealedHand(delayedReveal, discarder.getName());
+        }
         return chooseDiscards(validCards, min, max, "Choose cards to discard");
     }
 
@@ -1186,6 +1191,24 @@ final class HumanController extends PlayerControllerAi {
             return;
         }
         super.reveal(cards, zone, owner, message, addSuffix);
+    }
+
+    /**
+     * A hand Forge showed this seat for a choice (a "reveal and choose" discard), which the choice prompt itself shows only
+     * in part: the whole hand goes to this seat's log, though only the legal cards can be picked.
+     */
+    private void noteRevealedHand(DelayedReveal reveal, String owner) {
+        if (reveal.getCards().isEmpty()) {
+            return;
+        }
+        var names = new ArrayList<String>();
+        reveal.getCards().forEach(card -> names.add(card.getName()));
+        String zone = reveal.getZone().stream().findFirst()
+                .map(type -> type.name().toLowerCase(java.util.Locale.ROOT)).orElse("cards");
+        String text = "Revealed to you · " + owner + "'s " + zone + ": " + String.join(", ", names);
+        if (notes.isEmpty() || !notes.get(notes.size() - 1).text().equals(text)) {
+            notes.add(new Note(player.getGame().getGameLog().size(), text));
+        }
     }
 
     // ---- Choices Forge asks only of some cards ----

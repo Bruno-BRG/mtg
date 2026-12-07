@@ -91,9 +91,9 @@ public final class EngineTypes {
             String colors) {}
 
     /**
-     * One player's public board plus, for the viewing seat only, its own hand.
-     * Opponent hand is an empty list; handSize still reports its size. libraryTop is the top card of the library when
-     * the viewing seat may look at it (Muad'Dib, Courser of Kruphix, Future Sight), and null otherwise.
+     * One player's public board plus, for the viewing seat only, its own hand. An opponent hand is an empty list unless
+     * an effect lets the viewing seat look at it (Telepathy); handSize still reports its size. libraryTop is the top card
+     * of the library when the viewing seat may look at it (Muad'Dib, Courser of Kruphix, Future Sight), and null otherwise.
      */
     public record PlayerView(
             int seat,

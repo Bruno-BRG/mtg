@@ -207,13 +207,27 @@ final class ViewProjector {
                 view.opening());
     }
 
-    /** Whether a viewer may see the card's identity: its own hand, or any face-up public zone. */
+    /**
+     * Whether a viewer may see the card's identity: its own hand, a hand an effect lets it look at ("Your opponents play
+     * with their hands revealed"), or any face-up public zone.
+     */
     static boolean visibleTo(Card card, Player viewer) {
-        if (card.isInZone(ZoneType.Hand) && viewer.getCardsIn(ZoneType.Hand).contains(card)) {
-            return true;
+        if (card.isInZone(ZoneType.Hand)) {
+            return viewer.getCardsIn(ZoneType.Hand).contains(card) || card.mayPlayerLook(viewer);
         }
         return !card.isFaceDown() && (card.isInZone(ZoneType.Battlefield) || card.isInZone(ZoneType.Exile)
                 || card.isInZone(ZoneType.Graveyard) || card.isInZone(ZoneType.Command) || card.isInZone(ZoneType.Stack));
+    }
+
+    /** The hand this seat may read: its own cards, plus any it may look at (Telepathy, a look effect that lasts). */
+    private List<CardView> handView(Player owner, int index, int viewer) {
+        var hand = new ArrayList<CardView>();
+        for (Card card : owner.getCardsIn(ZoneType.Hand)) {
+            if (index == viewer || visibleTo(card, seats.get(viewer))) {
+                hand.add(cardView(card));
+            }
+        }
+        return List.copyOf(hand);
     }
 
     static String publicName(Card card) {
@@ -222,7 +236,7 @@ final class ViewProjector {
 
     private PlayerView playerView(int index, int viewer) {
         Player player = seats.get(index);
-        List<CardView> hand = index == viewer ? cards(player.getCardsIn(ZoneType.Hand)) : List.of();
+        List<CardView> hand = handView(player, index, viewer);
         return new PlayerView(
                 index,
                 player.getName(),
