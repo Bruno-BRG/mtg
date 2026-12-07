@@ -113,7 +113,7 @@ class PlayChoicesTest {
                 view = submit(view, prompt.options().stream()
                         .filter(o -> Integer.valueOf(target).equals(o.cardId())).findFirst().orElseThrow());
             } else if ("pay_mana".equals(prompt.kind())) {
-                // A Sliver's {2} is paid by tapping lands when auto pay does not offer it; either way, the person pays it.
+                // A Sliver's {2} is the person's to pay, and auto pay is offered for it like for any other cost.
                 boolean unless = prompt.title().contains("Diffusion Sliver");
                 long untappedMountains = view.players().getFirst().battlefield().stream()
                         .filter(c -> c.name().equals("Mountain") && !c.tapped()).count();
@@ -122,6 +122,7 @@ class PlayChoicesTest {
                         + " untapped=" + untappedMountains + " pool=" + view.players().getFirst().manaPool();
                 if (unless) {
                     unlessPayments++;
+                    assertThat(prompt.options()).as(detail).anyMatch(o -> "auto_pay".equals(o.kind()));
                 }
                 var choice = unless && !pay
                         ? prompt.options().stream().filter(o -> "decline".equals(o.kind())).findFirst().orElseThrow()
