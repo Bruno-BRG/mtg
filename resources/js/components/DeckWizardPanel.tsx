@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Loader2, Wand2 } from 'lucide-react';
 import { api, errorMessage } from '../lib/api';
+import { WaveformSlider } from './WaveformSlider';
 import type { analyzeDeck } from '../lib/deckAnalytics';
 import type { Card, Deck, DeckCardWithCard } from '../types/mtg';
 
@@ -187,37 +188,39 @@ export const DeckWizardPanel: React.FC<DeckWizardPanelProps> = ({
                 </div>
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-4">
                 {ROLES.map((role) => {
-                    const current = currentCounts[role.key];
                     const target = targets[role.key];
-                    const changed = target !== current;
+                    const accent =
+                        role.key === 'ramp'
+                            ? '#4ade80'
+                            : role.key === 'draw'
+                              ? '#38bdf8'
+                              : role.key === 'removal'
+                                ? '#fb923c'
+                                : '#f87171';
+                    const gradient =
+                        role.key === 'ramp'
+                            ? 'linear-gradient(90deg, #16a34a, #4ade80)'
+                            : role.key === 'draw'
+                              ? 'linear-gradient(90deg, #0284c7, #38bdf8)'
+                              : role.key === 'removal'
+                                ? 'linear-gradient(90deg, #ea580c, #fb923c)'
+                                : 'linear-gradient(90deg, #dc2626, #f87171)';
                     return (
-                        <div key={role.key}>
-                            <div className="mb-1 flex items-center justify-between text-xs">
-                                <span className="flex items-center gap-1.5 font-medium text-ink">
-                                    <span className={`h-2 w-2 rounded-full ${role.dot}`} />
-                                    {role.label}
-                                </span>
-                                <span className="flex items-center gap-1.5 tabular-nums">
-                                    <span className={changed ? 'font-bold text-gold-soft' : 'font-semibold text-ink'}>
-                                        {target}
-                                    </span>
-                                    <span className="text-[10px] text-ink-faint">{role.range}</span>
-                                </span>
-                            </div>
-                            <input
-                                type="range"
-                                min={role.min}
-                                max={role.max}
-                                disabled={!canEdit || tuning}
-                                value={target}
-                                onChange={(e) =>
-                                    setTargets((prev) => ({ ...prev, [role.key]: Number(e.target.value) }))
-                                }
-                                className="w-full accent-gold disabled:opacity-50"
-                            />
-                        </div>
+                        <WaveformSlider
+                            key={role.key}
+                            label={role.label}
+                            value={target}
+                            min={role.min}
+                            max={role.max}
+                            valueLabel={`${target}`}
+                            valueDetail={`rec ${role.range}`}
+                            accentColor={accent}
+                            trackGradient={gradient}
+                            disabled={!canEdit || tuning}
+                            onChange={(val) => setTargets((prev) => ({ ...prev, [role.key]: val }))}
+                        />
                     );
                 })}
             </div>

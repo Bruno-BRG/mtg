@@ -4,8 +4,9 @@ import { ArrowLeft, Check, ChevronRight, FileText, Layers, Loader2, RefreshCw, S
 import { AppLayout } from '../../layouts/AppLayout';
 import { ColorIdentityPips } from '../../components/ManaSymbols';
 import { ProxyCard } from '../../components/ProxyCard';
+import { WaveformSlider } from '../../components/WaveformSlider';
 import { api, errorMessage } from '../../lib/api';
-import { cardArtUrl } from '../../lib/cardArt';
+import { catalogImageUrl } from '../../lib/cardArt';
 import { usePageTitle } from '../../lib/useApi';
 import { useSession } from '../../lib/session';
 import type { Card, Deck } from '../../types/mtg';
@@ -63,13 +64,23 @@ export default function DeckWizard() {
     // Step 2: Brief
     const [deckName, setDeckName] = useState('');
     const [strategy, setStrategy] = useState<string>('artifacts');
-    const [pace, setPace] = useState<'Aggro' | 'Midrange' | 'Control'>('Midrange');
+    const [winPlan, setWinPlan] = useState<'Combat' | 'Combo' | 'Control'>('Combat');
+    const [paceVal, setPaceVal] = useState<number>(2); // 1=Aggro, 2=Midrange, 3=Control
+    const [presenceVal, setPresenceVal] = useState<number>(2); // 1=Low-key, 2=Straight up, 3=Archenemy
     const [bracket, setBracket] = useState<number>(3);
+    const [budgetVal, setBudgetVal] = useState<number>(3); // 1=$50, 2=$150, 3=$500, 4=$2000, 5=Unlimited
+    const [manaBaseVal, setManaBaseVal] = useState<number>(3); // 1=Basics, 2=Budget, 3=Balanced, 4=Optimized
     const [landCount, setLandCount] = useState<number>(36);
     const [rampTarget, setRampTarget] = useState<number>(12);
     const [drawTarget, setDrawTarget] = useState<number>(10);
     const [removalTarget, setRemovalTarget] = useState<number>(8);
     const [wipeTarget, setWipeTarget] = useState<number>(3);
+    const pace = paceVal === 1 ? 'Aggro' : paceVal === 3 ? 'Control' : 'Midrange';
+    const presenceLabel = presenceVal === 1 ? 'Low-key' : presenceVal === 3 ? 'Archenemy' : 'Straight up';
+    const budgetLabels = ['Budget', 'Casual', 'Focused', 'Collector', 'Unlimited'];
+    const budgetDetails = ['up to ~$50', 'up to ~$150', 'up to ~$500', 'up to ~$2,000', 'no ceiling'];
+    const manaBaseLabels = ['Basics', 'Budget', 'Balanced', 'Optimized'];
+    const manaBaseDetails = ['Mostly basics', 'Guildgates & tapped duals', 'Shocks & pain lands', 'Fetches, shocks, triomes'];
 
     // Step 3: Built deck
     const [building, setBuilding] = useState(false);
@@ -344,7 +355,7 @@ export default function DeckWizard() {
                                     className="pointer-events-none absolute inset-x-4 top-3 grid grid-cols-3 gap-3 opacity-80"
                                 >
                                     {commanders.slice(0, 3).map((c) => {
-                                        const art = cardArtUrl(c.scryfall_id);
+                                        const art = catalogImageUrl(c.scryfall_id, 'art_crop');
                                         return (
                                             <div
                                                 key={c.id}
@@ -481,7 +492,7 @@ export default function DeckWizard() {
                         </div>
                         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
                             {commanders.slice(0, 12).map((card, idx) => {
-                                const art = cardArtUrl(card.scryfall_id);
+                                const art = catalogImageUrl(card.scryfall_id, 'art_crop');
                                 return (
                                     <button
                                         key={card.id}
@@ -584,7 +595,7 @@ export default function DeckWizard() {
                                     </p>
                                 ) : (
                                     commanders.map((card) => {
-                                        const art = cardArtUrl(card.scryfall_id);
+                                        const art = catalogImageUrl(card.scryfall_id, 'art_crop');
                                         return (
                                             <button
                                                 key={card.id}
@@ -618,7 +629,7 @@ export default function DeckWizard() {
                         ) : (
                             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
                                 {commanders.map((card, idx) => {
-                                    const art = cardArtUrl(card.scryfall_id);
+                                    const art = catalogImageUrl(card.scryfall_id, 'art_crop');
                                     return (
                                         <button
                                             key={card.id}
@@ -713,75 +724,168 @@ export default function DeckWizard() {
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                            <div>
-                                <p className="mb-2 text-xs font-bold uppercase tracking-[0.12em] text-ink-faint">
-                                    Playstyle Pace
-                                </p>
-                                <div className="grid grid-cols-3 gap-1.5">
-                                    {(['Aggro', 'Midrange', 'Control'] as const).map((p) => (
+                        {/* Playstyle: Pace, Table Presence, Win Plan */}
+                        <div className="border-t border-line pt-5">
+                            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                                <div>
+                                    <p className="text-xs font-bold uppercase tracking-[0.12em] text-ink-faint">
+                                        Playstyle
+                                    </p>
+                                    <p className="text-[11px] text-ink-faint">
+                                        Sets the mana curve, interaction, and win condition
+                                    </p>
+                                </div>
+                                <div className="flex items-center gap-1 rounded-full border border-line bg-void p-0.5 text-xs">
+                                    {(['Combat', 'Combo', 'Control'] as const).map((wp) => (
                                         <button
-                                            key={p}
+                                            key={wp}
                                             type="button"
-                                            onClick={() => setPace(p)}
-                                            className={`rounded border py-1.5 text-xs font-semibold transition ${
-                                                pace === p
-                                                    ? 'border-gold bg-gold-dim text-gold-soft'
-                                                    : 'border-line bg-void text-ink-muted hover:text-ink'
+                                            onClick={() => setWinPlan(wp)}
+                                            className={`rounded-full px-3 py-1 font-semibold transition ${
+                                                winPlan === wp
+                                                    ? 'bg-gold-dim text-gold-soft'
+                                                    : 'text-ink-muted hover:text-ink'
                                             }`}
                                         >
-                                            {p}
+                                            {wp}
                                         </button>
                                     ))}
                                 </div>
                             </div>
-
-                            <div>
-                                <div className="mb-2 flex items-center justify-between text-xs">
-                                    <span className="font-bold uppercase tracking-[0.12em] text-ink-faint">
-                                        Target Bracket
-                                    </span>
-                                    <span className="font-semibold text-gold-soft">Bracket {bracket}</span>
-                                </div>
-                                <input
-                                    type="range"
+                            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                                <WaveformSlider
+                                    label="Pace"
+                                    value={paceVal}
                                     min={1}
-                                    max={5}
-                                    value={bracket}
-                                    onChange={(e) => setBracket(Number(e.target.value))}
-                                    className="w-full accent-gold"
+                                    max={3}
+                                    valueLabel={pace}
+                                    accentColor="#c084fc"
+                                    trackGradient="linear-gradient(90deg, #ef4444, #a855f7, #38bdf8)"
+                                    onChange={setPaceVal}
+                                />
+                                <WaveformSlider
+                                    label="Table presence"
+                                    value={presenceVal}
+                                    min={1}
+                                    max={3}
+                                    valueLabel={presenceLabel}
+                                    accentColor="#94a3b8"
+                                    trackGradient="linear-gradient(90deg, #eab308, #94a3b8, #ef4444)"
+                                    onChange={setPresenceVal}
                                 />
                             </div>
                         </div>
 
-                        {/* Role Sliders */}
-                        <div>
-                            <p className="mb-3 text-xs font-bold uppercase tracking-[0.12em] text-ink-faint">
+                        {/* Bracket */}
+                        <div className="border-t border-line pt-5">
+                            <WaveformSlider
+                                label="Bracket"
+                                subtitle="Your target power level. Adjusts staples and interaction density."
+                                value={bracket}
+                                min={1}
+                                max={5}
+                                valueLabel={`Bracket ${bracket}`}
+                                valueDetail={
+                                    bracket === 1
+                                        ? 'Exhibition'
+                                        : bracket === 2
+                                          ? 'Core'
+                                          : bracket === 3
+                                            ? 'Upgraded'
+                                            : bracket === 4
+                                              ? 'Optimized'
+                                              : 'cEDH'
+                                }
+                                accentColor="#60a5fa"
+                                trackGradient="linear-gradient(90deg, #2dd4bf, #60a5fa, #a855f7, #f97316)"
+                                onChange={setBracket}
+                            />
+                        </div>
+
+                        {/* Budget & Mana Base */}
+                        <div className="grid grid-cols-1 gap-6 border-t border-line pt-5 sm:grid-cols-2">
+                            <WaveformSlider
+                                label="Budget"
+                                subtitle="Target price ceiling for the whole list."
+                                value={budgetVal}
+                                min={1}
+                                max={5}
+                                valueLabel={budgetLabels[budgetVal - 1]}
+                                valueDetail={budgetDetails[budgetVal - 1]}
+                                accentColor="#fbbf24"
+                                trackGradient="linear-gradient(90deg, #34d399, #60a5fa, #c084fc, #fbbf24)"
+                                onChange={setBudgetVal}
+                            />
+                            <WaveformSlider
+                                label="Mana base"
+                                subtitle="Land quality and fixing density."
+                                value={manaBaseVal}
+                                min={1}
+                                max={4}
+                                valueLabel={manaBaseLabels[manaBaseVal - 1]}
+                                valueDetail={manaBaseDetails[manaBaseVal - 1]}
+                                accentColor="#f59e0b"
+                                trackGradient="linear-gradient(90deg, #94a3b8, #38bdf8, #fbbf24)"
+                                onChange={setManaBaseVal}
+                            />
+                        </div>
+
+                        {/* Blueprint Role Sliders */}
+                        <div className="border-t border-line pt-5">
+                            <p className="mb-4 text-xs font-bold uppercase tracking-[0.12em] text-ink-faint">
                                 Deck Blueprint Sliders
                             </p>
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                {[
-                                    { label: 'Lands', val: landCount, set: setLandCount, min: 30, max: 42 },
-                                    { label: 'Ramp', val: rampTarget, set: setRampTarget, min: 6, max: 18 },
-                                    { label: 'Card Draw', val: drawTarget, set: setDrawTarget, min: 6, max: 16 },
-                                    { label: 'Removal', val: removalTarget, set: setRemovalTarget, min: 4, max: 14 },
-                                    { label: 'Board Wipes', val: wipeTarget, set: setWipeTarget, min: 0, max: 6 },
-                                ].map((sl) => (
-                                    <div key={sl.label} className="rounded border border-line bg-void/70 p-3">
-                                        <div className="mb-1.5 flex items-center justify-between text-xs">
-                                            <span className="font-semibold text-ink">{sl.label}</span>
-                                            <span className="font-bold text-gold-soft tabular-nums">{sl.val}</span>
-                                        </div>
-                                        <input
-                                            type="range"
-                                            min={sl.min}
-                                            max={sl.max}
-                                            value={sl.val}
-                                            onChange={(e) => sl.set(Number(e.target.value))}
-                                            className="w-full accent-gold"
-                                        />
-                                    </div>
-                                ))}
+                            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                                <WaveformSlider
+                                    label="Lands"
+                                    value={landCount}
+                                    min={30}
+                                    max={42}
+                                    valueLabel={`${landCount} lands`}
+                                    accentColor="#34d399"
+                                    trackGradient="linear-gradient(90deg, #fbbf24, #34d399)"
+                                    onChange={setLandCount}
+                                />
+                                <WaveformSlider
+                                    label="Ramp"
+                                    value={rampTarget}
+                                    min={6}
+                                    max={18}
+                                    valueLabel={`${rampTarget} cards`}
+                                    accentColor="#4ade80"
+                                    trackGradient="linear-gradient(90deg, #22c55e, #86efac)"
+                                    onChange={setRampTarget}
+                                />
+                                <WaveformSlider
+                                    label="Card Draw"
+                                    value={drawTarget}
+                                    min={6}
+                                    max={16}
+                                    valueLabel={`${drawTarget} cards`}
+                                    accentColor="#38bdf8"
+                                    trackGradient="linear-gradient(90deg, #0284c7, #7dd3fc)"
+                                    onChange={setDrawTarget}
+                                />
+                                <WaveformSlider
+                                    label="Removal"
+                                    value={removalTarget}
+                                    min={4}
+                                    max={14}
+                                    valueLabel={`${removalTarget} cards`}
+                                    accentColor="#fb923c"
+                                    trackGradient="linear-gradient(90deg, #ea580c, #fdba74)"
+                                    onChange={setRemovalTarget}
+                                />
+                                <WaveformSlider
+                                    label="Board Wipes"
+                                    value={wipeTarget}
+                                    min={0}
+                                    max={6}
+                                    valueLabel={`${wipeTarget} cards`}
+                                    accentColor="#f87171"
+                                    trackGradient="linear-gradient(90deg, #dc2626, #fca5a5)"
+                                    onChange={setWipeTarget}
+                                />
                             </div>
                         </div>
 
