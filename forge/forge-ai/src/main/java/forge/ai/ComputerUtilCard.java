@@ -1336,6 +1336,37 @@ public class ComputerUtilCard {
         return chosen;
     }
 
+    /**
+     * After blockers are declared on the AI's own turn: whether c blocks one of the AI's attackers that dies in this combat
+     * and would live without c among its blockers. The attacker stays blocked once c is gone, so removing c saves the
+     * creature but does not let its damage through. (Upstream asked this on the opponent's turn, when the AI attacks nothing.)
+     */
+    public static boolean removingBlockerSavesAttacker(final Player ai, final Card c) {
+        final Game game = ai.getGame();
+        final PhaseHandler ph = game.getPhaseHandler();
+        final Combat currCombat = game.getCombat();
+        if (!ph.is(PhaseType.COMBAT_DECLARE_BLOCKERS) || !ph.isPlayerTurn(ai) || currCombat == null || !currCombat.isBlocking(c)) {
+            return false;
+        }
+        for (Card attacker : currCombat.getAttackersBlockedBy(c)) {
+            if (!attacker.getController().equals(ai) || attacker.getShieldCount() > 0
+                    || !ComputerUtilCombat.attackerWouldBeDestroyed(ai, attacker, currCombat)) {
+                continue;
+            }
+            Combat without = new Combat(ai);
+            without.addAttacker(attacker, currCombat.getDefenderByAttacker(attacker));
+            for (Card blocker : currCombat.getBlockers(attacker)) {
+                if (blocker != c) {
+                    without.addBlocker(attacker, blocker);
+                }
+            }
+            if (!ComputerUtilCombat.attackerWouldBeDestroyed(ai, attacker, without)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static boolean useRemovalNow(final SpellAbility sa, final Card c, final int dmg, ZoneType destination) {
         final Player ai = sa.getActivatingPlayer();
         final Game game = ai.getGame();
@@ -1372,27 +1403,8 @@ public class ComputerUtilCard {
         }
 
         // interrupt 2: remove blocker to save my attacker
-        if (ph.is(PhaseType.COMBAT_DECLARE_BLOCKERS) && !ph.isPlayerTurn(ai)) {
-            Combat currCombat = game.getCombat();
-            if (currCombat != null && !currCombat.getAllBlockers().isEmpty() && currCombat.getAllBlockers().contains(c)) {
-                for (Card attacker : currCombat.getAttackersBlockedBy(c)) {
-                    if (attacker.getShieldCount() == 0 && ComputerUtilCombat.attackerWouldBeDestroyed(ai, attacker, currCombat)) {
-                        CardCollection blockers = currCombat.getBlockers(attacker);
-                        sortByEvaluateCreature(blockers);
-                        Combat combat = new Combat(ai);
-                        combat.addAttacker(attacker, opp);
-                        for (Card blocker : blockers) {
-                            if (blocker == c) {
-                                continue;
-                            }
-                            combat.addBlocker(attacker, blocker);
-                        }
-                        if (!ComputerUtilCombat.attackerWouldBeDestroyed(ai, attacker, combat)) {
-                            return true;
-                        }
-                    }
-                }
-            }
+        if (removingBlockerSavesAttacker(ai, c)) {
+            return true;
         }
 
         // interrupt 3:  two for one = good

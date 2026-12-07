@@ -376,6 +376,11 @@ public class DamageDealAi extends DamageAiBase {
 
         Card targetCard = null;
         if (pl.isOpponentOf(ai) && activator.equals(ai) && !killables.isEmpty()) {
+            // after blocks on our turn, a blocker about to kill our attacker comes before any better creature
+            CardCollection savers = CardLists.filter(killables, c -> ComputerUtilCard.removingBlockerSavesAttacker(ai, c));
+            if (!savers.isEmpty()) {
+                return ComputerUtilCard.getBestCreatureAI(savers);
+            }
             return ComputerUtilCard.getBestRemovalTargetAI(ai, killables);
         }
 
