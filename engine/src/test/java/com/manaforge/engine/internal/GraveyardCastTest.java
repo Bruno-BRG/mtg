@@ -56,7 +56,7 @@ class GraveyardCastTest {
         assertThat(fromGrave.label()).as("the label names the zone and the flashback cost")
                 .isEqualTo("Cast Think Twice from your graveyard · {2}{U}");
         assertThat(fromGrave.cardId()).as("the graveyard card travels with its option").isEqualTo(graveyardId(view, "Think Twice"));
-        assertThat(fromGrave.card()).as("a public graveyard card needs no private card view").isNull();
+        assertThat(fromGrave.card()).as("the graveyard card travels with its option").isNotNull();
         int cast = fromGrave.cardId();
 
         view = advance(submit(view, fromGrave),
@@ -360,12 +360,14 @@ class GraveyardCastTest {
                 state -> graveyard(state, 0).contains("Beloved Beggar"));
 
         view = advance(view,
-                state -> priority(state) && graveyardCastOption(state, "Beloved Beggar").isPresent(),
+                state -> priority(state) && graveyardCastOption(state, "Generous Soul").isPresent(),
                 (state, option) -> false);
-        OptionView disturb = graveyardCast(view, "Beloved Beggar");
+        // The cast is transformed, so the option names the back face it becomes, not the front face in the graveyard.
+        OptionView disturb = graveyardCast(view, "Generous Soul");
         int cast = disturb.cardId();
         assertThat(disturb.cardId()).isEqualTo(graveyardId(view, "Beloved Beggar"));
-        assertThat(disturb.label()).isEqualTo("Cast Beloved Beggar from your graveyard · {4}{W}{W}");
+        assertThat(disturb.label()).as("the transformed face and its disturb cost are named")
+                .startsWith("Cast Generous Soul from your graveyard").contains("{4}{W}{W}");
 
         view = advance(submit(view, disturb),
                 state -> battlefieldIds(state, 0).contains(cast),

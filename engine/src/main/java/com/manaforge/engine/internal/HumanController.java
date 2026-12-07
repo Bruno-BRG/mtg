@@ -501,6 +501,11 @@ final class HumanController extends PlayerControllerAi {
         String zone = card.isInZone(ZoneType.Graveyard) ? " from your graveyard"
                 : card.isInZone(ZoneType.Exile) ? " from exile" : "";
         if (spell.isSpell()) {
+            // Flashback's whole point is the different price, which the description (the card's own effect text) does not
+            // state, so show the cost like any other cast from the graveyard.
+            if (spell.isFlashback()) {
+                return "Cast " + face + zone + (spell.isCastFaceDown() ? " face down" : "") + " · " + shownCost(card, spell);
+            }
             // An alternative cost (evoke, overload, pay life instead of mana) is described by the ability itself: the raw
             // cost string names rules syntax such as "Card.Blue+Other", which a player cannot read. Mutate is also an
             // alternative cost in Forge, but it is a cast the player recognises by its cost and the "(mutate)" marker.

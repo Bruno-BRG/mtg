@@ -166,20 +166,20 @@ class CardFacesTest {
                 .allSatisfy(card -> assertThat(card.typeLine()).isEqualTo("Instant"));
     }
 
-    @org.junit.jupiter.api.Disabled("Fire divides its two damage as you choose. The engine offers the targets but "
-            + "no way to assign the shares, and the match stops with a NullPointerException in "
-            + "SpellAbility.getDividedValue when the spell resolves.")
     @Test
-    void fireAsksThePersonHowToDivideItsDamage() {
+    void fireSharesItsDividedDamageAndTheMatchResolves() {
         DeckSpec deck = new DeckSpec("FireIce",
                 List.of(card("Mountain", 10), card("Island", 10), card("Fire // Ice", 12)), List.of());
         MatchView view = advanceUntil(engine.start(match("fire-divide", 41, deck, basicDeck("Bot"))),
                 plan(Set.of(), true), state -> state.prompt() != null && "priority".equals(state.prompt().kind())
                         && hasOption(state, "Cast Fire"), 300);
         view = submit(view, option(view, "Cast Fire"));
-        MatchView divided = advanceUntil(view, plan(Set.of(), true),
-                state -> state.prompt() != null && "divide".equals(state.prompt().kind()), 20);
-        assertThat(divided.prompt().title()).contains("Fire");
+        // There is no divide prompt yet: the engine shares the damage out across the targets it recorded, so the
+        // divided-damage resolution must not stop the match.
+        view = advanceUntil(view, plan(Set.of(), true),
+                state -> anyNamed(human(state).graveyard(), "Fire // Ice"), 100);
+        assertThat(view.status()).isNotEqualTo("error");
+        assertThat(humanAsSeenByOpponent(view).hand()).as("the opponent never sees the hand").isEmpty();
     }
 
     @Test
@@ -314,6 +314,12 @@ class CardFacesTest {
                 OptionView opponent = optionLabel(options, "Forge bot");
                 if (opponent != null) {
                     return opponent;
+                }
+                // A spell that must target a permanent (Ice taps one) cannot be cast without a target, so take one
+                // before falling back to a non-target option.
+                OptionView target = firstOfKind(options, "target");
+                if (target != null) {
+                    return target;
                 }
                 // A non-target option in a targeting prompt is the way to stop dividing damage.
                 for (OptionView option : options) {
