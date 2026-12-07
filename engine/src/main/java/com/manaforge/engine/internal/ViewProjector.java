@@ -217,7 +217,8 @@ final class ViewProjector {
 
     /**
      * Whether a viewer may see the card's identity: its own hand, a hand an effect lets it look at ("Your opponents play
-     * with their hands revealed"), a library top it may look at, a face-up public zone, or a face-down card the rules
+     * with their hands revealed"), a card an effect lets it look at wherever it lies (a library top, a card exiled face down by Praetor's Grasp), a
+     * face-up public zone, or a face-down card the rules
      * let it look at. The last case covers a controller's own face-down permanent (CR 708.2) and the cards an effect
      * lets a player look at while they are face down, such as a foretold card or one cast from an opponent's library
      * (CR 406.3). Forge records those permissions, so an opponent still gets only the placeholder.
@@ -226,7 +227,7 @@ final class ViewProjector {
         if (card.isInZone(ZoneType.Hand)) {
             return viewer.getCardsIn(ZoneType.Hand).contains(card) || card.mayPlayerLook(viewer);
         }
-        if (card.isInZone(ZoneType.Library) && card.mayPlayerLook(viewer)) {
+        if (card.mayPlayerLook(viewer)) {
             return true;
         }
         if (card.isFaceDown()) {

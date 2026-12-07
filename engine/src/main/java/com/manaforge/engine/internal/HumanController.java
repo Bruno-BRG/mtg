@@ -32,6 +32,7 @@ import forge.game.cost.CostDecisionMakerBase;
 import forge.game.cost.CostPart;
 import forge.game.cost.CostPartMana;
 import forge.game.cost.CostPartWithList;
+import forge.game.cost.CostPayLife;
 import forge.game.keyword.Keyword;
 import forge.game.mana.ManaConversionMatrix;
 import forge.game.mana.ManaCostBeingPaid;
@@ -507,8 +508,10 @@ final class HumanController extends PlayerControllerAi {
             }
             // Cost.toString drops the mana part for a spell, toSimpleString keeps it, so the label shows what the cast
             // really costs (a flashback or escape cost differs from the card's own).
-            String cost = spell.getPayCosts() == null ? "" : spell.getPayCosts().toSimpleString();
-            return "Cast " + face + zone + (spell.isCastFaceDown() ? " face down" : "") + (cost.isBlank() ? "" : " · " + cost);
+            // shownCost adds the commander tax, and "(mutate)" tells a mutate cast from the card's own, whose costs can
+            // read alike.
+            return "Cast " + face + zone + (spell.isCastFaceDown() ? " face down" : "") + " · " + shownCost(card, spell)
+                    + (spell.isMutate() ? " (mutate)" : "");
         }
         String description = spell.getDescription();
         return "Activate " + face + zone + (description == null || description.isBlank() ? "" : " · " + description);
@@ -759,8 +762,8 @@ final class HumanController extends PlayerControllerAi {
         while (remaining.size() > 1) {
             var offers = new ArrayList<Offer>();
             for (Card card : remaining) {
-                offers.add(cardOffer(top ? "top" : "bottom", (top ? "Put on top: " : "Put on the bottom: ") + card.getName(),
-                        card, card));
+                offers.add(cardOffer(top ? "top" : "bottom",
+                        (top ? "Put on top: " : "Put on the bottom: ") + ViewProjector.nameFor(card, player), card, card));
             }
             String title = ordered.isEmpty()
                     ? (top ? "Choose the card for the top of the library" : "Choose the card for the very bottom")
@@ -871,7 +874,7 @@ final class HumanController extends PlayerControllerAi {
                 offers.add(new Offer("confirm", selected.isEmpty() ? "Choose none" : "Confirm cards", null, null));
             }
             for (Card card : cards) {
-                offers.add(cardOffer("choose_card", card.getName(), card, card));
+                offers.add(cardOffer("choose_card", ViewProjector.nameFor(card, player), card, card));
             }
             int choice = pick("choose_card", progress(titleOr(title, "Choose cards"), selected.size(), max), offers);
             if (canFinish && choice == 0) {
@@ -1244,7 +1247,8 @@ final class HumanController extends PlayerControllerAi {
                 offers.add(new Offer("decline", "Cancel", null, null));
             }
             for (Card card : remaining) {
-                offers.add(cardOffer("choose_card", (verb == null ? "" : verb) + card.getName(), card, card));
+                offers.add(cardOffer("choose_card", (verb == null ? "" : verb) + ViewProjector.nameFor(card, player),
+                        card, card));
             }
             int lead = canFinish || canCancel ? 1 : 0;
             int choice = pick("choose_card", progress(titleOr(title, "Choose cards"), chosen.size(), max), offers);
@@ -1588,9 +1592,17 @@ final class HumanController extends PlayerControllerAi {
 
     @Override
     public boolean payCostToPreventEffect(Cost cost, SpellAbility sa, boolean alreadyPaid, FCollectionView<Player> allPayers) {
-        return interactive()
-                ? PlaySpellAbility.payCostDuringAbilityResolve(this, player, cost, sa, null)
-                : super.payCostToPreventEffect(cost, sa, alreadyPaid, allPayers);
+        if (!interactive()) {
+            return super.payCostToPreventEffect(cost, sa, alreadyPaid, allPayers);
+        }
+        // An unless-cost of life ("pay 4 life or put it on top") is the seat's choice. Mana asks through the mana
+        // prompt, which offers a cancel; the other parts are paid without asking, so the yes-or-no comes first here.
+        var parts = cost.getCostParts();
+        if (!parts.isEmpty() && parts.stream().allMatch(part -> part instanceof CostPayLife)
+                && !confirmPayment(parts.getFirst(), "{0}?", sa)) {
+            return false;
+        }
+        return PlaySpellAbility.payCostDuringAbilityResolve(this, player, cost, sa, null);
     }
 
     @Override
@@ -1886,7 +1898,7 @@ final class HumanController extends PlayerControllerAi {
                     isOptional, decider);
         }
         return chooseOne("choose_card", "choose_card", titleOr(selectPrompt, "Choose a card"), new ArrayList<>(fetchList),
-                Card::getName, card -> card, isOptional);
+                card -> ViewProjector.nameFor(card, player), card -> card, isOptional);
     }
 
     @Override
