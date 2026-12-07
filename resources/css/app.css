@@ -2224,3 +2224,43 @@
 .spell-resolve-flash {
     animation: spellResolveRipple 0.55s ease-out forwards;
 }
+
+/* Deck Wizard: swaps sliding in and out, chips popping, panels rising. */
+@keyframes wizSwapIn {
+    0% { opacity: 0; transform: translateX(14px) scale(0.96); filter: blur(3px); }
+    100% { opacity: 1; transform: none; filter: none; }
+}
+@keyframes wizSwapOut {
+    0% { opacity: 0; transform: translateX(-14px) scale(0.96); filter: blur(3px); }
+    100% { opacity: 1; transform: none; filter: none; }
+}
+@keyframes wizRise {
+    0% { opacity: 0; transform: translateY(12px); }
+    100% { opacity: 1; transform: none; }
+}
+@keyframes wizPop {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.08); }
+    100% { transform: scale(1); }
+}
+@keyframes wizGlow {
+    0%, 100% { box-shadow: 0 0 0 0 rgb(196 181 253 / 0); }
+    50% { box-shadow: 0 0 24px 2px rgb(196 181 253 / 0.25); }
+}
+@keyframes wizShimmer {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+}
+.wiz-swap-in { animation: wizSwapIn 360ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.wiz-swap-out { animation: wizSwapOut 360ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.wiz-rise { animation: wizRise 480ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.wiz-pop { animation: wizPop 260ms ease-out; }
+.wiz-glow { animation: wizGlow 2.4s ease-in-out infinite; }
+.wiz-shimmer {
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.08), transparent);
+    background-size: 200% 100%;
+    animation: wizShimmer 1.4s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+    .wiz-swap-in, .wiz-swap-out, .wiz-rise, .wiz-pop, .wiz-glow, .wiz-shimmer { animation: none; }
+}

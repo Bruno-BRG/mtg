@@ -282,6 +282,19 @@ public record DeckPower(int bracket, String label, int score, int gameChangers, 
     }
 
     /** The full name plus each face of a split or double-faced card, lowercased. */
+    /** True for Wizards' Game Changers, matching either face of a double-faced card. */
+    static boolean isGameChanger(String name) {
+        return listed(baseNames(name), GAME_CHANGERS);
+    }
+
+    /** True for mass land denial and extra-turn cards, which bracket 3 and lower keep out. */
+    static boolean isHighBracketOnly(String name, String oracleText) {
+        List<String> names = baseNames(name);
+        String oracle = oracleText == null ? "" : oracleText.toLowerCase(Locale.ROOT);
+        return listed(names, MASS_LAND_DENIAL) || listed(names, EXTRA_TURNS)
+                || containsAny(oracle, MASS_LAND_PHRASES) || oracle.contains("take an extra turn");
+    }
+
     private static List<String> baseNames(String name) {
         String trimmed = name.strip();
         List<String> names = new ArrayList<>();
