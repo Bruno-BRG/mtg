@@ -55,7 +55,7 @@ A headless `GuiBase` replaces `GuiDesktop`. It supplies only the asset directory
 
 ## Data
 
-- **Catalog.** `cards` holds Scryfall printings (34,070 in the current database). The one-off importer reads the SQLite catalog at `import/database.sqlite` into PostgreSQL. A later sync can read Scryfall's oracle bulk data. Printing ids are preserved, so deck contents and image URLs stay valid.
+- **Catalog.** `cards` holds Scryfall printings (34,070 in the current database). The one-off importer reads the SQLite catalog at `import/database.sqlite` into PostgreSQL. `ScryfallCatalogUpdater` reads Scryfall's Oracle bulk data after startup and daily, and adds the cards the catalog lacks that Forge resolves. Printing ids are preserved, so deck contents and image URLs stay valid.
 - **Accounts.** The existing `users` rows move over, with their BCrypt hashes. Laravel `$2y$` hashes verify under Spring Security. Cosmetic columns move unchanged.
 - **Decks and tables.** `decks`, `deck_cards`, and `game_tables` keep their columns. `game_tables.state_json` and the legacy tabletop are removed. The new `matches` and `match_choices` tables hold the journal.
 - **Card images.** Proxied from Scryfall and cached under `data/card-images/`. The cache is not in git.

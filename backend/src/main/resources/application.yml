@@ -31,6 +31,9 @@ manaforge:
     catalog:
         import-sqlite: ${MANAFORGE_CATALOG_IMPORT_SQLITE:}
         import-only: ${MANAFORGE_CATALOG_IMPORT_ONLY:false}
+        # A few minutes after startup and then daily, add the cards Forge can play that the catalog lacks, from
+        # Scryfall's Oracle bulk file.
+        scryfall-update: ${MANAFORGE_CATALOG_SCRYFALL_UPDATE:true}
     tables:
         # An open table with no seat change, match start, choice or concession for this long is closed, and its
         # open match abandoned.

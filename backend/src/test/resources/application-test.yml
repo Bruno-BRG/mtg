@@ -7,3 +7,5 @@ spring:
 manaforge:
     images:
         cache-dir: target/test-card-images
+    catalog:
+        scryfall-update: false

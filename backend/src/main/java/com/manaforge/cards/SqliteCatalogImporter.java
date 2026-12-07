@@ -38,7 +38,7 @@ public class SqliteCatalogImporter {
             + "collector_number, artist, keywords, image_art_crop, image_normal, created_at, updated_at "
             + "FROM cards ORDER BY id";
 
-    private static final String INSERT = "INSERT INTO cards (scryfall_id, name, mana_cost, cmc, type_line, "
+    static final String INSERT = "INSERT INTO cards (scryfall_id, name, mana_cost, cmc, type_line, "
             + "oracle_text, flavor_text, colors, color_identity, power, toughness, loyalty, rarity, set_code, "
             + "set_name, collector_number, artist, keywords, image_art_crop, image_normal, created_at, updated_at) "
             + "VALUES (:scryfall_id, :name, :mana_cost, :cmc, :type_line, :oracle_text, :flavor_text, :colors, "

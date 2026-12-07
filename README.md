@@ -33,7 +33,9 @@ PowerShell:
 
     $env:MANAFORGE_CATALOG_IMPORT_SQLITE="../import/database.sqlite"; $env:MANAFORGE_CATALOG_IMPORT_ONLY="true"; mvn -f backend/pom.xml -Dspring-boot.run.profiles=local spring-boot:run
 
-To add cards the catalog lacks, such as a new set, run `node tools/catalog/scryfall-update.mjs` from the repo root. It compares the catalog with Scryfall's Oracle bulk file and lists the cards that are missing and that Forge has a script for. Add `--write` to put them into `import/database.sqlite` (the old file is kept as `database.sqlite.bak`), then run the import above again. Existing rows are not changed.
+The back end keeps the catalog current by itself: three minutes after startup and then once a day it reads Scryfall's Oracle bulk file and adds every card the catalog lacks that Forge can play, so a deploy with newer Forge card scripts brings their cards in. Existing rows are not changed. Set `MANAFORGE_CATALOG_SCRYFALL_UPDATE=false` to turn it off.
+
+To add missing cards to the SQLite file instead, such as a new set, run `node tools/catalog/scryfall-update.mjs` from the repo root. It compares the catalog with Scryfall's Oracle bulk file and lists the cards that are missing and that Forge has a script for. Add `--write` to put them into `import/database.sqlite` (the old file is kept as `database.sqlite.bak`), then run the import above again. Existing rows are not changed.
 
 Checks: `mvn -B -ntp verify` from the repo root for the back end; `npm run types:check` and `npm run build` for the front end.
 
