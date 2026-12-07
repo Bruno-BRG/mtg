@@ -228,21 +228,14 @@ export default function DecksIndex() {
                             to="/decks/wizard"
                             className="btn-primary inline-flex items-center gap-1.5 rounded px-4 py-2 text-sm font-semibold"
                         >
-                            Deck Wizard
+                            + New deck
                         </Link>
-                        <button
-                            type="button"
-                            onClick={() => setShowCreate(true)}
-                            className="btn-secondary rounded px-4 py-2 text-sm font-medium"
-                        >
-                            New deck
-                        </button>
                         <button
                             type="button"
                             onClick={() => setShowImport(true)}
                             className="btn-secondary rounded px-4 py-2 text-sm font-medium"
                         >
-                            Import deck
+                            Import list
                         </button>
                     </div>
                 ) : (

@@ -482,41 +482,80 @@ export default function DeckWizard() {
                                 </div>
                             )}
                         </div>
-                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-                            {commanders.map((card, idx) => {
-                                const art = cardArtUrl(card.scryfall_id);
-                                return (
-                                    <button
-                                        key={card.id}
-                                        type="button"
-                                        onClick={() => pickCommander(card)}
-                                        className="group flex flex-col overflow-hidden rounded-lg border border-line bg-surface-1/90 text-left transition hover:-translate-y-0.5 hover:border-gold"
-                                    >
-                                        <div className="relative aspect-[4/3] w-full overflow-hidden bg-void">
-                                            {art && (
-                                                <img
-                                                    src={art}
-                                                    alt={card.name}
-                                                    loading="lazy"
-                                                    className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
-                                                />
-                                            )}
-                                            {!search.trim() && (
+                        {search.trim() ? (
+                            <div className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface-1/90">
+                                {commanders.length === 0 && !loadingCommanders ? (
+                                    <p className="p-6 text-center text-xs text-ink-faint">
+                                        No commanders found for &ldquo;{search}&rdquo;.
+                                    </p>
+                                ) : (
+                                    commanders.map((card) => {
+                                        const art = cardArtUrl(card.scryfall_id);
+                                        return (
+                                            <button
+                                                key={card.id}
+                                                type="button"
+                                                onClick={() => pickCommander(card)}
+                                                className="group flex w-full items-center gap-3.5 px-4 py-2.5 text-left transition hover:bg-surface-2"
+                                            >
+                                                <div className="h-12 w-9 shrink-0 overflow-hidden rounded border border-line bg-void">
+                                                    {art && (
+                                                        <img
+                                                            src={art}
+                                                            alt=""
+                                                            loading="lazy"
+                                                            className="h-full w-full object-cover"
+                                                        />
+                                                    )}
+                                                </div>
+                                                <div className="min-w-0 flex-1">
+                                                    <p className="truncate text-sm font-semibold text-ink group-hover:text-gold-soft">
+                                                        {card.name}
+                                                    </p>
+                                                    <p className="truncate text-xs text-ink-faint">{card.type_line}</p>
+                                                </div>
+                                                <ColorIdentityPips identity={card.color_identity} size="xs" />
+                                                <ChevronRight className="h-4 w-4 shrink-0 text-ink-faint group-hover:text-gold" />
+                                            </button>
+                                        );
+                                    })
+                                )}
+                            </div>
+                        ) : (
+                            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+                                {commanders.map((card, idx) => {
+                                    const art = cardArtUrl(card.scryfall_id);
+                                    return (
+                                        <button
+                                            key={card.id}
+                                            type="button"
+                                            onClick={() => pickCommander(card)}
+                                            className="group flex flex-col overflow-hidden rounded-lg border border-line bg-surface-1/90 text-left transition hover:-translate-y-0.5 hover:border-gold"
+                                        >
+                                            <div className="relative aspect-[4/3] w-full overflow-hidden bg-void">
+                                                {art && (
+                                                    <img
+                                                        src={art}
+                                                        alt={card.name}
+                                                        loading="lazy"
+                                                        className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
+                                                    />
+                                                )}
                                                 <span className="absolute top-1.5 right-1.5 rounded bg-void/85 px-1.5 py-0.5 text-[10px] font-bold text-gold-soft tabular-nums backdrop-blur-xs">
                                                     #{idx + 1}
                                                 </span>
-                                            )}
-                                        </div>
-                                        <div className="flex flex-1 flex-col justify-between gap-1.5 p-2.5">
-                                            <p className="line-clamp-2 text-xs font-semibold text-ink group-hover:text-gold-soft">
-                                                {card.name}
-                                            </p>
-                                            <ColorIdentityPips identity={card.color_identity} size="xs" />
-                                        </div>
-                                    </button>
-                                );
-                            })}
-                        </div>
+                                            </div>
+                                            <div className="flex flex-1 flex-col justify-between gap-1.5 p-2.5">
+                                                <p className="line-clamp-2 text-xs font-semibold text-ink group-hover:text-gold-soft">
+                                                    {card.name}
+                                                </p>
+                                                <ColorIdentityPips identity={card.color_identity} size="xs" />
+                                            </div>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        )}
                     </div>
                 </div>
             )}
