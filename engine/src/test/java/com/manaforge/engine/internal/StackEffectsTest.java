@@ -513,6 +513,170 @@ class StackEffectsTest {
                 assertThat(item.targets()).containsExactly("Forge bot"));
     }
 
+    @Test
+    void aCopyOfADividedSpellLetsThePersonChooseEachTarget() {
+        // Electrolyze divides two points among one or two targets. Fork's copy asks, slot by slot, so one point keeps
+        // hitting the bot and the other moves from this seat to a Goblin that is now a legal target.
+        DeckSpec deck = new DeckSpec("Electrolyzes",
+                List.of(card("Mountain", 14), card("Island", 8), card("Raging Goblin", 6),
+                        card("Electrolyze", 6), card("Fork", 6)), List.of());
+        MatchView view = toPriority(engine, engine.start(match("electrolyze-targets", 61, deck,
+                new DeckSpec("Lands", List.of(card("Forest", 24)), List.of()))));
+        view = waitUntil(view, state -> "priority".equals(kind(state)) && castable(state, "Raging Goblin") != null
+                && inHand(state, "Fork") && inHand(state, "Electrolyze"));
+        view = submit(view, castable(view, "Raging Goblin"));
+        view = autoPayAll(view);
+        view = waitUntil(view, state -> "priority".equals(kind(state))
+                && onBattlefield(state, 0, "Raging Goblin") && untappedLands(state) >= 6
+                && castable(state, "Electrolyze") != null);
+
+        view = submit(view, castable(view, "Electrolyze"));
+        view = submit(view, targetPlayer(view, 1));
+        view = submit(view, targetPlayer(view, 0));
+        view = autoPayAll(view);
+        assertThat(view.stack()).extracting(StackItem::name).containsExactly("Electrolyze");
+
+        view = submit(view, castable(view, "Fork"));
+        view = submit(view, onStack(view, "Electrolyze"));
+        view = autoPayAll(view);
+
+        // The copy first asks whether to change the targets at all.
+        for (int step = 0; step < 12 && !"confirm".equals(kind(view)); step++) {
+            view = submit(view, answerDefault(view));
+        }
+        assertThat(kind(view)).as("the copy asks before touching any target: " + labels(view)).isEqualTo("confirm");
+        assertThat(view.prompt().title()).contains("New targets for Electrolyze");
+        assertThat(view.prompt().options()).extracting(OptionView::label)
+                .contains("Change targets", "Keep all targets");
+        view = submit(view, optionLabel(view, "Change targets"));
+
+        // One slot per prompt: keep the bot's point, move the other one to the Goblin.
+        assertThat(kind(view)).isEqualTo("target");
+        assertThat(view.prompt().title()).contains("New target for Electrolyze (1 of 2)");
+        view = submit(view, optionStartingWith(view, "Keep Forge bot"));
+        assertThat(view.prompt().title()).contains("New target for Electrolyze (2 of 2)");
+        view = submit(view, optionStartingWith(view, "Raging Goblin"));
+
+        for (int step = 0; step < 12 && view.stack().size() < 2; step++) {
+            view = submit(view, answerDefault(view));
+        }
+        assertThat(view.stack()).hasSize(2).allSatisfy(item -> assertThat(item.name()).isEqualTo("Electrolyze"));
+        StackItem copy = view.stack().stream()
+                .filter(item -> item.targets().stream().anyMatch(target -> target.startsWith("Raging Goblin")))
+                .findFirst().orElseThrow(() -> new AssertionError("No retargeted copy on the stack"));
+        assertThat(copy.targets()).contains("Forge bot");
+        assertThat(copy.targets()).anyMatch(target -> target.startsWith("Raging Goblin"));
+
+        view = resolveAll(view);
+        assertThat(view.players().get(0).life()).as("only the original's point hits this seat").isEqualTo(19);
+        assertThat(view.players().get(1).life()).as("one point from the original and one from the copy").isEqualTo(18);
+        assertThat(names(view.players().get(0).graveyard())).as("the Goblin took the copy's point").contains("Raging Goblin");
+    }
+
+    @Test
+    void aCopyOfAMultiTypeSpellKeepsTheTargetsThePersonLeavesAlone() {
+        // Decimate targets an artifact, a creature, an enchantment and a land through four target abilities. Fork's copy
+        // asks once per target: the person keeps the permanent targets and sends the land at a different one.
+        DeckSpec deck = new DeckSpec("Decimates",
+                List.of(card("Mountain", 12), card("Forest", 10), card("Ornithopter", 5),
+                        card("Hardened Scales", 4), card("Decimate", 5), card("Fork", 5)), List.of());
+        MatchView view = toPriority(engine, engine.start(match("decimate-targets", 67, deck,
+                new DeckSpec("Lands", List.of(card("Forest", 24)), List.of()))));
+        view = waitUntil(view, state -> "priority".equals(kind(state)) && castable(state, "Ornithopter") != null);
+        view = submit(view, castable(view, "Ornithopter"));
+        view = waitUntil(view, state -> "priority".equals(kind(state)) && onBattlefield(state, 0, "Ornithopter")
+                && castable(state, "Hardened Scales") != null);
+        view = submit(view, castable(view, "Hardened Scales"));
+        view = waitUntil(view, state -> "priority".equals(kind(state)) && untappedLands(state) >= 7
+                && castable(state, "Decimate") != null && inHand(state, "Fork")
+                // Decimate plus Fork cost RRR{G}; wait until the mana base can pay both in one turn.
+                && state.players().get(0).battlefield().stream()
+                        .filter(land -> !land.tapped() && "Mountain".equals(land.name())).count() >= 3
+                && state.players().get(0).battlefield().stream()
+                        .filter(land -> !land.tapped() && "Forest".equals(land.name())).count() >= 1);
+
+        view = submit(view, castable(view, "Decimate"));
+        view = submit(view, optionStartingWith(view, "Ornithopter"));      // artifact
+        view = submit(view, optionStartingWith(view, "Ornithopter"));      // creature
+        view = submit(view, optionStartingWith(view, "Hardened Scales"));  // enchantment
+        OptionView firstLand = view.prompt().options().stream()
+                .filter(option -> option.kind().equals("target") && option.card() != null
+                        && option.card().controllerSeat() == 0 && option.card().typeLine().contains("Land"))
+                .findFirst().orElseThrow(() -> new AssertionError("No land to target"));
+        int firstLandId = firstLand.card().id();
+        view = submit(view, firstLand);
+        view = autoPayAll(view);
+
+        view = submit(view, castable(view, "Fork"));
+        view = submit(view, onStack(view, "Decimate"));
+        view = autoPayAll(view);
+
+        for (int step = 0; step < 12 && !"target".equals(kind(view)); step++) {
+            view = submit(view, answerDefault(view));
+        }
+        assertThat(view.prompt().title()).as("the copy asks for its own targets").contains("New target for Decimate");
+        view = submit(view, optionLabel(view, "Keep current target"));       // artifact
+        view = submit(view, optionLabel(view, "Keep current target"));       // creature
+        view = submit(view, optionLabel(view, "Keep current target"));       // enchantment
+        OptionView otherLand = view.prompt().options().stream()
+                .filter(option -> option.kind().equals("target") && option.card() != null
+                        && option.card().controllerSeat() == 0 && option.card().id() != firstLandId
+                        && option.card().typeLine().contains("Land"))
+                .findFirst().orElseThrow(() -> new AssertionError("No other land to retarget"));
+        int secondLandId = otherLand.card().id();
+        view = submit(view, otherLand);
+
+        for (int step = 0; step < 12 && view.stack().size() < 2; step++) {
+            view = submit(view, answerDefault(view));
+        }
+        assertThat(view.stack()).hasSize(2).allSatisfy(item -> assertThat(item.name()).isEqualTo("Decimate"));
+
+        view = resolveAll(view);
+        assertThat(names(view.players().get(0).graveyard())).as("the copy destroyed the kept permanents")
+                .contains("Ornithopter", "Hardened Scales");
+        assertThat(ids(view.players().get(0).graveyard())).as("the copy destroyed the land it was aimed at")
+                .contains(secondLandId);
+        assertThat(ids(view.players().get(0).graveyard())).as("the original Decimate kept its own land target")
+                .contains(firstLandId);
+    }
+
+    @Test
+    void aCopyThatDeclinesKeepsAllTargets() {
+        // Twincast's copy may choose new targets. Saying no keeps both of Electrolyze's targets, damage and all.
+        DeckSpec deck = new DeckSpec("Twincasts",
+                List.of(card("Island", 18), card("Mountain", 8), card("Electrolyze", 6), card("Twincast", 6)), List.of());
+        MatchView view = toPriority(engine, engine.start(match("twincast-declined", 71, deck,
+                new DeckSpec("Lands", List.of(card("Forest", 24)), List.of()))));
+        view = waitUntil(view, state -> "priority".equals(kind(state)) && untappedLands(state) >= 5
+                && castable(state, "Electrolyze") != null && inHand(state, "Twincast"));
+
+        view = submit(view, castable(view, "Electrolyze"));
+        view = submit(view, targetPlayer(view, 1));
+        view = submit(view, targetPlayer(view, 0));
+        view = autoPayAll(view);
+        view = submit(view, castable(view, "Twincast"));
+        view = submit(view, onStack(view, "Electrolyze"));
+        view = autoPayAll(view);
+
+        for (int step = 0; step < 12 && !"confirm".equals(kind(view)); step++) {
+            view = submit(view, answerDefault(view));
+        }
+        assertThat(kind(view)).isEqualTo("confirm");
+        view = submit(view, optionLabel(view, "Keep all targets"));
+
+        for (int step = 0; step < 12 && view.stack().size() < 2; step++) {
+            view = submit(view, answerDefault(view));
+        }
+        assertThat(view.stack()).hasSize(2).allSatisfy(item -> {
+            assertThat(item.name()).isEqualTo("Electrolyze");
+            assertThat(item.targets()).containsExactly("Forge bot", "You");
+        });
+
+        view = resolveAll(view);
+        assertThat(view.players().get(0).life()).as("the copy kept the point aimed at this seat").isEqualTo(18);
+        assertThat(view.players().get(1).life()).as("and the point aimed at the bot").isEqualTo(18);
+    }
+
     // ---- helpers ----
 
     private MatchView submit(MatchView view, OptionView option) {
@@ -528,6 +692,24 @@ class StackEffectsTest {
 
     private static boolean inHand(MatchView view, String name) {
         return view.players().get(0).hand().stream().anyMatch(card -> name.equals(card.name()));
+    }
+
+    private static boolean onBattlefield(MatchView view, int seat, String name) {
+        return view.players().get(seat).battlefield().stream().anyMatch(card -> name.equals(card.name()));
+    }
+
+    private static OptionView optionLabel(MatchView view, String label) {
+        return view.prompt().options().stream().filter(option -> label.equals(option.label())).findFirst()
+                .orElseThrow(() -> new AssertionError("No option '" + label + "' in " + labels(view)));
+    }
+
+    private static OptionView optionStartingWith(MatchView view, String prefix) {
+        return view.prompt().options().stream().filter(option -> option.label().startsWith(prefix)).findFirst()
+                .orElseThrow(() -> new AssertionError("No option starting with '" + prefix + "' in " + labels(view)));
+    }
+
+    private static List<Integer> ids(List<CardView> cards) {
+        return cards.stream().map(CardView::id).toList();
     }
 
     /** Whether Forge is asking the person whether to cast the card cascade revealed. */

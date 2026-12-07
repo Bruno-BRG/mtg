@@ -37,7 +37,7 @@ class ControllerCoverageTest {
             // extra starting hand needs a Backup Plan effect.
             "chooseCardToKeepStickers", "chooseCardsYouWonToAddToDeck", "chooseContraptionsToCrank",
             "choosePDRollToIgnore", "chooseSprocket", "chooseStickerNamePosition",
-            "chooseSticker", "chooseStartingHand", "chooseNewTargetsFor");
+            "chooseSticker", "chooseStartingHand");
 
     @Test
     void everyDecisionIsAskedOrAutomaticOnPurpose() {

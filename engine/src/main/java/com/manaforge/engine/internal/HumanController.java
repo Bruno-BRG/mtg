@@ -586,13 +586,18 @@ final class HumanController extends PlayerControllerAi {
     }
 
     /**
-     * A copy's "you may choose new targets" (Fork, Twincast, storm): the person keeps the old target or picks another.
+     * A copy's "you may choose new targets" (Fork, Twincast, storm) and a redirect (ChangeTargetsEffect): the person
+     * keeps a target or picks another. With several targets, the person first says whether to change any, then answers
+     * one slot at a time, so a copy of Electrolyze or a retargeted Decimate keeps the targets they leave alone.
      * Returns null to keep what the copy already aims at, as {@code setupNewTargets} expects.
      */
     @Override
     public TargetChoices chooseNewTargetsFor(SpellAbility ability, Predicate<GameObject> filter, boolean optional) {
-        if (!interactive() || ability == null || ability.getMaxTargets() != 1) {
+        if (!interactive() || ability == null || !ability.usesTargeting() || ability.getTargets().isEmpty()) {
             return super.chooseNewTargetsFor(ability, filter, optional);
+        }
+        if (ability.getMaxTargets() > 1 || ability.getTargets().size() > 1) {
+            return chooseSeveralNewTargets(ability, filter, optional);
         }
         var offers = new ArrayList<Offer>();
         if (optional) {
@@ -600,7 +605,9 @@ final class HumanController extends PlayerControllerAi {
         }
         for (GameObject target : targets(ability)) {
             if (filter == null || filter.test(target)) {
-                offers.add(new Offer("target", targetLabel(target), cardId(target), target));
+                offers.add(target instanceof Card card && ViewProjector.visibleTo(card, player)
+                        ? new Offer("target", targetLabel(card), cardId(card), target, card)
+                        : new Offer("target", targetLabel(target), cardId(target), target));
             }
         }
         if (offers.isEmpty() || (!optional && offers.size() == 1)) {
@@ -611,9 +618,108 @@ final class HumanController extends PlayerControllerAi {
         if (offers.get(choice).payload() == KEEP_TARGETS) {
             return null;
         }
+        GameObject oldTarget = ability.getTargets().get(0);
+        Integer share = ability.getTargets().getDividedValue(oldTarget);
+        GameObject newTarget = (GameObject) offers.get(choice).payload();
         ability.resetTargets();
-        ability.getTargets().add((GameObject) offers.get(choice).payload());
+        ability.getTargets().add(newTarget);
+        if (share != null) {
+            // A divided spell keeps the share it had before the redirect; dropping it unboxes a null when it resolves.
+            ability.addDividedAllocation(newTarget, share);
+        }
         return ability.getTargets();
+    }
+
+    /**
+     * The several-target form of {@link #chooseNewTargetsFor}. Each slot is offered "Keep" plus the targets that are
+     * legal next to the other slots, so the "different targets" restrictions still hold. The division of a divided
+     * spell is kept per slot; only when Forge still has damage to divide is the person asked for the split.
+     */
+    private TargetChoices chooseSeveralNewTargets(SpellAbility ability, Predicate<GameObject> filter, boolean optional) {
+        String name = ability.getHostCard() == null ? "this spell" : ability.getHostCard().getName();
+        List<GameObject> old = new ArrayList<>(ability.getTargets());
+        var shares = new ArrayList<Integer>();
+        for (GameObject target : old) {
+            shares.add(ability.getTargets().getDividedValue(target));
+        }
+        if (optional) {
+            var offers = List.of(
+                    new Offer("confirm", "Change targets", null, CHANGE_TARGETS),
+                    new Offer("decline", "Keep all targets", null, KEEP_TARGETS));
+            if (offers.get(pick("confirm", "New targets for " + name + "?", offers)).payload() == KEEP_TARGETS) {
+                return null;
+            }
+        }
+        var chosen = new ArrayList<>(old);
+        for (int slot = 0; slot < old.size(); slot++) {
+            GameObject current = old.get(slot);
+            var others = new TargetChoices();
+            for (int other = 0; other < chosen.size(); other++) {
+                if (other != slot) {
+                    others.add(chosen.get(other));
+                }
+            }
+            // Legality ("different controllers", "different names", ...) is checked against the targets that stay.
+            ability.setTargets(others);
+            var offers = new ArrayList<Offer>();
+            if (filter == null || filter.test(current)) {
+                offers.add(new Offer("confirm", "Keep " + targetLabel(current), null, KEEP_TARGETS));
+            }
+            for (GameObject target : targets(ability)) {
+                if (target == current || current.equals(target) || others.contains(target)) {
+                    continue;
+                }
+                if (filter != null && !filter.test(target)) {
+                    continue;
+                }
+                if (offers.stream().anyMatch(offer -> offer.payload() == target)) {
+                    continue;
+                }
+                offers.add(target instanceof Card card && ViewProjector.visibleTo(card, player)
+                        ? new Offer("target", targetLabel(card), cardId(card), target, card)
+                        : new Offer("target", targetLabel(target), cardId(target), target));
+            }
+            if (offers.isEmpty()) {
+                continue;
+            }
+            int choice = pick("target", "New target for " + name + " (" + (slot + 1) + " of " + old.size() + ")?", offers);
+            if (offers.get(choice).payload() != KEEP_TARGETS) {
+                chosen.set(slot, (GameObject) offers.get(choice).payload());
+            }
+        }
+        var result = new TargetChoices();
+        for (GameObject target : chosen) {
+            result.add(target);
+        }
+        ability.setTargets(result);
+        for (int slot = 0; slot < chosen.size(); slot++) {
+            if (shares.get(slot) != null) {
+                result.addDividedAllocation(chosen.get(slot), shares.get(slot));
+            }
+        }
+        if (ability.isDividedAsYouChoose() && ability.getDividedValue() != null && ability.getStillToDivide() > 0) {
+            divideRemaining(ability, result);
+        }
+        return result;
+    }
+
+    /** Asks for the shares Forge still has to divide, leaving the last target whatever is left. */
+    private void divideRemaining(SpellAbility ability, TargetChoices targets) {
+        var lacking = new ArrayList<GameObject>();
+        for (GameObject target : targets) {
+            if (targets.getDividedValue(target) == null) {
+                lacking.add(target);
+            }
+        }
+        int left = ability.getStillToDivide();
+        for (int i = 0; i < lacking.size(); i++) {
+            GameObject target = lacking.get(i);
+            int share = i == lacking.size() - 1
+                    ? left
+                    : chooseInt("Divide " + left + " damage: how much to " + targetLabel(target) + "?", 0, left);
+            targets.addDividedAllocation(target, share);
+            left -= share;
+        }
     }
 
     @Override
@@ -1593,6 +1699,7 @@ final class HumanController extends PlayerControllerAi {
     private static final Object AUTO_PAY = new Object();
     private static final Object CANCEL = new Object();
     private static final Object KEEP_TARGETS = new Object();
+    private static final Object CHANGE_TARGETS = new Object();
     private static final Object FULL_CONTROL = new Object();
     private static final Object ALWAYS = new Object();
     private static final Object NEVER = new Object();

@@ -175,7 +175,8 @@ floating colour that fits the cost, `tap_mana` for each mana ability of a perman
 of it (`card_id` is that permanent), and last `decline`, which cancels the spell or ability and refunds what was paid.
 
 Forge's AI never decides for a person's seat; it plays only the bots. Every choice of a person's play is a prompt:
-spell and ability targets, modes, X, optional costs (kicker and the like), the cards paid as a cost (sacrifice, discard,
+spell and ability targets, the new targets of a copy (first whether to change any, then one target per slot),
+modes, X, optional costs (kicker and the like), the cards paid as a cost (sacrifice, discard,
 tap, return, exile), the cards exiled for delve and the permanents tapped for convoke, improvise and waterbend,
 searches and digs, "you may" confirmations, colours and numbers, ordering, the London mulligan
 tuck, damage assignment, and attackers (one creature per answer, then a defender when there is a choice) and blockers
@@ -185,8 +186,8 @@ cost and that helper's share, life bids, picking a rolled die to ignore or to ex
 or toughness, the dice a "you may reroll" effect rerolls (Monitor Monitor), which die a result-changing effect
 raises or lowers and in which direction (Xenosquirrels, Night Shift of the Living Dead), and the sector a creature
 joins or an effect names (space sculptor, Space Beleren) are prompts too. Still automatic for a person's seat: paying
-the mana (the engine taps lands itself, including the helper's share of an assist cost), choosing new targets for a
-copy with several targets, the order costs are paid in, and which interchangeable floating mana is spent. No other
+the mana (the engine taps lands itself, including the helper's share of an assist cost), the order
+costs are paid in, and which interchangeable floating mana is spent. No other
 reachable decision is silent: the Unfinity effects that need sticker sheets, contraptions or attractions cannot be
 reached at all, because the match spec carries no deck section for them, and neither can Planechase, because a match
 starts only as constructed or Commander and Forge's planar roll does nothing outside a planar game. A card can be
