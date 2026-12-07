@@ -345,12 +345,20 @@ final class ViewProjector {
         return spell.isSpell() ? "spell" : entry.isTrigger() ? "trigger" : "ability";
     }
 
-    /** What the object on the stack is aimed at, by the names anyone may read. */
+    /** What the object on the stack is aimed at, by the names anyone may read. A countered spell is named by its card. */
     private static List<String> targetNames(SpellAbility spell) {
         var names = new ArrayList<String>();
         if (spell.usesTargeting()) {
             for (var target : spell.getTargets()) {
-                names.add(target instanceof Card card ? publicName(card) : target instanceof Player player ? player.getName() : target.toString());
+                if (target instanceof Card card) {
+                    names.add(publicName(card));
+                } else if (target instanceof SpellAbility targeted && targeted.getHostCard() != null) {
+                    names.add(publicName(targeted.getHostCard()));
+                } else if (target instanceof Player player) {
+                    names.add(player.getName());
+                } else {
+                    names.add(target.toString());
+                }
             }
         }
         return List.copyOf(names);

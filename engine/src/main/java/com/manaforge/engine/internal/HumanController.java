@@ -42,6 +42,7 @@ import forge.game.replacement.ReplacementEffect;
 import forge.game.spellability.AbilitySub;
 import forge.game.spellability.OptionalCostValue;
 import forge.game.spellability.SpellAbility;
+import forge.game.spellability.TargetChoices;
 import forge.game.staticability.StaticAbility;
 import forge.game.trigger.WrappedAbility;
 import forge.game.zone.ZoneType;
@@ -262,7 +263,9 @@ final class HumanController extends PlayerControllerAi {
                 continue;
             }
             for (var spell : card.getAllPossibleAbilities(player, true)) {
-                if (spell.isManaAbility() || (!spell.isLandAbility() && !ComputerUtilCost.canPayCost(spell, player, false))) {
+                // canPlay also enforces split second, so no response is offered while such a spell waits on the stack.
+                if (spell.isManaAbility() || !spell.canPlay(true)
+                        || (!spell.isLandAbility() && !ComputerUtilCost.canPayCost(spell, player, false))) {
                     continue;
                 }
                 if (spell.usesTargeting() && spell.getMinTargets() > 0 && targets(spell).isEmpty()) {
@@ -473,6 +476,37 @@ final class HumanController extends PlayerControllerAi {
     @Override
     public boolean chooseTargetsFor(SpellAbility spell) {
         return interactive() && spell.usesTargeting() ? chooseBrowserTargets(spell) : super.chooseTargetsFor(spell);
+    }
+
+    /**
+     * A copy's "you may choose new targets" (Fork, Twincast, storm): the person keeps the old target or picks another.
+     * Returns null to keep what the copy already aims at, as {@code setupNewTargets} expects.
+     */
+    @Override
+    public TargetChoices chooseNewTargetsFor(SpellAbility ability, Predicate<GameObject> filter, boolean optional) {
+        if (!interactive() || ability == null || ability.getMaxTargets() != 1) {
+            return super.chooseNewTargetsFor(ability, filter, optional);
+        }
+        var offers = new ArrayList<Offer>();
+        if (optional) {
+            offers.add(new Offer("confirm", "Keep current target", null, KEEP_TARGETS));
+        }
+        for (GameObject target : targets(ability)) {
+            if (filter == null || filter.test(target)) {
+                offers.add(new Offer("target", targetLabel(target), cardId(target), target));
+            }
+        }
+        if (offers.isEmpty() || (!optional && offers.size() == 1)) {
+            return super.chooseNewTargetsFor(ability, filter, optional);
+        }
+        String name = ability.getHostCard() == null ? "this spell" : ability.getHostCard().getName();
+        int choice = pick("target", "New target for " + name + "?", offers);
+        if (offers.get(choice).payload() == KEEP_TARGETS) {
+            return null;
+        }
+        ability.resetTargets();
+        ability.getTargets().add((GameObject) offers.get(choice).payload());
+        return ability.getTargets();
     }
 
     @Override
@@ -1419,6 +1453,7 @@ final class HumanController extends PlayerControllerAi {
 
     private static final Object AUTO_PAY = new Object();
     private static final Object CANCEL = new Object();
+    private static final Object KEEP_TARGETS = new Object();
     private static final Object FULL_CONTROL = new Object();
     private static final Object ALWAYS = new Object();
     private static final Object NEVER = new Object();
