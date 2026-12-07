@@ -120,11 +120,11 @@ export const DeckWizardPanel: React.FC<DeckWizardPanelProps> = ({
             for (const role of ROLES) {
                 const delta = targets[role.key] - currentCounts[role.key];
                 if (delta > 0) {
-                    const res = await api.get<{ cards: Card[] }>(
-                        `/api/cards?q=${encodeURIComponent(`${id} ${role.query}`)}&limit=${delta + 15}`,
+                    const res = await api.get<{ data: Card[] }>(
+                        `/api/cards/search?q=${encodeURIComponent(`${id} ${role.query}`)}&per_page=${delta + 15}`,
                     );
                     let need = delta;
-                    for (const candidate of res.cards ?? []) {
+                    for (const candidate of res.data ?? []) {
                         if (need <= 0) break;
                         const key = candidate.name.toLowerCase();
                         if (existingNames.has(key)) continue;

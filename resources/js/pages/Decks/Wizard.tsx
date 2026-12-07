@@ -53,7 +53,7 @@ export default function DeckWizard() {
     const navigate = useNavigate();
     const { showToast } = useSession();
 
-    const [step, setStep] = useState<1 | 2 | 3>(1);
+    const [step, setStep] = useState<0 | 1 | 2 | 3>(0);
     const [search, setSearch] = useState('');
     const [trendTab, setTrendTab] = useState<'trending' | 'new' | 'classic'>('trending');
     const [commanders, setCommanders] = useState<Card[]>([]);
@@ -88,9 +88,9 @@ export default function DeckWizard() {
                   : 'is:commander order:edhrec';
         const q = search.trim() ? `is:commander ${search.trim()}` : defaultQuery;
         const timer = window.setTimeout(() => {
-            api.get<{ cards: Card[] }>(`/api/cards?q=${encodeURIComponent(q)}&limit=24`)
+            api.get<{ data: Card[] }>(`/api/cards/search?q=${encodeURIComponent(q)}&per_page=24`)
                 .then((res) => {
-                    if (!cancelled) setCommanders(res.cards ?? []);
+                    if (!cancelled) setCommanders(res.data ?? []);
                 })
                 .catch(() => {
                     if (!cancelled) setCommanders([]);
@@ -115,8 +115,10 @@ export default function DeckWizard() {
 
     async function fetchBucket(query: string, limit: number): Promise<Card[]> {
         try {
-            const res = await api.get<{ cards: Card[] }>(`/api/cards?q=${encodeURIComponent(query)}&limit=${limit}`);
-            return res.cards ?? [];
+            const res = await api.get<{ data: Card[] }>(
+                `/api/cards/search?q=${encodeURIComponent(query)}&per_page=${limit}`,
+            );
+            return res.data ?? [];
         } catch {
             return [];
         }
@@ -277,55 +279,66 @@ export default function DeckWizard() {
         <AppLayout>
             <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                    <Link
-                        to="/decks"
-                        className="inline-flex items-center gap-1.5 rounded border border-line bg-surface-1 px-3 py-1.5 text-xs font-medium text-ink-muted hover:border-line-strong hover:text-ink"
-                    >
-                        <ArrowLeft className="h-3.5 w-3.5" />
-                        My Decks
-                    </Link>
-                    <h1 className="font-display text-2xl tracking-wide text-ink">Deck Wizard</h1>
+                    {step === 0 ? (
+                        <Link
+                            to="/decks"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-1 px-3 py-1.5 text-xs font-medium text-ink-muted hover:border-line-strong hover:text-ink"
+                        >
+                            <ArrowLeft className="h-3.5 w-3.5" />
+                            My Decks
+                        </Link>
+                    ) : (
+                        <button
+                            type="button"
+                            onClick={() => setStep(step === 1 ? 0 : step === 2 ? 1 : 2)}
+                            className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-1 px-3 py-1.5 text-xs font-medium text-ink-muted hover:border-line-strong hover:text-ink"
+                        >
+                            <ArrowLeft className="h-3.5 w-3.5" />
+                            {step === 1 ? 'Create a deck' : step === 2 ? 'Commander' : 'Wizard'}
+                        </button>
+                    )}
+                    {step === 0 && <h1 className="font-display text-2xl tracking-wide text-ink">Create a deck</h1>}
                 </div>
 
-                {/* Step indicator */}
-                <div className="flex items-center gap-2 text-xs">
-                    {[
-                        { n: 1 as const, label: '1 · Commander' },
-                        { n: 2 as const, label: '2 · Brief' },
-                        { n: 3 as const, label: '3 · Your Deck' },
-                    ].map((s) => (
-                        <button
-                            key={s.n}
-                            type="button"
-                            disabled={s.n > step && !(s.n === 2 && commander)}
-                            onClick={() => {
-                                if (s.n === 1 || (s.n === 2 && commander) || (s.n === 3 && entries.length > 0)) {
-                                    setStep(s.n);
-                                }
-                            }}
-                            className={`rounded-full border px-3 py-1 font-semibold transition ${
-                                step === s.n
-                                    ? 'border-gold bg-gold-dim text-gold-soft'
-                                    : 'border-line bg-surface-1 text-ink-faint disabled:opacity-40'
-                            }`}
-                        >
-                            {s.label}
-                        </button>
-                    ))}
-                </div>
+                {/* Step indicator (shown once inside the Wizard) */}
+                {step > 0 && (
+                    <div className="flex items-center gap-2 text-xs">
+                        {[
+                            { n: 1 as const, label: '1 · Commander' },
+                            { n: 2 as const, label: '2 · Wizard' },
+                            { n: 3 as const, label: '3 · Your Deck' },
+                        ].map((s) => (
+                            <button
+                                key={s.n}
+                                type="button"
+                                disabled={s.n > step && !(s.n === 2 && commander)}
+                                onClick={() => {
+                                    if (s.n === 1 || (s.n === 2 && commander) || (s.n === 3 && entries.length > 0)) {
+                                        setStep(s.n);
+                                    }
+                                }}
+                                className={`rounded-full border px-3 py-1 font-semibold transition ${
+                                    step === s.n
+                                        ? 'border-gold bg-gold-dim text-gold-soft'
+                                        : 'border-line bg-surface-1 text-ink-faint disabled:opacity-40'
+                                }`}
+                            >
+                                {s.label}
+                            </button>
+                        ))}
+                    </div>
+                )}
             </div>
 
-            {/* STEP 1: CREATE A DECK HERO + TRENDING COMMANDERS */}
-            {step === 1 && (
+            {/* STEP 0: CREATE A DECK LANDING */}
+            {step === 0 && (
                 <div className="space-y-8">
-                    {/* Two-column showcase: Build with the Wizard + Quick Start */}
                     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
                         <div className="rune-frame relative flex min-h-[260px] flex-col justify-end overflow-hidden rounded-xl border border-line bg-surface-1/90 p-6">
-                            {/* Top 3 featured commanders backdrop */}
                             {commanders.length >= 3 && (
                                 <div
                                     aria-hidden="true"
-                                    className="pointer-events-none absolute inset-x-4 top-3 grid grid-cols-3 gap-3 opacity-75"
+                                    className="pointer-events-none absolute inset-x-4 top-3 grid grid-cols-3 gap-3 opacity-80"
                                 >
                                     {commanders.slice(0, 3).map((c) => {
                                         const art = cardArtUrl(c.scryfall_id);
@@ -355,15 +368,11 @@ export default function DeckWizard() {
                                     Build with the Wizard
                                 </h2>
                                 <p className="max-w-md text-xs text-ink-muted">
-                                    Pick a commander and tune your playstyle, bracket, and role sliders to assemble a full 100-card list.
+                                    Pick a commander and set your brief. You get a full 100-card deck tuned to your playstyle, bracket, and role sliders.
                                 </p>
                                 <button
                                     type="button"
-                                    onClick={() => {
-                                        const input = document.getElementById('wizard-commander-search');
-                                        input?.focus();
-                                        input?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                                    }}
+                                    onClick={() => setStep(1)}
                                     className="btn-primary mt-1 inline-flex items-center gap-2 rounded-full px-5 py-2 text-xs font-bold shadow-[0_4px_20px_rgba(217,178,106,0.3)]"
                                 >
                                     <Wand2 className="h-3.5 w-3.5" />
@@ -380,7 +389,7 @@ export default function DeckWizard() {
                                 <div className="mt-4 divide-y divide-line">
                                     <button
                                         type="button"
-                                        onClick={() => document.getElementById('wizard-commander-search')?.focus()}
+                                        onClick={() => setStep(1)}
                                         className="group flex w-full items-center gap-3 py-3 text-left transition hover:text-gold-soft"
                                     >
                                         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2 text-gold">
@@ -435,16 +444,98 @@ export default function DeckWizard() {
                         </div>
                     </div>
 
+                    {/* Trending Commanders on the main Create a Deck screen */}
+                    <div>
+                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                                <h3 className="font-display text-sm font-semibold tracking-wide text-ink">
+                                    Trending commanders
+                                </h3>
+                                {loadingCommanders && <Loader2 className="h-3.5 w-3.5 animate-spin text-gold" />}
+                            </div>
+                            <div className="flex rounded-full border border-line bg-surface-1 p-0.5 text-xs">
+                                {(
+                                    [
+                                        ['trending', 'Top trending'],
+                                        ['new', 'New'],
+                                        ['classic', 'Classic'],
+                                    ] as const
+                                ).map(([id, label]) => (
+                                    <button
+                                        key={id}
+                                        type="button"
+                                        onClick={() => setTrendTab(id)}
+                                        className={`rounded-full px-3 py-1 font-medium transition ${
+                                            trendTab === id
+                                                ? 'bg-gold-dim font-semibold text-gold-soft'
+                                                : 'text-ink-muted hover:text-ink'
+                                        }`}
+                                    >
+                                        {label}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+                            {commanders.slice(0, 12).map((card, idx) => {
+                                const art = cardArtUrl(card.scryfall_id);
+                                return (
+                                    <button
+                                        key={card.id}
+                                        type="button"
+                                        onClick={() => pickCommander(card)}
+                                        className="group flex flex-col overflow-hidden rounded-lg border border-line bg-surface-1/90 text-left transition hover:-translate-y-0.5 hover:border-gold"
+                                    >
+                                        <div className="relative aspect-[4/3] w-full overflow-hidden bg-void">
+                                            {art && (
+                                                <img
+                                                    src={art}
+                                                    alt={card.name}
+                                                    loading="lazy"
+                                                    className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
+                                                />
+                                            )}
+                                            <span className="absolute top-1.5 right-1.5 rounded bg-void/85 px-1.5 py-0.5 text-[10px] font-bold text-gold-soft tabular-nums backdrop-blur-xs">
+                                                #{idx + 1}
+                                            </span>
+                                        </div>
+                                        <div className="flex flex-1 flex-col justify-between gap-1.5 p-2.5">
+                                            <p className="line-clamp-2 text-xs font-semibold text-ink group-hover:text-gold-soft">
+                                                {card.name}
+                                            </p>
+                                            <ColorIdentityPips identity={card.color_identity} size="xs" />
+                                        </div>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* STEP 1: WHO LEADS THE DECK? */}
+            {step === 1 && (
+                <div className="mx-auto max-w-4xl space-y-6">
+                    <div>
+                        <h1 className="font-display text-3xl font-semibold tracking-wide text-ink">
+                            Who leads the deck?
+                        </h1>
+                        <p className="mt-1 text-xs text-ink-muted">
+                            Search by commander name, colors (e.g. <code className="text-gold-soft">id:ur</code>), or type.
+                        </p>
+                    </div>
+
                     {/* Search bar */}
                     <div className="relative">
                         <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-ink-faint" />
                         <input
                             id="wizard-commander-search"
                             type="text"
+                            autoFocus
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
-                            placeholder="Search commanders by name, colors (id:ur), or theme…"
-                            className="w-full rounded-lg border border-line bg-surface-1/90 py-3 pr-4 pl-11 text-sm text-ink placeholder:text-ink-faint focus:border-gold focus:outline-none"
+                            placeholder="Commander, colours, theme…"
+                            className="w-full rounded-lg border border-gold/60 bg-surface-1/95 py-3.5 pr-4 pl-11 text-sm text-ink placeholder:text-ink-faint focus:border-gold focus:outline-none"
                         />
                     </div>
 
