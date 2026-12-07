@@ -9,6 +9,7 @@ import com.manaforge.engine.api.EngineCatalog;
 import com.manaforge.engine.api.EngineTypes.CardRef;
 import com.manaforge.engine.api.EngineTypes.DeckSpec;
 import com.manaforge.persistence.Times;
+import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -92,14 +93,9 @@ public class ScryfallCatalogUpdater {
     /** Downloads the Oracle bulk file and adds the cards the catalog lacks. Returns the names it added. */
     public List<String> update() {
         try {
-            JsonNode bulk = json.readTree(get(BULK_INDEX));
-            String download = bulk.path("download_uri").asText("");
-            if (download.isBlank()) {
-                throw new IllegalStateException("Scryfall's bulk index has no download_uri");
-            }
-            try (InputStream body = get(URI.create(download))) {
-                InputStream in = download.endsWith(".gz") ? new GZIPInputStream(body) : body;
-                return addMissing(in);
+            String download = downloadUri(json.readTree(get(BULK_INDEX)));
+            try (InputStream body = gunzipIfNeeded(get(URI.create(download)))) {
+                return addMissing(body);
             }
         } catch (IOException ex) {
             throw new UncheckedIOException(ex);
@@ -152,6 +148,27 @@ public class ScryfallCatalogUpdater {
         log.info("Catalog update from Scryfall: {} names the catalog lacked, {} added (Forge can play them)",
                 candidates.size(), names.size());
         return names;
+    }
+
+    /** Scryfall offers the file as gzipped JSON Lines (jsonl_download_uri); older indexes had a JSON array. */
+    static String downloadUri(JsonNode bulk) {
+        for (String field : List.of("jsonl_download_uri", "download_uri")) {
+            String uri = bulk.path(field).asText("");
+            if (!uri.isBlank()) {
+                return uri;
+            }
+        }
+        throw new IllegalStateException("Scryfall's bulk index names no file to download");
+    }
+
+    /** Unwraps gzip by its magic bytes, so a renamed or re-encoded file still reads. */
+    static InputStream gunzipIfNeeded(InputStream in) throws IOException {
+        BufferedInputStream buffered = new BufferedInputStream(in);
+        buffered.mark(2);
+        int first = buffered.read();
+        int second = buffered.read();
+        buffered.reset();
+        return first == 0x1f && second == 0x8b ? new GZIPInputStream(buffered) : buffered;
     }
 
     private static boolean playable(JsonNode card) {

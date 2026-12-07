@@ -64,6 +64,29 @@ class ScryfallCatalogUpdaterTest extends ApiTest {
         assertThat(cards.findByScryfallId(id)).isPresent();
     }
 
+    @Test
+    void downloadsTheGzippedJsonLinesFileTheBulkIndexNames() throws Exception {
+        var bulk = JSON.readTree("""
+                {"object":"bulk_data","type":"oracle_cards",
+                 "jsonl_download_uri":"https://data.scryfall.io/oracle-cards/oracle-cards.jsonl.gz"}""");
+        assertThat(ScryfallCatalogUpdater.downloadUri(bulk))
+                .isEqualTo("https://data.scryfall.io/oracle-cards/oracle-cards.jsonl.gz");
+        assertThat(ScryfallCatalogUpdater.downloadUri(JSON.readTree("{\"download_uri\":\"https://x/a.json\"}")))
+                .isEqualTo("https://x/a.json");
+
+        String name = unique("Brain Freeze");
+        String id = UUID.randomUUID().toString();
+        var zipped = new java.io.ByteArrayOutputStream();
+        try (var gzip = new java.util.zip.GZIPOutputStream(zipped)) {
+            gzip.write((card(id, name, "normal", "expansion", "Instant") + "\n").getBytes(StandardCharsets.UTF_8));
+        }
+
+        var body = ScryfallCatalogUpdater.gunzipIfNeeded(new ByteArrayInputStream(zipped.toByteArray()));
+
+        assertThat(updater.addMissing(body)).containsExactly(name);
+        assertThat(cards.findByScryfallId(id)).isPresent();
+    }
+
     private static String card(String id, String name, String layout, String setType, String typeLine) {
         return """
                 {"id":"%s","name":"%s","layout":"%s","set_type":"%s","type_line":"%s","mana_cost":"",
