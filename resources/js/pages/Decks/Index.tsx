@@ -223,7 +223,13 @@ export default function DecksIndex() {
                 </div>
 
                 {user ? (
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                            to="/decks/wizard"
+                            className="btn-primary inline-flex items-center gap-1.5 rounded px-4 py-2 text-sm font-semibold"
+                        >
+                            Deck Wizard
+                        </Link>
                         <button
                             type="button"
                             onClick={() => setShowCreate(true)}
@@ -234,7 +240,7 @@ export default function DecksIndex() {
                         <button
                             type="button"
                             onClick={() => setShowImport(true)}
-                            className="btn-primary rounded px-4 py-2 text-sm font-semibold"
+                            className="btn-secondary rounded px-4 py-2 text-sm font-medium"
                         >
                             Import deck
                         </button>

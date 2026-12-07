@@ -12,6 +12,7 @@ import BrawlIndex from './pages/Brawl/Index';
 import CardsIndex from './pages/Cards/Index';
 import DecksIndex from './pages/Decks/Index';
 import DeckShow from './pages/Decks/Show';
+import DeckWizard from './pages/Decks/Wizard';
 import ErrorPage from './pages/Error';
 import LobbyIndex from './pages/Lobby/Index';
 import ProfileEdit from './pages/Profile/Edit';
@@ -43,6 +44,7 @@ createRoot(root).render(
                     <Route path="brawl" element={<BrawlIndex />} />
                     <Route path="cards" element={<CardsIndex />} />
                     <Route path="decks" element={<DecksIndex />} />
+                    <Route path="decks/wizard" element={<DeckWizard />} />
                     <Route path="decks/:id" element={<DeckShow />} />
                     <Route path="tables/:code" element={<TablesShow />} />
                     <Route path="welcome" element={<Welcome />} />

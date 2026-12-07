@@ -37,6 +37,7 @@ import { BracketSummaryCard, DeckAnalyticsPanel } from '../../components/DeckAna
 import { analyzeDeck, type DeckRole } from '../../lib/deckAnalytics';
 import { FINISH_OPTIONS, PLAYMAT_OPTIONS, SLEEVE_OPTIONS } from '../../lib/cosmetics';
 import { playmatStyle } from '../../lib/cosmeticArt';
+import { DeckWizardPanel } from '../../components/DeckWizardPanel';
 import { ApiError, api, errorMessage } from '../../lib/api';
 import { catalogImageUrl, fallBackToScryfallImage } from '../../lib/cardArt';
 import { useSession } from '../../lib/session';
@@ -758,6 +759,15 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                             })}
                         </ul>
                     </section>
+
+                    <DeckWizardPanel
+                        deck={deck}
+                        cards={cards}
+                        analytics={analytics}
+                        canEdit={canEdit}
+                        onChanged={reload}
+                        onToast={showToast}
+                    />
 
                     <section className="rounded-lg border border-line bg-surface-1 p-5">
                         <div className="mb-3 flex items-center justify-between">

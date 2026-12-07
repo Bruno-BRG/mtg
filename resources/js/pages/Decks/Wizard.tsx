@@ -1,0 +1,623 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router';
+import { ArrowLeft, Check, Loader2, RefreshCw, Search, Sparkles, Trash2, Wand2 } from 'lucide-react';
+import { AppLayout } from '../../layouts/AppLayout';
+import { ColorIdentityPips } from '../../components/ManaSymbols';
+import { ProxyCard } from '../../components/ProxyCard';
+import { api, errorMessage } from '../../lib/api';
+import { cardArtUrl } from '../../lib/cardArt';
+import { usePageTitle } from '../../lib/useApi';
+import { useSession } from '../../lib/session';
+import type { Card, Deck } from '../../types/mtg';
+
+const STRATEGIES = [
+    { id: 'artifacts', label: 'Artifacts', q: 'o:artifact' },
+    { id: 'tokens', label: 'Tokens', q: 'o:"create" o:token' },
+    { id: 'spellslinger', label: 'Spellslinger', q: '(t:instant or t:sorcery)' },
+    { id: 'blink', label: 'Blink', q: 'o:exile o:"return" o:battlefield' },
+    { id: 'voltron', label: 'Voltron', q: '(t:equipment or t:aura)' },
+    { id: 'aristocrats', label: 'Aristocrats', q: 'o:sacrifice o:dies' },
+    { id: 'lifegain', label: 'Lifegain', q: 'o:"gain" o:life' },
+    { id: 'ramp', label: 'Big Mana / Ramp', q: 'o:"add {"' },
+    { id: 'graveyard', label: 'Graveyard', q: 'o:graveyard' },
+    { id: 'aggro', label: 'Aggro / Combat', q: 't:creature (o:haste or o:combat)' },
+    { id: 'control', label: 'Control', q: '(o:"counter target" or o:"destroy target")' },
+    { id: 'combo', label: 'Combo / Value', q: 'o:"draw a card"' },
+] as const;
+
+const BASIC_BY_COLOR: Record<string, string> = {
+    W: 'Plains',
+    U: 'Island',
+    B: 'Swamp',
+    R: 'Mountain',
+    G: 'Forest',
+};
+
+interface BuiltEntry {
+    card: Card;
+    quantity: number;
+    role: 'Synergy' | 'Ramp' | 'Card Draw' | 'Removal' | 'Board Wipes' | 'Lands';
+}
+
+function idClause(colorIdentity: string): string {
+    const letters = (colorIdentity || '')
+        .toUpperCase()
+        .replace(/[^WUBRG]/g, '')
+        .split('');
+    if (letters.length === 0) return 'id<=c';
+    return `id<=${[...new Set(letters)].join('')}`;
+}
+
+export default function DeckWizard() {
+    usePageTitle('Deck Wizard — ManaForge');
+    const navigate = useNavigate();
+    const { showToast } = useSession();
+
+    const [step, setStep] = useState<1 | 2 | 3>(1);
+    const [search, setSearch] = useState('');
+    const [commanders, setCommanders] = useState<Card[]>([]);
+    const [loadingCommanders, setLoadingCommanders] = useState(true);
+    const [commander, setCommander] = useState<Card | null>(null);
+
+    // Step 2: Brief
+    const [deckName, setDeckName] = useState('');
+    const [strategy, setStrategy] = useState<string>('artifacts');
+    const [pace, setPace] = useState<'Aggro' | 'Midrange' | 'Control'>('Midrange');
+    const [bracket, setBracket] = useState<number>(3);
+    const [landCount, setLandCount] = useState<number>(36);
+    const [rampTarget, setRampTarget] = useState<number>(12);
+    const [drawTarget, setDrawTarget] = useState<number>(10);
+    const [removalTarget, setRemovalTarget] = useState<number>(8);
+    const [wipeTarget, setWipeTarget] = useState<number>(3);
+
+    // Step 3: Built deck
+    const [building, setBuilding] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const [entries, setEntries] = useState<BuiltEntry[]>([]);
+
+    // Fetch trending or searched commanders
+    useEffect(() => {
+        let cancelled = false;
+        setLoadingCommanders(true);
+        const q = search.trim() ? `is:commander ${search.trim()}` : 'is:commander order:edhrec';
+        const timer = window.setTimeout(() => {
+            api.get<{ cards: Card[] }>(`/api/cards?q=${encodeURIComponent(q)}&limit=24`)
+                .then((res) => {
+                    if (!cancelled) setCommanders(res.cards ?? []);
+                })
+                .catch(() => {
+                    if (!cancelled) setCommanders([]);
+                })
+                .finally(() => {
+                    if (!cancelled) setLoadingCommanders(false);
+                });
+        }, search.trim() ? 240 : 0);
+        return () => {
+            cancelled = true;
+            window.clearTimeout(timer);
+        };
+    }, [search]);
+
+    function pickCommander(card: Card) {
+        setCommander(card);
+        const stratLabel = STRATEGIES.find((s) => s.id === strategy)?.label ?? 'Commander';
+        const shortName = card.name.split(',')[0].trim();
+        setDeckName(`${shortName} · ${stratLabel}`);
+        setStep(2);
+    }
+
+    async function fetchBucket(query: string, limit: number): Promise<Card[]> {
+        try {
+            const res = await api.get<{ cards: Card[] }>(`/api/cards?q=${encodeURIComponent(query)}&limit=${limit}`);
+            return res.cards ?? [];
+        } catch {
+            return [];
+        }
+    }
+
+    async function buildDeck() {
+        if (!commander) return;
+        setBuilding(true);
+        try {
+            const id = idClause(commander.color_identity);
+            const stratObj = STRATEGIES.find((s) => s.id === strategy) ?? STRATEGIES[0];
+            const paceClause = pace === 'Aggro' ? 'mv<=4' : pace === 'Control' ? 'mv<=6' : 'mv<=5';
+
+            const [rampCards, drawCards, removalCards, wipeCards, synergyCards, landCards, basicCards] =
+                await Promise.all([
+                    fetchBucket(`${id} -t:land (o:"add {" or o:"search your library for a basic land") mv<=4`, rampTarget + 12),
+                    fetchBucket(`${id} -t:land o:"draw" mv<=5`, drawTarget + 12),
+                    fetchBucket(`${id} -t:land (o:"destroy target" or o:"exile target" or o:"counter target") mv<=4`, removalTarget + 12),
+                    fetchBucket(`${id} -t:land (o:"destroy all" or o:"exile all" or o:"return all")`, wipeTarget + 8),
+                    fetchBucket(`${id} -t:land ${stratObj.q} ${paceClause}`, 50),
+                    fetchBucket(`${id} t:land -t:basic`, Math.min(20, landCount)),
+                    fetchBucket(`t:basic t:land`, 12),
+                ]);
+
+            const used = new Set<string>([commander.name.toLowerCase()]);
+            const picked: BuiltEntry[] = [];
+
+            const take = (pool: Card[], max: number, role: BuiltEntry['role']) => {
+                let count = 0;
+                for (const c of pool) {
+                    if (count >= max) break;
+                    const key = c.name.toLowerCase();
+                    if (used.has(key)) continue;
+                    used.add(key);
+                    picked.push({ card: c, quantity: 1, role });
+                    count++;
+                }
+            };
+
+            take(rampCards, rampTarget, 'Ramp');
+            take(drawCards, drawTarget, 'Card Draw');
+            take(removalCards, removalTarget, 'Removal');
+            take(wipeCards, wipeTarget, 'Board Wipes');
+
+            const nonlandBudget = 99 - landCount;
+            const synergyNeeded = Math.max(0, nonlandBudget - picked.length);
+            take(synergyCards, synergyNeeded, 'Synergy');
+
+            // Nonbasic lands up to half the land base
+            const nonbasicTarget = Math.min(Math.floor(landCount * 0.45), landCards.length);
+            take(landCards, nonbasicTarget, 'Lands');
+
+            // Fill remaining slots to 99 with matching Basic Lands
+            const remaining = Math.max(0, 99 - picked.length);
+            const colors = (commander.color_identity || '')
+                .toUpperCase()
+                .replace(/[^WUBRG]/g, '')
+                .split('');
+            const uniqueColors = [...new Set(colors)];
+            const basicNames =
+                uniqueColors.length > 0 ? uniqueColors.map((c) => BASIC_BY_COLOR[c]).filter(Boolean) : ['Wastes'];
+
+            if (remaining > 0) {
+                const perBasic = Math.floor(remaining / basicNames.length);
+                let extra = remaining % basicNames.length;
+                for (const bName of basicNames) {
+                    const qty = perBasic + (extra > 0 ? 1 : 0);
+                    if (extra > 0) extra--;
+                    if (qty <= 0) continue;
+                    const found = basicCards.find((c) => c.name.toLowerCase() === bName.toLowerCase());
+                    if (found) {
+                        picked.push({ card: found, quantity: qty, role: 'Lands' });
+                    }
+                }
+            }
+
+            setEntries(picked);
+            setStep(3);
+        } catch (err) {
+            showToast(errorMessage(err, 'Could not assemble deck.'));
+        } finally {
+            setBuilding(false);
+        }
+    }
+
+    async function saveToMyDecks() {
+        if (!commander || saving) return;
+        setSaving(true);
+        try {
+            const created = await api.post<{ deck: Deck }>('/api/decks', {
+                name: deckName.trim() || `${commander.name} Deck`,
+                format: 'commander',
+                description: `Built with Deck Wizard · ${pace} · Bracket ${bracket}`,
+            });
+            const deckId = created.deck.id;
+
+            // Add commander first
+            await api.post(`/api/decks/${deckId}/cards`, {
+                card_id: commander.id,
+                quantity: 1,
+                zone: 'commander',
+            });
+
+            // Add all 99 cards in small parallel batches
+            const batchSize = 8;
+            for (let i = 0; i < entries.length; i += batchSize) {
+                const slice = entries.slice(i, i + batchSize);
+                await Promise.all(
+                    slice.map((entry) =>
+                        api
+                            .post(`/api/decks/${deckId}/cards`, {
+                                card_id: entry.card.id,
+                                quantity: entry.quantity,
+                                zone: 'mainboard',
+                            })
+                            .catch(() => undefined),
+                    ),
+                );
+            }
+
+            showToast('Deck saved!');
+            navigate(`/decks/${deckId}`);
+        } catch (err) {
+            showToast(errorMessage(err, 'Could not save deck.'));
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    const totalCount = useMemo(
+        () => (commander ? 1 : 0) + entries.reduce((s, e) => s + e.quantity, 0),
+        [commander, entries],
+    );
+
+    const groupedEntries = useMemo(() => {
+        const order: BuiltEntry['role'][] = ['Synergy', 'Ramp', 'Card Draw', 'Removal', 'Board Wipes', 'Lands'];
+        return order
+            .map((role) => ({
+                role,
+                items: entries.filter((e) => e.role === role),
+                count: entries.filter((e) => e.role === role).reduce((s, e) => s + e.quantity, 0),
+            }))
+            .filter((g) => g.items.length > 0);
+    }, [entries]);
+
+    const curve = useMemo(() => {
+        const buckets = [0, 0, 0, 0, 0, 0, 0];
+        for (const e of entries) {
+            if (e.card.type_line.toLowerCase().includes('land')) continue;
+            const mv = Math.min(6, Math.max(0, Math.round(e.card.cmc ?? 0)));
+            buckets[mv] += e.quantity;
+        }
+        return buckets;
+    }, [entries]);
+    const maxCurve = Math.max(1, ...curve);
+
+    return (
+        <AppLayout>
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                    <Link
+                        to="/decks"
+                        className="inline-flex items-center gap-1.5 rounded border border-line bg-surface-1 px-3 py-1.5 text-xs font-medium text-ink-muted hover:border-line-strong hover:text-ink"
+                    >
+                        <ArrowLeft className="h-3.5 w-3.5" />
+                        My Decks
+                    </Link>
+                    <h1 className="font-display text-2xl tracking-wide text-ink">Deck Wizard</h1>
+                </div>
+
+                {/* Step indicator */}
+                <div className="flex items-center gap-2 text-xs">
+                    {[
+                        { n: 1 as const, label: '1 · Commander' },
+                        { n: 2 as const, label: '2 · Brief' },
+                        { n: 3 as const, label: '3 · Your Deck' },
+                    ].map((s) => (
+                        <button
+                            key={s.n}
+                            type="button"
+                            disabled={s.n > step && !(s.n === 2 && commander)}
+                            onClick={() => {
+                                if (s.n === 1 || (s.n === 2 && commander) || (s.n === 3 && entries.length > 0)) {
+                                    setStep(s.n);
+                                }
+                            }}
+                            className={`rounded-full border px-3 py-1 font-semibold transition ${
+                                step === s.n
+                                    ? 'border-gold bg-gold-dim text-gold-soft'
+                                    : 'border-line bg-surface-1 text-ink-faint disabled:opacity-40'
+                            }`}
+                        >
+                            {s.label}
+                        </button>
+                    ))}
+                </div>
+            </div>
+
+            {/* STEP 1: CHOOSE COMMANDER */}
+            {step === 1 && (
+                <div className="space-y-6">
+                    <div className="rounded-lg border border-line bg-surface-1/85 p-5">
+                        <h2 className="font-display text-xl text-ink">Who leads the deck?</h2>
+                        <div className="relative mt-3">
+                            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-ink-faint" />
+                            <input
+                                type="text"
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                placeholder="Search commanders by name, color (id:ur), or theme…"
+                                className="w-full rounded-md border border-line bg-void py-2.5 pr-4 pl-10 text-sm text-ink placeholder:text-ink-faint focus:border-gold focus:outline-none"
+                            />
+                        </div>
+                    </div>
+
+                    <div>
+                        <div className="mb-3 flex items-center justify-between">
+                            <h3 className="text-xs font-bold uppercase tracking-[0.14em] text-ink-faint">
+                                {search.trim() ? 'Matching Commanders' : 'Trending Commanders'}
+                            </h3>
+                            {loadingCommanders && <Loader2 className="h-4 w-4 animate-spin text-gold" />}
+                        </div>
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+                            {commanders.map((card) => {
+                                const art = cardArtUrl(card.scryfall_id);
+                                return (
+                                    <button
+                                        key={card.id}
+                                        type="button"
+                                        onClick={() => pickCommander(card)}
+                                        className="group flex flex-col overflow-hidden rounded-lg border border-line bg-surface-1/90 text-left transition hover:-translate-y-0.5 hover:border-gold"
+                                    >
+                                        <div className="relative aspect-[4/3] w-full overflow-hidden bg-void">
+                                            {art && (
+                                                <img
+                                                    src={art}
+                                                    alt={card.name}
+                                                    loading="lazy"
+                                                    className="h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-105"
+                                                />
+                                            )}
+                                        </div>
+                                        <div className="flex flex-1 flex-col justify-between gap-1.5 p-2.5">
+                                            <p className="line-clamp-2 text-xs font-semibold text-ink group-hover:text-gold-soft">
+                                                {card.name}
+                                            </p>
+                                            <ColorIdentityPips identity={card.color_identity} size="xs" />
+                                        </div>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* STEP 2: CONFIGURE BRIEF */}
+            {step === 2 && commander && (
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
+                    <div className="flex flex-col items-center gap-3 rounded-lg border border-line bg-surface-1/85 p-4">
+                        <ProxyCard card={commander} size="md" interactive={false} className="!w-[216px]" />
+                        <div className="w-full text-center">
+                            <p className="font-display text-sm font-semibold text-ink">{commander.name}</p>
+                            <div className="mt-1 flex justify-center">
+                                <ColorIdentityPips identity={commander.color_identity} size="sm" />
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setStep(1)}
+                            className="btn-secondary w-full rounded py-1.5 text-xs font-medium"
+                        >
+                            Change commander
+                        </button>
+                    </div>
+
+                    <div className="space-y-6 rounded-lg border border-line bg-surface-1/85 p-6">
+                        <div>
+                            <label className="mb-1.5 block text-xs font-bold uppercase tracking-[0.12em] text-ink-faint">
+                                Deck Name
+                            </label>
+                            <input
+                                type="text"
+                                value={deckName}
+                                onChange={(e) => setDeckName(e.target.value)}
+                                className="w-full rounded-md border border-line bg-void px-3.5 py-2 text-sm font-semibold text-ink focus:border-gold focus:outline-none"
+                            />
+                        </div>
+
+                        <div>
+                            <p className="mb-2 text-xs font-bold uppercase tracking-[0.12em] text-ink-faint">
+                                Primary Strategy
+                            </p>
+                            <div className="flex flex-wrap gap-2">
+                                {STRATEGIES.map((s) => (
+                                    <button
+                                        key={s.id}
+                                        type="button"
+                                        onClick={() => {
+                                            setStrategy(s.id);
+                                            const shortName = commander.name.split(',')[0].trim();
+                                            setDeckName(`${shortName} · ${s.label}`);
+                                        }}
+                                        className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                                            strategy === s.id
+                                                ? 'border-gold bg-gold-dim text-gold-soft'
+                                                : 'border-line bg-surface-2 text-ink-muted hover:text-ink'
+                                        }`}
+                                    >
+                                        {s.label}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                            <div>
+                                <p className="mb-2 text-xs font-bold uppercase tracking-[0.12em] text-ink-faint">
+                                    Playstyle Pace
+                                </p>
+                                <div className="grid grid-cols-3 gap-1.5">
+                                    {(['Aggro', 'Midrange', 'Control'] as const).map((p) => (
+                                        <button
+                                            key={p}
+                                            type="button"
+                                            onClick={() => setPace(p)}
+                                            className={`rounded border py-1.5 text-xs font-semibold transition ${
+                                                pace === p
+                                                    ? 'border-gold bg-gold-dim text-gold-soft'
+                                                    : 'border-line bg-void text-ink-muted hover:text-ink'
+                                            }`}
+                                        >
+                                            {p}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div>
+                                <div className="mb-2 flex items-center justify-between text-xs">
+                                    <span className="font-bold uppercase tracking-[0.12em] text-ink-faint">
+                                        Target Bracket
+                                    </span>
+                                    <span className="font-semibold text-gold-soft">Bracket {bracket}</span>
+                                </div>
+                                <input
+                                    type="range"
+                                    min={1}
+                                    max={5}
+                                    value={bracket}
+                                    onChange={(e) => setBracket(Number(e.target.value))}
+                                    className="w-full accent-gold"
+                                />
+                            </div>
+                        </div>
+
+                        {/* Role Sliders */}
+                        <div>
+                            <p className="mb-3 text-xs font-bold uppercase tracking-[0.12em] text-ink-faint">
+                                Deck Blueprint Sliders
+                            </p>
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                {[
+                                    { label: 'Lands', val: landCount, set: setLandCount, min: 30, max: 42 },
+                                    { label: 'Ramp', val: rampTarget, set: setRampTarget, min: 6, max: 18 },
+                                    { label: 'Card Draw', val: drawTarget, set: setDrawTarget, min: 6, max: 16 },
+                                    { label: 'Removal', val: removalTarget, set: setRemovalTarget, min: 4, max: 14 },
+                                    { label: 'Board Wipes', val: wipeTarget, set: setWipeTarget, min: 0, max: 6 },
+                                ].map((sl) => (
+                                    <div key={sl.label} className="rounded border border-line bg-void/70 p-3">
+                                        <div className="mb-1.5 flex items-center justify-between text-xs">
+                                            <span className="font-semibold text-ink">{sl.label}</span>
+                                            <span className="font-bold text-gold-soft tabular-nums">{sl.val}</span>
+                                        </div>
+                                        <input
+                                            type="range"
+                                            min={sl.min}
+                                            max={sl.max}
+                                            value={sl.val}
+                                            onChange={(e) => sl.set(Number(e.target.value))}
+                                            className="w-full accent-gold"
+                                        />
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="flex justify-end pt-2">
+                            <button
+                                type="button"
+                                disabled={building}
+                                onClick={() => void buildDeck()}
+                                className="btn-primary inline-flex items-center gap-2 rounded-md px-6 py-2.5 text-sm font-bold"
+                            >
+                                {building ? (
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                ) : (
+                                    <Wand2 className="h-4 w-4" />
+                                )}
+                                {building ? 'Building 100 cards…' : 'Build my deck'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* STEP 3: REVIEW & SAVE */}
+            {step === 3 && commander && (
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
+                    <aside className="flex flex-col gap-4 rounded-lg border border-line bg-surface-1/85 p-4 self-start sticky top-20">
+                        <div className="flex items-center gap-3">
+                            <div className="w-14 shrink-0">
+                                <ProxyCard card={commander} size="xs" interactive={false} />
+                            </div>
+                            <div className="min-w-0">
+                                <p className="truncate font-display text-sm font-semibold text-ink">{deckName}</p>
+                                <p className="text-xs text-ink-muted">Bracket {bracket} · {pace}</p>
+                            </div>
+                        </div>
+
+                        <div className="flex items-baseline justify-between border-y border-line py-2.5">
+                            <span className="font-display text-2xl font-bold text-ink tabular-nums">
+                                {totalCount} <span className="text-sm font-normal text-ink-faint">/ 100</span>
+                            </span>
+                            <span className="text-xs font-semibold text-ready">
+                                {totalCount === 100 ? 'Complete' : `${100 - totalCount} left`}
+                            </span>
+                        </div>
+
+                        {/* Mini Mana Curve */}
+                        <div>
+                            <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-ink-faint">
+                                Mana Curve
+                            </p>
+                            <div className="flex h-20 items-end gap-1.5">
+                                {curve.map((count, mv) => (
+                                    <div key={mv} className="flex flex-1 flex-col items-center gap-1">
+                                        <span className="text-[10px] text-ink-faint tabular-nums">{count}</span>
+                                        <div
+                                            className="w-full rounded-t bg-gold/75"
+                                            style={{ height: `${Math.max(4, (count / maxCurve) * 48)}px` }}
+                                        />
+                                        <span className="text-[10px] text-ink-muted">{mv === 6 ? '6+' : mv}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        <button
+                            type="button"
+                            disabled={saving}
+                            onClick={() => void saveToMyDecks()}
+                            className="btn-primary flex w-full items-center justify-center gap-2 rounded-md py-2.5 text-sm font-bold"
+                        >
+                            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+                            {saving ? 'Saving deck…' : 'Save to My Decks'}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setStep(2)}
+                            className="btn-secondary flex w-full items-center justify-center gap-1.5 rounded-md py-2 text-xs font-medium"
+                        >
+                            <RefreshCw className="h-3.5 w-3.5" />
+                            Adjust Brief & Rebuild
+                        </button>
+                    </aside>
+
+                    <div className="space-y-6">
+                        {groupedEntries.map((group) => (
+                            <section key={group.role} className="rounded-lg border border-line bg-surface-1/80 p-4">
+                                <div className="mb-3 flex items-center justify-between">
+                                    <h3 className="flex items-center gap-2 font-display text-base text-gold-soft">
+                                        <Sparkles className="h-4 w-4" />
+                                        {group.role}
+                                    </h3>
+                                    <span className="text-xs font-semibold text-ink-faint tabular-nums">
+                                        {group.count} cards
+                                    </span>
+                                </div>
+                                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
+                                    {group.items.map((entry) => (
+                                        <div key={entry.card.id} className="group relative flex flex-col gap-1">
+                                            <ProxyCard
+                                                card={entry.card}
+                                                size="sm"
+                                                interactive={false}
+                                                quantityBadge={entry.quantity}
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    setEntries((prev) =>
+                                                        prev.filter((e) => e.card.id !== entry.card.id),
+                                                    )
+                                                }
+                                                title={`Remove ${entry.card.name}`}
+                                                className="absolute top-1.5 right-1.5 z-30 rounded bg-void/90 p-1 text-ink-muted opacity-0 transition group-hover:opacity-100 hover:text-danger"
+                                            >
+                                                <Trash2 className="h-3.5 w-3.5" />
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                            </section>
+                        ))}
+                    </div>
+                </div>
+            )}
+        </AppLayout>
+    );
+}
