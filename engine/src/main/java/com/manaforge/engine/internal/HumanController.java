@@ -464,8 +464,15 @@ final class HumanController extends PlayerControllerAi {
     }
 
     private static String priorityLabel(Card card, SpellAbility spell) {
+        String face = card.getName();
+        if (spell.getCardState() != null && spell.getCardState().getStateName() != card.getCurrentStateName()
+                && (spell.isSpell() || spell.isLandAbility())) {
+            // A part of a split, adventure or modal double-faced card plays as its own face, which the card does not
+            // show while it sits in a hand or library.
+            face = spell.getCardState().getName();
+        }
         if (spell.isLandAbility()) {
-            return "Play " + card.getName();
+            return "Play " + face;
         }
         // A spell or ability played from a graveyard or from exile says so: the cost alone does not tell the seat where
         // the card is being played from.
@@ -475,10 +482,10 @@ final class HumanController extends PlayerControllerAi {
             // Cost.toString drops the mana part for a spell, toSimpleString keeps it, so the label shows what the cast
             // really costs (a flashback or escape cost differs from the card's own).
             String cost = spell.getPayCosts() == null ? "" : spell.getPayCosts().toSimpleString();
-            return "Cast " + card.getName() + zone + (cost.isBlank() ? "" : " · " + cost);
+            return "Cast " + face + zone + (cost.isBlank() ? "" : " · " + cost);
         }
         String description = spell.getDescription();
-        return "Activate " + card.getName() + zone + (description == null || description.isBlank() ? "" : " · " + description);
+        return "Activate " + face + zone + (description == null || description.isBlank() ? "" : " · " + description);
     }
 
     @Override
