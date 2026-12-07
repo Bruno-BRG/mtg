@@ -46,7 +46,7 @@ class CostChoicesTest {
         view = select(view, "Cast Goblin Bushwhacker");
 
         assertThat(view.prompt()).isNotNull();
-        assertThat(view.prompt().title()).contains("optional costs");
+        assertThat(view.prompt().title()).contains("additional cost");
         assertThat(labels(view)).as("the kicker is offered").anyMatch(label -> label.contains("Kicker"));
 
         view = select(view, "Kicker");
@@ -77,8 +77,8 @@ class CostChoicesTest {
 
         assertThat(view.prompt()).isNotNull();
         assertThat(view.prompt().title()).contains("Multikicker");
-        assertThat(labels(view)).contains("Pay 2 times");
-        view = select(view, "Pay 2 times");
+        assertThat(labels(view)).contains("2");
+        view = select(view, "2");
 
         view = until(view, state -> names(human(state).battlefield()).contains("Everflowing Chalice"), 40);
         assertThat(counters(view, 0, "Everflowing Chalice")).as("one charge counter per kick")
@@ -95,8 +95,8 @@ class CostChoicesTest {
 
         assertThat(view.prompt()).isNotNull();
         assertThat(view.prompt().title()).contains("Choose X");
-        assertThat(labels(view)).contains("X = 2");
-        view = select(view, "X = 2");
+        assertThat(labels(view)).contains("2");
+        view = select(view, "2");
 
         view = until(view, state -> state.prompt() != null && "target".equals(state.prompt().kind()), 20);
         view = select(view, "Forge bot");
@@ -109,10 +109,12 @@ class CostChoicesTest {
     @Test
     void strokeOfGeniusDrawsTheXThePersonChose() {
         MatchView view = untilCast(deck("Stroke of Genius", 4, "Island", 20), "Cast Stroke of Genius", 5);
+        // Keep priority after the draw resolves, so the assertion does not race the next turn's draw.
+        view = select(view, "Full control");
         int libraryBefore = human(view).librarySize();
         view = select(view, "Cast Stroke of Genius");
-        assertThat(labels(view)).contains("X = 2");
-        view = select(view, "X = 2");
+        assertThat(labels(view)).contains("2");
+        view = select(view, "2");
 
         view = until(view, state -> state.prompt() != null && "target".equals(state.prompt().kind()), 20);
         view = select(view, "You");
@@ -127,8 +129,8 @@ class CostChoicesTest {
         MatchView view = untilCast(human, "Cast Hydroid Krasis", 7);
         int lifeBefore = human(view).life();
         view = select(view, "Cast Hydroid Krasis");
-        assertThat(labels(view)).contains("X = 4");
-        view = select(view, "X = 4");
+        assertThat(labels(view)).contains("4");
+        view = select(view, "4");
 
         view = until(view, state -> names(human(state).battlefield()).contains("Hydroid Krasis"), 40);
         assertThat(stats(view, 0, "Hydroid Krasis")).isEqualTo("4/4");
@@ -180,6 +182,8 @@ class CostChoicesTest {
         MatchView view = untilCast(deck("Mulldrifter", 4, "Island", 20), "Cast Mulldrifter", 3);
         assertThat(labels(view)).as("the evoke cost is readable").anyMatch(l -> l.contains("Evoke"));
         int handBefore = human(view).handSize();
+        // Keep priority after the sacrifice resolves, so the assertion does not race the next turn's draw.
+        view = select(view, "Full control");
         view = select(view, "Evoke");
 
         view = until(view, state -> names(human(state).graveyard()).contains("Mulldrifter"), 40);
@@ -192,6 +196,8 @@ class CostChoicesTest {
         DeckSpec bot = new DeckSpec("Bot", List.of(card("Wall of Wood", 4), card("Forest", 20)), List.of());
         MatchView view = start(deck("Cyclonic Rift", 4, "Island", 20), bot);
         view = untilOverloadAffordable(view, 8);
+        // Keep priority after the spell resolves, so the bounce is counted before the bot's next turn.
+        view = select(view, "Full control");
         int handBefore = bot(view).handSize();
         int nonLandsBefore = (int) bot(view).battlefield().stream()
                 .filter(card -> card.typeLine() != null && !card.typeLine().contains("Land"))
@@ -231,7 +237,15 @@ class CostChoicesTest {
         assertThat(labels(view)).as("the entwine cost is offered").anyMatch(l -> l.contains("Entwine"));
         view = select(view, "Entwine");
 
-        view = until(view, state -> countNamed(human(state).hand(), "Forest") == forestsInHand + 2, 60);
+        // The "search your library" mode is up to two basic lands: take two Forests, then let the spell resolve.
+        for (int step = 0; step < 60 && countNamed(human(view).hand(), "Forest") < forestsInHand + 2; step++) {
+            assertThat(view.prompt()).as("the search keeps asking until the lands are taken").isNotNull();
+            if ("choose_card".equals(view.prompt().kind()) && indexContaining(view, "Forest") >= 0) {
+                view = select(view, "Forest");
+            } else {
+                view = answer(view);
+            }
+        }
         // Both modes: the two basic lands went to hand, and the extra land plays stay as an effect.
         assertThat(countNamed(human(view).hand(), "Forest")).isEqualTo(forestsInHand + 2);
         assertThat(names(human(view).graveyard())).contains("Journey of Discovery");
