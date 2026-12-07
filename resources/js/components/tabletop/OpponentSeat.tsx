@@ -20,6 +20,8 @@ interface OpponentSeatProps {
     active: boolean;
     phaseLabel: string;
     onInspect: (card: CardView) => void;
+    /** Right-click on a permanent: always the details, never an answer to the prompt. */
+    onDetails?: (card: CardView) => void;
     onHover?: (card: CardView | null) => void;
     onHold?: (card: CardView) => void;
     onHoldEnd?: () => void;
@@ -32,6 +34,10 @@ interface OpponentSeatProps {
     onTargetSeat?: (seat: number) => void;
     /** Card ids on this opponent's board that can be targeted right now. */
     targetableCardIds?: Set<number>;
+    /** Card ids on this opponent's board that the prompt offers an answer for, such as an attacker to block. */
+    optionCardIds?: Set<number>;
+    /** Called when the player clicks one of those cards to give its answer. */
+    onOptionCard?: (card: CardView) => void;
     /** Card ids on this opponent's board that are currently selected/locked as a target. */
     selectedTargetCardIds?: Set<number>;
     /** Called when the player clicks a targetable opponent card. */
@@ -56,6 +62,7 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
     active,
     phaseLabel,
     onInspect,
+    onDetails,
     onHover,
     onHold,
     onHoldEnd,
@@ -64,6 +71,8 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
     targetableSeat = false,
     onTargetSeat,
     targetableCardIds,
+    optionCardIds,
+    onOptionCard,
     selectedTargetCardIds,
     onTargetCard,
 }) => {
@@ -74,6 +83,8 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
     const renderPermanent = (view: CardView, width: number, zone: string, role?: CombatRole) => {
         const isTargetable = targetableCardIds?.has(view.id) ?? false;
         const isSelectedTarget = selectedTargetCardIds?.has(view.id) ?? false;
+        // A blocker waiting for its attacker: the card is an answer to give, not just something to look at.
+        const givesAnswer = optionCardIds?.has(view.id) ?? false;
         return (
             <div
                 key={view.id}
@@ -81,14 +92,16 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
                 onMouseLeave={onHover ? () => onHover(null) : undefined}
                 onContextMenu={(e) => {
                     e.preventDefault();
-                    onInspect(view);
+                    (onDetails ?? onInspect)(view);
                 }}
                 className={
                     isSelectedTarget
                         ? 'relative rounded ring-2 ring-amber-300 shadow-[0_0_22px_rgba(251,191,36,0.85)]'
                         : isTargetable
                           ? 'targetable-ring relative rounded'
-                          : 'relative'
+                          : givesAnswer
+                            ? 'block-target-ring relative rounded'
+                            : 'relative'
                 }
             >
                 <TableCard
@@ -99,10 +112,16 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
                     tapped={view.tapped}
                     faceDown={hiddenFace(view)}
                     counters={view.counters.length}
-                    title={isTargetable ? `Target ${view.name}` : view.name}
+                    title={isTargetable ? `Target ${view.name}` : givesAnswer ? `Block ${view.name}` : view.name}
                     combat={role}
                     playable={isTargetable}
-                    onClick={() => (isTargetable && onTargetCard ? onTargetCard(view) : onInspect(view))}
+                    onClick={() =>
+                        isTargetable && onTargetCard
+                            ? onTargetCard(view)
+                            : givesAnswer && onOptionCard
+                              ? onOptionCard(view)
+                              : onInspect(view)
+                    }
                     onHold={onHold ? () => onHold(view) : undefined}
                     onHoldEnd={onHoldEnd}
                 />

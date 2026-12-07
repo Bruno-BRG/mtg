@@ -4,12 +4,12 @@ import {
     AlertTriangle,
     Archive,
     Ban,
-    FastForward,
     Flag,
     Heart,
     MessageCircle,
     Pin,
     PinOff,
+    Shield,
     Skull,
     Volume2,
     VolumeX,
@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { ProxyCard } from '../../components/ProxyCard';
 import { SleeveStack } from '../../components/SleeveBack';
+import { ActionDock, type DockHeading } from '../../components/tabletop/ActionDock';
 import { Battlefield, type CombatRole } from '../../components/tabletop/Battlefield';
 import { CardChoice, needsCardChoice } from '../../components/tabletop/CardChoice';
 import { KeywordBadges } from '../../components/tabletop/KeywordBadges';
@@ -25,6 +26,7 @@ import { FloatingMana, ManaPoolBar } from '../../components/tabletop/ManaPoolBar
 import { GameLog } from '../../components/tabletop/GameLog';
 import { MatchResult } from '../../components/tabletop/MatchResult';
 import { OpeningRoll } from '../../components/tabletop/OpeningRoll';
+import { OptionButton } from '../../components/tabletop/OptionButton';
 import { OptionLabel } from '../../components/tabletop/OptionLabel';
 import { OpponentSeat } from '../../components/tabletop/OpponentSeat';
 import { parseStopOption, PhaseBar, phaseStopId } from '../../components/tabletop/PhaseBar';
@@ -277,8 +279,17 @@ function MatchTable({
     const [pickedTargetIds, setPickedTargetIds] = useState<number[]>([]);
     const attackDragRef = useRef<{ cardId: number; option: OptionView; fromX: number; fromY: number } | null>(null);
     /** A blocker dragged onto an attacker: the attacker it is dropped on, answered in the next prompt. */
-    const blockDragRef = useRef<{ option: OptionView; fromX: number; fromY: number } | null>(null);
+    const blockDragRef = useRef<{
+        option: OptionView;
+        fromX: number;
+        fromY: number;
+        startX: number;
+        startY: number;
+        active: boolean;
+    } | null>(null);
     const pendingBlockRef = useRef<number | null>(null);
+    /** When a drop just answered the block prompt, the click that follows must not answer it a second time. */
+    const blockDropAt = useRef(0);
     const fieldRef = useRef<HTMLDivElement>(null);
     useTableMotion(fieldRef, view);
     const short = useShortTable();
@@ -318,6 +329,45 @@ function MatchTable({
         prompt?.options.filter(
             (option) => option.card_id === null && !targetSeatOptionIds.has(option.id) && option.kind !== 'set_stop',
         ) ?? [];
+
+    // Blocking: the attackers facing this seat, and the answers that belong on cards rather than in the dock.
+    const attackersFacingMe = view.combat.filter((line) => line.defender_seat === mySeat);
+    const attackersInCombat = new Set(view.combat.map((line) => line.attacker_id));
+    const blockTargetIds = new Set<number>(
+        prompt?.kind === 'blockers'
+            ? prompt.options.flatMap((option) =>
+                  option.card_id !== null && attackersInCombat.has(option.card_id) ? [option.card_id] : [],
+              )
+            : [],
+    );
+    const blockFollowUp = prompt?.kind === 'blockers' && blockTargetIds.size > 0;
+    const blockerName = blockFollowUp
+        ? ((prompt.source?.kind === 'card' ? findCard(view, prompt.source.id)?.name : null) ??
+          blockerNameFromTitle(prompt.title))
+        : null;
+    const blockerId =
+        blockFollowUp && prompt
+            ? prompt.source?.kind === 'card'
+                ? prompt.source.id
+                : (me?.battlefield.find((card) => card.name === blockerName)?.id ?? null)
+            : null;
+    const potentialBlockerIds = new Set<number>(
+        prompt?.kind === 'blockers' && !blockFollowUp
+            ? prompt.options.flatMap((option) =>
+                  option.kind === 'block' &&
+                  option.card_id !== null &&
+                  (me?.battlefield.some((card) => card.id === option.card_id) ?? false)
+                      ? [option.card_id]
+                      : [],
+              )
+            : [],
+    );
+    const blockedCount = attackersFacingMe.reduce((sum, line) => sum + line.blocker_ids.length, 0);
+    // Plain answers only: a card's actions sit on the card, a stop on the phase bar, and one pass button replaces
+    // pass_turn. Full control and the table's switches live in the dock's gear menu.
+    const dockOptions = plainOptions.filter((option) => option.kind !== 'pass_turn' && option.kind !== 'full_control');
+    /** The one gold answer in the top prompt bar; the rest keep their kind's colour and icon. */
+    const topBarPrimary = primaryPromptOption(plainOptions);
 
     // Synthesized MTG Arena sound cues on key match state transitions.
     useEffect(() => {
@@ -530,7 +580,9 @@ function MatchTable({
         }, 0);
 
     // Eligible attack options during Declare Attackers (for the "Attack with All" button).
-    const attackOptions = prompt?.kind === 'attackers' ? prompt.options.filter((o) => o.kind === 'attack') : [];
+    // The creatures that can still be declared, one option each. The dock's "attack with all" loops over these.
+    const attackOptions =
+        prompt?.kind === 'attackers' ? prompt.options.filter((o) => o.kind === 'attack' && o.card_id !== null) : [];
 
     // Attack with all: declare the next ready attacker each time the attackers prompt comes back.
     useEffect(() => {
@@ -637,6 +689,10 @@ function MatchTable({
         const onMove = (e: PointerEvent) => {
             const drag = blockDragRef.current;
             if (!drag) return;
+            if (!drag.active && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > 6) {
+                drag.active = true;
+            }
+            if (!drag.active) return;
             setAiming({ fromX: drag.fromX, fromY: drag.fromY, toX: e.clientX, toY: e.clientY, tone: 'block' });
         };
         const onUp = (e: PointerEvent) => {
@@ -644,10 +700,13 @@ function MatchTable({
             if (!drag) return;
             blockDragRef.current = null;
             setAiming(null);
+            // A plain tap is not a drop: it selects the blocker through the card's own click.
+            if (!drag.active) return;
             const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-card-id]');
             const attackerId = Number(hit?.dataset.cardId);
             if (!attackerIds.has(attackerId)) return;
             pendingBlockRef.current = attackerId;
+            blockDropAt.current = Date.now();
             void choose(drag.option);
         };
         window.addEventListener('pointermove', onMove, { passive: true });
@@ -657,6 +716,50 @@ function MatchTable({
             window.removeEventListener('pointerup', onUp);
         };
     }, [prompt?.kind, prompt?.prompt_id]);
+
+    // After a blocker is picked, a follow-up asks which attacker it blocks. Keep a blue arrow from that blocker to the
+    // pointer, so the click or tap on an attacker is unambiguous.
+    useEffect(() => {
+        if (!blockFollowUp || blockerId === null || busy) return;
+        const onMove = (e: PointerEvent) => {
+            const card = document.querySelector<HTMLElement>(`[data-card-id="${blockerId}"]`);
+            const box = (card?.querySelector('.table-card-body') ?? card)?.getBoundingClientRect();
+            setAiming({
+                fromX: box ? box.left + box.width / 2 : window.innerWidth / 2,
+                fromY: box ? box.top + box.height / 2 : window.innerHeight - 160,
+                toX: e.clientX,
+                toY: e.clientY,
+                tone: 'block',
+            });
+        };
+        window.addEventListener('pointermove', onMove, { passive: true });
+        return () => {
+            window.removeEventListener('pointermove', onMove);
+            setAiming((prev) => (prev?.tone === 'block' ? null : prev));
+        };
+    }, [blockFollowUp, blockerId, busy, prompt?.prompt_id]);
+
+    /** The answer for an opponent's card: a block target advances the prompt; otherwise the card opens. */
+    function opponentCardAction(card: CardView) {
+        if (busy || Date.now() - blockDropAt.current < 400) return;
+        const options = optionsByCard.get(card.id) ?? [];
+        if (options.length === 1) {
+            void choose(options[0]);
+        } else {
+            setInspected(card);
+        }
+    }
+
+    /** Picking a potential blocker submits its block answer; the engine then asks which attacker. */
+    function blockWith(card: CardView) {
+        if (busy || Date.now() - blockDropAt.current < 400) return;
+        const option = (optionsByCard.get(card.id) ?? []).find((candidate) => candidate.kind === 'block');
+        if (option) {
+            void choose(option);
+            return;
+        }
+        tapCard(card);
+    }
 
     /** Every permanent fighting in the combat under way, with its part in it. */
     const combat = combatRoles(view);
@@ -823,7 +926,14 @@ function MatchTable({
     function startBlockDrag(option: OptionView, e: React.PointerEvent) {
         if (busy) return;
         const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-        blockDragRef.current = { option, fromX: rect.left + rect.width / 2, fromY: rect.top + rect.height / 2 };
+        blockDragRef.current = {
+            option,
+            fromX: rect.left + rect.width / 2,
+            fromY: rect.top + rect.height / 2,
+            startX: e.clientX,
+            startY: e.clientY,
+            active: false,
+        };
     }
 
     function startAttackDrag(card: CardView, e: React.PointerEvent) {
@@ -898,14 +1008,33 @@ function MatchTable({
         !respondingToStack &&
         !choosingOpening &&
         (prompt.kind === 'attackers' || prompt.kind === 'blockers' || prompt.kind === 'priority') &&
-        plainOptions.length > 0;
-    const isChipOption = (option: OptionView) => option.kind === 'pass_turn' || option.kind === 'full_control';
-    const chipClass = (on: boolean) =>
-        `flex items-center justify-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold shadow-lg transition max-sm:w-full max-sm:px-2 ${
-            on
-                ? 'border-gold bg-gold text-gold-ink'
-                : 'border-line-strong bg-surface-1/90 text-ink-muted hover:text-ink'
-        }`;
+        (dockOptions.length > 0 || prompt.kind === 'blockers');
+    // A short banner over the dock: who the fight is with, and what to click. The primary answer sits under it.
+    const dockHeading: DockHeading | null =
+        prompt?.kind === 'blockers'
+            ? blockFollowUp
+                ? {
+                      title: `Block with ${blockerName ?? 'your creature'}`,
+                      detail: 'Click an attacking creature',
+                      tone: 'block',
+                  }
+                : {
+                      title: 'Choose blockers',
+                      detail: `${attackersFacingMe.length} attacker${
+                          attackersFacingMe.length === 1 ? '' : 's'
+                      } · ${blockedCount} assigned · click a creature, then an attacker`,
+                      tone: 'block',
+                  }
+            : prompt?.kind === 'attackers'
+              ? {
+                    title: 'Declare attackers',
+                    detail:
+                        attackOptions.length === 0
+                            ? 'Choose a creature to attack'
+                            : `${attackOptions.length} ready to attack`,
+                    tone: 'attack',
+                }
+              : null;
 
     return (
         <div
@@ -1072,21 +1201,13 @@ function MatchTable({
                                     </button>
                                 )}
                                 {plainOptions.map((option) => (
-                                    <button
+                                    <OptionButton
                                         key={option.id}
-                                        type="button"
-                                        disabled={busy}
+                                        option={option}
+                                        emphasis={option === topBarPrimary ? 'primary' : 'secondary'}
+                                        busy={busy}
                                         onClick={() => void choose(option)}
-                                        className={
-                                            option.kind === 'pass'
-                                                ? 'rounded border border-line-strong bg-surface-2 px-3 py-1.5 text-xs font-semibold text-ink hover:bg-surface-3 disabled:opacity-40'
-                                                : option.kind === 'pass_turn'
-                                                  ? 'rounded border border-gold bg-surface-2 px-3 py-1.5 text-xs font-semibold text-gold-soft hover:bg-surface-3 disabled:opacity-40'
-                                                  : 'btn-primary rounded px-4 py-1.5 text-xs font-semibold disabled:opacity-40'
-                                        }
-                                    >
-                                        <OptionLabel label={option.label} />
-                                    </button>
+                                    />
                                 ))}
                             </div>
                         </div>
@@ -1106,7 +1227,8 @@ function MatchTable({
                                 sleeveId={seats.find((seat) => seat.seat === opponent.seat)?.sleeve ?? null}
                                 active={view.active_seat === opponent.seat}
                                 phaseLabel={phaseLabel(view.phase)}
-                                onInspect={(card) => setInspected(card)}
+                                onInspect={opponentCardAction}
+                                onDetails={(card) => setInspected(card)}
                                 onHover={setHoveredCard}
                                 onHold={(card) => setPeek(card)}
                                 onHoldEnd={() => setPeek(null)}
@@ -1117,6 +1239,8 @@ function MatchTable({
                                 targetableCardIds={targetableCardIds}
                                 selectedTargetCardIds={new Set(pickedTargetIds)}
                                 onTargetCard={targetCard}
+                                optionCardIds={blockTargetIds}
+                                onOptionCard={opponentCardAction}
                             />
                         ))}
                     </div>
@@ -1279,11 +1403,12 @@ function MatchTable({
                                 const canAttack =
                                     prompt?.kind === 'attackers' &&
                                     (optionsByCard.get(card.id)?.some((o) => o.kind === 'attack') ?? false);
+                                const canBlock = potentialBlockerIds.has(card.id);
                                 const isTarget = targetableCardIds.has(card.id);
-                                const blockOpt =
-                                    prompt?.kind === 'blockers' && me?.battlefield.some((c) => c.id === card.id)
-                                        ? (optionsByCard.get(card.id) ?? []).find((o) => o.kind === 'block')
-                                        : undefined;
+                                const blockOpt = canBlock
+                                    ? (optionsByCard.get(card.id) ?? []).find((o) => o.kind === 'block')
+                                    : undefined;
+                                const cardProps = boardProps(card);
                                 return (
                                     <div
                                         onPointerDown={
@@ -1300,7 +1425,9 @@ function MatchTable({
                                                 ? 'targetable-ring relative rounded'
                                                 : canAttack
                                                   ? 'attacker-ready-ring relative rounded'
-                                                  : 'relative'
+                                                  : canBlock
+                                                    ? 'blocker-ready-ring relative rounded'
+                                                    : 'relative'
                                         }
                                     >
                                         <BoardCard
@@ -1311,9 +1438,15 @@ function MatchTable({
                                                 row === 'front' ? 'creatures' : isLandView(card) ? 'lands' : 'other',
                                             )}
                                             combat={role}
-                                            {...boardProps(card)}
+                                            {...cardProps}
+                                            onTap={canBlock ? () => blockWith(card) : cardProps.onTap}
                                             sleeveId={sleeveId}
                                         />
+                                        {canBlock && (
+                                            <span className="blocker-ready-badge" title="Can block" aria-hidden="true">
+                                                <Shield className="h-3 w-3" />
+                                            </span>
+                                        )}
                                         <KeywordBadges card={card} />
                                     </div>
                                 );
@@ -1473,67 +1606,24 @@ function MatchTable({
                 </div>
             </div>
 
-            {/* MTG Arena-style bottom-right action dock for combat & priority, clear of the hand */}
+            {/* MTG Arena-style bottom-right action dock: one primary answer, the rest by kind, switches in its gear */}
             {dockShown && prompt && (
-                <div className="fixed right-2 bottom-2 z-30 flex flex-col items-end gap-1.5 max-sm:w-[112px] sm:right-5 sm:bottom-5 sm:gap-2">
-                    {prompt.kind === 'priority' && (
-                        <button
-                            type="button"
-                            onClick={() => setAutoPass((v) => !v)}
-                            aria-pressed={autoPass}
-                            title="Passes priority at a readable pace (Enter). Pauses at your stops, spells and combat."
-                            className={chipClass(autoPass)}
-                        >
-                            <FastForward className="h-3 w-3" />
-                            Auto-Pass<span className="max-sm:hidden"> {autoPass ? 'ON' : 'OFF'}</span>
-                        </button>
-                    )}
-                    {prompt.kind === 'priority' && (
-                        <button
-                            type="button"
-                            onClick={toggleAutoPayMana}
-                            aria-pressed={autoPayMana}
-                            title="On: mana is tapped for you. Off: you tap the lands you pick for each cost."
-                            className={chipClass(autoPayMana)}
-                        >
-                            Auto-tap<span className="max-sm:hidden"> mana {autoPayMana ? 'ON' : 'OFF'}</span>
-                        </button>
-                    )}
-                    {plainOptions.filter(isChipOption).map((option) => (
-                        <button
-                            key={option.id}
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void choose(option)}
-                            className="rounded-md border border-gold/70 bg-surface-1/95 px-4 py-2 text-xs font-semibold text-gold-soft shadow-xl pointer-fine:backdrop-blur-sm hover:bg-surface-2 disabled:opacity-40 max-sm:w-full max-sm:px-2 max-sm:py-1.5 max-sm:text-[11px]"
-                        >
-                            <OptionLabel label={option.label} />
-                        </button>
-                    ))}
-                    {prompt.kind === 'attackers' && attackOptions.length > 1 && (
-                        <button
-                            type="button"
-                            onClick={() => setAttackAll((on) => !on)}
-                            title="Declare every ready attacker, one after another"
-                            className="rounded-md border border-danger-deep/80 bg-[#261217]/95 px-4 py-2 text-xs font-bold text-danger shadow-xl hover:bg-[#361820] max-sm:w-full max-sm:px-2"
-                        >
-                            {attackAll ? 'Stop attacking' : `Attack with all (${attackOptions.length} ready)`}
-                        </button>
-                    )}
-                    {plainOptions
-                        .filter((option) => !isChipOption(option))
-                        .map((option) => (
-                            <button
-                                key={option.id}
-                                type="button"
-                                disabled={busy}
-                                onClick={() => void choose(option)}
-                                className="btn-primary rounded-md px-5 py-2.5 text-sm font-bold shadow-[0_6px_24px_rgba(217,178,106,0.35)] disabled:opacity-40 max-sm:w-full max-sm:px-2 max-sm:py-3"
-                            >
-                                <OptionLabel label={option.label} />
-                            </button>
-                        ))}
-                </div>
+                <ActionDock
+                    prompt={prompt}
+                    options={dockOptions}
+                    heading={dockHeading}
+                    busy={busy}
+                    autoPass={autoPass}
+                    autoPayMana={autoPayMana}
+                    fullControlOn={fullControlOn}
+                    fullControlOption={fullControlOption ?? null}
+                    attackAll={attackAll}
+                    attackReady={attackOptions.length}
+                    onChoose={(option) => void choose(option)}
+                    onToggleAutoPass={() => setAutoPass((v) => !v)}
+                    onToggleAutoPay={toggleAutoPayMana}
+                    onToggleAttackAll={() => setAttackAll((on) => !on)}
+                />
             )}
 
             {resolveFlash && (
@@ -1746,6 +1836,25 @@ function findCard(view: MatchView, id: number): CardView | null {
 function playLabel(options: OptionView[]): string {
     if (options.length > 1) return `Actions (${options.length})`;
     return /^(Play|Cast)\b/.test(options[0].label) ? 'Play card' : options[0].label;
+}
+
+/** The blocker of "Block with X: which attacker?", as the engine words the follow-up prompt. */
+function blockerNameFromTitle(title: string): string | null {
+    const match = /^Block with (.+?): which attacker\?$/i.exec(title.trim());
+    return match ? match[1] : null;
+}
+
+/** The one answer the top prompt bar raises: a confirm/keep, else the first answer that is not a refusal. */
+function primaryPromptOption(options: OptionView[]): OptionView | null {
+    const affirmative = options.find((option) =>
+        ['confirm', 'keep', 'play_first', 'draw_first', 'cast', 'play_land', 'activate'].includes(option.kind),
+    );
+    if (affirmative) return affirmative;
+    return (
+        options.find(
+            (option) => !['decline', 'mulligan', 'pass', 'pass_turn', 'no_attack', 'no_block'].includes(option.kind),
+        ) ?? null
+    );
 }
 
 function ZoneViewer({

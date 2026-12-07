@@ -139,6 +139,12 @@ export interface CombatLine {
     blocker_ids: number[];
 }
 
+/** A card, a seat or a stack item the table can point at. */
+export interface TableAnchor {
+    kind: 'card' | 'player' | 'stack';
+    id: number;
+}
+
 export interface PromptView {
     prompt_id: number;
     revision: number;
@@ -146,6 +152,8 @@ export interface PromptView {
     kind: PromptKind;
     title: string;
     options: OptionView[];
+    /** What the decision is about, on a choice such as "which attacker does this blocker block". */
+    source?: TableAnchor | null;
 }
 
 export interface MatchView {
