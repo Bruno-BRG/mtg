@@ -1249,7 +1249,9 @@ final class HumanController extends PlayerControllerAi {
     @Override
     public boolean payManaCost(ManaCost toPay, CostPartMana costPartMana, SpellAbility sa, String prompt,
             ManaConversionMatrix matrix, boolean effect) {
-        if (!interactive() || sa.getActivatingPlayer() != player) {
+        // Forge asks this controller only when its own person pays, even when another player's ability
+        // created the cost (an "unless its controller pays" payment), so the activating player is not checked here.
+        if (!interactive()) {
             return super.payManaCost(toPay, costPartMana, sa, prompt, matrix, effect);
         }
         return PlaySpellAbility.payManaCost(this, toPay, costPartMana, sa, player, prompt, matrix, effect);
