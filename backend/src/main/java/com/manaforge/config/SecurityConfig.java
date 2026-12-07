@@ -96,7 +96,18 @@ public class SecurityConfig {
     RememberMeServices rememberMeServices(
             UserDetailsService users,
             @Value("${manaforge.auth.remember-me-key:manaforge-local-remember-me-key}") String key) {
-        var services = new TokenBasedRememberMeServices(key, users);
+        var services = new TokenBasedRememberMeServices(key, users) {
+            @Override
+            public void onLoginSuccess(
+                    HttpServletRequest request,
+                    HttpServletResponse response,
+                    org.springframework.security.core.Authentication auth) {
+                if (!(auth.getPrincipal() instanceof com.manaforge.auth.AuthPrincipal)) {
+                    return;
+                }
+                super.onLoginSuccess(request, response, auth);
+            }
+        };
         services.setCookieName("MANAFORGE_REMEMBER");
         services.setAlwaysRemember(true);
         services.setTokenValiditySeconds(30 * 24 * 60 * 60);
