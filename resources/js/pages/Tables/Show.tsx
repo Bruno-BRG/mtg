@@ -37,7 +37,7 @@ import { api, ApiError, errorMessage } from '../../lib/api';
 import { getPlaymat } from '../../lib/cosmetics';
 import { playmatArtUrl } from '../../lib/cosmeticArt';
 import { AvatarMark } from '../../components/AvatarMark';
-import { cardFromView, isLandView, optionsForCard, phaseLabel, toManaPool } from '../../lib/matchView';
+import { cardFromView, hiddenFace, isLandView, optionsForCard, phaseLabel, toManaPool } from '../../lib/matchView';
 import { isMuted, setMuted, tableSounds } from '../../lib/tableSounds';
 import { useTableMotion, zoneOf } from '../../lib/tableMotion';
 import { useCoarsePointer } from '../../lib/useCoarsePointer';
@@ -1612,7 +1612,7 @@ function MatchTable({
                             sleeveId={sleeveId}
                             size="lg"
                             interactive={false}
-                            faceDown={hoveredCard.face_down}
+                            faceDown={hiddenFace(hoveredCard)}
                             counters={hoveredCard.counters.length}
                             className={
                                 cardScale === 'xl' ? '!w-[300px]' : cardScale === 'large' ? '!w-[264px]' : '!w-[224px]'
@@ -1689,7 +1689,7 @@ function BoardCard({
                 cardId={card.id}
                 zone={zone}
                 tapped={card.tapped}
-                faceDown={card.face_down}
+                faceDown={hiddenFace(card)}
                 counters={card.counters.length}
                 playable={playable}
                 selected={selected}
@@ -1723,7 +1723,7 @@ function CardPeek({ card }: { card: CardView }) {
                 card={cardFromView(card)}
                 size="xl"
                 interactive={false}
-                faceDown={card.face_down}
+                faceDown={hiddenFace(card)}
                 counters={card.counters.length}
                 className="!w-[min(280px,64vw)]"
             />
@@ -1840,7 +1840,7 @@ function CardInspector({
                     card={cardFromView(card)}
                     size="xl"
                     interactive={false}
-                    faceDown={card.face_down}
+                    faceDown={hiddenFace(card)}
                     counters={card.counters.length}
                     className="!w-[min(340px,80vw)]"
                 />

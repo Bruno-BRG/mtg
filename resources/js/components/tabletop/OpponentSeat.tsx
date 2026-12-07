@@ -1,6 +1,6 @@
 import React from 'react';
 import { Bot, Heart, Layers, Skull, CircleDashed, UserRound } from 'lucide-react';
-import { cardFromView } from '../../lib/matchView';
+import { cardFromView, hiddenFace } from '../../lib/matchView';
 import { zoneOf } from '../../lib/tableMotion';
 import { useShortTable } from '../../lib/useShortTable';
 import type { CardView, PlayerView } from '../../types/match';
@@ -97,7 +97,7 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
                     cardId={view.id}
                     zone={zone}
                     tapped={view.tapped}
-                    faceDown={view.face_down}
+                    faceDown={hiddenFace(view)}
                     counters={view.counters.length}
                     title={isTargetable ? `Target ${view.name}` : view.name}
                     combat={role}
@@ -170,21 +170,47 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
                     <div className="flex flex-wrap items-end gap-2 text-[10px] text-ink-muted">
                         <div
                             className="flex flex-col items-center gap-0.5"
-                            title={`Hand: ${player.hand_size}`}
+                            title={
+                                player.hand.length > 0
+                                    ? `Hand: ${player.hand_size}, revealed`
+                                    : `Hand: ${player.hand_size}`
+                            }
                             data-hand-seat={player.seat}
                         >
                             <div className="seat-hand-fan flex h-[42px] items-end">
-                                {Array.from({ length: Math.min(player.hand_size, 7) }).map((_, i, arr) => (
-                                    <div
-                                        key={i}
-                                        className="-ml-4 w-[26px] first:ml-0"
-                                        style={{
-                                            transform: `rotate(${(i - (arr.length - 1) / 2) * 6}deg)`,
-                                        }}
-                                    >
-                                        <SleeveBack sleeveId={sleeveId} compact />
-                                    </div>
-                                ))}
+                                {player.hand.length > 0
+                                    ? // An effect lets this seat see the hand (Telepathy): show the cards themselves.
+                                      player.hand.map((view, i, arr) => (
+                                          <div
+                                              key={view.id}
+                                              className="-ml-4 w-[26px] first:ml-0"
+                                              style={{
+                                                  transform: `rotate(${(i - (arr.length - 1) / 2) * 6}deg)`,
+                                              }}
+                                              onMouseEnter={onHover ? () => onHover(view) : undefined}
+                                              onMouseLeave={onHover ? () => onHover(null) : undefined}
+                                          >
+                                              <TableCard
+                                                  card={cardFromView(view)}
+                                                  width={26}
+                                                  cardId={view.id}
+                                                  zone={zoneOf(player.seat, 'hand')}
+                                                  title={view.name}
+                                                  onClick={() => onInspect(view)}
+                                              />
+                                          </div>
+                                      ))
+                                    : Array.from({ length: Math.min(player.hand_size, 7) }).map((_, i, arr) => (
+                                          <div
+                                              key={i}
+                                              className="-ml-4 w-[26px] first:ml-0"
+                                              style={{
+                                                  transform: `rotate(${(i - (arr.length - 1) / 2) * 6}deg)`,
+                                              }}
+                                          >
+                                              <SleeveBack sleeveId={sleeveId} compact />
+                                          </div>
+                                      ))}
                             </div>
                             <span>Hand {player.hand_size}</span>
                         </div>

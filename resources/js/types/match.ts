@@ -69,6 +69,10 @@ export interface CardView {
     mana_cost: string | null;
     /** Colours as the catalog writes them, e.g. "W,R". Null when colourless, and for a face-down card. */
     colors: string | null;
+    /** Goaded: it must attack each combat, and attack a player other than the one who goaded it if it can. */
+    goaded: boolean;
+    /** The creature its controller chose as their Ring-bearer. */
+    ring_bearer: boolean;
 }
 
 export interface PlayerView {
@@ -77,7 +81,7 @@ export interface PlayerView {
     life: number;
     hand_size: number;
     library_size: number;
-    /** The viewing seat's own hand. Empty for the opponent. */
+    /** The viewing seat's own hand. Empty for an opponent, unless an effect reveals that hand to the viewer (Telepathy). */
     hand: CardView[];
     battlefield: CardView[];
     graveyard: CardView[];
@@ -87,6 +91,21 @@ export interface PlayerView {
     mana_pool: Record<string, number>;
     /** The top card of the library when an effect lets the viewer look at it; null otherwise. */
     library_top: CardView | null;
+    /** The dungeon this player is venturing into and the room they are in; both null when there is none. */
+    dungeon: string | null;
+    dungeon_room: string | null;
+    /** How many times the Ring has tempted this player. */
+    ring_level: number;
+}
+
+/** Table-wide states every seat can see. */
+export interface TableState {
+    /** Null when nobody is the monarch. */
+    monarch_seat: number | null;
+    /** Null when nobody has the initiative. */
+    initiative_seat: number | null;
+    /** Null until day or night begins. */
+    day_time: 'day' | 'night' | null;
 }
 
 export interface StackItem {
@@ -153,6 +172,7 @@ export interface MatchView {
     log: LogLine[];
     /** How the first player was decided. Null for a match whose opening was not rolled (and before the roll). */
     opening: Opening | null;
+    table: TableState;
 }
 
 /** The d20 roll for who starts: one roll per seat (indexed by seat), the seat that won it, and who goes first once it chose. */

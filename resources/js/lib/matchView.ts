@@ -26,6 +26,17 @@ export function makeCard(fields: Pick<Card, 'name' | 'scryfall_id'> & Partial<Ca
     };
 }
 
+/** The name the engine gives a face-down card the viewing seat may not look at. */
+export const FACE_DOWN_NAME = 'Face-down card';
+
+/**
+ * Whether the table must show a card's back. A face-down card the seat may look at (its own morph, a foretold card)
+ * arrives with its face, so it is drawn face up for that seat; the opponent gets only the placeholder.
+ */
+export function hiddenFace(view: CardView): boolean {
+    return view.face_down && view.name === FACE_DOWN_NAME;
+}
+
 export function cardFromView(view: CardView): Card {
     const [power, toughness] = splitStats(view.stats);
     return makeCard({

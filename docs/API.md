@@ -112,18 +112,12 @@ Clients must echo `revision` and `prompt_id` from the latest `prompt`. A `409` r
                  "scryfall_id": "…", "type_line": "Instant", "tapped": false, "face_down": false,
                  "stats": null, "counters": [], "goaded": false, "ring_bearer": false, "controller_seat": 0 }],
       "battlefield": [], "graveyard": [], "exile": [], "command": [],
-<<<<<<< HEAD
-      "mana_pool": { "R": 2 }, "library_top": null
+      "mana_pool": { "R": 2 }, "library_top": null,
+      "dungeon": null, "dungeon_room": null, "ring_level": 0
     },
     { "seat": 1, "name": "Forge bot", "life": 40, "hand_size": 7, "library_size": 50,
-      "hand": [], "battlefield": [], "graveyard": [], "exile": [], "command": [], "mana_pool": {}, "library_top": null }
-=======
-      "mana_pool": { "R": 2 }, "dungeon": null, "dungeon_room": null, "ring_level": 0
-    },
-    { "seat": 1, "name": "Forge bot", "life": 40, "hand_size": 7, "library_size": 50,
-      "hand": [], "battlefield": [], "graveyard": [], "exile": [], "command": [], "mana_pool": {},
+      "hand": [], "battlefield": [], "graveyard": [], "exile": [], "command": [], "mana_pool": {}, "library_top": null,
       "dungeon": null, "dungeon_room": null, "ring_level": 0 }
->>>>>>> bc32c3cf (Engine: test table-wide mechanics for the person)
   ],
   "stack": [{ "name": "Lightning Bolt", "scryfall_id": "…", "description": "Lightning Bolt → Grizzly Bears", "controller_seat": 0 }],
   "table": { "monarch_seat": null, "initiative_seat": null, "day_time": null },
@@ -142,7 +136,6 @@ Clients must echo `revision` and `prompt_id` from the latest `prompt`. A `409` r
 ```
 
 `prompt` is `null` unless the seat owes a decision. `status` is `running`, `waiting`, `finished`, or `error`.
-<<<<<<< HEAD
 `stack` lists the bottom first: its last item is the one that resolves next. Each item has a `kind` (`spell`, `ability` or `trigger`) and `targets` (names, empty when untargeted).
 `log` is the last 80 lines of what happened, oldest first, each `{ "type", "text" }`: Forge's public game log (spells cast and resolved, land plays, combat, damage, life, deaths) plus lines only this seat sees (cards revealed to it). Phase changes and mana are left out.
 `waiting_seat` is the seat whose decision the match waits on (any viewer sees it, the prompt itself only goes to that seat), or `null`.
@@ -158,15 +151,11 @@ Option `kind` values: `pass`, `pass_turn` (pass every step until this seat's nex
 Priority stops: with an empty stack a seat is only asked in its own main phases, in declare blockers when it is in the
 combat, and in other seats' end steps; every other step passes for it. A stop the person set (`set_stop`, one of Beginning, Main 1, Attackers, Blockers, Combat Damage, Main 2, End Step) asks the seat at every step of that kind, even with nothing to play and while `pass_turn` is in force. While anything is on the stack every seat with
 priority is asked, its first option being `pass` labelled `Resolve`, so each player can read the spell and respond.
-=======
 
 `table` carries the public table-wide states: `monarch_seat` and `initiative_seat` are null when nobody holds them,
 and `day_time` is `"day"`, `"night"` or null. Each player also reports the `dungeon` they are exploring and its current
 `dungeon_room`, both null outside a dungeon. `goaded` marks a creature goaded by an opponent, `ring_bearer` marks
 the Ring-bearer, and `ring_level` is how many times the Ring has tempted that player (0 when it has not).
-Option `kind` values: `pass`, `play_land`, `cast`, `activate`, `target`, `mode`, `choose_card`, `choose_player`,
-`decline`, `confirm`, `keep`, `mulligan`, `play_first`, `draw_first`, `attack`, `no_attack`, `block`, `no_block`, `other`.
->>>>>>> bc32c3cf (Engine: test table-wide mechanics for the person)
 Prompt `kind` values: `priority`, `target`, `mode`, `choose_card`, `choose_player`, `mulligan`, `play_or_draw`,
 `attackers`, `blockers`, `confirm`, `pay_mana`, `other`.
 
