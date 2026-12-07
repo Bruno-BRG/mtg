@@ -22,8 +22,8 @@ const ATTACH_PEEK = 0.17;
 /** Card height over width: a full card is portrait, an art-only card is landscape like the art crop. */
 const CARD_RATIO = 1.4;
 const ART_RATIO = 8 / 11;
-/** Art-only cards are landscape, so they take a wider slot than a full card of the same range. */
-const ART_WIDTH_SCALE = 1.15;
+/** Art-only cards are landscape: a little narrower than a full card of the same range keeps them from towering. */
+const ART_WIDTH_SCALE = 0.95;
 /** A tapped art-only card only tilts (see .table-card[data-card-style='art'][data-tapped]): its slot grows a little. */
 const ART_TILT_WIDTH = 1.14;
 const ART_TILT_HEIGHT = 0.21;
