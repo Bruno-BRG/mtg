@@ -139,75 +139,17 @@ export default function DeckWizard() {
         if (!commander) return;
         setBuilding(true);
         try {
-            const stratObj = STRATEGIES.find((s) => s.id === strategy) ?? STRATEGIES[0];
-            const colors = [...new Set((commander.color_identity || '').toUpperCase().replace(/[^WUBRG]/g, '').split(''))];
-            const basicNames = colors.length > 0 ? colors.map((c) => BASIC_BY_COLOR[c]).filter(Boolean) : ['Wastes'];
-
-            const [rampPool, drawPool, removalPool, wipePool, synergyPool, fallbackPool, ...basicPools] =
-                await Promise.all([
-                    fetchBucket('Signet', 40),
-                    fetchBucket('draw', 60),
-                    fetchBucket('destroy', 60),
-                    fetchBucket('all creatures', 40),
-                    fetchBucket(stratObj.q, 80),
-                    fetchBucket('creature', 80),
-                    ...basicNames.map((b) => fetchBucket(b, 8)),
-                ]);
-
-            const legalNonland = (pool: Card[]) =>
-                pool.filter(
-                    (c) =>
-                        fitsColorIdentity(c, commander.color_identity) &&
-                        !c.type_line.toLowerCase().includes('land'),
-                );
-
-            const used = new Set<string>([commander.name.toLowerCase()]);
-            const picked: BuiltEntry[] = [];
-
-            const take = (pool: Card[], max: number, role: BuiltEntry['role']) => {
-                let count = 0;
-                for (const c of pool) {
-                    if (count >= max) break;
-                    const key = c.name.toLowerCase();
-                    if (used.has(key)) continue;
-                    used.add(key);
-                    picked.push({ card: c, quantity: 1, role });
-                    count++;
-                }
-            };
-
-            take(legalNonland(rampPool), rampTarget, 'Ramp');
-            take(legalNonland(drawPool), drawTarget, 'Card Draw');
-            take(legalNonland(removalPool), removalTarget, 'Removal');
-            take(legalNonland(wipePool), wipeTarget, 'Board Wipes');
-
-            const nonlandBudget = 99 - landCount;
-            take(legalNonland(synergyPool), Math.max(0, nonlandBudget - picked.length), 'Synergy');
-            if (picked.length < nonlandBudget) {
-                take(legalNonland(fallbackPool), nonlandBudget - picked.length, 'Synergy');
-            }
-
-            // Fill remaining slots to 99 with matching Basic Lands
-            const remaining = Math.max(0, 99 - picked.length);
-            if (remaining > 0) {
-                const perBasic = Math.floor(remaining / basicNames.length);
-                let extra = remaining % basicNames.length;
-                basicNames.forEach((bName, idx) => {
-                    const qty = perBasic + (extra > 0 ? 1 : 0);
-                    if (extra > 0) extra--;
-                    if (qty <= 0) return;
-                    const found = basicPools[idx]?.find(
-                        (c) =>
-                            c.name.toLowerCase() === bName.toLowerCase() &&
-                            c.type_line.toLowerCase().includes('basic land'),
-                    );
-                    if (found) {
-                        picked.push({ card: found, quantity: qty, role: 'Lands' });
-                    }
-                });
-            }
-
-            setEntries(picked);
+            const res = await api.post<{ entries: BuiltEntry[] }>('/api/decks/wizard/build', {
+                commander_id: commander.id,
+                strategy,
+                pace,
+                land_count: landCount,
+                ramp_target: rampTarget,
+                draw_target: drawTarget,
+                removal_target: removalTarget,
+                wipe_target: wipeTarget,
+            });
+            setEntries(res.entries ?? []);
             setStep(3);
         } catch (err) {
             showToast(errorMessage(err, 'Could not assemble deck.'));
