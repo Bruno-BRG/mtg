@@ -25,7 +25,7 @@ const ROLES: RoleConfig[] = [
         min: 0,
         max: 24,
         dot: 'bg-emerald-400',
-        query: '-t:land (o:"add {" or o:"search your library for a basic land") mv<=4',
+        query: 'Signet',
     },
     {
         key: 'draw',
@@ -34,7 +34,7 @@ const ROLES: RoleConfig[] = [
         min: 0,
         max: 20,
         dot: 'bg-sky-400',
-        query: '-t:land o:"draw" mv<=5',
+        query: 'draw',
     },
     {
         key: 'removal',
@@ -43,7 +43,7 @@ const ROLES: RoleConfig[] = [
         min: 0,
         max: 18,
         dot: 'bg-orange-400',
-        query: '-t:land (o:"destroy target" or o:"exile target" or o:"counter target") mv<=4',
+        query: 'destroy',
     },
     {
         key: 'wipes',
@@ -52,17 +52,14 @@ const ROLES: RoleConfig[] = [
         min: 0,
         max: 8,
         dot: 'bg-rose-400',
-        query: '-t:land (o:"destroy all" or o:"exile all" or o:"return all")',
+        query: 'all creatures',
     },
 ];
 
-function idClause(colorIdentity: string): string {
-    const letters = (colorIdentity || '')
-        .toUpperCase()
-        .replace(/[^WUBRG]/g, '')
-        .split('');
-    if (letters.length === 0) return 'id<=c';
-    return `id<=${[...new Set(letters)].join('')}`;
+function fitsColorIdentity(card: Card, deckIdentity: string): boolean {
+    const allowed = new Set((deckIdentity || '').toUpperCase().replace(/[^WUBRG]/g, '').split(''));
+    const cardColors = (card.color_identity || '').toUpperCase().replace(/[^WUBRG]/g, '').split('');
+    return cardColors.every((c) => allowed.has(c));
 }
 
 interface DeckWizardPanelProps {
@@ -115,18 +112,19 @@ export const DeckWizardPanel: React.FC<DeckWizardPanelProps> = ({
         let added = 0;
         let removed = 0;
         try {
-            const id = idClause(deck.color_identity);
             const existingNames = new Set(cards.map((c) => c.card.name.toLowerCase()));
 
             for (const role of ROLES) {
                 const delta = targets[role.key] - currentCounts[role.key];
                 if (delta > 0) {
                     const res = await api.get<{ data: Card[] }>(
-                        `/api/cards/search?q=${encodeURIComponent(`${id} ${role.query}`)}&per_page=${delta + 15}`,
+                        `/api/cards/search?q=${encodeURIComponent(role.query)}&per_page=${delta + 40}`,
                     );
                     let need = delta;
                     for (const candidate of res.data ?? []) {
                         if (need <= 0) break;
+                        if (candidate.type_line.toLowerCase().includes('land')) continue;
+                        if (!fitsColorIdentity(candidate, deck.color_identity)) continue;
                         const key = candidate.name.toLowerCase();
                         if (existingNames.has(key)) continue;
                         existingNames.add(key);

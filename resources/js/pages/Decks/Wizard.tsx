@@ -12,18 +12,18 @@ import { useSession } from '../../lib/session';
 import type { Card, Deck } from '../../types/mtg';
 
 const STRATEGIES = [
-    { id: 'artifacts', label: 'Artifacts', q: 'o:artifact' },
-    { id: 'tokens', label: 'Tokens', q: 'o:"create" o:token' },
-    { id: 'spellslinger', label: 'Spellslinger', q: '(t:instant or t:sorcery)' },
-    { id: 'blink', label: 'Blink', q: 'o:exile o:"return" o:battlefield' },
-    { id: 'voltron', label: 'Voltron', q: '(t:equipment or t:aura)' },
-    { id: 'aristocrats', label: 'Aristocrats', q: 'o:sacrifice o:dies' },
-    { id: 'lifegain', label: 'Lifegain', q: 'o:"gain" o:life' },
-    { id: 'ramp', label: 'Big Mana / Ramp', q: 'o:"add {"' },
-    { id: 'graveyard', label: 'Graveyard', q: 'o:graveyard' },
-    { id: 'aggro', label: 'Aggro / Combat', q: 't:creature (o:haste or o:combat)' },
-    { id: 'control', label: 'Control', q: '(o:"counter target" or o:"destroy target")' },
-    { id: 'combo', label: 'Combo / Value', q: 'o:"draw a card"' },
+    { id: 'artifacts', label: 'Artifacts', q: 'artifact' },
+    { id: 'tokens', label: 'Tokens', q: 'token' },
+    { id: 'spellslinger', label: 'Spellslinger', q: 'instant' },
+    { id: 'blink', label: 'Blink', q: 'exile' },
+    { id: 'voltron', label: 'Voltron', q: 'equipment' },
+    { id: 'aristocrats', label: 'Aristocrats', q: 'sacrifice' },
+    { id: 'lifegain', label: 'Lifegain', q: 'life' },
+    { id: 'ramp', label: 'Big Mana / Ramp', q: 'mana' },
+    { id: 'graveyard', label: 'Graveyard', q: 'graveyard' },
+    { id: 'aggro', label: 'Aggro / Combat', q: 'haste' },
+    { id: 'control', label: 'Control', q: 'counter' },
+    { id: 'combo', label: 'Combo / Value', q: 'draw' },
 ] as const;
 
 const BASIC_BY_COLOR: Record<string, string> = {
@@ -40,13 +40,10 @@ interface BuiltEntry {
     role: 'Synergy' | 'Ramp' | 'Card Draw' | 'Removal' | 'Board Wipes' | 'Lands';
 }
 
-function idClause(colorIdentity: string): string {
-    const letters = (colorIdentity || '')
-        .toUpperCase()
-        .replace(/[^WUBRG]/g, '')
-        .split('');
-    if (letters.length === 0) return 'id<=c';
-    return `id<=${[...new Set(letters)].join('')}`;
+function fitsColorIdentity(card: Card, commanderIdentity: string): boolean {
+    const allowed = new Set((commanderIdentity || '').toUpperCase().replace(/[^WUBRG]/g, '').split(''));
+    const cardColors = (card.color_identity || '').toUpperCase().replace(/[^WUBRG]/g, '').split('');
+    return cardColors.every((c) => allowed.has(c));
 }
 
 export default function DeckWizard() {
@@ -142,20 +139,27 @@ export default function DeckWizard() {
         if (!commander) return;
         setBuilding(true);
         try {
-            const id = idClause(commander.color_identity);
             const stratObj = STRATEGIES.find((s) => s.id === strategy) ?? STRATEGIES[0];
-            const paceClause = pace === 'Aggro' ? 'mv<=4' : pace === 'Control' ? 'mv<=6' : 'mv<=5';
+            const colors = [...new Set((commander.color_identity || '').toUpperCase().replace(/[^WUBRG]/g, '').split(''))];
+            const basicNames = colors.length > 0 ? colors.map((c) => BASIC_BY_COLOR[c]).filter(Boolean) : ['Wastes'];
 
-            const [rampCards, drawCards, removalCards, wipeCards, synergyCards, landCards, basicCards] =
+            const [rampPool, drawPool, removalPool, wipePool, synergyPool, fallbackPool, ...basicPools] =
                 await Promise.all([
-                    fetchBucket(`${id} -t:land (o:"add {" or o:"search your library for a basic land") mv<=4`, rampTarget + 12),
-                    fetchBucket(`${id} -t:land o:"draw" mv<=5`, drawTarget + 12),
-                    fetchBucket(`${id} -t:land (o:"destroy target" or o:"exile target" or o:"counter target") mv<=4`, removalTarget + 12),
-                    fetchBucket(`${id} -t:land (o:"destroy all" or o:"exile all" or o:"return all")`, wipeTarget + 8),
-                    fetchBucket(`${id} -t:land ${stratObj.q} ${paceClause}`, 50),
-                    fetchBucket(`${id} t:land -t:basic`, Math.min(20, landCount)),
-                    fetchBucket(`t:basic t:land`, 12),
+                    fetchBucket('Signet', 40),
+                    fetchBucket('draw', 60),
+                    fetchBucket('destroy', 60),
+                    fetchBucket('all creatures', 40),
+                    fetchBucket(stratObj.q, 80),
+                    fetchBucket('creature', 80),
+                    ...basicNames.map((b) => fetchBucket(b, 8)),
                 ]);
+
+            const legalNonland = (pool: Card[]) =>
+                pool.filter(
+                    (c) =>
+                        fitsColorIdentity(c, commander.color_identity) &&
+                        !c.type_line.toLowerCase().includes('land'),
+                );
 
             const used = new Set<string>([commander.name.toLowerCase()]);
             const picked: BuiltEntry[] = [];
@@ -172,41 +176,35 @@ export default function DeckWizard() {
                 }
             };
 
-            take(rampCards, rampTarget, 'Ramp');
-            take(drawCards, drawTarget, 'Card Draw');
-            take(removalCards, removalTarget, 'Removal');
-            take(wipeCards, wipeTarget, 'Board Wipes');
+            take(legalNonland(rampPool), rampTarget, 'Ramp');
+            take(legalNonland(drawPool), drawTarget, 'Card Draw');
+            take(legalNonland(removalPool), removalTarget, 'Removal');
+            take(legalNonland(wipePool), wipeTarget, 'Board Wipes');
 
             const nonlandBudget = 99 - landCount;
-            const synergyNeeded = Math.max(0, nonlandBudget - picked.length);
-            take(synergyCards, synergyNeeded, 'Synergy');
-
-            // Nonbasic lands up to half the land base
-            const nonbasicTarget = Math.min(Math.floor(landCount * 0.45), landCards.length);
-            take(landCards, nonbasicTarget, 'Lands');
+            take(legalNonland(synergyPool), Math.max(0, nonlandBudget - picked.length), 'Synergy');
+            if (picked.length < nonlandBudget) {
+                take(legalNonland(fallbackPool), nonlandBudget - picked.length, 'Synergy');
+            }
 
             // Fill remaining slots to 99 with matching Basic Lands
             const remaining = Math.max(0, 99 - picked.length);
-            const colors = (commander.color_identity || '')
-                .toUpperCase()
-                .replace(/[^WUBRG]/g, '')
-                .split('');
-            const uniqueColors = [...new Set(colors)];
-            const basicNames =
-                uniqueColors.length > 0 ? uniqueColors.map((c) => BASIC_BY_COLOR[c]).filter(Boolean) : ['Wastes'];
-
             if (remaining > 0) {
                 const perBasic = Math.floor(remaining / basicNames.length);
                 let extra = remaining % basicNames.length;
-                for (const bName of basicNames) {
+                basicNames.forEach((bName, idx) => {
                     const qty = perBasic + (extra > 0 ? 1 : 0);
                     if (extra > 0) extra--;
-                    if (qty <= 0) continue;
-                    const found = basicCards.find((c) => c.name.toLowerCase() === bName.toLowerCase());
+                    if (qty <= 0) return;
+                    const found = basicPools[idx]?.find(
+                        (c) =>
+                            c.name.toLowerCase() === bName.toLowerCase() &&
+                            c.type_line.toLowerCase().includes('basic land'),
+                    );
                     if (found) {
                         picked.push({ card: found, quantity: qty, role: 'Lands' });
                     }
-                }
+                });
             }
 
             setEntries(picked);
