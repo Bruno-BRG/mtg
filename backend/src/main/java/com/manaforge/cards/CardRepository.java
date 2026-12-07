@@ -1,9 +1,16 @@
 package com.manaforge.cards;
 
+import com.manaforge.persistence.Times;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.text.Normalizer;
+import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -17,6 +24,10 @@ public class CardRepository {
     };
 
     private static final String SELECT = String.join(", ", COLUMNS);
+
+    /** A name search matches the card's own name or a name one of its printings carries instead. */
+    private static final String NAME_OR_ALIAS_MATCHES = "(LOWER(name) LIKE :pattern ESCAPE '!' OR LOWER(name) IN "
+            + "(SELECT LOWER(a.name) FROM card_name_aliases a WHERE a.lower_alias LIKE :aliasPattern ESCAPE '!'))";
 
     private final JdbcClient jdbc;
 
@@ -76,14 +87,23 @@ public class CardRepository {
                 .optional();
     }
 
-    /**
-     * The printing a deck import means by a name: the full name, or the front face of a double-faced card.
-     * Oldest printing first, so the choice is stable.
-     */
     /** Type lines of catalog entries that are not cards of a deck: theme and art cards, stickers, emblems, heroes. */
     public static final String NOT_GAME_TYPES = "'card', 'stickers', 'emblem', 'hero'";
 
+    /**
+     * The printing a deck import means by a name: the full name, the front face of a double-faced card, or a name a
+     * printing carries instead of the card's own (see {@link #aliasedName}). Oldest printing first, so the choice is
+     * stable.
+     */
     public Optional<CardRecord> findByNameOrFrontFace(String lowerName) {
+        Optional<CardRecord> card = findByOwnNameOrFrontFace(lowerName);
+        if (card.isPresent()) {
+            return card;
+        }
+        return aliasedName(lowerName).flatMap(name -> findByOwnNameOrFrontFace(name.toLowerCase(Locale.ROOT)));
+    }
+
+    private Optional<CardRecord> findByOwnNameOrFrontFace(String lowerName) {
         // A theme card, art card or emblem can share a real card's name; the printing that is played comes first.
         return jdbc.sql("SELECT " + SELECT + " FROM cards WHERE LOWER(name) = :name "
                         + "OR LOWER(name) LIKE :frontFace ESCAPE '!' "
@@ -99,7 +119,15 @@ public class CardRepository {
      * name with " // " or "/" matches by its front face.
      */
     public Optional<CardRecord> findPlayablePrinting(String name) {
-        String lowerName = name.toLowerCase(java.util.Locale.ROOT);
+        Optional<CardRecord> card = findOwnPlayablePrinting(name);
+        if (card.isPresent()) {
+            return card;
+        }
+        return aliasedName(name).flatMap(this::findOwnPlayablePrinting);
+    }
+
+    private Optional<CardRecord> findOwnPlayablePrinting(String name) {
+        String lowerName = name.toLowerCase(Locale.ROOT);
         int split = lowerName.indexOf('/');
         if (split > 0) lowerName = lowerName.substring(0, split).trim();
         return jdbc.sql("SELECT " + SELECT + " FROM cards "
@@ -124,9 +152,10 @@ public class CardRepository {
                     .query((rs, row) -> read(rs, ""))
                     .list();
         }
-        return jdbc.sql("SELECT " + SELECT + " FROM cards WHERE LOWER(name) LIKE :pattern ESCAPE '!' "
-                        + "ORDER BY name, id LIMIT :limit OFFSET :offset")
+        return jdbc.sql("SELECT " + SELECT + " FROM cards WHERE " + NAME_OR_ALIAS_MATCHES
+                        + " ORDER BY name, id LIMIT :limit OFFSET :offset")
                 .param("pattern", containsPattern(lowerQuery))
+                .param("aliasPattern", containsPattern(aliasKey(lowerQuery)))
                 .param("limit", limit)
                 .param("offset", offset)
                 .query((rs, row) -> read(rs, ""))
@@ -137,8 +166,9 @@ public class CardRepository {
         if (lowerQuery.isEmpty()) {
             return count();
         }
-        return jdbc.sql("SELECT COUNT(*) FROM cards WHERE LOWER(name) LIKE :pattern ESCAPE '!'")
+        return jdbc.sql("SELECT COUNT(*) FROM cards WHERE " + NAME_OR_ALIAS_MATCHES)
                 .param("pattern", containsPattern(lowerQuery))
+                .param("aliasPattern", containsPattern(aliasKey(lowerQuery)))
                 .query(Long.class)
                 .single();
     }
@@ -161,6 +191,42 @@ public class CardRepository {
     }
 
     public record PrintingKey(long id, String scryfallId, String setCode, String collectorNumber, String lowerName) {}
+
+    /**
+     * The card's own name for a name some printing carries instead, such as a Secret Lair flavor name ("La abundancia
+     * de Yucahú" is Sylvan Library). Case and accents are ignored.
+     */
+    public Optional<String> aliasedName(String alias) {
+        return jdbc.sql("SELECT name FROM card_name_aliases WHERE lower_alias = :key")
+                .param("key", aliasKey(alias))
+                .query(String.class)
+                .optional();
+    }
+
+    /** Replaces every alias with the given ones (alias to the card's own name). The first of two equal keys wins. */
+    public void replaceAliases(Map<String, String> aliases) {
+        jdbc.sql("DELETE FROM card_name_aliases").update();
+        LocalDateTime now = Times.utcNow();
+        Set<String> keys = new HashSet<>();
+        aliases.forEach((alias, name) -> {
+            String key = aliasKey(alias);
+            if (keys.add(key)) {
+                jdbc.sql("INSERT INTO card_name_aliases (lower_alias, alias, name, updated_at) "
+                                + "VALUES (:key, :alias, :name, :now)")
+                        .param("key", key)
+                        .param("alias", alias)
+                        .param("name", name)
+                        .param("now", now)
+                        .update();
+            }
+        });
+    }
+
+    /** Lower case without accents, so "Yucahu" finds "Yucahú". */
+    static String aliasKey(String value) {
+        String decomposed = Normalizer.normalize(value.strip().toLowerCase(Locale.ROOT), Normalizer.Form.NFD);
+        return decomposed.replaceAll("\\p{M}", "");
+    }
 
     private static String containsPattern(String lowerQuery) {
         return "%" + likeEscape(lowerQuery) + "%";

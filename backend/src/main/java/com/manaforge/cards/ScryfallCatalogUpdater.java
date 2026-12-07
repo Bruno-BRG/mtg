@@ -40,7 +40,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * Keeps the catalog in step with Forge: a few minutes after startup and then once a day, reads Scryfall's Oracle bulk
  * file and adds every card whose name the catalog lacks and Forge can play. A deploy that brings new Forge card
- * scripts therefore brings their cards into the catalog. Rows that exist are never changed. Turned off with
+ * scripts therefore brings their cards into the catalog. Rows that exist are never changed. It also refreshes the names
+ * printings carry instead of the card's own (Secret Lair flavor names), which deck imports accept. Turned off with
  * MANAFORGE_CATALOG_SCRYFALL_UPDATE=false.
  */
 @Component
@@ -48,6 +49,9 @@ public class ScryfallCatalogUpdater {
 
     private static final Logger log = LoggerFactory.getLogger(ScryfallCatalogUpdater.class);
     private static final URI BULK_INDEX = URI.create("https://api.scryfall.com/bulk-data/oracle-cards");
+    private static final URI FLAVOR_NAMES =
+            URI.create("https://api.scryfall.com/cards/search?q=has%3Aflavorname&unique=prints&order=name");
+    private static final long PAGE_PAUSE_MILLIS = 110;
     private static final Duration ENGINE_WAIT = Duration.ofMinutes(10);
     private static final int BATCH_SIZE = 500;
 
@@ -66,15 +70,17 @@ public class ScryfallCatalogUpdater {
     private final TransactionTemplate transactions;
     private final EngineCatalog engine;
     private final CardPrintingIndex index;
+    private final CardRepository cards;
     private final boolean enabled;
 
     public ScryfallCatalogUpdater(JdbcClient jdbc, NamedParameterJdbcTemplate named, TransactionTemplate transactions,
-            EngineCatalog engine, CardPrintingIndex index, ManaForgeProperties properties) {
+            EngineCatalog engine, CardPrintingIndex index, CardRepository cards, ManaForgeProperties properties) {
         this.jdbc = jdbc;
         this.named = named;
         this.transactions = transactions;
         this.engine = engine;
         this.index = index;
+        this.cards = cards;
         this.enabled = properties.catalog().scryfallUpdate();
     }
 
@@ -87,6 +93,62 @@ public class ScryfallCatalogUpdater {
             update();
         } catch (RuntimeException ex) {
             log.warn("Catalog update from Scryfall failed; the next try is in a day", ex);
+        }
+        try {
+            refreshAliases();
+        } catch (RuntimeException ex) {
+            log.warn("Flavor names from Scryfall could not be read; the next try is in a day", ex);
+        }
+    }
+
+    /** Reads every printing that carries a flavor name and stores each as an alias of the card's name. */
+    public int refreshAliases() {
+        Map<String, String> aliases = new LinkedHashMap<>();
+        URI page = FLAVOR_NAMES;
+        try {
+            while (page != null) {
+                JsonNode body;
+                try (InputStream in = get(page)) {
+                    body = json.readTree(in);
+                }
+                collectAliases(body, aliases);
+                page = body.path("has_more").asBoolean(false) && body.hasNonNull("next_page")
+                        ? URI.create(body.path("next_page").asText())
+                        : null;
+                if (page != null) {
+                    Thread.sleep(PAGE_PAUSE_MILLIS);
+                }
+            }
+        } catch (IOException ex) {
+            throw new UncheckedIOException(ex);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while reading flavor names", ex);
+        }
+        storeAliases(aliases);
+        log.info("Card name aliases from Scryfall: {} flavor names", aliases.size());
+        return aliases.size();
+    }
+
+    /** Replaces the stored aliases with these (alias to the card's own name) in one transaction. */
+    public void storeAliases(Map<String, String> aliases) {
+        transactions.executeWithoutResult(status -> cards.replaceAliases(aliases));
+    }
+
+    /** Adds a search page's flavor names, of the card or of each face, mapped to the card's name or face name. */
+    static void collectAliases(JsonNode page, Map<String, String> aliases) {
+        for (JsonNode card : page.path("data")) {
+            String name = card.path("name").asText("");
+            addAlias(aliases, card.path("flavor_name").asText(""), name);
+            for (JsonNode face : card.path("card_faces")) {
+                addAlias(aliases, face.path("flavor_name").asText(""), face.path("name").asText(name));
+            }
+        }
+    }
+
+    private static void addAlias(Map<String, String> aliases, String alias, String name) {
+        if (!alias.isBlank() && !name.isBlank() && !alias.equalsIgnoreCase(name)) {
+            aliases.putIfAbsent(alias.strip(), name);
         }
     }
 
