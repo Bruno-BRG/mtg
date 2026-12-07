@@ -2059,10 +2059,8 @@ final class HumanController extends PlayerControllerAi {
         if (!interactive()) {
             return super.chooseCardsPile(sa, pile1, pile2, faceUp);
         }
-        String first = pile1.isEmpty() ? "an empty pile" : String.join(", ", pile1.stream().map(Card::getName).toList());
-        String second = pile2.isEmpty() ? "an empty pile" : String.join(", ", pile2.stream().map(Card::getName).toList());
-        return confirmQuestion(titleOr(faceUp, "Choose a pile"), sa == null ? null : sa.getHostCard(), "Pile 1: " + first,
-                "Pile 2: " + second);
+        return confirmQuestion(titleOr(faceUp, "Choose a pile"), sa == null ? null : sa.getHostCard(),
+                pileLabel("Pile 1", pile1), pileLabel("Pile 2", pile2));
     }
 
     @Override

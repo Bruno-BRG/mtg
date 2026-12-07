@@ -3,6 +3,7 @@ package com.manaforge.engine.internal;
 import com.manaforge.engine.api.EngineTypes.CardRef;
 import com.manaforge.engine.api.EngineTypes.CardView;
 import com.manaforge.engine.api.EngineTypes.DeckSpec;
+import com.manaforge.engine.api.EngineTypes.LogLine;
 import com.manaforge.engine.api.EngineTypes.MatchView;
 import com.manaforge.engine.api.EngineTypes.OptionView;
 import com.manaforge.engine.api.EngineTypes.PlayerView;
@@ -58,16 +59,23 @@ class ChoiceKindsTest {
         assertThat(labels(view)).anyMatch(label -> label.contains("deals 2 damage"));
         assertThat(labels(view)).anyMatch(label -> label.contains("Draw two cards"));
 
+        // The modes are chosen while casting, before the cost is paid, so the Charm is still in hand here.
         PlayerView before = player(view, 0);
         String drawTwo = firstStartingWith(view, "Draw two cards");
         view = act(engine, view, drawTwo);
-        view = advance(view, v -> player(v, 0).librarySize() == before.librarySize() - 2, v -> null);
+        // The two discards are asked after the two cards are drawn, and before the seat's next draw step.
+        view = advance(view, v -> promptIs(v, "choose_card")
+                && labels(v).stream().allMatch(label -> label.startsWith("Discard ")), v -> null);
+
+        assertThat(player(view, 0).librarySize()).as("the two cards were drawn").isEqualTo(before.librarySize() - 2);
+        assertThat(player(view, 0).handSize()).isEqualTo(before.handSize() + 1);
+        view = act(engine, view, labels(view).get(0));
+        view = act(engine, view, labels(view).get(0));
 
         PlayerView after = player(view, 0);
-        assertThat(after.librarySize()).isEqualTo(before.librarySize() - 2);
-        assertThat(after.handSize()).isEqualTo(before.handSize());
         // the two discarded cards plus the resolved Charm itself
         assertThat(after.graveyard()).hasSize(before.graveyard().size() + 3);
+        assertThat(names(after.graveyard())).contains("Izzet Charm");
     }
 
     @Test
@@ -85,11 +93,20 @@ class ChoiceKindsTest {
 
         assertThat(promptIs(view, "mode")).as("a second mode is still owed").isTrue();
         view = act(engine, view, firstStartingWith(view, "Tap all creatures your opponents control"));
-        view = advance(view, v -> player(v, 0).librarySize() == before.librarySize() - 1, v -> null);
+        // The spell resolves with both modes recorded; the seat's next draw step can land before it is asked again,
+        // so the resolution line is the reliable place to read the chosen modes.
+        view = advance(view, v -> logContains(v, "Cryptic Command -"), v -> null);
+
+        assertThat(logLines(view)).anyMatch(line -> line.contains("Cryptic Command -")
+                && line.contains("Tap all creatures your opponents control")
+                && line.contains("Draw a card"));
+        assertThat(names(player(view, 0).graveyard())).contains("Cryptic Command");
 
         PlayerView after = player(view, 0);
+        // the Spell's Draw left the library and the seat's own next draw step took another card; the Cryptic itself
+        // left hand, so the hand is one larger than it was while the modes were being chosen.
         assertThat(after.handSize()).isEqualTo(before.handSize() + 1);
-        assertThat(after.librarySize()).isEqualTo(before.librarySize() - 1);
+        assertThat(after.librarySize()).isEqualTo(before.librarySize() - 2);
     }
 
     @Test
@@ -112,12 +129,14 @@ class ChoiceKindsTest {
         assertThat(labels(view)).anyMatch(label -> label.contains("gets -2/-2"));
         assertThat(labels(view)).anyMatch(label -> label.contains("loses 2 life"));
 
-        int humanLife = player(view, 0).life();
         int botLife = player(view, 1).life();
         view = act(engine, view, firstStartingWith(view, "Target opponent loses 2 life"));
-        view = advance(view, v -> player(v, 0).life() == humanLife + 2, v -> null);
+        // The gain happens as the spell resolves; the bot's next attack can land before the seat is asked again, so
+        // read the drain back from the resolution line instead of waiting for a prompt with the raised life total.
+        view = advance(view, v -> logContains(v, "You gains 2 life"), v -> null);
 
-        assertThat(player(view, 0).life()).isEqualTo(humanLife + 2);
+        assertThat(logLines(view)).anyMatch(line -> line.contains("Collective Brutality -")
+                && line.contains("you gain 2 life") && line.contains("You gains 2 life"));
         assertThat(player(view, 1).life()).isEqualTo(botLife - 2);
     }
 
@@ -252,7 +271,8 @@ class ChoiceKindsTest {
     void aSplitIntoPilesShowsThePileSizesAndTheChosenPileGoesToHand() {
         DeckSpec human = deck("Fiction", List.of(card("Island", 20), card("Fact or Fiction", 4)));
         MatchView view = start("fiction", 19, human, landDeck("Bot"));
-        view = advance(view, v -> promptIs(v, "other"), v -> castOnPriority(v, "Fact or Fiction"));
+        view = advance(view, v -> promptIs(v, "confirm") && firstStartingWith(v, "Pile 1") != null,
+                v -> castOnPriority(v, "Fact or Fiction"));
 
         assertThat(view.prompt().options()).hasSize(2);
         assertThat(labels(view)).allMatch(label -> label.startsWith("Pile "));
@@ -417,6 +437,15 @@ class ChoiceKindsTest {
 
     private static boolean promptIs(MatchView view, String kind) {
         return view.prompt() != null && kind.equals(view.prompt().kind());
+    }
+
+    /** The public game log, as plain lines, for effects whose result is not a pending prompt. */
+    private static List<String> logLines(MatchView view) {
+        return view.log().stream().map(LogLine::text).toList();
+    }
+
+    private static boolean logContains(MatchView view, String fragment) {
+        return logLines(view).stream().anyMatch(line -> line.contains(fragment));
     }
 
     private static OptionView firstOfKind(MatchView view, String kind) {
