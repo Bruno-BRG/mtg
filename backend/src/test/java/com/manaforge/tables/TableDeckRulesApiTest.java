@@ -56,6 +56,32 @@ class TableDeckRulesApiTest extends ApiTest {
     }
 
     @Test
+    void aSeatTakesOnlyADeckOfTheTablesFormat() throws Exception {
+        MockHttpSession host = register("Host");
+        String bolt = unique("Format Bolt");
+        insertCard(bolt);
+        long commanderDeck = importDeck(host, "Commander deck", bolt);
+        long casualDeck = call(
+                        send(post("/api/decks/import"), Map.of("name", "Casual deck", "format", "casual", "text", "1 " + bolt)),
+                        host,
+                        201)
+                .at("/deck/id")
+                .asLong();
+        String code = call(send(post("/api/tables"), Map.of("name", "Kitchen table", "format", "casual")), host, 201)
+                .at("/table/code")
+                .asText();
+
+        JsonNode refused = setSeatDeck(host, code, 0, commanderDeck, 422);
+        assertThat(refused.at("/errors/deck_id/0").asText()).contains("commander").contains("casual");
+        call(send(post("/api/tables/{code}/seats/{seat}/tune", code, 0), Map.of("deck_id", commanderDeck, "name", "Copy")),
+                host,
+                422);
+
+        JsonNode seated = setSeatDeck(host, code, 0, casualDeck, 200);
+        assertThat(seated.at("/seats/0/deck_id").asLong()).isEqualTo(casualDeck);
+    }
+
+    @Test
     void aDeckOverThePriceCapIsRefusedThenTunedIntoANewDeck() throws Exception {
         MockHttpSession host = register("Host");
         String pricey = unique("Golden Bolt");

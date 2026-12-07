@@ -117,28 +117,34 @@ export function TableReadyRoom({
     const ownDecks = useApi<{ decks: DeckSummary[] }>(viewerSeat !== null ? '/api/decks' : null);
     const publicDecks = useApi<{ decks: DeckSummary[] }>(viewerSeat !== null ? '/api/decks?scope=public' : null);
     const handedOver = useApi<DeckDetail>(initialPlayerDeckId !== null ? `/api/decks/${initialPlayerDeckId}` : null);
-    // A seat can use its occupant's own deck, any public deck, or the deck handed over from the lobby.
+    // A seat can use its occupant's own deck, any public deck, or the deck handed over from the lobby, and only a deck
+    // of this table's format: the server refuses any other.
+    const inFormat = (deck: { format: string }) => deck.format.toLowerCase() === table.format.toLowerCase();
     const offered = new Map<number, DeckOption>();
     const handedOverDeck = handedOver.data?.deck;
-    if (handedOverDeck) offered.set(handedOverDeck.id, { id: handedOverDeck.id, name: handedOverDeck.name });
-    for (const entry of ownDecks.data?.decks ?? []) {
+    if (handedOverDeck && inFormat(handedOverDeck)) {
+        offered.set(handedOverDeck.id, { id: handedOverDeck.id, name: handedOverDeck.name });
+    }
+    const ownDecksList = (ownDecks.data?.decks ?? []).filter((entry) => inFormat(entry.deck));
+    for (const entry of ownDecksList) {
         offered.set(entry.deck.id, optionOf(entry, entry.deck.name));
     }
     for (const entry of publicDecks.data?.decks ?? []) {
-        // Other players' decks are offered only in this table's format; a match refuses a deck that breaks its own format.
-        if (entry.deck.format === table.format && !offered.has(entry.deck.id)) {
+        if (inFormat(entry.deck) && !offered.has(entry.deck.id)) {
             offered.set(entry.deck.id, optionOf(entry, `${entry.deck.name} · ${entry.owner_name}`));
         }
     }
     const choices: DeckOption[] = [...offered.values()];
     // Only the viewer's own decks are chosen for them automatically; other decks are picked on purpose.
     // The first of the viewer's decks that fits the table, so a seat does not start with a deck it must tune.
-    const ownDecksList = ownDecks.data?.decks ?? [];
     const ownDeckId =
         ownDecksList.find((entry) => fits(limits, offered.get(entry.deck.id)))?.deck.id ??
         ownDecksList[0]?.deck.id ??
         null;
-    const defaultDeckId = initialPlayerDeckId ?? ownDeckId;
+    // The deck handed over is used once it is known to be of this format; until it loads, nothing is chosen.
+    const handedOverPending = initialPlayerDeckId !== null && !handedOver.data && !handedOver.error;
+    const handedOverFits = handedOverDeck !== undefined && inFormat(handedOverDeck);
+    const defaultDeckId = handedOverPending ? null : ((handedOverFits ? initialPlayerDeckId : null) ?? ownDeckId);
 
     const analysisDeckId = viewerSeat?.deck_id ?? null;
     const analysis = useApi<DeckDetail>(analysisDeckId !== null ? `/api/decks/${analysisDeckId}` : null);
@@ -416,6 +422,17 @@ export function TableReadyRoom({
                                             onChange={(deckId) => void chooseDeck(seat.seat, deckId)}
                                         />
                                     )}
+                                    {canPick &&
+                                        optionsFor(choices, seat).length === 0 &&
+                                        ownDecks.data &&
+                                        publicDecks.data && (
+                                            <p className="w-full text-right text-xs text-ink-muted">
+                                                No <span className="capitalize">{table.format}</span> decks yet.{' '}
+                                                <Link to="/decks" className="text-gold underline underline-offset-4">
+                                                    Import or build one
+                                                </Link>
+                                            </p>
+                                        )}
                                     {canPick && offLimits && seat.deck_id !== null && (
                                         <SeatButton
                                             disabled={busy}
@@ -772,6 +789,10 @@ function DeckAnalysis({ detail, format }: { detail: DeckDetail; format: string }
     const cards = detail.cards;
     const analytics = useMemo(() => analyzeDeck(cards, format), [cards, format]);
     const commander = cards.find((item) => item.zone === 'commander');
+    // The deck's face: its commander, or the card the server picks for a deck without one.
+    const cover =
+        commander ??
+        (detail.cover ? cards.find((item) => item.card.scryfall_id === detail.cover?.scryfall_id) : undefined);
     const curve = Array.from({ length: 8 }, () => 0);
     for (const item of cards) {
         if (
@@ -792,17 +813,17 @@ function DeckAnalysis({ detail, format }: { detail: DeckDetail; format: string }
     return (
         <>
             <div className="ready-cover">
-                {commander && (
+                {cover && (
                     <button
                         type="button"
                         onClick={() => setExpandedCommander(true)}
-                        title={`Expand ${commander.card.name}`}
+                        title={`Expand ${cover.card.name}`}
                         className="cursor-zoom-in text-left focus:outline-none"
                     >
                         <TiltCard className="ready-commander">
                             <ProxyCard
-                                card={commander.card}
-                                finish={commander.finish}
+                                card={cover.card}
+                                finish={cover.finish}
                                 artMode="full"
                                 interactive={false}
                                 size="sm"
@@ -810,7 +831,7 @@ function DeckAnalysis({ detail, format }: { detail: DeckDetail; format: string }
                         </TiltCard>
                     </button>
                 )}
-                {expandedCommander && commander && (
+                {expandedCommander && cover && (
                     <div
                         className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-6 pointer-fine:backdrop-blur-sm"
                         onClick={() => setExpandedCommander(false)}
@@ -818,7 +839,7 @@ function DeckAnalysis({ detail, format }: { detail: DeckDetail; format: string }
                         <div
                             role="dialog"
                             aria-modal="true"
-                            aria-label={commander.card.name}
+                            aria-label={cover.card.name}
                             onClick={(e) => e.stopPropagation()}
                             className="relative flex flex-col items-center gap-3"
                         >
@@ -832,8 +853,8 @@ function DeckAnalysis({ detail, format }: { detail: DeckDetail; format: string }
                             </button>
                             <TiltCard>
                                 <ProxyCard
-                                    card={commander.card}
-                                    finish={commander.finish}
+                                    card={cover.card}
+                                    finish={cover.finish}
                                     artMode="full"
                                     interactive
                                     size="xl"
@@ -846,9 +867,11 @@ function DeckAnalysis({ detail, format }: { detail: DeckDetail; format: string }
                 <div>
                     <h2 className="font-display text-2xl leading-tight">{detail.deck.name}</h2>
                     {commander && <p className="mt-1 text-sm text-ink-muted">{commander.card.name}</p>}
-                    {commander && (
+                    {(commander?.card.color_identity ?? detail.deck.color_identity) && (
                         <div className="mt-2">
-                            <ColorIdentityPips identity={commander.card.color_identity} />
+                            <ColorIdentityPips
+                                identity={commander?.card.color_identity ?? detail.deck.color_identity}
+                            />
                         </div>
                     )}
                     <p className="mt-2 text-sm text-ink-muted">{analytics.totalCards} cards</p>

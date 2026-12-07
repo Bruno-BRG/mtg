@@ -31,12 +31,10 @@ const inputClass =
 
 /** Only the seats that hold a person or the bot are shown; the rest are open. */
 function summarize(table: GameTable): TableSummary {
-    const seats = (table.seats ?? [])
-        .filter(seatFilled)
-        .map((seat) => ({
-            name: seat.is_bot ? (seat.owner_name ?? 'Bot') : (seat.owner_name ?? 'Player'),
-            isBot: seat.is_bot,
-        }));
+    const seats = (table.seats ?? []).filter(seatFilled).map((seat) => ({
+        name: seat.is_bot ? (seat.owner_name ?? 'Bot') : (seat.owner_name ?? 'Player'),
+        isBot: seat.is_bot,
+    }));
     return { table, seats };
 }
 
@@ -82,9 +80,20 @@ export default function LobbyIndex() {
         max_deck_price: '',
     });
 
+    // A table takes decks of its own format only, so every deck list below shows just that format.
+    const decksOf = (deckFormat: string) => myDecks.filter((d) => d.format.toLowerCase() === deckFormat);
+    const hostDecks = decksOf(hostForm.data.format);
+    const bladeDecks = decksOf(bladeFormat);
+    const bladeDeck = bladeDecks.find((d) => d.id === bladeDeckId) ?? bladeDecks[0] ?? null;
+
     const openHostModal = () => {
-        hostForm.setData('deck_id', hostForm.data.deck_id || String(myDecks[0]?.id ?? ''));
+        const kept = hostDecks.some((d) => String(d.id) === hostForm.data.deck_id);
+        hostForm.setData('deck_id', kept ? hostForm.data.deck_id : String(hostDecks[0]?.id ?? ''));
         setShowHostModal(true);
+    };
+
+    const chooseHostFormat = (next: string) => {
+        hostForm.setData({ format: next, deck_id: String(decksOf(next)[0]?.id ?? '') });
     };
 
     const handleHostTable = (e: React.FormEvent) => {
@@ -106,8 +115,9 @@ export default function LobbyIndex() {
         });
     };
 
-    const launchQuickPlaytest = (deck?: Deck, formatOverride?: string) => {
-        const selectedDeck = deck ?? myDecks.find((d) => d.id === bladeDeckId) ?? myDecks[0];
+    /** Opens a table for a deck. With no deck given, the last deck played; null opens one with no deck of the person's. */
+    const launchQuickPlaytest = (deck?: Deck | null, formatOverride?: string) => {
+        const selectedDeck = deck === undefined ? (myDecks.find((d) => d.id === bladeDeckId) ?? myDecks[0]) : deck;
         if (selectedDeck) {
             try {
                 localStorage.setItem('manaforge:last_deck_id', String(selectedDeck.id));
@@ -297,7 +307,15 @@ export default function LobbyIndex() {
                         aria-hidden="true"
                         className="pointer-events-none mr-2 hidden h-28 w-28 shrink-0 text-gold opacity-45 transition-all duration-500 group-hover:rotate-45 group-hover:opacity-80 sm:block"
                     >
-                        <circle cx="60" cy="60" r="48" fill="none" stroke="currentColor" strokeWidth="1.2" strokeDasharray="6 6" />
+                        <circle
+                            cx="60"
+                            cy="60"
+                            r="48"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.2"
+                            strokeDasharray="6 6"
+                        />
                         <circle cx="60" cy="60" r="34" fill="none" stroke="currentColor" strokeWidth="1" />
                         <polygon
                             points="60,14 68,52 106,60 68,68 60,106 52,68 14,60 52,52"
@@ -469,24 +487,26 @@ export default function LobbyIndex() {
 
                             <div className="flex flex-1 flex-col">
                                 <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-faint">
-                                    Select Deck ({myDecks.length})
+                                    Select Deck ({bladeDecks.length})
                                 </p>
-                                {myDecks.length === 0 ? (
+                                {bladeDecks.length === 0 ? (
                                     <p className="rounded border border-dashed border-line p-4 text-xs text-ink-muted">
-                                        No saved decks yet. You can still launch a table and pick a starter deck.
+                                        No <span className="capitalize">{bladeFormat}</span> decks yet. You can still
+                                        launch a table and pick a public deck there, or{' '}
+                                        <Link to="/decks" className="text-gold underline underline-offset-4">
+                                            import or build one
+                                        </Link>
+                                        .
                                     </p>
                                 ) : (
                                     <div className="grid grid-cols-1 gap-2">
-                                        {myDecks.map((deck) => {
-                                            const active = (bladeDeckId ?? myDecks[0]?.id) === deck.id;
+                                        {bladeDecks.map((deck) => {
+                                            const active = bladeDeck?.id === deck.id;
                                             return (
                                                 <button
                                                     key={deck.id}
                                                     type="button"
-                                                    onClick={() => {
-                                                        setBladeDeckId(deck.id);
-                                                        setBladeFormat(deck.format.toLowerCase());
-                                                    }}
+                                                    onClick={() => setBladeDeckId(deck.id)}
                                                     className={`relative flex items-center gap-3 overflow-hidden rounded-lg border p-3 text-left transition ${
                                                         active
                                                             ? 'border-gold bg-gold-dim/70 shadow-[0_0_18px_rgba(217,178,106,0.2)]'
@@ -500,7 +520,10 @@ export default function LobbyIndex() {
                                                         <div className="mt-0.5 flex items-center gap-2 text-[11px] text-ink-muted">
                                                             <span className="capitalize">{deck.format}</span>
                                                             {deck.color_identity && (
-                                                                <ColorIdentityPips identity={deck.color_identity} size="xs" />
+                                                                <ColorIdentityPips
+                                                                    identity={deck.color_identity}
+                                                                    size="xs"
+                                                                />
                                                             )}
                                                         </div>
                                                     </div>
@@ -516,9 +539,8 @@ export default function LobbyIndex() {
                             <button
                                 type="button"
                                 onClick={() => {
-                                    const chosen = myDecks.find((d) => d.id === (bladeDeckId ?? myDecks[0]?.id));
                                     setShowPlayBlade(false);
-                                    launchQuickPlaytest(chosen, bladeFormat);
+                                    launchQuickPlaytest(bladeDeck, bladeFormat);
                                 }}
                                 className="btn-primary flex w-full items-center justify-center gap-2 rounded-md py-3 text-sm font-bold uppercase tracking-wider shadow-[0_6px_24px_rgba(217,178,106,0.35)]"
                             >
@@ -569,7 +591,7 @@ export default function LobbyIndex() {
                                 <span className="mb-1.5 block text-sm font-medium text-ink-muted">Format</span>
                                 <select
                                     value={hostForm.data.format}
-                                    onChange={(e) => hostForm.setData('format', e.target.value)}
+                                    onChange={(e) => chooseHostFormat(e.target.value)}
                                     className={inputClass}
                                 >
                                     <option value="commander">Commander (40 life)</option>
@@ -652,24 +674,26 @@ export default function LobbyIndex() {
 
                             <label className="block">
                                 <span className="mb-1.5 block text-sm font-medium text-ink-muted">Deck</span>
-                                {myDecks.length > 0 ? (
+                                {hostDecks.length > 0 ? (
                                     <select
                                         value={hostForm.data.deck_id}
                                         onChange={(e) => hostForm.setData('deck_id', e.target.value)}
                                         className={inputClass}
                                     >
-                                        {myDecks.map((d) => (
+                                        {hostDecks.map((d) => (
                                             <option key={d.id} value={d.id}>
-                                                {d.name} ({d.format})
+                                                {d.name}
                                             </option>
                                         ))}
                                     </select>
                                 ) : (
                                     <span className="text-sm text-ink-muted">
-                                        Import a deck first.{' '}
+                                        No <span className="capitalize">{hostForm.data.format}</span> decks yet. Pick a
+                                        public deck at the table, or{' '}
                                         <Link to="/decks" className="text-gold underline underline-offset-4">
-                                            Open decks
+                                            import or build one
                                         </Link>
+                                        .
                                     </span>
                                 )}
                             </label>

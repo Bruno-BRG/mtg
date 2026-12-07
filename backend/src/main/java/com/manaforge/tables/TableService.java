@@ -174,6 +174,7 @@ public class TableService {
         if (deck.userId() != principal.id() && !deck.isPublic()) {
             throw ApiException.forbidden("A seat must use your own deck or a public one.");
         }
+        requireTableFormat(table, deck);
         tableDecks.requireEligible(table, deck);
         tables.setSeatDeck(table.id(), seat, deck.id());
         return seatsResponse(table);
@@ -202,6 +203,7 @@ public class TableService {
             throw ApiException.forbidden("Only the player in this seat, or the host for a bot, can choose its deck.");
         }
         DeckRecord source = usableDeck(principal, deckId);
+        requireTableFormat(table, source);
         DeckRecord tuned = occupant
                 ? tableDecks.tunedCopy(table, source, principal.id(), name, false)
                 : tableDecks.tunedCopy(table, source, botOwnerId(), name, true);
@@ -212,6 +214,14 @@ public class TableService {
 
     private long botOwnerId() {
         return tableDecks.botOwnerId();
+    }
+
+    /** A seat takes only decks of the table's own format, so a Commander deck never sits at a Standard table. */
+    private static void requireTableFormat(GameTable table, DeckRecord deck) {
+        if (!table.format().equals(deck.format())) {
+            throw ApiException.invalid(
+                    "deck_id", deck.name() + " is a " + deck.format() + " deck; this table plays " + table.format() + ".");
+        }
     }
 
     private DeckRecord usableDeck(AuthPrincipal principal, long deckId) {

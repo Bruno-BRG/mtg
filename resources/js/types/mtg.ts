@@ -84,6 +84,8 @@ export interface DeckDetail {
     can_edit: boolean;
     legality: DeckLegality | null;
     value: DeckValue | null;
+    /** The card the deck is pictured by: its commander, else a legendary creature, else its rarest card. */
+    cover: DeckCover | null;
 }
 
 export interface DeckCover {
