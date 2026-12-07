@@ -680,10 +680,9 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                     </section>
 
                     <BracketSummaryCard analytics={analytics} format={deck.format} />
-                    <DeckProfilePanel deckId={deck.id} revision={deckRevision(cards)} />
                     <section className="rounded-lg border border-line bg-surface-1 p-5">
                         <div className="flex items-baseline justify-between">
-                            <p className="font-display text-3xl text-ink tabular-nums">
+                            <p className="font-display text-2xl text-ink tabular-nums">
                                 {totalCards}
                                 <span className="ml-1 font-sans text-sm text-ink-faint">/ {targetSize}</span>
                             </p>
@@ -706,7 +705,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                             />
                         </div>
 
-                        <ul className="mt-4 divide-y divide-line/70 border-t border-line/70">
+                        <ul className="mt-3 grid grid-cols-2 gap-1.5">
                             {TYPE_ROWS.map(({ name, icon: Icon }) => {
                                 const count = typeCounts[name] ?? 0;
                                 const active = typeFilter === name;
@@ -716,7 +715,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                             type="button"
                                             disabled={count === 0}
                                             onClick={() => setTypeFilter(active ? 'all' : name)}
-                                            className={`flex w-full items-center gap-3 py-2 text-left text-sm transition-colors disabled:cursor-default ${
+                                            className={`flex w-full items-center gap-2 rounded border border-line bg-surface-2 px-2.5 py-1.5 text-left text-xs transition-colors disabled:cursor-default ${
                                                 active ? 'text-gold-soft' : 'text-ink-muted enabled:hover:text-ink'
                                             }`}
                                         >
@@ -813,6 +812,29 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                         activeRoleFilter={roleFilter}
                         onSelectRoleFilter={setRoleFilter}
                         includeBracketSummary={false}
+                        sections={['roles']}
+                    />
+
+                    <DeckAnalyticsPanel
+                        cards={cards}
+                        format={deck.format}
+                        analytics={analytics}
+                        activeRoleFilter={roleFilter}
+                        onSelectRoleFilter={setRoleFilter}
+                        includeBracketSummary={false}
+                        sections={['hand']}
+                    />
+
+                    <DeckProfilePanel deckId={deck.id} revision={deckRevision(cards)} compact />
+
+                    <DeckAnalyticsPanel
+                        cards={cards}
+                        format={deck.format}
+                        analytics={analytics}
+                        activeRoleFilter={roleFilter}
+                        onSelectRoleFilter={setRoleFilter}
+                        includeBracketSummary={false}
+                        sections={['notes']}
                     />
                 </aside>
 

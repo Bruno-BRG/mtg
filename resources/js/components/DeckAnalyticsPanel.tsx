@@ -11,6 +11,9 @@ import {
 import type { DeckCardWithCard } from '../types/mtg';
 import { ManaPip } from './ManaSymbols';
 
+export type DeckAnalyticsSection = 'roles' | 'hand' | 'notes';
+const ALL_SECTIONS: DeckAnalyticsSection[] = ['roles', 'hand', 'notes'];
+
 interface DeckAnalyticsPanelProps {
     cards: DeckCardWithCard[];
     format: string;
@@ -18,6 +21,7 @@ interface DeckAnalyticsPanelProps {
     onSelectRoleFilter?: (role: DeckRole | null) => void;
     analytics?: DeckAnalyticsResult;
     includeBracketSummary?: boolean;
+    sections?: DeckAnalyticsSection[];
 }
 
 const BRACKET_TIERS: Array<{
@@ -145,20 +149,12 @@ export const BracketSummaryCard: React.FC<{
     const activeTier = BRACKET_TIERS.find((t) => t.tier === analytics.bracket) ?? BRACKET_TIERS[1];
     const rows: Array<[string, React.ReactNode]> = [
         ['Power score', `${analytics.score} / 100`],
-        ['Average mana value', analytics.averageCmc.toFixed(2)],
         ['Game Changers', analytics.gameChangers.length],
         ['Fast mana', analytics.fastMana.length],
         ['Tutors', analytics.roleCounts.tutors],
         ['Two-card combos', analytics.completeCombos.length],
         ['Extra-turn cards', analytics.extraTurns.length],
         ['Mass land denial', analytics.massLandDenial.length],
-        ['Lands / library', `${analytics.openingHand.landCount} / ${analytics.openingHand.librarySize}`],
-        ...(analytics.openingHand.librarySize >= 7
-            ? ([
-                  ['Open with 2+ lands', `${analytics.openingHand.prob2PlusLands.toFixed(0)}%`],
-                  ['Open with 3+ lands', `${analytics.openingHand.prob3PlusLands.toFixed(0)}%`],
-              ] satisfies Array<[string, React.ReactNode]>)
-            : []),
     ];
 
     return (
@@ -199,9 +195,9 @@ export const BracketSummaryCard: React.FC<{
                 {analytics.playsLike.slice(1)}
             </p>
 
-            <dl className="mt-4 divide-y divide-line/70 border-t border-line/70 text-[13px]">
+            <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-line/70 pt-4 text-[13px]">
                 {rows.map(([label, value]) => (
-                    <div key={label} className="flex items-center justify-between py-2">
+                    <div key={label} className="flex items-baseline justify-between gap-2">
                         <dt className="text-ink-muted">{label}</dt>
                         <dd className="font-medium text-ink tabular-nums">{value}</dd>
                     </div>
@@ -222,7 +218,9 @@ const DeckAnalyticsPanelView: React.FC<DeckAnalyticsPanelProps> = ({
     onSelectRoleFilter,
     analytics: precomputed,
     includeBracketSummary = true,
+    sections = ALL_SECTIONS,
 }) => {
+    const show = (section: DeckAnalyticsSection) => sections.includes(section);
     const analytics = useMemo(() => precomputed ?? analyzeDeck(cards, format), [precomputed, cards, format]);
 
     const hasAlerts = analytics.completeCombos.length > 0 || analytics.tuningTips.some((tip) => tip.severity !== 'ok');
@@ -231,289 +229,294 @@ const DeckAnalyticsPanelView: React.FC<DeckAnalyticsPanelProps> = ({
         <div className="space-y-4">
             {includeBracketSummary && <BracketSummaryCard analytics={analytics} format={format} />}
 
-            {/* Deck Health & Roles */}
-            <div className="rounded-lg border border-line bg-surface-1 p-5">
-                <div className="mb-3 flex items-center justify-between gap-2">
-                    <div>
-                        <h3 className="section-title">Deck roles</h3>
-                        {onSelectRoleFilter && (
-                            <p className="mt-0.5 text-xs text-ink-faint">
-                                Shaded band is the usual range. Click to filter.
-                            </p>
+            {show('roles') && (
+                <div className="rounded-lg border border-line bg-surface-1 p-5">
+                    <div className="mb-3 flex items-center justify-between gap-2">
+                        <div>
+                            <h3 className="section-title">Deck roles</h3>
+                            {onSelectRoleFilter && (
+                                <p className="mt-0.5 text-xs text-ink-faint">
+                                    Shaded band is the usual range. Click to filter.
+                                </p>
+                            )}
+                        </div>
+                        {activeRoleFilter && onSelectRoleFilter && (
+                            <button
+                                type="button"
+                                onClick={() => onSelectRoleFilter(null)}
+                                className="rounded border border-line-strong bg-surface-2 px-2 py-1 text-sm font-medium text-ink transition hover:bg-surface-3"
+                            >
+                                Clear
+                            </button>
                         )}
                     </div>
-                    {activeRoleFilter && onSelectRoleFilter && (
+
+                    <div className="space-y-1">
+                        {analytics.roleGauges.map((gauge) => {
+                            const style = SEVERITY_STYLE[gauge.status];
+                            const color = ROLE_COLORS[gauge.role] ?? '#a1a1a8';
+                            const scale = Math.max(gauge.maxTarget * 1.6, gauge.count, 1);
+                            const at = (n: number) => `${Math.min(100, (n / scale) * 100)}%`;
+                            const isSelected = activeRoleFilter === gauge.role;
+
+                            return (
+                                <button
+                                    key={gauge.role}
+                                    type="button"
+                                    disabled={!onSelectRoleFilter}
+                                    onClick={() => onSelectRoleFilter?.(isSelected ? null : gauge.role)}
+                                    title={`${gauge.description} · ${style.label}`}
+                                    className={`w-full rounded-md px-2 py-2 text-left transition-colors ${
+                                        isSelected ? 'bg-surface-3' : 'hover:bg-surface-2'
+                                    } ${onSelectRoleFilter ? 'cursor-pointer' : 'cursor-default'}`}
+                                >
+                                    <div className="flex items-baseline gap-2">
+                                        <span
+                                            className="h-1.5 w-1.5 shrink-0 -translate-y-0.5 rounded-full"
+                                            style={{ background: color }}
+                                        />
+                                        <span className="flex-1 text-sm text-ink">{gauge.label}</span>
+                                        <span
+                                            className={`font-display text-lg leading-none tabular-nums ${style.text}`}
+                                        >
+                                            {gauge.count}
+                                        </span>
+                                        <span className="w-12 text-right text-xs text-ink-faint tabular-nums">
+                                            {gauge.minTarget}–{gauge.maxTarget}
+                                        </span>
+                                    </div>
+                                    <div className="relative mt-2 h-1.5 rounded-full bg-surface-3">
+                                        <div
+                                            className="absolute inset-y-0 rounded-full bg-ink/10 ring-1 ring-inset ring-ink/15"
+                                            style={{
+                                                left: at(gauge.minTarget),
+                                                width: `calc(${at(gauge.maxTarget)} - ${at(gauge.minTarget)})`,
+                                            }}
+                                        />
+                                        <div
+                                            className="absolute inset-y-0 left-0 rounded-full opacity-70"
+                                            style={{ width: at(gauge.count), background: color }}
+                                        />
+                                        <span
+                                            className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface-1"
+                                            style={{ left: at(gauge.count), background: color }}
+                                        />
+                                    </div>
+                                </button>
+                            );
+                        })}
+                    </div>
+
+                    {analytics.roleCounts.counters > 0 && (
                         <button
                             type="button"
-                            onClick={() => onSelectRoleFilter(null)}
-                            className="rounded border border-line-strong bg-surface-2 px-2 py-1 text-sm font-medium text-ink transition hover:bg-surface-3"
+                            disabled={!onSelectRoleFilter}
+                            onClick={() => onSelectRoleFilter?.(activeRoleFilter === 'counters' ? null : 'counters')}
+                            className={`mt-2 flex w-full items-center justify-between rounded border px-2.5 py-2 text-xs transition-colors ${
+                                activeRoleFilter === 'counters'
+                                    ? 'border-gold bg-gold/10 text-gold-soft'
+                                    : 'border-line bg-surface-2 text-ink-muted hover:border-line-strong hover:text-ink'
+                            }`}
                         >
-                            Clear
+                            <span>Counterspells</span>
+                            <span className="font-semibold tabular-nums text-ink">{analytics.roleCounts.counters}</span>
                         </button>
                     )}
                 </div>
+            )}
 
-                <div className="space-y-1">
-                    {analytics.roleGauges.map((gauge) => {
-                        const style = SEVERITY_STYLE[gauge.status];
-                        const color = ROLE_COLORS[gauge.role] ?? '#a1a1a8';
-                        const scale = Math.max(gauge.maxTarget * 1.6, gauge.count, 1);
-                        const at = (n: number) => `${Math.min(100, (n / scale) * 100)}%`;
-                        const isSelected = activeRoleFilter === gauge.role;
-
-                        return (
-                            <button
-                                key={gauge.role}
-                                type="button"
-                                disabled={!onSelectRoleFilter}
-                                onClick={() => onSelectRoleFilter?.(isSelected ? null : gauge.role)}
-                                title={`${gauge.description} · ${style.label}`}
-                                className={`w-full rounded-md px-2 py-2 text-left transition-colors ${
-                                    isSelected ? 'bg-surface-3' : 'hover:bg-surface-2'
-                                } ${onSelectRoleFilter ? 'cursor-pointer' : 'cursor-default'}`}
-                            >
-                                <div className="flex items-baseline gap-2">
-                                    <span
-                                        className="h-1.5 w-1.5 shrink-0 -translate-y-0.5 rounded-full"
-                                        style={{ background: color }}
-                                    />
-                                    <span className="flex-1 text-sm text-ink">{gauge.label}</span>
-                                    <span className={`font-display text-lg leading-none tabular-nums ${style.text}`}>
-                                        {gauge.count}
-                                    </span>
-                                    <span className="w-12 text-right text-xs text-ink-faint tabular-nums">
-                                        {gauge.minTarget}–{gauge.maxTarget}
-                                    </span>
-                                </div>
-                                <div className="relative mt-2 h-1.5 rounded-full bg-surface-3">
-                                    <div
-                                        className="absolute inset-y-0 rounded-full bg-ink/10 ring-1 ring-inset ring-ink/15"
-                                        style={{
-                                            left: at(gauge.minTarget),
-                                            width: `calc(${at(gauge.maxTarget)} - ${at(gauge.minTarget)})`,
-                                        }}
-                                    />
-                                    <div
-                                        className="absolute inset-y-0 left-0 rounded-full opacity-70"
-                                        style={{ width: at(gauge.count), background: color }}
-                                    />
-                                    <span
-                                        className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-surface-1"
-                                        style={{ left: at(gauge.count), background: color }}
-                                    />
-                                </div>
-                            </button>
-                        );
-                    })}
-                </div>
-
-                {analytics.roleCounts.counters > 0 && (
-                    <button
-                        type="button"
-                        disabled={!onSelectRoleFilter}
-                        onClick={() => onSelectRoleFilter?.(activeRoleFilter === 'counters' ? null : 'counters')}
-                        className={`mt-2 flex w-full items-center justify-between rounded border px-2.5 py-2 text-xs transition-colors ${
-                            activeRoleFilter === 'counters'
-                                ? 'border-gold bg-gold/10 text-gold-soft'
-                                : 'border-line bg-surface-2 text-ink-muted hover:border-line-strong hover:text-ink'
-                        }`}
-                    >
-                        <span>Counterspells</span>
-                        <span className="font-semibold tabular-nums text-ink">{analytics.roleCounts.counters}</span>
-                    </button>
-                )}
-            </div>
-
-            {/* Mana Pips & Opening Hand Odds */}
-            <div className="space-y-3.5 rounded-lg border border-line bg-surface-1 p-5">
-                <div>
-                    <div className="mb-2 flex items-center justify-between">
-                        <h3 className="section-title">Opening hand</h3>
-                        <span className="text-xs text-ink-faint tabular-nums">
-                            {analytics.openingHand.librarySize} cards
-                        </span>
-                    </div>
-
-                    <div className="grid grid-cols-3 gap-2">
-                        <div className="rounded border border-gold/25 bg-surface-2 px-2 py-2 text-center transition-colors hover:border-gold/50">
-                            <span className="block text-xs text-ink-muted">2+ Lands</span>
-                            <span className="mt-0.5 block text-sm font-semibold text-gold-soft tabular-nums">
-                                {analytics.openingHand.prob2PlusLands.toFixed(1)}%
-                            </span>
-                        </div>
-                        <div className="rounded border border-[#a855f7]/25 bg-surface-2 px-2 py-2 text-center transition-colors hover:border-[#a855f7]/50">
-                            <span className="block text-xs text-ink-muted">3+ Lands</span>
-                            <span className="mt-0.5 block text-sm font-semibold text-[#c084fc] tabular-nums">
-                                {analytics.openingHand.prob3PlusLands.toFixed(1)}%
-                            </span>
-                        </div>
-                        <div className="rounded border border-gold/25 bg-surface-2 px-2 py-2 text-center transition-colors hover:border-gold/50">
-                            <span className="block text-xs text-ink-muted">Turn 1–2 Play</span>
-                            <span className="mt-0.5 block text-sm font-semibold text-gold tabular-nums">
-                                {analytics.openingHand.probEarlyPlayT2.toFixed(1)}%
-                            </span>
-                        </div>
-                    </div>
-                </div>
-
-                <div className="border-t border-line pt-3">
-                    <div className="mb-2 flex items-center justify-between">
-                        <h3 className="section-title">Mana pips</h3>
-                        <span className="text-xs text-ink-faint tabular-nums">{analytics.totalPips} total</span>
-                    </div>
-
-                    {analytics.totalPips === 0 ? (
-                        <p className="text-xs text-ink-faint">No mana pips detected.</p>
-                    ) : (
-                        <div className="space-y-1.5">
-                            {PIP_META.map((pip) => {
-                                const count = analytics.pipCounts[pip.color];
-                                const pct =
-                                    analytics.totalPips > 0 ? Math.round((count / analytics.totalPips) * 100) : 0;
-                                if (count === 0 && pip.color === 'C') return null;
-                                return (
-                                    <div key={pip.color} className="flex items-center gap-2">
-                                        <ManaPip symbol={pip.color} size="sm" />
-                                        <span className="w-14 text-xs text-ink-muted">{pip.label}</span>
-                                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
-                                            <div
-                                                className={`h-full rounded-full ${pip.barClass}`}
-                                                style={{ width: `${pct}%` }}
-                                            />
-                                        </div>
-                                        <span className="w-14 text-right text-xs font-medium text-ink tabular-nums">
-                                            {count} ({pct}%)
-                                        </span>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    )}
-                </div>
-            </div>
-
-            {/* Tuning Notes & Combos */}
-            <details open={hasAlerts} className="group rounded-lg border border-line bg-surface-1 p-5">
-                <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-semibold text-ink">
-                    <span className="section-title">Notes &amp; combos</span>
-                    <div className="flex items-center gap-2">
-                        <span className="text-xs font-normal text-ink-muted tabular-nums">
-                            {analytics.completeCombos.length} combos · {analytics.tuningTips.length} notes
-                        </span>
-                        <ChevronDown className="h-4 w-4 text-ink-faint transition-transform group-open:rotate-180" />
-                    </div>
-                </summary>
-
-                <div className="mt-3 space-y-3 border-t border-line pt-3">
-                    {/* Game Changers */}
+            {show('hand') && (
+                <div className="space-y-3.5 rounded-lg border border-line bg-surface-1 p-5">
                     <div>
-                        <div className="mb-1.5 flex items-center justify-between text-xs">
-                            <span className="font-medium text-ink">
-                                Game Changers ({analytics.gameChangers.length})
+                        <div className="mb-2 flex items-center justify-between">
+                            <h3 className="section-title">Opening hand</h3>
+                            <span className="text-xs text-ink-faint tabular-nums">
+                                {analytics.openingHand.librarySize} cards
                             </span>
-                            {analytics.fastMana.length > 0 && (
-                                <span className="text-xs font-medium text-[#fbbf24] tabular-nums">
-                                    Fast Mana: {analytics.fastMana.length}
-                                </span>
-                            )}
                         </div>
-                        {analytics.gameChangers.length === 0 ? (
-                            <p className="text-xs text-ink-faint">No official Game Changers.</p>
-                        ) : (
-                            <div className="flex flex-wrap gap-1">
-                                {analytics.gameChangers.map((name) => (
-                                    <span
-                                        key={name}
-                                        className="rounded border border-[#a855f7]/35 bg-[#a855f7]/10 px-2 py-0.5 text-xs text-[#e9d5ff]"
-                                    >
-                                        {name}
-                                    </span>
-                                ))}
+
+                        <div className="grid grid-cols-3 gap-2">
+                            <div className="rounded border border-gold/25 bg-surface-2 px-2 py-2 text-center transition-colors hover:border-gold/50">
+                                <span className="block text-xs text-ink-muted">2+ Lands</span>
+                                <span className="mt-0.5 block text-sm font-semibold text-gold-soft tabular-nums">
+                                    {analytics.openingHand.prob2PlusLands.toFixed(1)}%
+                                </span>
                             </div>
-                        )}
+                            <div className="rounded border border-[#a855f7]/25 bg-surface-2 px-2 py-2 text-center transition-colors hover:border-[#a855f7]/50">
+                                <span className="block text-xs text-ink-muted">3+ Lands</span>
+                                <span className="mt-0.5 block text-sm font-semibold text-[#c084fc] tabular-nums">
+                                    {analytics.openingHand.prob3PlusLands.toFixed(1)}%
+                                </span>
+                            </div>
+                            <div className="rounded border border-gold/25 bg-surface-2 px-2 py-2 text-center transition-colors hover:border-gold/50">
+                                <span className="block text-xs text-ink-muted">Turn 1–2 Play</span>
+                                <span className="mt-0.5 block text-sm font-semibold text-gold tabular-nums">
+                                    {analytics.openingHand.probEarlyPlayT2.toFixed(1)}%
+                                </span>
+                            </div>
+                        </div>
                     </div>
 
-                    {/* Combos */}
-                    <div className="space-y-1.5">
-                        <p className="text-xs font-medium text-ink">
-                            Combos ({analytics.completeCombos.length} complete
-                            {analytics.nearCombos.length > 0 ? ` · ${analytics.nearCombos.length} near` : ''})
-                        </p>
-                        {analytics.completeCombos.length === 0 && analytics.nearCombos.length === 0 ? (
-                            <p className="text-xs text-ink-faint">No 2-card combos detected.</p>
+                    <div className="border-t border-line pt-3">
+                        <div className="mb-2 flex items-center justify-between">
+                            <h3 className="section-title">Mana pips</h3>
+                            <span className="text-xs text-ink-faint tabular-nums">{analytics.totalPips} total</span>
+                        </div>
+
+                        {analytics.totalPips === 0 ? (
+                            <p className="text-xs text-ink-faint">No mana pips detected.</p>
                         ) : (
                             <div className="space-y-1.5">
-                                {analytics.completeCombos.map(({ combo }) => (
-                                    <div
-                                        key={combo.name}
-                                        className="rounded border border-[#f43f5e]/45 bg-[#f43f5e]/10 p-2.5"
-                                    >
-                                        <div className="flex items-center justify-between gap-2">
-                                            <span className="text-xs font-semibold text-ink">{combo.name}</span>
-                                            <span className="text-xs font-medium text-[#fb7185]">Complete</span>
+                                {PIP_META.map((pip) => {
+                                    const count = analytics.pipCounts[pip.color];
+                                    const pct =
+                                        analytics.totalPips > 0 ? Math.round((count / analytics.totalPips) * 100) : 0;
+                                    if (count === 0 && pip.color === 'C') return null;
+                                    return (
+                                        <div key={pip.color} className="flex items-center gap-2">
+                                            <ManaPip symbol={pip.color} size="sm" />
+                                            <span className="w-14 text-xs text-ink-muted">{pip.label}</span>
+                                            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
+                                                <div
+                                                    className={`h-full rounded-full ${pip.barClass}`}
+                                                    style={{ width: `${pct}%` }}
+                                                />
+                                            </div>
+                                            <span className="w-14 text-right text-xs font-medium text-ink tabular-nums">
+                                                {count} ({pct}%)
+                                            </span>
                                         </div>
-                                        <p className="mt-0.5 text-xs text-ink">{combo.cards.join(' + ')}</p>
-                                    </div>
-                                ))}
-                                {analytics.nearCombos.slice(0, 6).map(({ combo, presentCards, missingCards }) => (
-                                    <div
-                                        key={combo.name}
-                                        className="rounded border border-[#f59e0b]/40 bg-[#f59e0b]/10 p-2.5"
-                                    >
-                                        <div className="flex items-center justify-between gap-2">
-                                            <span className="text-xs font-medium text-ink">{combo.name}</span>
-                                            <span className="text-xs text-[#fbbf24]">1 away</span>
-                                        </div>
-                                        <p className="mt-0.5 text-xs text-ink-muted">
-                                            Have: {presentCards.join(', ')} · Missing: {missingCards.join(', ')}
-                                        </p>
-                                    </div>
-                                ))}
-                                {analytics.nearCombos.length > 6 && (
-                                    <p className="text-xs text-ink-faint">
-                                        +{analytics.nearCombos.length - 6} more near combos
-                                    </p>
-                                )}
+                                    );
+                                })}
                             </div>
                         )}
                     </div>
+                </div>
+            )}
 
-                    {/* Tuning Tips */}
-                    <div className="space-y-1.5">
-                        <p className="text-xs font-medium text-ink">Tuning Tips</p>
+            {show('notes') && (
+                <details open={hasAlerts} className="group rounded-lg border border-line bg-surface-1 p-5">
+                    <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-semibold text-ink">
+                        <span className="section-title">Notes &amp; combos</span>
+                        <div className="flex items-center gap-2">
+                            <span className="text-xs font-normal text-ink-muted tabular-nums">
+                                {analytics.completeCombos.length} combos · {analytics.tuningTips.length} notes
+                            </span>
+                            <ChevronDown className="h-4 w-4 text-ink-faint transition-transform group-open:rotate-180" />
+                        </div>
+                    </summary>
+
+                    <div className="mt-3 space-y-3 border-t border-line pt-3">
+                        {/* Game Changers */}
+                        <div>
+                            <div className="mb-1.5 flex items-center justify-between text-xs">
+                                <span className="font-medium text-ink">
+                                    Game Changers ({analytics.gameChangers.length})
+                                </span>
+                                {analytics.fastMana.length > 0 && (
+                                    <span className="text-xs font-medium text-[#fbbf24] tabular-nums">
+                                        Fast Mana: {analytics.fastMana.length}
+                                    </span>
+                                )}
+                            </div>
+                            {analytics.gameChangers.length === 0 ? (
+                                <p className="text-xs text-ink-faint">No official Game Changers.</p>
+                            ) : (
+                                <div className="flex flex-wrap gap-1">
+                                    {analytics.gameChangers.map((name) => (
+                                        <span
+                                            key={name}
+                                            className="rounded border border-[#a855f7]/35 bg-[#a855f7]/10 px-2 py-0.5 text-xs text-[#e9d5ff]"
+                                        >
+                                            {name}
+                                        </span>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Combos */}
                         <div className="space-y-1.5">
-                            {analytics.tuningTips.map((tip, idx) => {
-                                const Icon =
-                                    tip.severity === 'critical'
-                                        ? ShieldAlert
-                                        : tip.severity === 'warn'
-                                          ? AlertTriangle
-                                          : CheckCircle2;
-                                const style =
-                                    tip.severity === 'critical'
-                                        ? 'border-[#f43f5e]/45 bg-[#f43f5e]/10 text-[#fb7185]'
-                                        : tip.severity === 'warn'
-                                          ? 'border-[#f59e0b]/40 bg-[#f59e0b]/10 text-[#fbbf24]'
-                                          : 'border-gold/35 bg-gold/10 text-gold-soft';
+                            <p className="text-xs font-medium text-ink">
+                                Combos ({analytics.completeCombos.length} complete
+                                {analytics.nearCombos.length > 0 ? ` · ${analytics.nearCombos.length} near` : ''})
+                            </p>
+                            {analytics.completeCombos.length === 0 && analytics.nearCombos.length === 0 ? (
+                                <p className="text-xs text-ink-faint">No 2-card combos detected.</p>
+                            ) : (
+                                <div className="space-y-1.5">
+                                    {analytics.completeCombos.map(({ combo }) => (
+                                        <div
+                                            key={combo.name}
+                                            className="rounded border border-[#f43f5e]/45 bg-[#f43f5e]/10 p-2.5"
+                                        >
+                                            <div className="flex items-center justify-between gap-2">
+                                                <span className="text-xs font-semibold text-ink">{combo.name}</span>
+                                                <span className="text-xs font-medium text-[#fb7185]">Complete</span>
+                                            </div>
+                                            <p className="mt-0.5 text-xs text-ink">{combo.cards.join(' + ')}</p>
+                                        </div>
+                                    ))}
+                                    {analytics.nearCombos.slice(0, 6).map(({ combo, presentCards, missingCards }) => (
+                                        <div
+                                            key={combo.name}
+                                            className="rounded border border-[#f59e0b]/40 bg-[#f59e0b]/10 p-2.5"
+                                        >
+                                            <div className="flex items-center justify-between gap-2">
+                                                <span className="text-xs font-medium text-ink">{combo.name}</span>
+                                                <span className="text-xs text-[#fbbf24]">1 away</span>
+                                            </div>
+                                            <p className="mt-0.5 text-xs text-ink-muted">
+                                                Have: {presentCards.join(', ')} · Missing: {missingCards.join(', ')}
+                                            </p>
+                                        </div>
+                                    ))}
+                                    {analytics.nearCombos.length > 6 && (
+                                        <p className="text-xs text-ink-faint">
+                                            +{analytics.nearCombos.length - 6} more near combos
+                                        </p>
+                                    )}
+                                </div>
+                            )}
+                        </div>
 
-                                return (
-                                    <div key={`${tip.title}-${idx}`} className={`rounded border p-2.5 ${style}`}>
-                                        <div className="flex items-start gap-2">
-                                            <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                                            <div className="min-w-0">
-                                                <p className="text-xs font-medium text-ink">{tip.title}</p>
-                                                <p className="mt-0.5 text-xs leading-relaxed text-ink-muted">
-                                                    {tip.detail}
-                                                </p>
+                        {/* Tuning Tips */}
+                        <div className="space-y-1.5">
+                            <p className="text-xs font-medium text-ink">Tuning Tips</p>
+                            <div className="space-y-1.5">
+                                {analytics.tuningTips.map((tip, idx) => {
+                                    const Icon =
+                                        tip.severity === 'critical'
+                                            ? ShieldAlert
+                                            : tip.severity === 'warn'
+                                              ? AlertTriangle
+                                              : CheckCircle2;
+                                    const style =
+                                        tip.severity === 'critical'
+                                            ? 'border-[#f43f5e]/45 bg-[#f43f5e]/10 text-[#fb7185]'
+                                            : tip.severity === 'warn'
+                                              ? 'border-[#f59e0b]/40 bg-[#f59e0b]/10 text-[#fbbf24]'
+                                              : 'border-gold/35 bg-gold/10 text-gold-soft';
+
+                                    return (
+                                        <div key={`${tip.title}-${idx}`} className={`rounded border p-2.5 ${style}`}>
+                                            <div className="flex items-start gap-2">
+                                                <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                                                <div className="min-w-0">
+                                                    <p className="text-xs font-medium text-ink">{tip.title}</p>
+                                                    <p className="mt-0.5 text-xs leading-relaxed text-ink-muted">
+                                                        {tip.detail}
+                                                    </p>
+                                                </div>
                                             </div>
                                         </div>
-                                    </div>
-                                );
-                            })}
+                                    );
+                                })}
+                            </div>
                         </div>
                     </div>
-                </div>
-            </details>
+                </details>
+            )}
         </div>
     );
 };
