@@ -87,6 +87,39 @@ Removed in this migration:
 
 Not touched: `.claude/worktrees/forge-headless-prototype/` (a separate worktree on branch `forge-headless-prototype`, with uncommitted prototype work). It can be removed with `git worktree remove` once its ideas are merged.
 
+## Person decisions
+
+`HumanController` extends Forge's `PlayerControllerAi`, so every `PlayerController` decision it does not override is silently answered by the AI for a person's seat. The table states, for each public decision method, whether a person is asked.
+
+**Prompted** — `HumanController` overrides the method and offers the decision as a prompt of options:
+
+| Area | Methods |
+| --- | --- |
+| Priority and casting | `chooseSpellAbilityToPlay`, `playChosenSpellAbility`, `getAbilityToPlay`, `playSpellAbilityNoStack`, `playSaFromPlayEffect`, `playTrigger`, `chooseModeForAbility`, `chooseTargetsFor`, `chooseNewTargetsFor` (one new target; a copy with several still keeps Forge's choice), `chooseTarget`, `chooseOptionalCosts` |
+| Numbers, colours and names | `announceRequirements`, `chooseNumber` (min/max), `chooseNumber` (list), `chooseNumber` (with effect params), `chooseNumberForKeywordCost`, `chooseNumberForCostReduction`, `chooseColor`, `chooseColorAllowColorless`, `chooseColors`, `chooseSomeType`, `chooseCardName` (predicate), `chooseCardName` (list), `chooseSingleCardFace` (list), `chooseSingleCardState` |
+| Confirmations | `confirmAction`, `confirmPayment`, `confirmBidAction`, `confirmTrigger`, `confirmReplacementEffect`, `confirmStaticApplication`, `chooseSingleReplacementEffect`, `chooseSingleStaticAbility`, `chooseBinary` (two-way), `chooseBinary` (with effect params), `chooseFlipResult`, `chooseProtectionType`, `chooseKeywordForPump`, `chooseCounterType`, `chooseCardsPile`, `vote` |
+| Cards and entities for effects | `chooseCardsForEffect`, `chooseCardsForEffectMultiple`, `chooseSingleEntityForEffect`, `chooseEntitiesForEffect`, `chooseSpellAbilitiesForEffect`, `chooseSingleSpellForEffect`, `chooseSingleCardForZoneChange`, `chooseCardsForZoneChange`, `choosePermanentsToSacrifice`, `choosePermanentsToDestroy`, `chooseCardsToDiscardFrom`, `chooseCardsToDiscardUnlessType`, `chooseCardsToDiscardToMaximumHandSize`, `chooseCardsToDelve`, `chooseCardsForConvokeOrImprovise`, `chooseCardsForSplice`, `chooseCardsToRevealFromHand` |
+| Costs and mana | `chooseCardsForCost`, `payManaCost`, `applyManaToCost`, `payCostToPreventEffect`, `payCostDuringRoll`, `payCombatCost`, `getCostDecisionMaker`, `choosePlayerToAssistPayment`, `helpPayForAssistSpell` |
+| Order and libraries | `orderSimultaneousSa`, `orderAndPlaySimultaneousSa`, `orderMoveToZoneList`, `arrangeForScry`, `arrangeForSurveil`, `willPutCardOnTop`, `tuckCardsViaMulligan` |
+| Combat | `declareAttackers`, `declareBlockers`, `orderBlockers`, `orderBlocker`, `orderAttackers`, `assignCombatDamage`, `divideShield`, `exertAttackers`, `enlistAttackers` |
+| Opening and dice | `chooseStartingPlayer`, `mulliganKeepHand`, `chooseSaToActivateFromOpeningHand`, `chooseRollToIgnore`, `chooseRollToSwap`, `chooseRollSwapValue` |
+| Reveals | `reveal` (the card-collection overload; cards revealed to this seat) |
+
+**AI by design** — no choice the player can make, or one the engine orders:
+
+- `orderCosts`, `chooseManaFromPool`, `addKeywordCost`: the engine pays costs in a workable order and spends interchangeable floating mana. Forge's desktop does not ask either outside full control.
+- `chooseCardsToDiscardFrom` (the convenience overload without a `DelayedReveal`): it forwards to the prompted overload.
+- Identity, display and lifecycle methods are not decisions: `getGame`, `getMatch`, `getPlayer`, `getLobbyPlayer`, `isAI`, `isGuiPlayer`, `isOrderedZone`, `canPlayUnlimitedLands`, `getFullControl`, `isFullControl`, `getAnteResult`, `sideboardsByItself`, `getSideboardingReport`, `complainCardsCantPlayWell`, `cheatShuffle`, `resetAtEndOfTurn`, `autoPassCancel`, `awaitNextInput`, `cancelAwaitNextInput`, `tempShowCards`, `endTempShowCards`, `notifyOfValue`, `revealAnte`, `revealAISkipCards`, `revealUnsupported`, and the delegating `reveal` overloads.
+- `sideboard` and `chooseCardsYouWonToAddToDeck` happen outside a match; decks are built before it starts.
+
+**AI gap** — Forge's AI still answers these for a person. None is reached by the supported constructed/Commander card use yet; they are listed so a later set or format does not silently decide for a seat:
+
+- Unfinity and Planechase: `chooseDiceToReroll`, `chooseRollToModify`, `chooseSector`, `chooseSticker`, `chooseStickerNamePosition`, `chooseCardToKeepStickers`, `chooseContraptionsToCrank`, `chooseSprocket`, `choosePDRollToIgnore`.
+- Extra starting hands: `chooseStartingHand` (only Backup Plan-style effects create the extra hand).
+- Unreached overload: `chooseSingleCardFace` (the predicate version is not called by any game effect; the list version is prompted).
+
+A `ControllerCoverageTest` fails when a new `PlayerController` method arrives without a prompt or an entry here, and it checks the two overloads Forge's AI also overrides (`chooseNumber` and `chooseBinary` with effect params), which a name-only check would miss.
+
 ## Verification gates
 
 1. **Engine.** Two overlapping matches from saved fixture decks run without a second catalog load. Each match keeps its own zones, RNG, and bot work. The Rest in Peace / Lightning Bolt fixture shows a real replacement effect.

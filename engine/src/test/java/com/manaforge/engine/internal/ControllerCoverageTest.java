@@ -1,11 +1,14 @@
 package com.manaforge.engine.internal;
 
 import forge.game.player.PlayerController;
+import forge.game.player.PlayerController.BinaryChoiceType;
+import forge.game.spellability.SpellAbility;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.Arrays;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -28,12 +31,11 @@ class ControllerCoverageTest {
             "sideboardsByItself", "tempShowCards", "cheatShuffle",
             // Paying mana and the order costs are paid in: the engine taps lands itself.
             "applyManaToCost", "payManaCost", "orderCosts", "addKeywordCost", "chooseManaFromPool",
-            "chooseCardsForConvokeOrImprovise", "helpPayForAssistSpell", "choosePlayerToAssistPayment",
-            // Rare effects a match never reaches with the supported sets: dice, stickers, sprockets, ante, bids, sectors.
+            "chooseCardsForConvokeOrImprovise",
+            // Rare effects a match never reaches with the supported sets: dice, stickers, sprockets, ante, sectors.
             "chooseCardToKeepStickers", "chooseCardsYouWonToAddToDeck", "chooseContraptionsToCrank", "chooseDiceToReroll",
-            "choosePDRollToIgnore", "chooseRollSwapValue", "chooseRollToIgnore", "chooseRollToModify", "chooseRollToSwap",
-            "chooseSector", "chooseSprocket", "chooseStickerNamePosition", "chooseSticker", "confirmBidAction",
-            "divideShield", "chooseStartingHand", "chooseNewTargetsFor");
+            "choosePDRollToIgnore", "chooseRollToModify", "chooseSector", "chooseSprocket", "chooseStickerNamePosition",
+            "chooseSticker", "chooseStartingHand", "chooseNewTargetsFor");
 
     @Test
     void everyDecisionIsAskedOrAutomaticOnPurpose() {
@@ -50,5 +52,17 @@ class ControllerCoverageTest {
             }
         }
         assertThat(missing).as("decisions the AI would make for a person").isEmpty();
+    }
+
+    /**
+     * Forge's AI overrides some overloads of a decision separately (the versions that carry the effect's params), so a
+     * name-only check would miss a person's question being answered by the AI. These are the overloads that were silent.
+     */
+    @Test
+    void overloadedDecisionsAreAnsweredToo() throws NoSuchMethodException {
+        assertThat(HumanController.class.getDeclaredMethod("chooseNumber", SpellAbility.class, String.class,
+                int.class, int.class, Map.class)).isNotNull();
+        assertThat(HumanController.class.getDeclaredMethod("chooseBinary", SpellAbility.class, String.class,
+                BinaryChoiceType.class, Map.class)).isNotNull();
     }
 }

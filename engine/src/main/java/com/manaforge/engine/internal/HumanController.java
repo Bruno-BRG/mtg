@@ -22,6 +22,7 @@ import forge.game.GameEntity;
 import forge.game.GameObject;
 import forge.game.ability.ApiType;
 import forge.game.ability.AbilityUtils;
+import forge.game.ability.effects.RollDiceEffect;
 import forge.game.card.Card;
 import forge.game.card.CardCollection;
 import forge.game.card.CardCollectionView;
@@ -132,6 +133,12 @@ final class HumanController extends PlayerControllerAi {
      * priority menu. Delve and convoke read the graveyard and the board, so they must not prompt while pricing.
      */
     private int costPayments;
+    /**
+     * Nonzero while this seat's own play is being resolved (a cast, a trigger, an effect's cast). Assist asks the
+     * caster to name a helper while the cost is paid; Forge also prices plays for the priority menu, so the question
+     * must not be asked unless a play is really being made.
+     */
+    private int casting;
 
     HumanController(Game game, Player player, LobbyPlayerAi lobby, MatchRuntime match, int seat) {
         super(game, player, lobby);
@@ -400,7 +407,12 @@ final class HumanController extends PlayerControllerAi {
         }
         // Forge's human flow: alternative and optional costs, modes, X, targets, the cards paid as costs, then mana. Each of
         // them comes back to this controller, which asks the person.
-        return PlaySpellAbility.playSpellAbility(this, player, spell);
+        casting++;
+        try {
+            return PlaySpellAbility.playSpellAbility(this, player, spell);
+        } finally {
+            casting--;
+        }
     }
 
     private List<GameObject> targets(SpellAbility spell) {
@@ -863,6 +875,19 @@ final class HumanController extends PlayerControllerAi {
         return pick("confirm", titleOr(message, "Confirm?"), offers) == 0;
     }
 
+    /** A life bid (CR 701.31): whether to top the current bid. The message already names the bid to beat. */
+    @Override
+    public boolean confirmBidAction(SpellAbility sa, PlayerActionConfirmMode mode, String message, int bid, Player winner) {
+        if (!interactive()) {
+            return super.confirmBidAction(sa, mode, message, bid, winner);
+        }
+        String title = titleOr(message, "Top the bid of " + bid + "?");
+        if (winner != null && winner != player) {
+            title += " · " + winner.getName() + " leads with " + bid;
+        }
+        return confirmQuestion(title, sa == null ? null : sa.getHostCard(), "Yes", "No");
+    }
+
     private static String entityKind(GameEntity entity) {
         if (entity instanceof Player) {
             return "choose_player";
@@ -1146,6 +1171,47 @@ final class HumanController extends PlayerControllerAi {
         return min + pick("other", title, offers);
     }
 
+    /**
+     * A shield that prevents a fixed amount of damage spread over several simultaneous targets (CR 615.7: Harm's Way,
+     * Holy Day effects, damage redirection). The person decides which target's damage the shield takes. The earlier
+     * targets are asked only as far as the rest of the shield still fits the later ones, so the whole shield is always
+     * used when there is enough damage to prevent.
+     */
+    @Override
+    public Map<GameEntity, Integer> divideShield(Card effectSource, Map<GameEntity, Integer> affected, int shieldAmount) {
+        if (!interactive() || shieldAmount <= 0 || affected.size() < 2) {
+            return super.divideShield(effectSource, affected, shieldAmount);
+        }
+        var entries = new ArrayList<>(affected.entrySet());
+        int totalDamage = 0;
+        for (var entry : entries) {
+            totalDamage += entry.getValue();
+        }
+        int left = Math.min(shieldAmount, totalDamage);
+        int remainingDamage = totalDamage;
+        var shares = new LinkedHashMap<GameEntity, Integer>();
+        String source = effectSource == null ? "the shield" : effectSource.getName();
+        for (int index = 0; index < entries.size() && left > 0; index++) {
+            var entry = entries.get(index);
+            int damage = entry.getValue();
+            remainingDamage -= damage;
+            if (damage <= 0) {
+                continue;
+            }
+            int maxHere = Math.min(left, damage);
+            int minHere = Math.max(0, left - remainingDamage);
+            int amount = index == entries.size() - 1
+                    ? left
+                    : chooseAmount("Prevent damage from " + source + ": how much to " + targetLabel(entry.getKey()) + "?",
+                            minHere, maxHere, targetLabel(entry.getKey()));
+            if (amount > 0) {
+                shares.put(entry.getKey(), amount);
+                left -= amount;
+            }
+        }
+        return shares;
+    }
+
     /** The order in which an attacker's damage reaches its blockers: the person puts the first one first. */
     @Override
     public CardCollection orderBlockers(Card attacker, CardCollection blockers) {
@@ -1363,7 +1429,12 @@ final class HumanController extends PlayerControllerAi {
             super.playSpellAbilityNoStack(effectSA, mayChoseNewTargets);
             return;
         }
-        PlaySpellAbility.playSpellAbilityNoStack(this, player, effectSA, !mayChoseNewTargets);
+        casting++;
+        try {
+            PlaySpellAbility.playSpellAbilityNoStack(this, player, effectSA, !mayChoseNewTargets);
+        } finally {
+            casting--;
+        }
     }
 
     @Override
@@ -1644,6 +1715,45 @@ final class HumanController extends PlayerControllerAi {
                 : super.payCombatCost(card, cost, sa, prompt);
     }
 
+    /**
+     * Assist (CR 702.132): the caster names another player who may help pay the generic part. The rules let the caster
+     * choose no one, so the prompt offers that too. Forge also prices every playable card for the priority menu, so the
+     * question is asked only while a play of this seat is really being made.
+     */
+    @Override
+    public Player choosePlayerToAssistPayment(FCollectionView<Player> optionList, SpellAbility sa, String title, int max) {
+        if (!interactive() || casting == 0 || optionList.isEmpty()) {
+            return super.choosePlayerToAssistPayment(optionList, sa, title, max);
+        }
+        var players = new ArrayList<Player>();
+        optionList.forEach(players::add);
+        return chooseOne("choose_player", "choose_player", titleOr(title, "Choose a player to assist paying this spell"),
+                players, Player::getName, candidate -> null, true);
+    }
+
+    /**
+     * The assistant's share of an assist cost, as a number from none up to the unpaid generic. The share is paid from
+     * the seat's own mana the way the auto-pay option pays it, since Forge asks this before its normal mana prompt.
+     */
+    @Override
+    public boolean helpPayForAssistSpell(ManaCostBeingPaid cost, SpellAbility sa, int max, int requested) {
+        if (!interactive() || max <= 0) {
+            return super.helpPayForAssistSpell(cost, sa, max, requested);
+        }
+        String spell = sa == null || sa.getHostCard() == null ? "this spell"
+                : ViewProjector.nameFor(sa.getHostCard(), player);
+        int toPay = chooseInt("Assist " + spell + ": how much of the {" + max + "} do you pay?", 0, max);
+        if (toPay <= 0) {
+            return true;
+        }
+        ManaCostBeingPaid assistCost = new ManaCostBeingPaid(ManaCost.get(toPay));
+        if (ComputerUtilMana.canPayManaCost(assistCost, sa, player, false)) {
+            ComputerUtilMana.payManaCost(assistCost, sa, player, false);
+            cost.decreaseGenericMana(toPay);
+        }
+        return true;
+    }
+
     /** Cards paid as a cost, chosen from a list Forge hands over (exile from a graveyard or library, put on the library). */
     @Override
     public CardCollectionView chooseCardsForCost(CardCollectionView optionList, SpellAbility sa, CostPartWithList cpl,
@@ -1706,6 +1816,15 @@ final class HumanController extends PlayerControllerAi {
         return chooseOne("other", "other", title, choices, String::valueOf, value -> null, false);
     }
 
+    /**
+     * The same number question as above, with the effect's context. Forge's AI overrides this overload separately, so
+     * without this override a person would silently lose effects such as "remove up to N counters" or votes.
+     */
+    @Override
+    public int chooseNumber(SpellAbility sa, String title, int min, int max, Map<String, Object> params) {
+        return interactive() ? chooseInt(title, min, max) : super.chooseNumber(sa, title, min, max, params);
+    }
+
     @Override
     public int chooseNumberForCostReduction(SpellAbility sa, int min, int max) {
         return interactive() ? chooseInt("How many to reduce the cost of " + sa.getHostCard().getName() + "?", min, max)
@@ -1743,14 +1862,28 @@ final class HumanController extends PlayerControllerAi {
 
     @Override
     public boolean playTrigger(Card host, WrappedAbility wrapperAbility, boolean isMandatory) {
-        return interactive()
-                ? PlaySpellAbility.playSpellAbilityNoStack(this, player, wrapperAbility, false)
-                : super.playTrigger(host, wrapperAbility, isMandatory);
+        if (!interactive()) {
+            return super.playTrigger(host, wrapperAbility, isMandatory);
+        }
+        casting++;
+        try {
+            return PlaySpellAbility.playSpellAbilityNoStack(this, player, wrapperAbility, false);
+        } finally {
+            casting--;
+        }
     }
 
     @Override
     public boolean playSaFromPlayEffect(SpellAbility tgtSA) {
-        return interactive() ? PlaySpellAbility.playSpellAbility(this, player, tgtSA) : super.playSaFromPlayEffect(tgtSA);
+        if (!interactive()) {
+            return super.playSaFromPlayEffect(tgtSA);
+        }
+        casting++;
+        try {
+            return PlaySpellAbility.playSpellAbility(this, player, tgtSA);
+        } finally {
+            casting--;
+        }
     }
 
     /** Several abilities waiting to go on the stack together: the person orders them. The first one resolves first. */
@@ -1781,25 +1914,30 @@ final class HumanController extends PlayerControllerAi {
             return;
         }
         List<SpellAbility> ordered = orderSimultaneousSa(activePlayerSAs);
-        for (int i = ordered.size() - 1; i >= 0; i--) {
-            SpellAbility next = ordered.get(i);
-            if (next.isTrigger() && !next.isCopied()) {
-                PlaySpellAbility.playSpellAbility(this, player, next);
-                continue;
-            }
-            if (next.isCopied()) {
-                if (next.isSpell()) {
-                    if (!next.getHostCard().isInZone(ZoneType.Stack)) {
-                        next.setHostCard(player.getGame().getAction().moveToStack(next.getHostCard(), next));
-                    } else {
-                        player.getGame().getStackZone().add(next.getHostCard());
+        casting++;
+        try {
+            for (int i = ordered.size() - 1; i >= 0; i--) {
+                SpellAbility next = ordered.get(i);
+                if (next.isTrigger() && !next.isCopied()) {
+                    PlaySpellAbility.playSpellAbility(this, player, next);
+                    continue;
+                }
+                if (next.isCopied()) {
+                    if (next.isSpell()) {
+                        if (!next.getHostCard().isInZone(ZoneType.Stack)) {
+                            next.setHostCard(player.getGame().getAction().moveToStack(next.getHostCard(), next));
+                        } else {
+                            player.getGame().getStackZone().add(next.getHostCard());
+                        }
+                    }
+                    if (next.isMayChooseNewTargets()) {
+                        next.setupNewTargets(player);
                     }
                 }
-                if (next.isMayChooseNewTargets()) {
-                    next.setupNewTargets(player);
-                }
+                player.getGame().getStack().add(next);
             }
-            player.getGame().getStack().add(next);
+        } finally {
+            casting--;
         }
     }
 
@@ -2210,6 +2348,18 @@ final class HumanController extends PlayerControllerAi {
         return confirmQuestion(titleOr(question, "Choose"), sa == null ? null : sa.getHostCard(), labels[0], labels[1]);
     }
 
+    /**
+     * The same two-way question, with the effect's context. Forge's AI overrides this overload separately, so without
+     * this override effects such as "put or remove a counter" and time travel would silently answer for a person.
+     */
+    @Override
+    public boolean chooseBinary(SpellAbility sa, String question, BinaryChoiceType kindOfChoice, Map<String, Object> params) {
+        if (!interactive()) {
+            return super.chooseBinary(sa, question, kindOfChoice, params);
+        }
+        return chooseBinary(sa, question, kindOfChoice, (Boolean) null);
+    }
+
     /** Two piles (Fact or Fiction): true when the person takes the first. */
     @Override
     public boolean chooseCardsPile(SpellAbility sa, CardCollectionView pile1, CardCollectionView pile2, String faceUp) {
@@ -2218,6 +2368,46 @@ final class HumanController extends PlayerControllerAi {
         }
         return confirmQuestion(titleOr(faceUp, "Choose a pile"), sa == null ? null : sa.getHostCard(),
                 pileLabel("Pile 1", pile1), pileLabel("Pile 2", pile2));
+    }
+
+    /** Which of several rolled dice is discounted (Bamboozling Beeble and the like). */
+    @Override
+    public Integer chooseRollToIgnore(List<Integer> rolls) {
+        if (!interactive() || rolls.size() < 2) {
+            return super.chooseRollToIgnore(rolls);
+        }
+        return chooseOne("other", "other", "Choose a roll to ignore", new ArrayList<>(rolls), String::valueOf,
+                value -> null, false);
+    }
+
+    /**
+     * Which rolled die to exchange with a permanent's power or toughness (Vedalken Squirrel-Whacker). Null keeps the
+     * roll.
+     */
+    @Override
+    public RollDiceEffect.DieRollResult chooseRollToSwap(List<RollDiceEffect.DieRollResult> rolls) {
+        if (!interactive() || rolls.isEmpty()) {
+            return super.chooseRollToSwap(rolls);
+        }
+        var offers = new ArrayList<Offer>();
+        offers.add(new Offer("decline", "Keep the roll", null, null));
+        for (RollDiceEffect.DieRollResult roll : rolls) {
+            offers.add(new Offer("other", "Exchange the roll of " + roll.getModifiedValue(), null, roll));
+        }
+        int choice = pick("other", "Exchange one of these rolls with a permanent?", offers);
+        return choice == 0 ? null : (RollDiceEffect.DieRollResult) offers.get(choice).payload();
+    }
+
+    /** Whether an exchanged roll goes to power or toughness. */
+    @Override
+    public String chooseRollSwapValue(List<String> choices, Integer currentResult, int power, int toughness) {
+        if (!interactive() || choices.isEmpty()) {
+            return super.chooseRollSwapValue(choices, currentResult, power, toughness);
+        }
+        return chooseOne("other", "other", "Give the roll of " + currentResult + " to which stat?", choices,
+                choice -> choice + (choice.equalsIgnoreCase("Power") ? " (" + power + ")"
+                        : choice.equalsIgnoreCase("Toughness") ? " (" + toughness + ")" : ""),
+                choice -> null, false);
     }
 
     @Override
