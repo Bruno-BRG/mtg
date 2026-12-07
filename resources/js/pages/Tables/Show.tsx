@@ -1324,10 +1324,26 @@ function MatchTable({
                     <aside className="grid grid-cols-2 content-start gap-2.5 text-[10px] text-ink-muted md:col-span-2 md:grid-cols-4 lg:col-span-1 lg:grid-cols-2">
                         <div className="flex flex-col items-center gap-1.5">
                             <span className="zone-title">Library</span>
-                            <div className="zone-card w-[74px]" data-library-seat={mySeat}>
-                                <SleeveStack sleeveId={sleeveId} count={me.library_size} />
-                            </div>
-                            <span className="zone-count">{me.library_size}</span>
+                            {me.library_top ? (
+                                // An effect lets you look at the top card (Muad'Dib, Courser of Kruphix): it lies face up.
+                                <div data-library-seat={mySeat} title="Top card of your library">
+                                    <BoardCard
+                                        card={me.library_top}
+                                        zone={zoneOf(mySeat, 'library')}
+                                        width={short ? 60 : 74}
+                                        {...boardProps(me.library_top)}
+                                        sleeveId={sleeveId}
+                                    />
+                                </div>
+                            ) : (
+                                <div className="zone-card w-[74px]" data-library-seat={mySeat}>
+                                    <SleeveStack sleeveId={sleeveId} count={me.library_size} />
+                                </div>
+                            )}
+                            <span className="zone-count">
+                                {me.library_size}
+                                {me.library_top && ' · top shown'}
+                            </span>
                         </div>
 
                         <div className="flex flex-col items-center gap-1.5">

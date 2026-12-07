@@ -80,6 +80,21 @@ class LibraryChoiceTest {
         assertThat(view.players().get(0).hand()).noneSatisfy(card -> assertThat(card.id()).isEqualTo(bottom.cardId()));
     }
 
+    @Test
+    void anEffectThatLetsYouLookShowsTheTopCardToYouAlone() {
+        // Lens of Clarity: "You may look at the top card of your library ... any time", like Muad'Dib, Prophet Foretold.
+        DeckSpec deck = new DeckSpec("Lenses", List.of(card("Island", 20), card("Lens of Clarity", 20)), List.of());
+        MatchView start = engine.start(match("look", 3, deck, basicDeck("Bot")));
+        assertThat(start.players().get(0).libraryTop()).as("no effect yet: the library stays hidden").isNull();
+
+        MatchView view = castThenAnswer(start, "Cast Lens of Clarity", state -> state.players().get(0).battlefield()
+                .stream().anyMatch(card -> card.name().equals("Lens of Clarity")));
+
+        assertThat(view.players().get(0).libraryTop()).as("the owner sees the top card").isNotNull();
+        assertThat(engine.view("look", 1).players().get(0).libraryTop()).as("the opponent does not").isNull();
+        assertThat(view.players().get(1).libraryTop()).as("nor does the owner see the opponent's").isNull();
+    }
+
     /**
      * Plays a land each turn and casts the named spell once it is offered, answering every other question with its first
      * option, until the view satisfies done.

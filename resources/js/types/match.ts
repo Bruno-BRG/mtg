@@ -85,6 +85,8 @@ export interface PlayerView {
     command: CardView[];
     /** Keys are mana symbols such as "R" or "C". */
     mana_pool: Record<string, number>;
+    /** The top card of the library when an effect lets the viewer look at it; null otherwise. */
+    library_top: CardView | null;
 }
 
 export interface StackItem {

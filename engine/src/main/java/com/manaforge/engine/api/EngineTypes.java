@@ -92,7 +92,8 @@ public final class EngineTypes {
 
     /**
      * One player's public board plus, for the viewing seat only, its own hand.
-     * Opponent hand is an empty list; handSize still reports its size.
+     * Opponent hand is an empty list; handSize still reports its size. libraryTop is the top card of the library when
+     * the viewing seat may look at it (Muad'Dib, Courser of Kruphix, Future Sight), and null otherwise.
      */
     public record PlayerView(
             int seat,
@@ -105,7 +106,8 @@ public final class EngineTypes {
             List<CardView> graveyard,
             List<CardView> exile,
             List<CardView> command,
-            Map<String, Integer> manaPool) {}
+            Map<String, Integer> manaPool,
+            CardView libraryTop) {}
 
     /** kind is spell, ability (activated) or trigger; targets are the names of what it was aimed at, empty when it has none. */
     public record StackItem(String name, String scryfallId, String description, int controllerSeat, String kind,

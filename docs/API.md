@@ -112,10 +112,10 @@ Clients must echo `revision` and `prompt_id` from the latest `prompt`. A `409` r
                  "scryfall_id": "…", "type_line": "Instant", "tapped": false, "face_down": false,
                  "stats": null, "counters": [], "controller_seat": 0 }],
       "battlefield": [], "graveyard": [], "exile": [], "command": [],
-      "mana_pool": { "R": 2 }
+      "mana_pool": { "R": 2 }, "library_top": null
     },
     { "seat": 1, "name": "Forge bot", "life": 40, "hand_size": 7, "library_size": 50,
-      "hand": [], "battlefield": [], "graveyard": [], "exile": [], "command": [], "mana_pool": {} }
+      "hand": [], "battlefield": [], "graveyard": [], "exile": [], "command": [], "mana_pool": {}, "library_top": null }
   ],
   "stack": [{ "name": "Lightning Bolt", "scryfall_id": "…", "description": "Lightning Bolt → Grizzly Bears", "controller_seat": 0 }],
   "prompt": {
@@ -137,6 +137,7 @@ Clients must echo `revision` and `prompt_id` from the latest `prompt`. A `409` r
 `log` is the last 80 lines of what happened, oldest first, each `{ "type", "text" }`: Forge's public game log (spells cast and resolved, land plays, combat, damage, life, deaths) plus lines only this seat sees (cards revealed to it). Phase changes and mana are left out.
 `waiting_seat` is the seat whose decision the match waits on (any viewer sees it, the prompt itself only goes to that seat), or `null`.
 `opening` is how the first player was decided: every seat rolls a d20 (ties are rolled again), `rolls` is indexed by seat, and `winner_seat` chooses to play or draw. A person is asked (prompt kind `play_or_draw`, options `play_first` and `draw_first`) and `first_seat` is `null` until they answer; a bot always plays first. The rolls come from the match's seeded random stream, so a replay from the journal rolls the same. `null` for a fixture match.
+A player's `library_top` is the top card of that library when an effect lets the viewer look at it (Muad'Dib, Prophet Foretold; Lens of Clarity; Courser of Kruphix), and `null` otherwise. Forge decides who may look, so an opponent never gets your top card unless an effect reveals it to them.
 `combat` lists each attacker with the seat it attacks (for a planeswalker or battle, that permanent's controller; `-1` if unknown) and its blockers; it is empty outside combat.
 An option's `card` is the card it is about, as the viewer may see it, even when that card is in a library (a dig or scry
 shows the cards looked at); it is `null` for an option about no card or a card hidden from the viewer.

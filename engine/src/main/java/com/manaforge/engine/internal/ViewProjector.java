@@ -234,7 +234,22 @@ final class ViewProjector {
                 cards(player.getCardsIn(ZoneType.Graveyard)),
                 cards(player.getCardsIn(ZoneType.Exile)),
                 cards(player.getCardsIn(ZoneType.Command)),
-                manaPool(player));
+                manaPool(player),
+                libraryTop(player, seats.get(viewer)));
+    }
+
+    /**
+     * The top card of a library, when an effect lets the viewer look at it ("You may look at the top card of your
+     * library any time", "Play with the top card of your library revealed"). Hidden otherwise, like the rest of the
+     * library.
+     */
+    private CardView libraryTop(Player owner, Player viewer) {
+        var library = owner.getCardsIn(ZoneType.Library);
+        if (library.isEmpty()) {
+            return null;
+        }
+        Card top = library.getFirst();
+        return top.mayPlayerLook(viewer) ? cardView(top) : null;
     }
 
     private List<CardView> cards(Iterable<Card> cards) {
