@@ -268,7 +268,7 @@ final class HumanController extends PlayerControllerAi {
                 if (spell.usesTargeting() && spell.getMinTargets() > 0 && targets(spell).isEmpty()) {
                     continue;
                 }
-                offers.add(new Offer(priorityKind(spell), priorityLabel(card, spell), cardId(card), spell));
+                offers.add(new Offer(priorityKind(spell), priorityLabel(card, spell), cardId(card), spell, card));
             }
         }
         boolean hasPlay = offers.size() > 1;
@@ -398,7 +398,9 @@ final class HumanController extends PlayerControllerAi {
                 offers.add(new Offer("confirm", "Confirm targets", null, null));
             }
             for (GameObject target : options) {
-                offers.add(new Offer("target", targetLabel(target), cardId(target), target));
+                offers.add(target instanceof Card card && ViewProjector.visibleTo(card, player)
+                        ? new Offer("target", targetLabel(card), cardId(card), target, card)
+                        : new Offer("target", targetLabel(target), cardId(target), target));
             }
             offers.add(new Offer("decline", "Cancel", null, CANCEL));
             int choice = pick("target", "Choose target for " + spell.getHostCard().getName(), offers);
