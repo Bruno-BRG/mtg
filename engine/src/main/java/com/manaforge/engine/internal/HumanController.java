@@ -467,10 +467,18 @@ final class HumanController extends PlayerControllerAi {
         if (spell.isLandAbility()) {
             return "Play " + card.getName();
         }
+        // A spell or ability played from a graveyard or from exile says so: the cost alone does not tell the seat where
+        // the card is being played from.
+        String zone = card.isInZone(ZoneType.Graveyard) ? " from your graveyard"
+                : card.isInZone(ZoneType.Exile) ? " from exile" : "";
         if (spell.isSpell()) {
-            return "Cast " + card.getName() + " · " + spell.getPayCosts();
+            // Cost.toString drops the mana part for a spell, toSimpleString keeps it, so the label shows what the cast
+            // really costs (a flashback or escape cost differs from the card's own).
+            String cost = spell.getPayCosts() == null ? "" : spell.getPayCosts().toSimpleString();
+            return "Cast " + card.getName() + zone + (cost.isBlank() ? "" : " · " + cost);
         }
-        return "Activate " + card.getName() + " · " + spell.getDescription();
+        String description = spell.getDescription();
+        return "Activate " + card.getName() + zone + (description == null || description.isBlank() ? "" : " · " + description);
     }
 
     @Override
