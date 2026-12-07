@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
@@ -53,6 +54,8 @@ class MetagameClient {
             .connectTimeout(Duration.ofSeconds(8))
             .build();
     private long lastRequest = 0;
+    /** Requests a person is waiting on right now. Background reads give way to them. */
+    private final AtomicInteger interactive = new AtomicInteger();
 
     private static final Pattern CATEGORY = Pattern.compile("class=meta_arch[^>]*>\\s*(AGGRO|CONTROL|COMBO)");
     private static final Pattern ARCHETYPE =
@@ -94,16 +97,21 @@ class MetagameClient {
 
     /** The newest top decks of an archetype, at most max. */
     List<DeckList> decks(String format, long archetype, long meta, int max) {
+        return decks(format, archetype, meta, max, false);
+    }
+
+    /** As decks, but a background read waits while a person is waiting on a page, so it never delays a build. */
+    List<DeckList> decks(String format, long archetype, long meta, int max, boolean background) {
         String code = FORMAT_CODES.get(format);
         if (code == null) return List.of();
-        Optional<String> page = get("archetype?a=" + archetype + "&meta=" + meta + "&f=" + code);
+        Optional<String> page = get("archetype?a=" + archetype + "&meta=" + meta + "&f=" + code, background);
         if (page.isEmpty()) return List.of();
         Set<Long> ids = new LinkedHashSet<>();
         Matcher m = DECK.matcher(page.get());
         while (m.find() && ids.size() < max) ids.add(Long.parseLong(m.group(1)));
         List<DeckList> out = new ArrayList<>();
         for (long id : ids) {
-            get("mtgo?d=" + id).map(text -> parse(id, text)).filter(d -> !d.mainboard().isEmpty()).ifPresent(out::add);
+            get("mtgo?d=" + id, background).map(text -> parse(id, text)).filter(d -> !d.mainboard().isEmpty()).ifPresent(out::add);
         }
         return out;
     }
@@ -136,27 +144,35 @@ class MetagameClient {
     }
 
     private Optional<String> get(String path) {
+        return get(path, false);
+    }
+
+    private Optional<String> get(String path, boolean background) {
         Cached hit = cache.get(path);
         if (hit != null && hit.at().plus(TTL).isAfter(Instant.now())) return hit.body();
-        Optional<String> body = fetch(path);
+        Optional<String> body = fetch(path, background);
         if (cache.size() > 2_000) cache.clear();
         // A failure is cached briefly only, so a network blip does not stick for a day.
         cache.put(path, new Cached(body, body.isPresent() ? Instant.now() : Instant.now().minus(TTL).plusSeconds(60)));
         return body;
     }
 
-    private Optional<String> fetch(String path) {
-        synchronized (this) {
-            long wait = lastRequest + SPACING_MS - System.currentTimeMillis();
-            if (wait > 0) {
-                try {
-                    Thread.sleep(wait);
-                } catch (InterruptedException ex) {
-                    Thread.currentThread().interrupt();
-                    return Optional.empty();
-                }
+    private Optional<String> fetch(String path, boolean background) {
+        if (!background) interactive.incrementAndGet();
+        try {
+            while (background && interactive.get() > 0) {
+                Thread.sleep(500);
             }
-            lastRequest = System.currentTimeMillis();
+            synchronized (this) {
+                long wait = lastRequest + SPACING_MS - System.currentTimeMillis();
+                if (wait > 0) Thread.sleep(wait);
+                lastRequest = System.currentTimeMillis();
+            }
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            return Optional.empty();
+        } finally {
+            if (!background) interactive.decrementAndGet();
         }
         HttpRequest request = HttpRequest.newBuilder(URI.create(BASE + path))
                 .timeout(Duration.ofSeconds(15))

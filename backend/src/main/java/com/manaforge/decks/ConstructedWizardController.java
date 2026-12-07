@@ -41,22 +41,35 @@ class ConstructedWizardController {
             "plains", "island", "swamp", "mountain", "forest", "wastes", "snow-covered plains", "snow-covered island",
             "snow-covered swamp", "snow-covered mountain", "snow-covered forest");
 
+    /** The archetypes shown with a card on the landing; the rest are listed by name. */
+    private static final int KEY_CARDS = 12;
+
     private final MetagameClient meta;
+    private final ArchetypeCards archetypeCards;
     private final CardRepository cards;
     private final DeckTuner tuner;
     private final CardPrices prices;
     private final JdbcClient jdbc;
 
     ConstructedWizardController(
-            MetagameClient meta, CardRepository cards, DeckTuner tuner, CardPrices prices, JdbcClient jdbc) {
+            MetagameClient meta,
+            ArchetypeCards archetypeCards,
+            CardRepository cards,
+            DeckTuner tuner,
+            CardPrices prices,
+            JdbcClient jdbc) {
         this.meta = meta;
+        this.archetypeCards = archetypeCards;
         this.cards = cards;
         this.tuner = tuner;
         this.prices = prices;
         this.jdbc = jdbc;
     }
 
-    record ArchetypesResponse(String format, List<MetagameClient.Archetype> archetypes, boolean available) {}
+    /** keyCard is null until the archetype's card has been read; pending says some of the top archetypes still wait. */
+    record ArchetypeView(long id, long meta, String name, String category, int share, CardView keyCard) {}
+
+    record ArchetypesResponse(String format, List<ArchetypeView> archetypes, boolean available, boolean pending) {}
 
     record BuildRequest(
             String format,
@@ -87,8 +100,16 @@ class ConstructedWizardController {
     @GetMapping("/archetypes")
     ArchetypesResponse archetypes(@RequestParam("format") String format) {
         String f = format.toLowerCase(Locale.ROOT);
-        List<MetagameClient.Archetype> list = meta.archetypes(f);
-        return new ArchetypesResponse(f, list, !list.isEmpty());
+        List<MetagameClient.Archetype> list = meta.archetypes(f).stream()
+                .sorted(Comparator.comparingInt(MetagameClient.Archetype::share).reversed()
+                        .thenComparing(MetagameClient.Archetype::name))
+                .toList();
+        boolean pending = archetypeCards.warm(f, list.stream().limit(KEY_CARDS).toList());
+        List<ArchetypeView> views = list.stream()
+                .map(a -> new ArchetypeView(a.id(), a.meta(), a.name(), a.category(), a.share(),
+                        archetypeCards.cardOf(f, a.id()).orElse(null)))
+                .toList();
+        return new ArchetypesResponse(f, views, !views.isEmpty(), pending);
     }
 
     @PostMapping("/build")

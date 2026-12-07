@@ -19,7 +19,7 @@ import { AppLayout } from '../../layouts/AppLayout';
 import { ColorIdentityPips } from '../../components/ManaSymbols';
 import { WaveformSlider } from '../../components/WaveformSlider';
 import { api, errorMessage } from '../../lib/api';
-import { catalogImageUrl, scryfallImageUrl } from '../../lib/cardArt';
+import { CardImage } from '../../components/CardImage';
 import { usePageTitle } from '../../lib/useApi';
 import { useSession } from '../../lib/session';
 import type { Card, Deck } from '../../types/mtg';
@@ -335,47 +335,6 @@ function fmtDecks(n: number | null | undefined): string {
 
 function shortName(name: string) {
     return name.split(/[,/]/)[0].trim();
-}
-
-/** A card or art image from the backend cache, falling back to Scryfall's file, then to a dark placeholder. */
-function CardImage({
-    card,
-    size,
-    className = '',
-    alt = '',
-}: {
-    card: Card;
-    size: 'normal' | 'art_crop';
-    className?: string;
-    alt?: string;
-}) {
-    const sources = useMemo(
-        () =>
-            [catalogImageUrl(card.scryfall_id, size), scryfallImageUrl(card.scryfall_id, size)].filter(
-                (u): u is string => Boolean(u),
-            ),
-        [card.scryfall_id, size],
-    );
-    const [index, setIndex] = useState(0);
-    useEffect(() => setIndex(0), [sources]);
-    if (index >= sources.length) {
-        return (
-            <div
-                className={`flex items-center justify-center bg-surface-2 p-2 text-center text-[10px] text-ink-faint ${className}`}
-            >
-                {card.name}
-            </div>
-        );
-    }
-    return (
-        <img
-            src={sources[index]}
-            alt={alt}
-            loading="lazy"
-            onError={() => setIndex((i) => i + 1)}
-            className={className}
-        />
-    );
 }
 
 function Segmented<T extends string>({
