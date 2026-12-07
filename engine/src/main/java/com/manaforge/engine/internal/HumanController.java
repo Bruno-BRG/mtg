@@ -6,8 +6,8 @@ import forge.ai.ComputerUtil;
 import forge.ai.ComputerUtilAbility;
 import forge.ai.ComputerUtilCombat;
 import forge.ai.ComputerUtilCost;
-import forge.ai.LobbyPlayerAi;
 import forge.ai.ComputerUtilMana;
+import forge.ai.LobbyPlayerAi;
 import forge.ai.PlayerControllerAi;
 import forge.card.ColorSet;
 import forge.card.ICardFace;
@@ -15,6 +15,7 @@ import forge.card.MagicColor;
 import forge.card.mana.ManaAtom;
 import forge.card.mana.ManaCost;
 import forge.game.Game;
+import forge.game.GameActionUtil;
 import forge.game.GameEntity;
 import forge.game.GameObject;
 import forge.game.ability.ApiType;
@@ -37,9 +38,11 @@ import forge.game.phase.PhaseType;
 import forge.game.player.DelayedReveal;
 import forge.game.player.PlaySpellAbility;
 import forge.game.player.PlayerActionConfirmMode;
+import forge.game.keyword.KeywordInterface;
 import forge.game.player.Player;
 import forge.game.replacement.ReplacementEffect;
 import forge.game.spellability.AbilitySub;
+import forge.game.spellability.OptionalCost;
 import forge.game.spellability.OptionalCostValue;
 import forge.game.spellability.SpellAbility;
 import forge.game.spellability.TargetChoices;
@@ -479,6 +482,11 @@ final class HumanController extends PlayerControllerAi {
         String zone = card.isInZone(ZoneType.Graveyard) ? " from your graveyard"
                 : card.isInZone(ZoneType.Exile) ? " from exile" : "";
         if (spell.isSpell()) {
+            // An alternative cost (evoke, overload, pay life instead of mana) is described by the ability itself: the raw
+            // cost string names rules syntax such as "Card.Blue+Other", which a player cannot read.
+            if (spell.getAlternativeCost() != null || spell.isOptionalCostPaid(OptionalCost.AltCost)) {
+                return "Cast " + face + zone + " · " + spell.getDescription();
+            }
             // Cost.toString drops the mana part for a spell, toSimpleString keeps it, so the label shows what the cast
             // really costs (a flashback or escape cost differs from the card's own).
             String cost = spell.getPayCosts() == null ? "" : spell.getPayCosts().toSimpleString();
