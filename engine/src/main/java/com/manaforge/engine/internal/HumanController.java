@@ -502,8 +502,10 @@ final class HumanController extends PlayerControllerAi {
                 : card.isInZone(ZoneType.Exile) ? " from exile" : "";
         if (spell.isSpell()) {
             // An alternative cost (evoke, overload, pay life instead of mana) is described by the ability itself: the raw
-            // cost string names rules syntax such as "Card.Blue+Other", which a player cannot read.
-            if (spell.getAlternativeCost() != null || spell.isOptionalCostPaid(OptionalCost.AltCost)) {
+            // cost string names rules syntax such as "Card.Blue+Other", which a player cannot read. Mutate is also an
+            // alternative cost in Forge, but it is a cast the player recognises by its cost and the "(mutate)" marker.
+            if (!spell.isMutate() && (spell.getAlternativeCost() != null
+                    || spell.isOptionalCostPaid(OptionalCost.AltCost))) {
                 return "Cast " + face + zone + " · " + spell.getDescription();
             }
             // Cost.toString drops the mana part for a spell, toSimpleString keeps it, so the label shows what the cast

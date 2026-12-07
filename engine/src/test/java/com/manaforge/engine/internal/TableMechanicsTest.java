@@ -56,13 +56,14 @@ class TableMechanicsTest {
         view = drive(view, state -> state.prompt() != null && "confirm".equals(state.prompt().kind()),
                 playFor(List.of("Wrath of God"), List.of()));
 
-        // The rules give the owner the choice; the person must be asked.
+        // The rules give the owner the choice; the person must be asked. The general confirm question labels its
+        // buttons with Forge's own answer words.
         assertThat(view.prompt()).isNotNull();
         assertThat(view.prompt().kind()).isEqualTo("confirm");
         assertThat(view.prompt().title()).contains("command zone");
-        assertThat(labels(view)).containsExactly("Put it into the command zone", "Leave it where it is");
+        assertThat(view.prompt().options()).extracting(OptionView::kind).containsExactly("confirm", "decline");
 
-        view = act(engine, view, "Put it into the command zone");
+        view = act(engine, view, "Yes");
         assertThat(names(human(view).command())).contains("Thrasios, Triton Hero");
         assertThat(names(human(view).graveyard())).doesNotContain("Thrasios, Triton Hero");
 
