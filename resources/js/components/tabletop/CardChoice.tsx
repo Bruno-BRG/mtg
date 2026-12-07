@@ -105,12 +105,13 @@ export function CardChoice({
                                 <button
                                     type="button"
                                     disabled={busy}
-                                    onClick={() => (pickedByTap ? onChoose(options[0]) : onInspect(card))}
+                                    // Tapping the card always shows it and the buttons answer: touch screens have no right click.
+                                    onClick={() => onInspect(card)}
                                     onContextMenu={(event) => {
                                         event.preventDefault();
                                         onInspect(card);
                                     }}
-                                    title={pickedByTap ? `Choose ${card.name}` : `See ${card.name}`}
+                                    title={`See ${card.name}`}
                                     className="card-choice-card w-full rounded-[4.8%/3.4%] transition hover:-translate-y-1 disabled:opacity-60"
                                 >
                                     <ProxyCard

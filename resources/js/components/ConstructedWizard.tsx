@@ -482,7 +482,7 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
                                                 type="button"
                                                 onClick={() => setEntries((prev) => prev.filter((x) => x !== e))}
                                                 title={`Remove ${e.card.name}`}
-                                                className="absolute top-2 right-2 rounded-full bg-void/90 p-1 text-ink-muted opacity-0 transition group-hover:opacity-100 hover:text-red-400"
+                                                className="absolute top-2 right-2 rounded-full bg-void/90 p-1 text-ink-muted opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 hover:text-red-400"
                                             >
                                                 <X className="h-3.5 w-3.5" />
                                             </button>

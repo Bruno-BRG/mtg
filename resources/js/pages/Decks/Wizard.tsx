@@ -1677,7 +1677,7 @@ export default function DeckWizard() {
                                                         type="button"
                                                         onClick={() => removeEntry(e.card.id)}
                                                         title={`Remove ${e.card.name}`}
-                                                        className="absolute top-2 right-2 rounded-full bg-void/90 p-1 text-ink-muted opacity-0 transition group-hover:opacity-100 hover:text-red-400"
+                                                        className="absolute top-2 right-2 rounded-full bg-void/90 p-1 text-ink-muted opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 hover:text-red-400"
                                                     >
                                                         <X className="h-3.5 w-3.5" />
                                                     </button>
@@ -1721,7 +1721,7 @@ export default function DeckWizard() {
                                                 <button
                                                     type="button"
                                                     onClick={() => removeEntry(e.card.id)}
-                                                    className="text-ink-faint opacity-0 group-hover:opacity-100 hover:text-red-400"
+                                                    className="text-ink-faint opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 hover:text-red-400"
                                                 >
                                                     <X className="h-3.5 w-3.5" />
                                                 </button>
