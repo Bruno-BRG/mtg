@@ -1,5 +1,5 @@
 import React from 'react';
-import { Cog, FastForward, Hand, Shield, Swords } from 'lucide-react';
+import { Cog, Hand, Shield, Swords } from 'lucide-react';
 import type { OptionView, PromptView } from '../../types/match';
 import { OptionButton } from './OptionButton';
 
@@ -20,12 +20,25 @@ interface ActionDockProps {
     autoPayMana: boolean;
     fullControlOn: boolean;
     fullControlOption: OptionView | null;
+    /** The engine's "pass until my next decision this turn" answer, shown as Arena's small End Turn button. */
+    passTurnOption: OptionView | null;
+    /** Whose turn it is and its step, for the big button's colour and wording. */
+    myTurn: boolean;
+    phase: string;
+    stackSize: number;
     attackAll: boolean;
     attackReady: number;
     onChoose: (option: OptionView) => void;
     onToggleAutoPass: () => void;
     onToggleAutoPay: () => void;
     onToggleAttackAll: () => void;
+}
+
+/** What passing priority does now, in Arena's words: on to combat from the first main phase, resolve a spell, or next. */
+function passWording(pass: OptionView, myTurn: boolean, phase: string, stackSize: number): string {
+    if (stackSize > 0 || /resolve/i.test(pass.label)) return 'Resolve';
+    if (!myTurn) return 'Pass';
+    return phase === 'MAIN1' ? 'Combat' : 'Next';
 }
 
 /** The engine's way of ending a combat step, whichever side of the fight the seat is on. */
@@ -52,6 +65,10 @@ export const ActionDock: React.FC<ActionDockProps> = ({
     autoPayMana,
     fullControlOn,
     fullControlOption,
+    passTurnOption,
+    myTurn,
+    phase,
+    stackSize,
     attackAll,
     attackReady,
     onChoose,
@@ -62,7 +79,9 @@ export const ActionDock: React.FC<ActionDockProps> = ({
     const pass = prompt.kind === 'priority' ? options.find((option) => option.kind === 'pass') : undefined;
     const primary = pass ?? doneAnswer(options) ?? options.find((option) => option.kind === 'confirm') ?? null;
     const secondary = options.filter((option) => option !== primary);
-    const passLabel = pass ? (/resolve/i.test(pass.label) ? 'Resolve' : 'Pass') : undefined;
+    const passLabel = pass ? passWording(pass, myTurn, phase, stackSize) : undefined;
+    // Gold on your own turn, a dark plate when answering the opponent or a spell.
+    const turnTone = myTurn && stackSize === 0 ? 'mine' : 'theirs';
     const HeadingIcon = heading?.tone === 'attack' ? Swords : Shield;
 
     return (
@@ -87,7 +106,8 @@ export const ActionDock: React.FC<ActionDockProps> = ({
                     busy={busy}
                     label={passLabel}
                     title={pass.label}
-                    className="w-full"
+                    turn={turnTone}
+                    className="arena-pill w-full"
                     onClick={() => onChoose(pass)}
                 />
             )}
@@ -97,7 +117,8 @@ export const ActionDock: React.FC<ActionDockProps> = ({
                     option={primary}
                     emphasis="primary"
                     busy={busy}
-                    className="w-full"
+                    turn={turnTone}
+                    className="arena-pill w-full"
                     onClick={() => onChoose(primary)}
                 />
             )}
@@ -112,6 +133,18 @@ export const ActionDock: React.FC<ActionDockProps> = ({
                     onClick={() => onChoose(option)}
                 />
             ))}
+
+            {passTurnOption && (
+                <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => onChoose(passTurnOption)}
+                    title={`${passTurnOption.label} (Shift+Enter)`}
+                    className="arena-pill-small"
+                >
+                    {myTurn ? 'End Turn' : 'Pass Turn'}
+                </button>
+            )}
 
             {prompt.kind === 'attackers' && attackReady > 1 && (
                 <button
@@ -128,47 +161,50 @@ export const ActionDock: React.FC<ActionDockProps> = ({
                 </button>
             )}
 
-            <details className="arena-dock-settings">
-                <summary title="Dock settings" aria-label="Dock settings">
-                    <Cog className="h-3.5 w-3.5" aria-hidden="true" />
-                </summary>
-                <div className="arena-dock-settings-panel">
-                    {fullControlOption && (
+            <div className="arena-dock-foot">
+                <button
+                    type="button"
+                    role="switch"
+                    aria-checked={autoPass}
+                    onClick={onToggleAutoPass}
+                    title="Pass priority until something needs an answer (Enter)"
+                    className="arena-pass-toggle"
+                >
+                    <span className="arena-pass-switch" aria-hidden="true" />
+                    <span>Auto-pass</span>
+                </button>
+                <details className="arena-dock-settings">
+                    <summary title="Dock settings" aria-label="Dock settings">
+                        <Cog className="h-3.5 w-3.5" aria-hidden="true" />
+                    </summary>
+                    <div className="arena-dock-settings-panel">
+                        {fullControlOption && (
+                            <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => onChoose(fullControlOption)}
+                                data-on={fullControlOn ? '' : undefined}
+                                className="arena-settings-toggle"
+                            >
+                                <Cog className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>Full control</span>
+                                <span className="arena-settings-state">{fullControlOn ? 'On' : 'Off'}</span>
+                            </button>
+                        )}
                         <button
                             type="button"
-                            disabled={busy}
-                            onClick={() => onChoose(fullControlOption)}
-                            data-on={fullControlOn ? '' : undefined}
+                            onClick={onToggleAutoPay}
+                            data-on={autoPayMana ? '' : undefined}
                             className="arena-settings-toggle"
                         >
-                            <Cog className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Full control</span>
-                            <span className="arena-settings-state">{fullControlOn ? 'On' : 'Off'}</span>
+                            <Hand className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Auto-tap mana</span>
+                            <span className="arena-settings-state">{autoPayMana ? 'On' : 'Off'}</span>
                         </button>
-                    )}
-                    <button
-                        type="button"
-                        onClick={onToggleAutoPass}
-                        data-on={autoPass ? '' : undefined}
-                        className="arena-settings-toggle"
-                    >
-                        <FastForward className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Auto-pass</span>
-                        <span className="arena-settings-state">{autoPass ? 'On' : 'Off'}</span>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={onToggleAutoPay}
-                        data-on={autoPayMana ? '' : undefined}
-                        className="arena-settings-toggle"
-                    >
-                        <Hand className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>Auto-tap mana</span>
-                        <span className="arena-settings-state">{autoPayMana ? 'On' : 'Off'}</span>
-                    </button>
-                    <p className="arena-settings-hint">Phase stops: click a step in the phase bar.</p>
-                </div>
-            </details>
+                        <p className="arena-settings-hint">Phase stops: click a step in the phase bar.</p>
+                    </div>
+                </details>
+            </div>
         </div>
     );
 };

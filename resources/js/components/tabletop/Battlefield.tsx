@@ -22,8 +22,11 @@ const ATTACH_PEEK = 0.17;
 /** Card height over width: a full card is portrait, an art-only card is landscape like the art crop. */
 const CARD_RATIO = 1.4;
 const ART_RATIO = 8 / 11;
-/** Art-only cards are landscape, so they take a wider slot for the same height as a full card. */
-const ART_WIDTH_SCALE = 1.35;
+/** Art-only cards are landscape, so they take a wider slot than a full card of the same range. */
+const ART_WIDTH_SCALE = 1.15;
+/** A tapped art-only card only tilts (see .table-card[data-card-style='art'][data-tapped]): its slot grows a little. */
+const ART_TILT_WIDTH = 1.14;
+const ART_TILT_HEIGHT = 0.21;
 const GAP = 8;
 
 interface BattlefieldProps {
@@ -81,8 +84,8 @@ export function Battlefield({
     const ratio = art ? ART_RATIO : CARD_RATIO;
     const scale = (range: [number, number]): [number, number] =>
         art ? [Math.round(range[0] * ART_WIDTH_SCALE), Math.round(range[1] * ART_WIDTH_SCALE)] : range;
-    const frontWidth = fitWidth(frontPiles, size.width, size.height * frontShare, scale(front), ratio);
-    const backWidth = fitWidth(backPiles, size.width, size.height * backShare, scale(back), ratio);
+    const frontWidth = fitWidth(frontPiles, size.width, size.height * frontShare, scale(front), art);
+    const backWidth = fitWidth(backPiles, size.width, size.height * backShare, scale(back), art);
 
     const frontRow = frontPiles.length > 0 && (
         <Row
@@ -296,16 +299,20 @@ function piles(
  * The widest card that lets every pile of the row fit on one line in the width given, and stay inside the height given.
  * When even the smallest size does not fit on one line, the row wraps at that size.
  */
-function fitWidth(row: Pile[], width: number, height: number, [min, max]: [number, number], ratio: number): number {
+function fitWidth(row: Pile[], width: number, height: number, [min, max]: [number, number], art: boolean): number {
     if (row.length === 0 || width <= 0) return max;
-    // A tapped card is turned sideways: its slot is as wide as the card is tall, and as tall as the card is wide.
+    const ratio = art ? ART_RATIO : CARD_RATIO;
+    // A tapped full card is turned sideways: its slot is as wide as the card is tall, and as tall as the card is wide.
+    // A tapped art card only tilts, so its slot grows a little each way.
+    const tappedWidth = art ? ART_TILT_WIDTH : ratio;
+    const tappedHeight = art ? ratio + ART_TILT_HEIGHT : 1;
     const units = row.reduce((sum, pile) => {
-        const slot = pile.cards[0].tapped ? Math.max(1, ratio) : 1;
+        const slot = pile.cards[0].tapped ? tappedWidth : 1;
         return sum + slot + (pile.cards.length - 1) * PILE_PEEK;
     }, 0);
     // Attachments peek out above their permanent, so the row is as tall as its most equipped card.
     const peeks = Math.max(0, ...row.map((pile) => pile.attachments.length)) * ratio * ATTACH_PEEK;
-    const tallest = (row.some((pile) => pile.cards[0].tapped) ? Math.max(1, ratio) : ratio) + peeks;
+    const tallest = (row.some((pile) => pile.cards[0].tapped) ? tappedHeight : ratio) + peeks;
     const byWidth = (width - GAP * (row.length - 1)) / units;
     // A height of zero means the seat is not given a height of its own (a phone, where the page scrolls).
     const byHeight = height > 0 ? (height - 4) / tallest : max;

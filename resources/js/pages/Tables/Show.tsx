@@ -373,8 +373,8 @@ function MatchTable({
             : [],
     );
     const blockedCount = attackersFacingMe.reduce((sum, line) => sum + line.blocker_ids.length, 0);
-    // Plain answers only: a card's actions sit on the card, a stop on the phase bar, and one pass button replaces
-    // pass_turn. Full control and the table's switches live in the dock's gear menu.
+    // Plain answers only: a card's actions sit on the card and a stop on the phase bar. pass_turn gets the dock's own
+    // End Turn button, and full control lives in the dock's gear menu.
     const dockOptions = plainOptions.filter((option) => option.kind !== 'pass_turn' && option.kind !== 'full_control');
     /** The one gold answer in the top prompt bar; the rest keep their kind's colour and icon. */
     const topBarPrimary = primaryPromptOption(plainOptions);
@@ -1131,13 +1131,13 @@ function MatchTable({
                         aria-pressed={cardStyle === 'art'}
                         title={
                             cardStyle === 'art'
-                                ? 'Show the whole card on the battlefield'
-                                : 'Show only the art on the battlefield'
+                                ? 'Realistic: show the whole card on the battlefield'
+                                : 'Compact: show the art only, as in Arena'
                         }
                         className="rounded border border-line bg-surface-2 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-ink-muted hover:border-gold/60 hover:bg-surface-3 hover:text-ink"
                     >
-                        <span className="max-sm:hidden">Style: </span>
-                        {cardStyle === 'art' ? 'Art' : 'Full'}
+                        <span className="max-sm:hidden">Mode: </span>
+                        {cardStyle === 'art' ? 'Compact' : 'Realistic'}
                     </button>
                     <button
                         type="button"
@@ -1654,6 +1654,10 @@ function MatchTable({
                     autoPayMana={autoPayMana}
                     fullControlOn={fullControlOn}
                     fullControlOption={fullControlOption ?? null}
+                    passTurnOption={plainOptions.find((option) => option.kind === 'pass_turn') ?? null}
+                    myTurn={view.active_seat === mySeat}
+                    phase={view.phase}
+                    stackSize={view.stack.length}
                     attackAll={attackAll}
                     attackReady={attackOptions.length}
                     onChoose={(option) => void choose(option)}

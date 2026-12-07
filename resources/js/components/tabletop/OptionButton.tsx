@@ -109,6 +109,8 @@ interface OptionButtonProps {
     /** The answer's short label, when the engine's wording is too long for the button. */
     label?: React.ReactNode;
     title?: string;
+    /** Whose turn the answer moves on: the dock's main button is gold leaf on yours, a dark plate on the opponent's. */
+    turn?: 'mine' | 'theirs';
     className?: string;
     onClick: () => void;
 }
@@ -120,6 +122,7 @@ export const OptionButton: React.FC<OptionButtonProps> = ({
     busy,
     label,
     title,
+    turn,
     className = '',
     onClick,
 }) => {
@@ -132,6 +135,7 @@ export const OptionButton: React.FC<OptionButtonProps> = ({
             title={title ?? option.label}
             data-kind={option.kind}
             data-tone={optionTone(option.kind)}
+            data-turn={turn}
             className={`arena-option ${
                 emphasis === 'primary' ? 'arena-option-primary' : 'arena-option-secondary'
             } ${className}`}

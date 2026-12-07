@@ -334,6 +334,14 @@ export function TableCard({
                     />
                 )}
             </div>
+            {tapped && styleMode === 'art' && !faceDown && !combat && (
+                <span className="tap-mark" role="img" aria-label="Tapped" title="Tapped">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M6 20V10a6 6 0 0 1 12 0v5" />
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M14 12l4 4 4-4" />
+                    </svg>
+                </span>
+            )}
             {combat && (
                 <span className="combat-badge" aria-label={combat === 'attacking' ? 'Attacking' : 'Blocking'}>
                     {combat === 'attacking' ? <Swords className="h-3 w-3" /> : <Shield className="h-3 w-3" />}
