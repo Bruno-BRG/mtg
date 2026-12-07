@@ -14,7 +14,9 @@ import com.manaforge.engine.api.EngineTypes.OptionView;
 import com.manaforge.engine.api.EngineTypes.SeatSpec;
 import com.manaforge.engine.api.MatchJournal;
 import com.manaforge.support.ApiTest;
+import com.manaforge.persistence.Times;
 import com.manaforge.support.FakeMatchEngine;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -27,6 +29,9 @@ class TableApiTest extends ApiTest {
 
     @Autowired
     private MatchJournal journal;
+
+    @Autowired
+    private IdleTables idleTables;
 
     @Test
     void newTablesListWithTheirSeatsAndHostName() throws Exception {
@@ -535,6 +540,67 @@ class TableApiTest extends ApiTest {
                 .query(String.class)
                 .single();
         assertThat(status).isEqualTo("abandoned");
+    }
+
+    @Test
+    void anIdleTableIsClosedAndItsOpenMatchAbandoned() throws Exception {
+        MockHttpSession host = register("Host");
+        MockHttpSession guest = register("Guest");
+        String card = unique("Forest");
+        insertCard(card);
+        long deck = importDeck(host, "Green", card);
+        setDeckPublic(host, deck, true);
+        String idle = createTable(host, "Forgotten");
+        setSeatDeck(host, idle, 0, deck, 200);
+        join(guest, idle, token(host, idle), 200);
+        setSeatDeck(guest, idle, 1, deck, 200);
+        startMatch(host, idle, 201);
+        String busy = createTable(host, "Busy");
+        backdate(idle, Duration.ofHours(3));
+        backdate(busy, Duration.ofHours(3));
+        fillWithBot(host, busy, 1, 200);
+
+        idleTables.closeIdleBefore(Times.utcNow().minusHours(2));
+
+        String lobby = call(get("/api/tables"), host, 200).toString();
+        assertThat(lobby).doesNotContain(idle).contains(busy);
+        assertThat(matchStatus(idle)).isEqualTo("abandoned");
+        call(get("/api/tables/{code}", idle), host, 200);
+    }
+
+    @Test
+    void aChoiceInTheMatchKeepsTheTableOpen() throws Exception {
+        MockHttpSession host = register("Host");
+        String card = unique("Forest");
+        insertCard(card);
+        long deck = importDeck(host, "Green", card);
+        String code = createTable(host, "Playing");
+        setSeatDeck(host, code, 0, deck, 200);
+        fillWithBot(host, code, 1, 200);
+        setSeatDeck(host, code, 1, deck, 200);
+        startMatch(host, code, 201);
+        backdate(code, Duration.ofHours(3));
+
+        call(send(post("/api/tables/{code}/match/choices", code),
+                        Map.of("revision", 1, "prompt_id", 1, "option_id", 0)), host, 200);
+        idleTables.closeIdleBefore(Times.utcNow().minusHours(2));
+
+        assertThat(call(get("/api/tables"), host, 200).toString()).contains(code);
+        assertThat(matchStatus(code)).isNotEqualTo("abandoned");
+    }
+
+    private void backdate(String code, Duration age) {
+        jdbc.sql("UPDATE game_tables SET updated_at = :at WHERE code = :code")
+                .param("at", Times.utcNow().minus(age))
+                .param("code", code)
+                .update();
+    }
+
+    private String matchStatus(String code) {
+        return jdbc.sql("SELECT status FROM matches WHERE table_code = :code")
+                .param("code", code)
+                .query(String.class)
+                .single();
     }
 
     private String token(MockHttpSession host, String code) throws Exception {

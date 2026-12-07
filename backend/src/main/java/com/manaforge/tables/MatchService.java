@@ -91,6 +91,7 @@ public class MatchService {
         try {
             MatchView view = engine.start(new MatchSpec(record.matchId(), code, record.seed(), record.seats()));
             journal.setStatus(record.matchId(), view.status());
+            tables.touchByCode(code);
             return view;
         } catch (RuntimeException ex) {
             journal.setStatus(record.matchId(), "error");
@@ -111,6 +112,7 @@ public class MatchService {
                 .orElseThrow(() -> ApiException.notFound("No match is open on this table."));
         MatchView view = engine.submit(match.matchId(), match.seat(), in.revision(), in.promptId(), in.optionId());
         journal.setStatus(match.matchId(), view.status());
+        tables.touchByCode(code);
         return view;
     }
 
@@ -130,6 +132,7 @@ public class MatchService {
                 .orElseThrow(() -> ApiException.notFound("No match is open on this table."));
         MatchView view = engine.concede(match.matchId(), match.seat());
         journal.setStatus(match.matchId(), view.status());
+        tables.touchByCode(code);
         return view;
     }
 

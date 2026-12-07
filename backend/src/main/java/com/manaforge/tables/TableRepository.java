@@ -4,6 +4,7 @@ import com.manaforge.persistence.Times;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.RowMapper;
@@ -47,6 +48,22 @@ class TableRepository {
                 .param("limit", limit)
                 .query(TABLE)
                 .list();
+    }
+
+    /** Open tables whose last activity came before the cutoff (UTC). */
+    List<GameTable> idleSince(LocalDateTime cutoff) {
+        return jdbc.sql("SELECT " + COLUMNS + " FROM game_tables WHERE status <> 'closed' AND updated_at < :cutoff")
+                .param("cutoff", cutoff)
+                .query(TABLE)
+                .list();
+    }
+
+    /** Records activity at the table, so the idle sweep leaves it open. */
+    void touchByCode(String code) {
+        jdbc.sql("UPDATE game_tables SET updated_at = :now WHERE code = :code")
+                .param("code", code)
+                .param("now", Times.utcNow())
+                .update();
     }
 
     boolean codeTaken(String code) {

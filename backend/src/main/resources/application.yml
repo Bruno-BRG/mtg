@@ -31,3 +31,7 @@ manaforge:
     catalog:
         import-sqlite: ${MANAFORGE_CATALOG_IMPORT_SQLITE:}
         import-only: ${MANAFORGE_CATALOG_IMPORT_ONLY:false}
+    tables:
+        # An open table with no seat change, match start, choice or concession for this long is closed, and its
+        # open match abandoned.
+        idle-close: ${MANAFORGE_TABLES_IDLE_CLOSE:2h}
