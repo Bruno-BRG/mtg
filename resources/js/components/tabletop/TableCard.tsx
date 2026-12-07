@@ -38,6 +38,8 @@ interface TableCardProps {
     onDetails?: () => void;
     /** The card's part in the combat under way, if any: it leans toward its foe and wears a badge. */
     combat?: 'attacking' | 'blocking';
+    /** A creature that cannot attack or use {T} this turn: its art dims and it wears a sleeping swirl badge. */
+    summoningSick?: boolean;
     /** How a battlefield permanent is drawn. Hand and zone cards stay "full". */
     styleMode?: TableCardStyle;
     children?: React.ReactNode;
@@ -46,6 +48,7 @@ interface TableCardProps {
 const DRAG_THRESHOLD = 6;
 /** How long a card must stay under the finger before a press counts as a hold. */
 const LONG_PRESS_MS = 450;
+const SUMMONING_SICK_LABEL = "Summoning sick: can't attack or tap this turn";
 
 /**
  * The drop zone the point is over, skipping the card itself. Only what is on top at that point counts: a zone
@@ -86,6 +89,7 @@ export function TableCard({
     onHoldEnd,
     onDetails,
     combat,
+    summoningSick = false,
     styleMode = 'full',
     children,
 }: TableCardProps) {
@@ -255,7 +259,7 @@ export function TableCard({
     return (
         <div
             ref={ref}
-            title={title}
+            title={summoningSick ? `${title ?? card.name} — ${SUMMONING_SICK_LABEL}` : title}
             role={onClick ? 'button' : undefined}
             tabIndex={onClick ? 0 : undefined}
             aria-label={onClick ? (title ?? card.name) : undefined}
@@ -279,6 +283,7 @@ export function TableCard({
             data-playable={playable ? '' : undefined}
             data-selected={selected ? '' : undefined}
             data-combat={combat}
+            data-summoning-sick={summoningSick ? '' : undefined}
             data-card-style={styleMode}
             data-hit={hit ? '' : undefined}
             onPointerDown={handlePointerDown}
@@ -319,6 +324,21 @@ export function TableCard({
             {combat && (
                 <span className="combat-badge" aria-label={combat === 'attacking' ? 'Attacking' : 'Blocking'}>
                     {combat === 'attacking' ? <Swords className="h-3 w-3" /> : <Shield className="h-3 w-3" />}
+                </span>
+            )}
+            {summoningSick && (
+                <span
+                    className="summoning-sick-badge"
+                    role="img"
+                    aria-label={SUMMONING_SICK_LABEL}
+                    title={SUMMONING_SICK_LABEL}
+                >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                        <path
+                            strokeLinecap="round"
+                            d="M12 12a1.5 1.5 0 0 1 1.5 1.5 3 3 0 0 1-3 3 4.5 4.5 0 0 1-4.5-4.5 6 6 0 0 1 6-6 7.5 7.5 0 0 1 7.5 7.5"
+                        />
+                    </svg>
                 </span>
             )}
             {children}

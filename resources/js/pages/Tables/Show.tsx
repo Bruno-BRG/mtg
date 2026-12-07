@@ -1805,6 +1805,7 @@ function BoardCard({
                 cardId={card.id}
                 zone={zone}
                 tapped={card.tapped}
+                summoningSick={card.summoning_sick}
                 faceDown={hiddenFace(card)}
                 counters={card.counters.length}
                 playable={playable}

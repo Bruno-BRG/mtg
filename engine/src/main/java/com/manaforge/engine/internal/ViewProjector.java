@@ -369,7 +369,7 @@ final class ViewProjector {
         boolean faceDown = card.isFaceDown();
         if (faceDown && !visibleTo(card, viewer)) {
             return new CardView(card.getId(), FACE_DOWN_NAME, null, null, null, null,
-                    card.isTapped(), true, null, List.of(), controller, null, null, null, false, false);
+                    card.isTapped(), summoningSick(card), true, null, List.of(), controller, null, null, null, false, false);
         }
         CardState front = faceDown ? card.getOriginalState(CardStateName.Original) : null;
         IPaperCard printed = card.getPaperCard();
@@ -382,11 +382,20 @@ final class ViewProjector {
                 : card.isCreature() ? card.getNetPower() + "/" + card.getNetToughness() : null;
         return new CardView(card.getId(), name, setCode, number,
                 scryfallId(name, setCode, number), typeLine,
-                card.isTapped(), faceDown, stats, counters(card), controller,
+                card.isTapped(), summoningSick(card), faceDown, stats, counters(card), controller,
                 front != null ? oracleText(front) : oracleText(card),
                 front != null ? manaCost(front) : manaCost(card),
                 front != null ? colors(front) : colors(card),
                 card.isGoaded(), card.isRingBearer());
+    }
+
+    /**
+     * Summoning sickness is public, and Forge already tracks it: a creature on the battlefield it has not controlled
+     * continuously since its controller's most recent turn began, and that lacks haste. Cards in any other zone have no
+     * such state, even though Forge keeps the underlying flag true for them.
+     */
+    private static boolean summoningSick(Card card) {
+        return card.isInZone(ZoneType.Battlefield) && card.isSick();
     }
 
     /** The printed rules text with real line breaks, or null when the card has none. */

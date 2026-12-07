@@ -58,6 +58,11 @@ export interface CardView {
     scryfall_id: string | null;
     type_line: string;
     tapped: boolean;
+    /**
+     * Public: a creature on the battlefield its controller has not controlled continuously since their most recent
+     * turn began and that lacks haste. False in every other zone and for every non-creature.
+     */
+    summoning_sick: boolean;
     face_down: boolean;
     /** Power and toughness as text, e.g. "2/3". Null for non-creatures. */
     stats: string | null;

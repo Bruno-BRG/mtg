@@ -81,6 +81,8 @@ public final class EngineTypes {
      * oracleText, manaCost and colors are the printed face, for a proxy frame drawn from this view. Each is null when
      * the card has none (a land has no cost) and for a face-down card the seat may not look at. Colors is the catalog's
      * form, such as "W,U".
+     * summoningSick is public: a creature on the battlefield that its controller has not controlled continuously since
+     * their most recent turn began and that lacks haste. False in every other zone and for every non-creature.
      */
     public record CardView(
             int id,
@@ -90,6 +92,7 @@ public final class EngineTypes {
             String scryfallId,
             String typeLine,
             boolean tapped,
+            boolean summoningSick,
             boolean faceDown,
             String stats,
             List<String> counters,

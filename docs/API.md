@@ -109,8 +109,9 @@ Clients must echo `revision` and `prompt_id` from the latest `prompt`. A `409` r
     {
       "seat": 0, "name": "You", "life": 37, "hand_size": 6, "library_size": 53,
       "hand": [{ "id": 101, "name": "Lightning Bolt", "set_code": "LEA", "collector_number": "161",
-                 "scryfall_id": "…", "type_line": "Instant", "tapped": false, "face_down": false,
-                 "stats": null, "counters": [], "goaded": false, "ring_bearer": false, "controller_seat": 0 }],
+                 "scryfall_id": "…", "type_line": "Instant", "tapped": false, "summoning_sick": false,
+                 "face_down": false, "stats": null, "counters": [], "goaded": false, "ring_bearer": false,
+                 "controller_seat": 0 }],
       "battlefield": [], "graveyard": [], "exile": [], "command": [],
       "mana_pool": { "R": 2 }, "library_top": null,
       "dungeon": null, "dungeon_room": null, "ring_level": 0
@@ -155,7 +156,9 @@ priority is asked, its first option being `pass` labelled `Resolve`, so each pla
 `table` carries the public table-wide states: `monarch_seat` and `initiative_seat` are null when nobody holds them,
 and `day_time` is `"day"`, `"night"` or null. Each player also reports the `dungeon` they are exploring and its current
 `dungeon_room`, both null outside a dungeon. `goaded` marks a creature goaded by an opponent, `ring_bearer` marks
-the Ring-bearer, and `ring_level` is how many times the Ring has tempted that player (0 when it has not).
+the Ring-bearer, and `ring_level` is how many times the Ring has tempted that player (0 when it has not). `summoning_sick`
+is public: true for a creature on the battlefield its controller has not controlled continuously since their most recent
+turn began and that lacks haste, false in every other zone and for every non-creature.
 Prompt `kind` values: `priority`, `target`, `mode`, `choose_card`, `choose_player`, `mulligan`, `play_or_draw`,
 `attackers`, `blockers`, `confirm`, `pay_mana`, `other`.
 

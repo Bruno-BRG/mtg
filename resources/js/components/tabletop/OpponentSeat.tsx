@@ -118,6 +118,7 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
                     counters={view.counters.length}
                     title={isTargetable ? `Target ${view.name}` : givesAnswer ? `Block ${view.name}` : view.name}
                     combat={role}
+                    summoningSick={view.summoning_sick}
                     playable={isTargetable}
                     styleMode={cardStyle}
                     onClick={() =>

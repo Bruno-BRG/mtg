@@ -1097,6 +1097,53 @@
 .table-card[data-combat='blocking'] .combat-badge {
     background: #3b7fc4;
 }
+
+/* Summoning sickness: a quiet sleeping swirl and drained colour, the way Arena marks a creature that cannot attack
+   or tap yet. The badge sits opposite the combat badge, and the filter steps aside while a card is dragged. */
+.table-card[data-summoning-sick]:not([data-dragging]) .table-card-body {
+    filter: saturate(0.5) brightness(0.88);
+    transition: filter 0.3s ease;
+}
+.table-card[data-summoning-sick][data-tapped]:not([data-dragging]) .table-card-body {
+    filter: saturate(0.5) brightness(0.78);
+}
+.summoning-sick-badge {
+    position: absolute;
+    top: -0.4rem;
+    left: -0.4rem;
+    z-index: 35;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.35rem;
+    height: 1.35rem;
+    border: 1px solid rgb(160 190 220 / 0.35);
+    border-radius: 999px;
+    color: #cfe2f3;
+    background: linear-gradient(160deg, #2a3a4d, #141c26);
+    box-shadow:
+        0 2px 6px #000b,
+        0 0 10px rgb(140 180 220 / 0.25);
+    pointer-events: none;
+}
+.summoning-sick-badge svg {
+    width: 0.85rem;
+    height: 0.85rem;
+    animation: sick-swirl 9s linear infinite;
+}
+@keyframes sick-swirl {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .summoning-sick-badge svg {
+        animation: none;
+    }
+}
 @keyframes attack-lunge {
     0% {
         translate: 0 0;
