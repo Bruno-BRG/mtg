@@ -1436,6 +1436,7 @@ function MatchTable({
                                     : [Math.round(48 * scaleFactor), Math.round(108 * scaleFactor)]
                             }
                             combat={combat}
+                            art={cardStyle === 'art'}
                             actionable={(card) => (optionsByCard.get(card.id)?.length ?? 0) > 0}
                             empty="Nothing on your battlefield yet. Drag a card here to play it."
                             className="flex-1 pt-1 pb-7"
@@ -1491,7 +1492,7 @@ function MatchTable({
                                                 <Shield className="h-3 w-3" />
                                             </span>
                                         )}
-                                        <KeywordBadges card={card} />
+                                        <KeywordBadges card={card} stats={cardStyle !== 'art'} />
                                     </div>
                                 );
                             }}

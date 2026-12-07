@@ -4,9 +4,9 @@ import { stackCard } from '../../lib/matchView';
 import type { MatchView, StackItem } from '../../types/match';
 import { ProxyCard } from '../ProxyCard';
 
-const REVEAL_MS = 1000;
-const SOURCE_PULSE_MS = 560;
-const SHIMMER_MS = 900;
+const REVEAL_MS = 1700;
+const SOURCE_PULSE_MS = 900;
+const SHIMMER_MS = 1200;
 
 interface FloatNumber {
     key: number;
@@ -99,7 +99,7 @@ export function TableFlourishes({
         setNumbers((list) => [...list, ...fresh]);
         window.setTimeout(
             () => setNumbers((list) => list.filter((item) => !fresh.some((float) => float.key === item.key))),
-            760,
+            1360,
         );
     }, [view]);
 

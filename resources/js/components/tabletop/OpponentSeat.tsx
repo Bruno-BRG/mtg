@@ -131,7 +131,7 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
                     onHold={onHold ? () => onHold(view) : undefined}
                     onHoldEnd={onHoldEnd}
                 />
-                <KeywordBadges card={view} />
+                <KeywordBadges card={view} stats={cardStyle !== 'art'} />
                 {isSelectedTarget && (
                     <span className="pointer-events-none absolute -top-2 left-1/2 z-10 -translate-x-1/2 rounded-full bg-amber-300 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-void shadow">
                         Targeted
@@ -304,6 +304,7 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
                     front={short ? [40, 96] : [48, 118]}
                     back={short ? [30, 64] : [36, 80]}
                     combat={combat}
+                    art={cardStyle === 'art'}
                     empty="No permanents yet"
                     className="arena-seat-field min-w-0 flex-1 px-1 py-1.5"
                     renderCard={(view, width, row, role) =>

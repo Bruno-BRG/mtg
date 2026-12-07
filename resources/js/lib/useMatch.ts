@@ -3,6 +3,13 @@ import { api, errorMessage } from './api';
 import type { MatchView } from '../types/match';
 
 const MAX_BACKOFF_MS = 10_000;
+/**
+ * Stream views are shown at least this far apart, so a burst of moves (a bot's whole turn) plays out step by step
+ * and each animation can finish. A long backlog catches up at the faster pace.
+ */
+const PACE_MS = 900;
+const CATCH_UP_PACE_MS = 220;
+const BACKLOG = 6;
 
 export interface MatchState {
     match: MatchView | null;
@@ -28,12 +35,53 @@ export function useMatch(code: string, enabled = true): MatchState {
     const [live, setLive] = useState(false);
     const seen = useRef<{ matchId: string; revision: number; finished: boolean } | null>(null);
 
-    const apply = useCallback((view: MatchView) => {
+    const queue = useRef<MatchView[]>([]);
+    const shownAt = useRef(0);
+    const drainTimer = useRef<number | undefined>(undefined);
+
+    const show = useCallback((view: MatchView, sameRevision: boolean) => {
         const last = seen.current;
-        if (last && last.matchId === view.match_id && view.revision < last.revision) return;
+        if (last && last.matchId === view.match_id) {
+            if (view.revision < last.revision || (!sameRevision && view.revision === last.revision)) return;
+        }
         seen.current = { matchId: view.match_id, revision: view.revision, finished: view.finished };
+        shownAt.current = performance.now();
         setMatch(view);
     }, []);
+
+    const schedule = useCallback(() => {
+        if (drainTimer.current !== undefined || queue.current.length === 0) return;
+        const pace = queue.current.length > BACKLOG ? CATCH_UP_PACE_MS : PACE_MS;
+        const wait = Math.max(0, shownAt.current + pace - performance.now());
+        drainTimer.current = window.setTimeout(() => {
+            drainTimer.current = undefined;
+            const next = queue.current.shift();
+            if (next) show(next, false);
+            schedule();
+        }, wait);
+    }, [show]);
+
+    /** A view the seat asked for (its own choice, a refetch) is shown at once; queued older views are dropped. */
+    const apply = useCallback(
+        (view: MatchView) => {
+            queue.current = queue.current.filter(
+                (queued) => queued.match_id === view.match_id && queued.revision > view.revision,
+            );
+            show(view, true);
+        },
+        [show],
+    );
+
+    /** A view from the stream waits its turn behind the ones before it. */
+    const enqueue = useCallback(
+        (view: MatchView) => {
+            queue.current.push(view);
+            schedule();
+        },
+        [schedule],
+    );
+
+    useEffect(() => () => window.clearTimeout(drainTimer.current), []);
 
     const refetch = useCallback(async () => {
         if (!enabled) {
@@ -75,7 +123,7 @@ export function useMatch(code: string, enabled = true): MatchState {
             };
             source.addEventListener('match', (event) => {
                 try {
-                    apply(JSON.parse((event as MessageEvent<string>).data) as MatchView);
+                    enqueue(JSON.parse((event as MessageEvent<string>).data) as MatchView);
                 } catch {
                     // A malformed frame is skipped; the next frame or a reconnect brings the view back.
                 }
@@ -98,7 +146,7 @@ export function useMatch(code: string, enabled = true): MatchState {
             source?.close();
             setLive(false);
         };
-    }, [code, streaming, apply]);
+    }, [code, streaming, enqueue]);
 
     return { match, loaded, loadError, live, apply, refetch };
 }

@@ -2,13 +2,13 @@ import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { cardMotionStrength } from './cardMotion';
 import type { MatchView } from '../types/match';
 
-const FLIGHT_MS = 420;
-const SLIDE_MS = 220;
-const ENTER_MS = 240;
-const DRAW_MS = 460;
-const DRAW_STAGGER_MS = 90;
-const GHOST_MS = 380;
-const PLAY_MS = 640;
+const FLIGHT_MS = 700;
+const SLIDE_MS = 320;
+const ENTER_MS = 420;
+const DRAW_MS = 650;
+const DRAW_STAGGER_MS = 130;
+const GHOST_MS = 600;
+const PLAY_MS = 900;
 const EASE_OUT = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
 
 /** Names a zone on the table, e.g. zoneOf(0, 'hand'). Cards carry it as data-zone. */
@@ -251,7 +251,7 @@ function enter(el: HTMLElement): void {
             },
             { boxShadow: '0 0 0 0 rgb(236 209 156 / 0), 0 0 0 rgb(0 0 0 / 0)' },
         ],
-        { duration: 520, easing: 'ease-out' },
+        { duration: 850, easing: 'ease-out' },
     );
 }
 
@@ -273,7 +273,7 @@ function fadeOut(was: Placed): void {
 
 /** How many ash motes a permanent leaves, and how long the whole dissolution takes. */
 const DISSOLVE_MOTES = 7;
-const DISSOLVE_MS = 520;
+const DISSOLVE_MS = 900;
 
 /**
  * A permanent that died burns away where it stood: the card fades and shrinks while lifting, and a few ash motes

@@ -118,7 +118,7 @@ export function TableCard({
         if (mark === previousMark.current) return;
         previousMark.current = mark;
         setHit(true);
-        const timer = window.setTimeout(() => setHit(false), 460);
+        const timer = window.setTimeout(() => setHit(false), 760);
         return () => window.clearTimeout(timer);
     }, [counters, card.power, card.toughness]);
 
@@ -128,7 +128,7 @@ export function TableCard({
         previousCounters.current = counters;
         if (delta <= 0 || cardMotionStrength() === 0) return;
         setCounterPop({ key: Date.now(), delta });
-        const timer = window.setTimeout(() => setCounterPop(null), 620);
+        const timer = window.setTimeout(() => setCounterPop(null), 1020);
         return () => window.clearTimeout(timer);
     }, [counters]);
 

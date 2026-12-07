@@ -13,10 +13,11 @@ interface Pile {
 
 /** How far each card of a stack of lands peeks out from under the one above it, as a share of the card width. */
 const PILE_PEEK = 0.16;
-/** A tapped card is turned sideways, so its slot is this much wider than the card. */
-const TAPPED_SLOT = 1.4;
-/** Card height over width. */
+/** Card height over width: a full card is portrait, an art-only card is landscape like the art crop. */
 const CARD_RATIO = 1.4;
+const ART_RATIO = 8 / 11;
+/** Art-only cards are landscape, so they take a wider slot for the same height as a full card. */
+const ART_WIDTH_SCALE = 1.35;
 const GAP = 8;
 
 interface BattlefieldProps {
@@ -29,6 +30,8 @@ interface BattlefieldProps {
     combat: Map<number, CombatRole>;
     /** Cards with something to do: they are never stacked, so each stays tappable on its own. */
     actionable?: (card: CardView) => boolean;
+    /** The art-only card style, whose cards are landscape. */
+    art?: boolean;
     /** Draws one permanent at the width the row chose. */
     renderCard: (card: CardView, width: number, row: 'front' | 'back', role: CombatRole | undefined) => ReactNode;
     empty?: string;
@@ -47,17 +50,14 @@ export function Battlefield({
     back,
     combat,
     actionable = () => false,
+    art = false,
     renderCard,
     empty = 'No permanents',
     className = '',
 }: BattlefieldProps) {
     const ref = useRef<HTMLDivElement>(null);
     const size = useElementSize(ref);
-    const frontPiles = piles(
-        cards.filter(isCreatureLaneView),
-        actionable,
-        combat,
-    );
+    const frontPiles = piles(cards.filter(isCreatureLaneView), actionable, combat);
     const backPiles = piles(
         cards.filter((card) => !isCreatureLaneView(card)),
         actionable,
@@ -68,8 +68,11 @@ export function Battlefield({
     const rows = (frontPiles.length > 0 ? 1 : 0) + (backPiles.length > 0 ? 1 : 0);
     const frontShare = rows === 2 ? 0.58 : 1;
     const backShare = rows === 2 ? 0.42 : 1;
-    const frontWidth = fitWidth(frontPiles, size.width, size.height * frontShare, front);
-    const backWidth = fitWidth(backPiles, size.width, size.height * backShare, back);
+    const ratio = art ? ART_RATIO : CARD_RATIO;
+    const scale = (range: [number, number]): [number, number] =>
+        art ? [Math.round(range[0] * ART_WIDTH_SCALE), Math.round(range[1] * ART_WIDTH_SCALE)] : range;
+    const frontWidth = fitWidth(frontPiles, size.width, size.height * frontShare, scale(front), ratio);
+    const backWidth = fitWidth(backPiles, size.width, size.height * backShare, scale(back), ratio);
 
     const frontRow = frontPiles.length > 0 && (
         <Row key="front" piles={frontPiles} width={frontWidth} row="front" combat={combat} renderCard={renderCard} />
@@ -135,7 +138,10 @@ function Row({
                                 {renderCard(card, width, row, combat.get(card.id))}
                             </div>
                         ))}
-                        <span className="pile-count" aria-label={`${pile.cards.length} copies of ${pile.cards[0].name}`}>
+                        <span
+                            className="pile-count"
+                            aria-label={`${pile.cards.length} copies of ${pile.cards[0].name}`}
+                        >
                             {pile.cards.length} copies
                         </span>
                     </div>
@@ -151,18 +157,13 @@ function Row({
  * counters, one that is face down, one in combat, and one with something to do stay on their own, so each stays
  * tappable and its combat role stays visible.
  */
-function piles(
-    cards: CardView[],
-    actionable: (card: CardView) => boolean,
-    combat: Map<number, CombatRole>,
-): Pile[] {
+function piles(cards: CardView[], actionable: (card: CardView) => boolean, combat: Map<number, CombatRole>): Pile[] {
     const result: Pile[] = [];
     const byKey = new Map<string, Pile>();
     // Other permanents first, so artifacts and enchantments sit in the middle of the row and lands toward its ends.
     const ordered = [...cards.filter((card) => !isLandView(card)), ...cards.filter(isLandView)];
     for (const card of ordered) {
-        const stackable =
-            !card.face_down && card.counters.length === 0 && !combat.has(card.id) && !actionable(card);
+        const stackable = !card.face_down && card.counters.length === 0 && !combat.has(card.id) && !actionable(card);
         if (!stackable) {
             result.push({ key: `p${card.id}`, cards: [card] });
             continue;
@@ -184,15 +185,17 @@ function piles(
  * The widest card that lets every pile of the row fit on one line in the width given, and stay inside the height given.
  * When even the smallest size does not fit on one line, the row wraps at that size.
  */
-function fitWidth(row: Pile[], width: number, height: number, [min, max]: [number, number]): number {
+function fitWidth(row: Pile[], width: number, height: number, [min, max]: [number, number], ratio: number): number {
     if (row.length === 0 || width <= 0) return max;
+    // A tapped card is turned sideways: its slot is as wide as the card is tall, and as tall as the card is wide.
     const units = row.reduce((sum, pile) => {
-        const tapped = pile.cards[0].tapped ? TAPPED_SLOT : 1;
-        return sum + tapped + (pile.cards.length - 1) * PILE_PEEK;
+        const slot = pile.cards[0].tapped ? Math.max(1, ratio) : 1;
+        return sum + slot + (pile.cards.length - 1) * PILE_PEEK;
     }, 0);
+    const tallest = row.some((pile) => pile.cards[0].tapped) ? Math.max(1, ratio) : ratio;
     const byWidth = (width - GAP * (row.length - 1)) / units;
     // A height of zero means the seat is not given a height of its own (a phone, where the page scrolls).
-    const byHeight = height > 0 ? (height - 4) / CARD_RATIO : max;
+    const byHeight = height > 0 ? (height - 4) / tallest : max;
     return Math.round(Math.max(min, Math.min(max, byWidth, byHeight)));
 }
 
