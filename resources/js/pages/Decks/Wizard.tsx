@@ -23,6 +23,16 @@ import { catalogImageUrl, scryfallImageUrl } from '../../lib/cardArt';
 import { usePageTitle } from '../../lib/useApi';
 import { useSession } from '../../lib/session';
 import type { Card, Deck } from '../../types/mtg';
+import { ConstructedWizard, type ConstructedFormat } from '../../components/ConstructedWizard';
+
+const FORMAT_TABS: { id: 'commander' | ConstructedFormat; label: string; size: string }[] = [
+    { id: 'commander', label: 'Commander', size: '100' },
+    { id: 'standard', label: 'Standard', size: '60' },
+    { id: 'pioneer', label: 'Pioneer', size: '60' },
+    { id: 'modern', label: 'Modern', size: '60' },
+    { id: 'pauper', label: 'Pauper', size: '60' },
+    { id: 'casual', label: 'Casual', size: '60' },
+];
 
 // ------------------------------------------------------------------ API shapes (see DeckWizardController)
 
@@ -412,6 +422,31 @@ export default function DeckWizard() {
     const { showToast } = useSession();
 
     const [step, setStep] = useState<0 | 1 | 2 | 3>(0);
+    const [deckFormat, setDeckFormat] = useState<'commander' | ConstructedFormat>('commander');
+    const isCommander = deckFormat === 'commander';
+    const formatTabs = (
+        <div className="wiz-rise mx-auto mb-8 flex max-w-6xl flex-wrap items-center gap-2">
+            <span className="mr-1 text-xs font-semibold tracking-[0.14em] text-ink-faint uppercase">Format</span>
+            {FORMAT_TABS.map((f) => (
+                <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => {
+                        setDeckFormat(f.id);
+                        setStep(0);
+                    }}
+                    className={`rounded-full border px-4 py-1.5 text-sm transition-all duration-200 ${
+                        deckFormat === f.id
+                            ? 'scale-[1.03] border-[#e8dcb5] bg-[#e8dcb5]/10 font-semibold text-ink shadow-[0_0_20px_-6px_#e8dcb5]'
+                            : 'border-line text-ink-muted hover:text-ink'
+                    }`}
+                >
+                    {f.label}
+                    <span className="ml-1.5 text-[10px] text-ink-faint">{f.size}</span>
+                </button>
+            ))}
+        </div>
+    );
 
     // Commander choice
     const [search, setSearch] = useState('');
@@ -831,7 +866,7 @@ export default function DeckWizard() {
                         {step === 1 ? 'Create a deck' : step === 2 ? 'Commander' : 'Wizard'}
                     </button>
                 )}
-                {step > 0 && (
+                {isCommander && step > 0 && (
                     <div className="flex items-center gap-1 rounded-full border border-line bg-surface-1 p-1 text-xs">
                         {(
                             [
@@ -867,7 +902,9 @@ export default function DeckWizard() {
             </div>
 
             {/* STEP 0 — Create a deck */}
-            {step === 0 && (
+            {(!isCommander || step === 0) && formatTabs}
+            {!isCommander && <ConstructedWizard format={deckFormat as ConstructedFormat} />}
+            {isCommander && step === 0 && (
                 <div className="mx-auto max-w-6xl space-y-10">
                     <div>
                         <h1 className="font-display text-4xl font-semibold tracking-wide text-ink">Create a deck</h1>
@@ -989,7 +1026,7 @@ export default function DeckWizard() {
             )}
 
             {/* STEP 1 — Who leads the deck? */}
-            {step === 1 && (
+            {isCommander && step === 1 && (
                 <div className="mx-auto max-w-5xl space-y-8">
                     <div>
                         <h1 className="font-display text-4xl font-semibold tracking-wide text-ink">
@@ -1044,7 +1081,7 @@ export default function DeckWizard() {
             )}
 
             {/* STEP 2 — Brief */}
-            {step === 2 && commander && (
+            {isCommander && step === 2 && commander && (
                 <div className="mx-auto grid max-w-6xl grid-cols-1 gap-10 lg:grid-cols-[260px_minmax(0,1fr)]">
                     {commanderAside}
                     <div className="space-y-8 pb-24">
@@ -1447,7 +1484,7 @@ export default function DeckWizard() {
             )}
 
             {/* STEP 3 — Your deck */}
-            {step === 3 && commander && built && (
+            {isCommander && step === 3 && commander && built && (
                 <div className="grid grid-cols-1 gap-8 lg:grid-cols-[280px_minmax(0,1fr)]">
                     <aside className="flex flex-col gap-5 self-start lg:sticky lg:top-20">
                         <div className="flex items-center gap-3">

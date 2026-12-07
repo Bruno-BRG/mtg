@@ -94,6 +94,27 @@ public class CardRepository {
                 .optional();
     }
 
+    /**
+     * The printing to show for a card name: a played card with an image, newest first, avoiding list reprints. A
+     * name with " // " or "/" matches by its front face.
+     */
+    public Optional<CardRecord> findPlayablePrinting(String name) {
+        String lowerName = name.toLowerCase(java.util.Locale.ROOT);
+        int split = lowerName.indexOf('/');
+        if (split > 0) lowerName = lowerName.substring(0, split).trim();
+        return jdbc.sql("SELECT " + SELECT + " FROM cards "
+                        + "WHERE (LOWER(name) = :name OR LOWER(name) LIKE :front ESCAPE '!') "
+                        + "AND LOWER(type_line) NOT IN (" + NOT_GAME_TYPES + ") "
+                        + "AND LOWER(type_line) NOT LIKE '%token%' "
+                        + "ORDER BY CASE WHEN image_normal IS NOT NULL AND image_normal <> '' THEN 0 ELSE 1 END, "
+                        + "CASE WHEN LOWER(set_code) IN ('cmb1', 'cmb2', 'mb2', 'unk', 'plst', 'sld') THEN 1 ELSE 0 END, "
+                        + "id DESC LIMIT 1")
+                .param("name", lowerName)
+                .param("front", likeEscape(lowerName) + " // %")
+                .query((rs, row) -> read(rs, ""))
+                .optional();
+    }
+
     /** Name search: case-insensitive contains. An empty query lists the newest printings first. */
     public List<CardRecord> search(String lowerQuery, int limit, int offset) {
         if (lowerQuery.isEmpty()) {

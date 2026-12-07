@@ -544,6 +544,11 @@ public class DeckTuner {
         return "%" + phrase.toLowerCase(Locale.ROOT).replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
     }
 
+    /** The cards of the list the format allows, for the Wizard. */
+    List<CardRecord> legalCards(String format, List<CardRecord> list) {
+        return legalIn(format, list);
+    }
+
     /** The cards the format allows, by Forge's own banned and legal lists. Every card counts while Forge loads. */
     private List<CardRecord> legalIn(String format, List<CardRecord> list) {
         String key = format == null ? "" : format.toLowerCase(Locale.ROOT);

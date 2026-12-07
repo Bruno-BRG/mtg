@@ -842,20 +842,8 @@ class DeckWizardController {
 
     // ---------------------------------------------------------------- helpers
 
-    /** The printing to show for a name: a played card with an image, newest first. */
     private Optional<CardRecord> bestPrinting(String name) {
-        String lowerName = lower(name.split(" // ")[0]);
-        return jdbc.sql("SELECT " + CardRepository.prefixedColumns("c", "") + " FROM cards c "
-                        + "WHERE (LOWER(c.name) = :name OR LOWER(c.name) LIKE :front) "
-                        + "AND LOWER(c.type_line) NOT IN (" + CardRepository.NOT_GAME_TYPES + ") "
-                        + "AND LOWER(c.type_line) NOT LIKE '%token%' "
-                        + "ORDER BY CASE WHEN c.image_normal IS NOT NULL AND c.image_normal <> '' THEN 0 ELSE 1 END, "
-                        + "CASE WHEN LOWER(c.set_code) IN ('cmb1', 'cmb2', 'mb2', 'unk', 'plst', 'sld') THEN 1 ELSE 0 END, "
-                        + "c.id DESC LIMIT 1")
-                .param("name", lowerName)
-                .param("front", lowerName.replace("!", "!!").replace("%", "!%").replace("_", "!_") + " // %")
-                .query((rs, row) -> CardRepository.read(rs, ""))
-                .optional();
+        return cards.findPlayablePrinting(name);
     }
 
     @SafeVarargs
