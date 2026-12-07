@@ -8,6 +8,7 @@ import com.manaforge.engine.api.EngineTypes.MatchView;
 import com.manaforge.engine.api.EngineTypes.PlayerView;
 import com.manaforge.engine.api.EngineTypes.PromptView;
 import com.manaforge.engine.api.EngineTypes.StackItem;
+import com.manaforge.engine.api.EngineTypes.TableState;
 import com.manaforge.engine.api.PrintingIndex;
 import forge.card.CardStateName;
 import forge.card.ColorSet;
@@ -98,7 +99,8 @@ final class ViewProjector {
                 prompt == null ? null : prompt.seat(),
                 combat(game),
                 log(game, seat),
-                opening);
+                opening,
+                table(game));
     }
 
     /** How many lines of the game log a view carries. */
@@ -209,7 +211,8 @@ final class ViewProjector {
                 prompt == null ? null : prompt.seat(),
                 view.combat(),
                 view.log(),
-                view.opening());
+                view.opening(),
+                view.table());
     }
 
     /**
@@ -268,6 +271,7 @@ final class ViewProjector {
         Player player = seats.get(index);
         Player viewerPlayer = seats.get(viewer);
         List<CardView> hand = handView(player, index, viewer);
+        Card dungeon = dungeon(player);
         return new PlayerView(
                 index,
                 player.getName(),
@@ -280,7 +284,39 @@ final class ViewProjector {
                 cards(player.getCardsIn(ZoneType.Exile), viewerPlayer),
                 cards(player.getCardsIn(ZoneType.Command), viewerPlayer),
                 manaPool(player),
-                libraryTop(player, viewerPlayer));
+                libraryTop(player, viewerPlayer),
+                dungeon == null ? null : dungeon.getName(),
+                dungeon == null ? null : dungeon.getCurrentRoom(),
+                player.getNumRingTemptedYou());
+    }
+
+    /** The dungeon a player is exploring, kept in the command zone. Its rooms are public. */
+    private static Card dungeon(Player player) {
+        for (Card card : player.getCardsIn(ZoneType.Command)) {
+            if (card.getType().isDungeon()) {
+                return card;
+            }
+        }
+        return null;
+    }
+
+    /** Who holds the monarch and the initiative, and whether it is day or night. All public. */
+    private TableState table(Game game) {
+        return new TableState(seatOrNull(game.getMonarch()), seatOrNull(game.getHasInitiative()), dayTime(game));
+    }
+
+    private Integer seatOrNull(Player player) {
+        if (player == null) {
+            return null;
+        }
+        int seat = seatOf(player);
+        return seat < 0 ? null : seat;
+    }
+
+    /** Forge stores day as Boolean.FALSE and night as Boolean.TRUE. */
+    private static String dayTime(Game game) {
+        Boolean day = game.getDayTime();
+        return day == null ? null : day ? "night" : "day";
     }
 
     /**
@@ -314,7 +350,7 @@ final class ViewProjector {
         boolean faceDown = card.isFaceDown();
         if (faceDown && !visibleTo(card, viewer)) {
             return new CardView(card.getId(), FACE_DOWN_NAME, null, null, null, null,
-                    card.isTapped(), true, null, List.of(), controller, null, null, null);
+                    card.isTapped(), true, null, List.of(), controller, null, null, null, false, false);
         }
         CardState front = faceDown ? card.getOriginalState(CardStateName.Original) : null;
         IPaperCard printed = card.getPaperCard();
@@ -330,7 +366,8 @@ final class ViewProjector {
                 card.isTapped(), faceDown, stats, counters(card), controller,
                 front != null ? oracleText(front) : oracleText(card),
                 front != null ? manaCost(front) : manaCost(card),
-                front != null ? colors(front) : colors(card));
+                front != null ? colors(front) : colors(card),
+                card.isGoaded(), card.isRingBearer());
     }
 
     /** The printed rules text with real line breaks, or null when the card has none. */

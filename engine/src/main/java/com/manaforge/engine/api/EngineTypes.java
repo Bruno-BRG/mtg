@@ -90,7 +90,9 @@ public final class EngineTypes {
             int controllerSeat,
             String oracleText,
             String manaCost,
-            String colors) {}
+            String colors,
+            boolean goaded,
+            boolean ringBearer) {}
 
     /**
      * One player's public board plus, for the viewing seat only, its own hand. An opponent hand is an empty list unless
@@ -109,11 +111,20 @@ public final class EngineTypes {
             List<CardView> exile,
             List<CardView> command,
             Map<String, Integer> manaPool,
-            CardView libraryTop) {}
+            CardView libraryTop,
+            String dungeon,
+            String dungeonRoom,
+            int ringLevel) {}
 
     /** kind is spell, ability (activated) or trigger; targets are the names of what it was aimed at, empty when it has none. */
     public record StackItem(String name, String scryfallId, String description, int controllerSeat, String kind,
             List<String> targets) {}
+
+    /**
+     * Table-wide states every player can see. seat is null when nobody holds the monarch or the initiative;
+     * dayTime is "day", "night" or null while it is neither.
+     */
+    public record TableState(Integer monarchSeat, Integer initiativeSeat, String dayTime) {}
 
     /**
      * One attacking creature in the combat now under way. defenderSeat is the seat it attacks, or the seat that controls
@@ -162,7 +173,8 @@ public final class EngineTypes {
             Integer waitingSeat,
             List<CombatLine> combat,
             List<LogLine> log,
-            Opening opening) {}
+            Opening opening,
+            TableState table) {}
 
     /**
      * How the first player was decided: one d20 roll per seat (ties are rolled again), the seat that won it, and the seat

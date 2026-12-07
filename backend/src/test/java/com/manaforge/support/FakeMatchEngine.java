@@ -3,6 +3,7 @@ package com.manaforge.support;
 import com.manaforge.engine.api.EngineExceptions.MatchNotFound;
 import com.manaforge.engine.api.EngineTypes.MatchSpec;
 import com.manaforge.engine.api.EngineTypes.MatchView;
+import com.manaforge.engine.api.EngineTypes.TableState;
 import com.manaforge.engine.api.MatchEngine;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -25,7 +26,7 @@ public class FakeMatchEngine implements MatchEngine {
     public static MatchView sample(String matchId, long revision, String status, boolean finished) {
         return new MatchView(
                 matchId, 0, revision, 1, "MAIN1", 0, finished, null, status,
-                List.of(), List.of(), null, "test", null, List.of(), List.of(), null);
+                List.of(), List.of(), null, "test", null, List.of(), List.of(), null, new TableState(null, null, null));
     }
 
     @Override
@@ -95,6 +96,6 @@ public class FakeMatchEngine implements MatchEngine {
         return new MatchView(
                 view.matchId(), seat, view.revision(), view.turn(), view.phase(), view.activeSeat(),
                 view.finished(), view.winnerSeat(), view.status(), view.players(), view.stack(), view.prompt(),
-                view.forgeRevision(), view.waitingSeat(), view.combat(), view.log(), view.opening());
+                view.forgeRevision(), view.waitingSeat(), view.combat(), view.log(), view.opening(), view.table());
     }
 }

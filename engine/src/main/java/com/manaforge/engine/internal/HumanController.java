@@ -514,6 +514,37 @@ final class HumanController extends PlayerControllerAi {
         return "Activate " + face + zone + (description == null || description.isBlank() ? "" : " · " + description);
     }
 
+    /**
+     * What a spell costs now: the cost attached to the ability when it has one, otherwise the printed mana cost,
+     * plus the two extra mana a commander pays for each earlier cast from the command zone.
+     */
+    private static String shownCost(Card card, SpellAbility spell) {
+        Cost cost = spell.getPayCosts();
+        ManaCost printed = card.getManaCost();
+        StringBuilder shown = new StringBuilder();
+        if (cost != null && cost.hasManaCost()) {
+            shown.append(cost.toSimpleString());
+        } else {
+            if (printed != null && !printed.isNoCost()) {
+                shown.append(printed);
+            }
+            if (cost != null && !cost.toSimpleString().isEmpty()) {
+                if (shown.length() > 0) {
+                    shown.append(", ");
+                }
+                shown.append(cost.toSimpleString());
+            }
+        }
+        if (card.isCommander() && card.isInZone(ZoneType.Command)) {
+            Player activator = spell.getActivatingPlayer();
+            int earlier = activator == null ? 0 : activator.getCommanderCast(card);
+            if (earlier > 0) {
+                shown.append(ManaCost.get(earlier * 2));
+            }
+        }
+        return shown.length() == 0 ? "no cost" : shown.toString();
+    }
+
     @Override
     public boolean chooseTargetsFor(SpellAbility spell) {
         return interactive() && spell.usesTargeting() ? chooseBrowserTargets(spell) : super.chooseTargetsFor(spell);
@@ -564,6 +595,15 @@ final class HumanController extends PlayerControllerAi {
                 new Offer("keep", "Keep hand", null, null),
                 new Offer("mulligan", "Mulligan", null, null));
         return pick("mulligan", "Opening hand", offers) == 0;
+    }
+
+    private static String spellLabel(SpellAbility spell) {
+        String room = spell.getParam("RoomName");
+        if (room != null && !room.isBlank()) {
+            return room;
+        }
+        String description = spell.getDescription();
+        return description == null || description.isBlank() ? spell.getHostCard().getName() : spell.getHostCard().getName() + ": " + description;
     }
 
     @Override
@@ -2057,8 +2097,8 @@ final class HumanController extends PlayerControllerAi {
         if (!interactive() || spells.size() < 2) {
             return super.chooseSingleSpellForEffect(spells, sa, title, params);
         }
-        return chooseOne("other", "other", titleOr(title, "Choose one"), spells,
-                spell -> spell.getHostCard().getName() + ": " + spell.getDescription(), spell -> spell.getHostCard(), false);
+        return chooseOne("mode", "mode", titleOr(title, "Choose one"), spells, HumanController::spellLabel,
+                spell -> spell.getHostCard(), false);
     }
 
     /** A vote: the person casts their own. */
