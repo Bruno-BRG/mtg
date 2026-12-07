@@ -21,13 +21,13 @@ import { Battlefield, type CombatRole } from '../../components/tabletop/Battlefi
 import { CardChoice, needsCardChoice } from '../../components/tabletop/CardChoice';
 import { KeywordBadges } from '../../components/tabletop/KeywordBadges';
 import { LandTally } from '../../components/tabletop/LandTally';
-import { ManaPoolBar } from '../../components/tabletop/ManaPoolBar';
+import { FloatingMana, ManaPoolBar } from '../../components/tabletop/ManaPoolBar';
 import { GameLog } from '../../components/tabletop/GameLog';
 import { MatchResult } from '../../components/tabletop/MatchResult';
 import { OpeningRoll } from '../../components/tabletop/OpeningRoll';
 import { OptionLabel } from '../../components/tabletop/OptionLabel';
 import { OpponentSeat } from '../../components/tabletop/OpponentSeat';
-import { PhaseBar, phaseStopId } from '../../components/tabletop/PhaseBar';
+import { parseStopOption, PhaseBar, phaseStopId } from '../../components/tabletop/PhaseBar';
 import { StackOverlay } from '../../components/tabletop/StackOverlay';
 import { TableArrows, type AimingArrow } from '../../components/tabletop/TableArrows';
 import { TableCard } from '../../components/tabletop/TableCard';
@@ -244,8 +244,15 @@ function MatchTable({
     }
     /** Attack with all: declares the next ready attacker each time the attackers prompt comes back, until none is left. */
     const [attackAll, setAttackAll] = useState(false);
-    /** Phase stops clicked on PhaseBar: Auto-Pass pauses whenever entering a stopped phase. */
+    /** The phase stops the engine holds for this seat, as its last priority prompt states them. Auto-Pass pauses at them too. */
     const [phaseStops, setPhaseStops] = useState<Set<string>>(() => new Set());
+    /** Stops clicked while no priority prompt offered them. Each one goes out at the seat's next decision. */
+    const [pendingStops, setPendingStops] = useState<string[]>([]);
+    /** Desktop Full Control by holding Ctrl: held down now, and locked on by Ctrl+Shift. */
+    const [ctrlHeld, setCtrlHeld] = useState(false);
+    const ctrlDown = useRef(false);
+    const ctrlLocked = useRef(false);
+    const ctrlTurnedOn = useRef(false);
     /** Life-hit shake flag when the viewer takes damage. */
     const [lifeShaking, setLifeShaking] = useState(false);
     /** Brief visual flash when a spell/ability resolves from the stack. */
@@ -304,8 +311,11 @@ function MatchTable({
         }
     }
     const targetSeatOptionIds = new Set(Array.from(targetOptionBySeat.values()).map((o) => o.id));
+    // Stop toggles are not plays: they live on the phase bar, so the dock lists only the rest.
     const plainOptions =
-        prompt?.options.filter((option) => option.card_id === null && !targetSeatOptionIds.has(option.id)) ?? [];
+        prompt?.options.filter(
+            (option) => option.card_id === null && !targetSeatOptionIds.has(option.id) && option.kind !== 'set_stop',
+        ) ?? [];
 
     // Synthesized MTG Arena sound cues on key match state transitions.
     useEffect(() => {
@@ -362,7 +372,9 @@ function MatchTable({
     useEffect(() => {
         if (!autoPass || busy || !prompt || prompt.kind !== 'priority') return;
         // Stop only when there is an answer to give: a spell to respond to, or a combat with options. A bare Resolve passes.
-        const canAnswer = prompt.options.some((o) => o.kind !== 'pass' && o.kind !== 'full_control');
+        const canAnswer = prompt.options.some(
+            (o) => o.kind !== 'pass' && o.kind !== 'full_control' && o.kind !== 'set_stop',
+        );
         if (canAnswer && (view.stack.length > 0 || view.combat.length > 0)) {
             setAutoPass(false);
             return;
@@ -395,6 +407,15 @@ function MatchTable({
                 setEmoteOpen(false);
                 return;
             }
+            if (e.key === 'Control' && !e.repeat) {
+                ctrlDown.current = true;
+                ctrlLocked.current = false;
+                setCtrlHeld(true);
+                return;
+            }
+            if (e.key === 'Shift' && ctrlDown.current) {
+                ctrlLocked.current = true;
+            }
             if (!prompt || busy) return;
             if (e.key === ' ') {
                 const primary =
@@ -408,10 +429,16 @@ function MatchTable({
                     void choose(primary);
                 }
             } else if (e.key === 'Enter') {
-                const passTurn = prompt.options.find((o) => o.kind === 'pass_turn');
-                if (passTurn) {
+                // Shift+Enter passes the turn; Enter switches Auto-Pass, which passes until something needs an answer.
+                if (e.shiftKey) {
+                    const passTurn = prompt.options.find((o) => o.kind === 'pass_turn');
+                    if (passTurn) {
+                        e.preventDefault();
+                        void choose(passTurn);
+                    }
+                } else if (prompt.kind === 'priority') {
                     e.preventDefault();
-                    void choose(passTurn);
+                    setAutoPass((on) => !on);
                 }
             }
         };
@@ -419,14 +446,76 @@ function MatchTable({
         return () => window.removeEventListener('keydown', onKeyDown);
     }, [prompt, busy]);
 
-    function togglePhaseStop(id: string) {
-        setPhaseStops((prev) => {
-            const next = new Set(prev);
-            if (next.has(id)) next.delete(id);
-            else next.add(id);
-            return next;
-        });
+    /** The stop option this priority prompt offers for a step, if any. */
+    function stopOptionFor(stopId: string): OptionView | undefined {
+        return prompt?.options.find((o) => o.kind === 'set_stop' && parseStopOption(o.label)?.id === stopId);
     }
+
+    /** A click on the phase bar asks the engine to flip that stop. With no prompt offering it, the change waits. */
+    function togglePhaseStop(id: string) {
+        const option = stopOptionFor(id);
+        if (option) {
+            void choose(option);
+            return;
+        }
+        setPendingStops((prev) => (prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id]));
+        setNotice('Stop saved. It takes effect at your next decision.');
+    }
+
+    // The stops the engine holds, as its latest priority prompt states them.
+    useEffect(() => {
+        const options = prompt?.kind === 'priority' ? prompt.options.filter((o) => o.kind === 'set_stop') : [];
+        if (options.length === 0) return;
+        setPhaseStops(
+            new Set(
+                options.flatMap((o) => {
+                    const parsed = parseStopOption(o.label);
+                    return parsed?.on ? [parsed.id] : [];
+                }),
+            ),
+        );
+    }, [prompt]);
+
+    // A stop clicked while no prompt offered it goes out at the first priority prompt that does.
+    useEffect(() => {
+        if (busy || pendingStops.length === 0) return;
+        const [next, ...rest] = pendingStops;
+        const option = stopOptionFor(next);
+        if (!option) return;
+        setPendingStops(rest);
+        void choose(option);
+    }, [busy, pendingStops, prompt]);
+
+    // Desktop: Full Control is on while Ctrl is held, and Ctrl+Shift keeps it on until Ctrl is pressed again.
+    const fullControlOption =
+        prompt?.kind === 'priority' ? prompt.options.find((o) => o.kind === 'full_control') : undefined;
+    const fullControlOn = fullControlOption?.label === 'Full control: on';
+    useEffect(() => {
+        if (busy || !fullControlOption) return;
+        if (ctrlHeld && !fullControlOn) {
+            ctrlTurnedOn.current = true;
+            void choose(fullControlOption);
+        } else if (!ctrlHeld && !ctrlLocked.current && ctrlTurnedOn.current) {
+            ctrlTurnedOn.current = false;
+            if (fullControlOn) void choose(fullControlOption);
+        }
+    }, [ctrlHeld, busy, fullControlOn, prompt]);
+
+    useEffect(() => {
+        const release = () => {
+            ctrlDown.current = false;
+            setCtrlHeld(false);
+        };
+        const onKeyUp = (e: KeyboardEvent) => {
+            if (e.key === 'Control') release();
+        };
+        window.addEventListener('keyup', onKeyUp);
+        window.addEventListener('blur', release);
+        return () => {
+            window.removeEventListener('keyup', onKeyUp);
+            window.removeEventListener('blur', release);
+        };
+    }, []);
 
     // Total incoming unblocked/attacking power aimed at the viewer during combat.
     const incomingPower = view.combat
@@ -1100,7 +1189,9 @@ function MatchTable({
                                 </p>
                             </div>
                         </div>
-                        <LandTally cards={me.battlefield} pool={me.mana_pool} />
+                        <LandTally cards={me.battlefield} />
+                        {/* The full pool bar is for wide desktops; everywhere else the floating mana shows here. */}
+                        <FloatingMana manaPool={toManaPool(me.mana_pool)} className={short ? '' : 'lg:hidden'} />
                         <div
                             className={`relative rounded border border-line bg-void p-2 transition ${
                                 lifeShaking ? 'life-hit-shake' : ''
@@ -1342,7 +1433,7 @@ function MatchTable({
                             <button
                                 type="button"
                                 onClick={() => setAutoPass((v) => !v)}
-                                title="Automatically pass priority until the turn changes"
+                                title="Passes priority at a readable pace (Enter). Pauses at your stops, spells and combat."
                                 className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold shadow-lg transition ${
                                     autoPass
                                         ? 'border-gold bg-gold text-gold-ink'

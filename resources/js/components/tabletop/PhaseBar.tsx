@@ -67,6 +67,13 @@ export function phaseStopId(phase: string): string | null {
     return PHASE_STOPS.find((stop) => stop.matches(normalized))?.id ?? null;
 }
 
+/** The step and state of a "Stop at Main 1: on" option, as the engine labels its stop toggles. */
+export function parseStopOption(label: string): { id: string; on: boolean } | null {
+    const match = /^Stop at (.+): (on|off)$/.exec(label);
+    const stop = match ? PHASE_STOPS.find((candidate) => candidate.label === match[1]) : undefined;
+    return match && stop ? { id: stop.id, on: match[2] === 'on' } : null;
+}
+
 interface PhaseBarProps {
     phase: string;
     myTurn: boolean;

@@ -120,6 +120,27 @@ interface ManaPoolBarProps {
     onClear?: () => void;
 }
 
+/** The mana floating now, as pips with their counts. Renders nothing when none floats, so an empty pool takes no room. */
+export function FloatingMana({ manaPool, className = '' }: { manaPool: ManaPool; className?: string }) {
+    const floating = MANA_COLORS.filter((color) => (manaPool[color] || 0) > 0);
+    if (floating.length === 0) return null;
+    return (
+        <div
+            className={`flex flex-wrap items-center gap-2 rounded border border-gold-deep/60 bg-surface-2 px-2 py-1 ${className}`}
+            title="Mana floating now"
+            data-floating-mana=""
+        >
+            <span className="text-[10px] font-semibold tracking-wider text-gold-soft uppercase">Pool</span>
+            {floating.map((color) => (
+                <span key={color} className="flex items-center gap-1 text-xs font-bold text-ink tabular-nums">
+                    <ManaPip symbol={color} size="sm" />
+                    {manaPool[color]}
+                </span>
+            ))}
+        </div>
+    );
+}
+
 export const ManaPoolBar: React.FC<ManaPoolBarProps> = ({ manaPool, onAdjust, onClear }) => {
     const totalMana = MANA_COLORS.reduce((sum, c) => sum + (manaPool[c] || 0), 0);
 

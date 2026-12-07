@@ -45,6 +45,7 @@ export type OptionKind =
     | 'pay_pool'
     | 'tap_mana'
     | 'full_control'
+    | 'set_stop'
     | 'other';
 
 /** A card as one seat may see it. Hidden cards are never sent; only sizes are. */
