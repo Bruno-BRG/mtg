@@ -40,6 +40,7 @@ import { AvatarMark } from '../../components/AvatarMark';
 import { cardFromView, isLandView, optionsForCard, phaseLabel, toManaPool } from '../../lib/matchView';
 import { isMuted, setMuted, tableSounds } from '../../lib/tableSounds';
 import { useTableMotion, zoneOf } from '../../lib/tableMotion';
+import { useCoarsePointer } from '../../lib/useCoarsePointer';
 import { useShortTable } from '../../lib/useShortTable';
 import { useSession } from '../../lib/session';
 import { useApi, usePageTitle } from '../../lib/useApi';
@@ -273,6 +274,7 @@ function MatchTable({
     const fieldRef = useRef<HTMLDivElement>(null);
     useTableMotion(fieldRef, view);
     const short = useShortTable();
+    const coarse = useCoarsePointer();
 
     const mySeat = view.seat;
     const me = view.players.find((player) => player.seat === mySeat);
@@ -601,6 +603,9 @@ function MatchTable({
     const selectedId = selection && selection.promptId === (prompt?.prompt_id ?? null) ? selection.cardId : null;
     const selectedCard = selectedId === null ? null : findCard(view, selectedId);
     const selectedOptions = selectedCard ? (optionsByCard.get(selectedCard.id) ?? []) : [];
+    const selectedInHand = selectedCard !== null && (me?.hand.some((card) => card.id === selectedCard.id) ?? false);
+    // On a touch screen a hand card takes two taps to play while the seat holds priority (see handTap).
+    const twoTapHand = coarse && prompt?.kind === 'priority';
     // In my main phase with a land in hand but no land offered, the land drop is already used this turn.
     const landDropUsed =
         view.active_seat === mySeat &&
@@ -614,7 +619,11 @@ function MatchTable({
               ? 'Land already played this turn'
               : optionsByCard.size === 0
                 ? 'Right-click or hold a card to inspect'
-                : 'Click or drag to play · right-click / hold to inspect';
+                : twoTapHand
+                  ? selectedInHand
+                      ? 'Tap again to play · hold to inspect'
+                      : 'Tap to select, tap again to play · hold to inspect'
+                  : 'Click or drag to play · right-click / hold to inspect';
 
     // Eight cards fit a tablet's hand row only when they are a little narrower than on a desktop.
     const baseHandWidth = short ? 110 : typeof window !== 'undefined' && window.innerWidth < 1024 ? 116 : 140;
@@ -746,6 +755,19 @@ function MatchTable({
         } else if (options.length > 1) {
             setSelection({ cardId: card.id, promptId: prompt?.prompt_id ?? null });
         }
+    }
+
+    /**
+     * A hand card on a touch screen: the first tap raises it and selects it, the second plays it. A mouse
+     * click plays at once, and so does a drag onto the table (dropOnTable).
+     */
+    function handTap(card: CardView) {
+        const options = optionsByCard.get(card.id) ?? [];
+        if (twoTapHand && options.length > 0 && selectedId !== card.id) {
+            setSelection({ cardId: card.id, promptId: prompt?.prompt_id ?? null });
+            return;
+        }
+        tapCard(card);
     }
 
     function boardProps(card: CardView) {
@@ -1250,7 +1272,7 @@ function MatchTable({
             <div className="arena-hand pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4">
                 <div
                     className={`pointer-events-auto max-w-full rounded-t-md px-4 pt-1 transition-transform duration-300 ease-out ${
-                        handPinned ? 'translate-y-0' : 'translate-y-[52%] [&:hover]:translate-y-0'
+                        handPinned || selectedInHand ? 'translate-y-0' : 'translate-y-[52%] [&:hover]:translate-y-0'
                     }`}
                 >
                     <div className="mb-1 flex items-center justify-center">
@@ -1296,6 +1318,7 @@ function MatchTable({
                                             width={handCardWidth}
                                             zone={zoneOf(mySeat, 'hand')}
                                             {...boardProps(card)}
+                                            onTap={() => handTap(card)}
                                             onDrop={(zone) => dropOnTable(card, zone)}
                                             sleeveId={sleeveId}
                                         />
@@ -1362,7 +1385,7 @@ function MatchTable({
                                 onClick={() => void choose(option)}
                                 className={
                                     option.kind === 'pass_turn' || option.kind === 'full_control'
-                                        ? 'rounded-md border border-gold/70 bg-surface-1/95 px-4 py-2 text-xs font-semibold text-gold-soft shadow-xl backdrop-blur-sm hover:bg-surface-2 disabled:opacity-40'
+                                        ? 'rounded-md border border-gold/70 bg-surface-1/95 px-4 py-2 text-xs font-semibold text-gold-soft shadow-xl pointer-fine:backdrop-blur-sm hover:bg-surface-2 disabled:opacity-40'
                                         : 'btn-primary rounded-md px-5 py-2.5 text-sm font-bold shadow-[0_6px_24px_rgba(217,178,106,0.35)] disabled:opacity-40'
                                 }
                             >
@@ -1386,7 +1409,7 @@ function MatchTable({
             {isTargetingPrompt && !choosingCards && castingCard && (
                 <div
                     data-floating-source="true"
-                    className="pointer-events-none fixed bottom-28 left-1/2 z-40 -translate-x-1/2 rounded-lg border border-sky-400/70 bg-surface-1/90 p-1.5 shadow-[0_0_32px_rgba(56,189,248,0.55)] backdrop-blur-sm"
+                    className="pointer-events-none fixed bottom-28 left-1/2 z-40 -translate-x-1/2 rounded-lg border border-sky-400/70 bg-surface-1/90 p-1.5 shadow-[0_0_32px_rgba(56,189,248,0.55)] pointer-fine:backdrop-blur-sm"
                 >
                     <ProxyCard
                         card={cardFromView(castingCard)}
@@ -1442,7 +1465,7 @@ function MatchTable({
 
             {hoveredCard && !inspected && !peek && (
                 <div className="pointer-events-none fixed top-20 left-4 z-40 hidden lg:block">
-                    <div className="rounded-lg border border-gold/40 bg-surface-1/95 p-1.5 shadow-2xl backdrop-blur-sm">
+                    <div className="rounded-lg border border-gold/40 bg-surface-1/95 p-1.5 shadow-2xl pointer-fine:backdrop-blur-sm">
                         <ProxyCard
                             card={cardFromView(hoveredCard)}
                             sleeveId={sleeveId}

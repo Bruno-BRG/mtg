@@ -108,7 +108,7 @@ export const StackOverlay: React.FC<StackOverlayProps> = ({
             role={mine ? 'dialog' : undefined}
             data-kind={top.kind}
             data-mine={ownerIsMe ? 'true' : 'false'}
-            className="stack-window fixed top-16 right-4 z-40 flex max-h-[calc(100dvh-5.5rem)] w-[min(300px,calc(100vw-2rem))] flex-col overflow-hidden rounded-lg border border-gold/60 bg-surface-1/95 shadow-2xl backdrop-blur-sm"
+            className="stack-window fixed top-16 right-4 z-40 flex max-h-[calc(100dvh-5.5rem)] w-[min(300px,calc(100vw-2rem))] flex-col overflow-hidden rounded-lg border border-gold/60 bg-surface-1/95 shadow-2xl pointer-fine:backdrop-blur-sm"
         >
             <div className="stack-window-bar flex items-center justify-between gap-2 px-3 py-1.5">
                 <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em]">

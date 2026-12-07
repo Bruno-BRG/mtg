@@ -812,7 +812,7 @@ function DeckAnalysis({ detail, format }: { detail: DeckDetail; format: string }
                 )}
                 {expandedCommander && commander && (
                     <div
-                        className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-6 backdrop-blur-sm"
+                        className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-6 pointer-fine:backdrop-blur-sm"
                         onClick={() => setExpandedCommander(false)}
                     >
                         <div

@@ -47,7 +47,7 @@ export const GameLog: React.FC<GameLogProps> = ({ lines }) => {
     return (
         <aside
             aria-label="Game log"
-            className="fixed bottom-3 left-3 z-30 flex max-h-[55vh] w-[min(360px,calc(100vw-1.5rem))] flex-col rounded-md border border-line bg-surface-1/95 shadow-2xl backdrop-blur-sm"
+            className="fixed bottom-3 left-3 z-30 flex max-h-[55vh] w-[min(360px,calc(100vw-1.5rem))] flex-col rounded-md border border-line bg-surface-1/95 shadow-2xl pointer-fine:backdrop-blur-sm"
         >
             <div className="flex items-center justify-between border-b border-line px-3 py-2">
                 <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-gold">
