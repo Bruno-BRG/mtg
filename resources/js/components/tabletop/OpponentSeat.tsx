@@ -100,7 +100,7 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
                 }}
                 className={
                     isSelectedTarget
-                        ? 'relative rounded ring-2 ring-amber-300 shadow-[0_0_22px_rgba(251,191,36,0.85)]'
+                        ? 'targeted-reticle relative rounded'
                         : isTargetable
                           ? 'targetable-ring relative rounded'
                           : givesAnswer

@@ -26,6 +26,24 @@ interface Snapshot {
     cards: Map<number, Placed>;
     libraries: Map<number, number>;
     hands: Map<number, number>;
+    /** Where each card the view knows about sits, so a card that vanishes can be told apart from one that died. */
+    locations: Map<number, string>;
+}
+
+const BATTLEFIELD_ZONES = new Set(['battlefield', 'creatures', 'lands', 'other']);
+
+/** The part after the seat, e.g. "2:graveyard" becomes "graveyard". */
+function zoneName(zone: string): string {
+    return zone.slice(zone.indexOf(':') + 1);
+}
+
+function onBattlefield(zone: string): boolean {
+    return BATTLEFIELD_ZONES.has(zoneName(zone));
+}
+
+function goneToGraveyardOrExile(zone: string): boolean {
+    const name = zoneName(zone);
+    return name === 'graveyard' || name === 'exile';
 }
 
 /**
@@ -44,6 +62,7 @@ export function useTableMotion(rootRef: RefObject<HTMLElement | null>, view: Mat
             cards: placedCards(root),
             libraries: new Map(view.players.map((player) => [player.seat, player.library_size] as const)),
             hands: new Map(view.players.map((player) => [player.seat, player.hand_size] as const)),
+            locations: zoneLocations(view),
         };
         last.current = now;
         if (!cardMotionStrength()) return;
@@ -64,6 +83,26 @@ function placedCards(root: HTMLElement): Map<number, Placed> {
     return cards;
 }
 
+/** Every card the view places in a visible zone, with the zone it now occupies. */
+function zoneLocations(view: MatchView): Map<number, string> {
+    const locations = new Map<number, string>();
+    for (const player of view.players) {
+        const zones: [string, typeof player.hand][] = [
+            ['hand', player.hand],
+            ['battlefield', player.battlefield],
+            ['graveyard', player.graveyard],
+            ['exile', player.exile],
+            ['command', player.command],
+        ];
+        for (const [zone, cards] of zones) {
+            for (const card of cards) {
+                locations.set(card.id, zoneOf(player.seat, zone));
+            }
+        }
+    }
+    return locations;
+}
+
 function animateChange(root: HTMLElement, before: Snapshot, now: Snapshot, mySeat: number): void {
     const hand = zoneOf(mySeat, 'hand');
     const drew = (seat: number) => (before.libraries.get(seat) ?? 0) > (now.libraries.get(seat) ?? 0);
@@ -75,7 +114,10 @@ function animateChange(root: HTMLElement, before: Snapshot, now: Snapshot, mySea
         const was = before.cards.get(id);
         if (was) {
             if (was.zone !== card.zone) {
-                if (was.zone.endsWith(':hand')) {
+                if (onBattlefield(was.zone) && goneToGraveyardOrExile(card.zone)) {
+                    // A permanent going to the graveyard or exile burns away where it stood.
+                    dissolve(was);
+                } else if (was.zone.endsWith(':hand')) {
                     played(card.el, was.rect, card.rect);
                 } else {
                     flight(card.el, was.rect, card.rect);
@@ -95,7 +137,13 @@ function animateChange(root: HTMLElement, before: Snapshot, now: Snapshot, mySea
     }
 
     for (const [id, was] of before.cards) {
-        if (!now.cards.has(id)) fadeOut(was);
+        if (now.cards.has(id)) continue;
+        const destination = now.locations.get(id);
+        if (destination && onBattlefield(was.zone) && goneToGraveyardOrExile(destination)) {
+            dissolve(was);
+        } else {
+            fadeOut(was);
+        }
     }
 
     for (const [seat, count] of now.hands) {
@@ -221,6 +269,64 @@ function fadeOut(was: Placed): void {
         { duration: GHOST_MS, easing: 'ease-out', fill: 'forwards' },
     );
     animation.onfinish = () => ghost.remove();
+}
+
+/** How many ash motes a permanent leaves, and how long the whole dissolution takes. */
+const DISSOLVE_MOTES = 7;
+const DISSOLVE_MS = 520;
+
+/**
+ * A permanent that died burns away where it stood: the card fades and shrinks while lifting, and a few ash motes
+ * drift up from it. The ghost is a copy, so the real card can already sit in the graveyard or exile pile.
+ */
+function dissolve(was: Placed): void {
+    const ghost = was.el.cloneNode(true) as HTMLElement;
+    ghost.removeAttribute('data-card-id');
+    ghost.classList.add('table-dissolve');
+    place(ghost, was.rect);
+    document.body.append(ghost);
+    const animation = ghost.animate(
+        [
+            { opacity: 1, transform: 'translateY(0px) scale(1) rotate(0deg)' },
+            { opacity: 0.8, transform: 'translateY(-5px) scale(0.98) rotate(-1.2deg)', offset: 0.4 },
+            { opacity: 0, transform: 'translateY(-18px) scale(0.9) rotate(1.6deg)' },
+        ],
+        { duration: DISSOLVE_MS, easing: 'cubic-bezier(0.4, 0, 0.7, 0.2)', fill: 'forwards' },
+    );
+    animation.onfinish = () => ghost.remove();
+    ashMotes(was.rect);
+}
+
+/** Small warm flecks that float up out of a dissolving permanent, then go out. */
+function ashMotes(rect: DOMRect): void {
+    for (let index = 0; index < DISSOLVE_MOTES; index += 1) {
+        const mote = document.createElement('span');
+        mote.className = index % 2 === 0 ? 'table-ash' : 'table-ember';
+        Object.assign(mote.style, {
+            position: 'fixed',
+            left: `${rect.left + rect.width * (0.15 + Math.random() * 0.7)}px`,
+            top: `${rect.top + rect.height * (0.3 + Math.random() * 0.55)}px`,
+            pointerEvents: 'none',
+            zIndex: '71',
+        });
+        document.body.append(mote);
+        const drift = (Math.random() - 0.5) * 26;
+        const rise = 18 + Math.random() * 26;
+        const animation = mote.animate(
+            [
+                { opacity: 0, transform: 'translate(0px, 0px) scale(0.7)' },
+                { opacity: 0.9, transform: `translate(${drift * 0.4}px, ${-rise * 0.35}px) scale(1)`, offset: 0.3 },
+                { opacity: 0, transform: `translate(${drift}px, ${-rise}px) scale(0.55)` },
+            ],
+            {
+                duration: DISSOLVE_MS + Math.random() * 220,
+                delay: index * 22,
+                easing: 'ease-out',
+                fill: 'forwards',
+            },
+        );
+        animation.onfinish = () => mote.remove();
+    }
 }
 
 /** A card back leaves an opponent's library pile and lands on their hand. */

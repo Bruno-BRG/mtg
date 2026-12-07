@@ -34,6 +34,7 @@ import { StackOverlay } from '../../components/tabletop/StackOverlay';
 import { TableArrows, type AimingArrow } from '../../components/tabletop/TableArrows';
 import { TableCard } from '../../components/tabletop/TableCard';
 import { CombatBanner, LifeChange, LifeFlash, TableNotices, TurnBanner } from '../../components/tabletop/TableCues';
+import { TableFlourishes } from '../../components/tabletop/TableFlourishes';
 import { TableReadyRoom } from '../../components/tabletop/TableReadyRoom';
 import { api, ApiError, errorMessage } from '../../lib/api';
 import { readTableCardStyle, setTableCardStyle, type TableCardStyle } from '../../lib/cardStyle';
@@ -1428,6 +1429,7 @@ function MatchTable({
                                     (optionsByCard.get(card.id)?.some((o) => o.kind === 'attack') ?? false);
                                 const canBlock = potentialBlockerIds.has(card.id);
                                 const isTarget = targetableCardIds.has(card.id);
+                                const isPickedTarget = pickedTargetIds.includes(card.id);
                                 const blockOpt = canBlock
                                     ? (optionsByCard.get(card.id) ?? []).find((o) => o.kind === 'block')
                                     : undefined;
@@ -1444,13 +1446,15 @@ function MatchTable({
                                         onMouseEnter={() => setHoveredCard(card)}
                                         onMouseLeave={() => setHoveredCard((c) => (c?.id === card.id ? null : c))}
                                         className={
-                                            isTarget
-                                                ? 'targetable-ring relative rounded'
-                                                : canAttack
-                                                  ? 'attacker-ready-ring relative rounded'
-                                                  : canBlock
-                                                    ? 'blocker-ready-ring relative rounded'
-                                                    : 'relative'
+                                            isPickedTarget
+                                                ? 'targeted-reticle relative rounded'
+                                                : isTarget
+                                                  ? 'targetable-ring relative rounded'
+                                                  : canAttack
+                                                    ? 'attacker-ready-ring relative rounded'
+                                                    : canBlock
+                                                      ? 'blocker-ready-ring relative rounded'
+                                                      : 'relative'
                                         }
                                     >
                                         <BoardCard
@@ -1661,6 +1665,7 @@ function MatchTable({
             <LifeFlash life={me.life} />
             <CombatBanner view={view} mySeat={mySeat} />
             <TableNotices view={view} mySeat={mySeat} />
+            <TableFlourishes view={view} mySeat={mySeat} sleeveId={sleeveId} />
             {isTargetingPrompt && !choosingCards && castingCard && (
                 <div
                     data-floating-source="true"

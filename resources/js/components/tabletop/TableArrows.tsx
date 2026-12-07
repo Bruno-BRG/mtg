@@ -126,32 +126,34 @@ export const TableArrows: React.FC<TableArrowsProps> = React.memo(({ combat, sta
             const origin = centerOf('[data-stack-top="true"]');
             if (origin) {
                 topStack.targets.forEach((rawTarget, idx) => {
-                    const norm = rawTarget.replace(/\s*\(\d+\)/g, '').trim().toLowerCase();
-                    let dest: { x: number; y: number } | null = null;
-                    // Match a player seat first
-                    const matchedPlayer = players.find((p) => p.name.trim().toLowerCase() === norm);
-                    if (matchedPlayer) {
-                        dest = centerOf(`[data-seat-target="${matchedPlayer.seat}"]`);
-                    } else {
-                        // Match a permanent on any battlefield
-                        for (const p of players) {
-                            const card = p.battlefield.find((c) => c.name.trim().toLowerCase() === norm);
-                            if (card) {
-                                dest = centerOf(`[data-card-id="${card.id}"]`);
-                                if (dest) break;
+                    const norm = rawTarget
+                        .replace(/\s*\(\d+\)/g, '')
+                        .trim()
+                        .toLowerCase();
+                    // A name can name a player, a permanent, or several of them. Draw the arrow only when exactly one
+                    // thing on the table matches, so a shared name never points at the wrong target.
+                    const candidates: { x: number; y: number }[] = [];
+                    for (const player of players) {
+                        if (player.name.trim().toLowerCase() === norm) {
+                            const seat = centerOf(`[data-seat-target="${player.seat}"]`);
+                            if (seat) candidates.push(seat);
+                        }
+                        for (const card of player.battlefield) {
+                            if (card.name.trim().toLowerCase() === norm) {
+                                const target = centerOf(`[data-card-id="${card.id}"]`);
+                                if (target) candidates.push(target);
                             }
                         }
                     }
-                    if (dest) {
-                        next.push({
-                            key: `stk-${idx}-${norm}`,
-                            x1: origin.x,
-                            y1: origin.y,
-                            x2: dest.x,
-                            y2: dest.y,
-                            tone: 'target',
-                        });
-                    }
+                    if (candidates.length !== 1) return;
+                    next.push({
+                        key: `stk-${idx}-${norm}`,
+                        x1: origin.x,
+                        y1: origin.y,
+                        x2: candidates[0].x,
+                        y2: candidates[0].y,
+                        tone: 'target',
+                    });
                 });
             }
         }
@@ -176,10 +178,7 @@ export const TableArrows: React.FC<TableArrowsProps> = React.memo(({ combat, sta
     if (all.length === 0) return null;
 
     return (
-        <svg
-            aria-hidden="true"
-            className="pointer-events-none fixed inset-0 z-40 h-full w-full overflow-visible"
-        >
+        <svg aria-hidden="true" className="pointer-events-none fixed inset-0 z-40 h-full w-full overflow-visible">
             <defs>
                 <filter id="arrow-glow-attack" x="-30%" y="-30%" width="160%" height="160%">
                     <feGaussianBlur stdDeviation="3.5" result="blur" />
@@ -232,18 +231,15 @@ export const TableArrows: React.FC<TableArrowsProps> = React.memo(({ combat, sta
 
             {all.map((seg) => {
                 const d = curvedPath(seg.x1, seg.y1, seg.x2, seg.y2);
-                const stroke =
-                    seg.tone === 'attack' ? '#ef4444' : seg.tone === 'block' ? '#3b82f6' : '#38bdf8';
-                const core =
-                    seg.tone === 'attack' ? '#fde68a' : seg.tone === 'block' ? '#bae6fd' : '#e0f2fe';
+                const stroke = seg.tone === 'attack' ? '#ef4444' : seg.tone === 'block' ? '#3b82f6' : '#38bdf8';
+                const core = seg.tone === 'attack' ? '#fde68a' : seg.tone === 'block' ? '#bae6fd' : '#e0f2fe';
                 const marker =
                     seg.tone === 'attack'
                         ? 'url(#head-attack)'
                         : seg.tone === 'block'
                           ? 'url(#head-block)'
                           : 'url(#head-target)';
-                const filter =
-                    seg.tone === 'attack' ? 'url(#arrow-glow-attack)' : 'url(#arrow-glow-target)';
+                const filter = seg.tone === 'attack' ? 'url(#arrow-glow-attack)' : 'url(#arrow-glow-target)';
 
                 return (
                     <g key={seg.key} filter={filter}>

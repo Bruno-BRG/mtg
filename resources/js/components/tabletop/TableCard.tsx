@@ -107,7 +107,10 @@ export function TableCard({
     /** True from the moment a hold fires until it ends, so the preview it opened can close. */
     const held = useRef(false);
     const [hit, setHit] = useState(false);
+    /** A +1/+1 style pop over the counter badge when counters are added. */
+    const [counterPop, setCounterPop] = useState<{ key: number; delta: number } | null>(null);
     const previousMark = useRef(`${counters}|${card.power}|${card.toughness}`);
+    const previousCounters = useRef(counters);
 
     // A changed counter or stat means the permanent took damage or was modified.
     useEffect(() => {
@@ -118,6 +121,16 @@ export function TableCard({
         const timer = window.setTimeout(() => setHit(false), 460);
         return () => window.clearTimeout(timer);
     }, [counters, card.power, card.toughness]);
+
+    // Counters going up pop a +N/+N on the badge.
+    useEffect(() => {
+        const delta = counters - previousCounters.current;
+        previousCounters.current = counters;
+        if (delta <= 0 || cardMotionStrength() === 0) return;
+        setCounterPop({ key: Date.now(), delta });
+        const timer = window.setTimeout(() => setCounterPop(null), 620);
+        return () => window.clearTimeout(timer);
+    }, [counters]);
 
     useEffect(() => {
         const pending = press;
@@ -339,6 +352,11 @@ export function TableCard({
                             d="M12 12a1.5 1.5 0 0 1 1.5 1.5 3 3 0 0 1-3 3 4.5 4.5 0 0 1-4.5-4.5 6 6 0 0 1 6-6 7.5 7.5 0 0 1 7.5 7.5"
                         />
                     </svg>
+                </span>
+            )}
+            {counterPop && (
+                <span key={counterPop.key} className="counter-pop" aria-hidden="true">
+                    +{counterPop.delta}/+{counterPop.delta}
                 </span>
             )}
             {children}
