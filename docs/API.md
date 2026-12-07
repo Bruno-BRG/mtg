@@ -166,11 +166,12 @@ of it (`card_id` is that permanent), and last `decline`, which cancels the spell
 
 Forge's AI never decides for a person's seat; it plays only the bots. Every choice of a person's play is a prompt:
 spell and ability targets, modes, X, optional costs (kicker and the like), the cards paid as a cost (sacrifice, discard,
-tap, return, exile), searches and digs, "you may" confirmations, colours and numbers, ordering, the London mulligan
+tap, return, exile), the cards exiled for delve and the permanents tapped for convoke, improvise and waterbend,
+searches and digs, "you may" confirmations, colours and numbers, ordering, the London mulligan
 tuck, damage assignment, and attackers (one creature per answer, then a defender when there is a choice) and blockers
 (one creature per answer, then the attacker it blocks). A cost or choice with no real alternative (the card itself,
 the only legal card, "all of them") is not asked. Still automatic for a person's seat: paying mana (the engine taps
-lands itself), convoke and improvise, choosing new targets for a copy, shield and prevention bookkeeping, and rare
+lands itself), choosing new targets for a copy, shield and prevention bookkeeping, and rare
 dice or sticker effects. A card can be named only if the person can see it.
 Because a prompt's `option` key is its kind, label and card, a match in progress from before these prompts existed
 may fail to replay.

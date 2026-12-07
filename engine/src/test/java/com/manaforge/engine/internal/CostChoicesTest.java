@@ -6,7 +6,6 @@ import com.manaforge.engine.api.EngineTypes.MatchView;
 import com.manaforge.engine.api.EngineTypes.OptionView;
 import com.manaforge.engine.api.EngineTypes.PlayerView;
 import com.manaforge.engine.api.MatchEngine;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -251,29 +250,58 @@ class CostChoicesTest {
         assertThat(names(human(view).graveyard())).contains("Journey of Discovery");
     }
 
-    // --- gaps that need more than a prompt ----------------------------------------------------------------
+    // --- delve, convoke and improvise ---------------------------------------------------------------------
 
-    @Disabled("Delve is paid through the AI cost path (CostAdjustment.adjust -> chooseCardsToDelve, which is also "
-            + "called while the priority menu prices the spell). The person is never asked which graveyard cards to "
-            + "exile, so a UI-driven choice needs a payment path that distinguishes pricing from paying.")
     @Test
     void thePersonChoosesTheCardsToExileForDelve() {
-        MatchView view = start(deck("Treasure Cruise", 4, "Island", 20));
+        DeckSpec human = new DeckSpec("Human",
+                List.of(card("Treasure Cruise", 4), card("Opt", 4), card("Island", 20)), List.of());
+        MatchView view = untilCast(human, "Cast Opt", 1);
+        view = select(view, "Cast Opt");
+        for (int step = 0; step < 60 && !names(human(view).graveyard()).contains("Opt"); step++) {
+            view = answer(view);
+        }
+        assertThat(names(human(view).graveyard())).as("Opt is in the graveyard to delve").contains("Opt");
+
         view = untilCast(view, "Cast Treasure Cruise", 8);
         view = select(view, "Cast Treasure Cruise");
-        assertThat(labels(view)).as("delve asks which cards to exile").anyMatch(l -> l.startsWith("Exile"));
+        assertThat(labels(view)).as("delve asks which cards to exile")
+                .anyMatch(l -> l.equals("Exile Opt for delve"));
+        assertThat(labels(view)).as("delve is optional").contains("Done");
+        view = select(view, "Exile Opt for delve");
+        assertThat(view.prompt().kind()).as("mana is paid after the cards are exiled").isEqualTo("pay_mana");
+
+        view = select(view, "Auto pay");
+        view = until(view, state -> !names(human(state).graveyard()).contains("Opt"), 40);
+        assertThat(names(human(view).exile())).as("the delved card is exiled").contains("Opt");
     }
 
-    @Disabled("Convoke is paid through the AI cost path: the person is never asked which untapped creatures to "
-            + "tap, so a Chord of Calling cast silently taps the board. The X value is now chosen, but the convoke "
-            + "payment needs the same interactive mana path as delve.")
     @Test
     void thePersonChoosesWhichCreaturesToConvoke() {
         DeckSpec human = new DeckSpec("Human",
-                List.of(card("Chord of Calling", 4), card("Llanowar Elves", 8), card("Forest", 12)), List.of());
+                List.of(card("Chord of Calling", 4), card("Dryad Arbor", 20)), List.of());
         MatchView view = untilCast(human, "Cast Chord of Calling", 4);
         view = select(view, "Cast Chord of Calling");
-        assertThat(labels(view)).as("convoke asks which creatures to tap").anyMatch(l -> l.startsWith("Tap"));
+        assertThat(labels(view)).as("convoke asks which creatures to tap")
+                .anyMatch(l -> l.startsWith("Tap") && l.contains("for convoke"));
+        assertThat(labels(view)).as("convoke is optional").contains("Done");
+        view = submit(view, indexContaining(view, "for convoke"));
+        view = select(view, "Done");
+        assertThat(view.prompt().kind()).as("the rest of the cost is paid with mana").isEqualTo("pay_mana");
+    }
+
+    @Test
+    void thePersonChoosesWhichArtifactsToTapForImprovise() {
+        DeckSpec human = new DeckSpec("Human",
+                List.of(card("Reverse Engineer", 4), card("Seat of the Synod", 20)), List.of());
+        MatchView view = untilCast(human, "Cast Reverse Engineer", 6);
+        view = select(view, "Cast Reverse Engineer");
+        assertThat(labels(view)).as("improvise asks which artifacts to tap")
+                .anyMatch(l -> l.startsWith("Tap") && l.contains("for improvise"));
+        assertThat(labels(view)).as("improvise is optional").contains("Done");
+        view = submit(view, indexContaining(view, "for improvise"));
+        view = select(view, "Done");
+        assertThat(view.prompt().kind()).as("the rest of the cost is paid with mana").isEqualTo("pay_mana");
     }
 
     // --- play helpers ------------------------------------------------------------------------------------

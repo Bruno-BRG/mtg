@@ -14,6 +14,7 @@ import forge.card.ICardFace;
 import forge.card.MagicColor;
 import forge.card.mana.ManaAtom;
 import forge.card.mana.ManaCost;
+import forge.card.mana.ManaCostShard;
 import forge.game.Game;
 import forge.game.GameActionUtil;
 import forge.game.GameEntity;
@@ -126,6 +127,11 @@ final class HumanController extends PlayerControllerAi {
     private final EnumSet<Stop> stops = EnumSet.noneOf(Stop.class);
     /** Trigger answers the person gave "every time" or "never", by card name, so the same trigger is not asked again. */
     private final Map<String, Boolean> alwaysAnswers = new HashMap<>();
+    /**
+     * Nonzero while Forge is paying a cost this seat actually chose to pay, rather than only pricing a play for the
+     * priority menu. Delve and convoke read the graveyard and the board, so they must not prompt while pricing.
+     */
+    private int costPayments;
 
     HumanController(Game game, Player player, LobbyPlayerAi lobby, MatchRuntime match, int seat) {
         super(game, player, lobby);
@@ -1457,7 +1463,12 @@ final class HumanController extends PlayerControllerAi {
         if (!interactive()) {
             return super.payManaCost(toPay, costPartMana, sa, prompt, matrix, effect);
         }
-        return PlaySpellAbility.payManaCost(this, toPay, costPartMana, sa, player, prompt, matrix, effect);
+        costPayments++;
+        try {
+            return PlaySpellAbility.payManaCost(this, toPay, costPartMana, sa, player, prompt, matrix, effect);
+        } finally {
+            costPayments--;
+        }
     }
 
     @Override
@@ -1967,11 +1978,117 @@ final class HumanController extends PlayerControllerAi {
     /** Cards exiled from the graveyard to pay for Delve, up to the generic mana they cover. */
     @Override
     public CardCollectionView chooseCardsToDelve(int genericAmount, CardCollection grave) {
-        if (!interactive() || grave.isEmpty() || genericAmount <= 0) {
+        if (!interactive() || costPayments == 0 || grave.isEmpty() || genericAmount <= 0) {
             return super.chooseCardsToDelve(genericAmount, grave);
         }
-        return pickCards("Exile cards from your graveyard to Delve", grave, 0, Math.min(genericAmount, grave.size()),
-                "Exile ", false);
+        return pickCostCards("Exile cards from your graveyard for delve", grave,
+                Math.min(genericAmount, grave.size()),
+                card -> "Exile " + ViewProjector.nameFor(card, player) + " for delve");
+    }
+
+    /**
+     * One card at a time for a cost the person may pay with any number of cards. Done is always offered: delve and
+     * convoke are optional, and paying fewer cards only leaves more mana to pay.
+     */
+    private CardCollection pickCostCards(String title, Iterable<Card> options, int max, Function<Card, String> label) {
+        var remaining = new ArrayList<Card>();
+        options.forEach(remaining::add);
+        var chosen = new CardCollection();
+        while (!remaining.isEmpty() && chosen.size() < max) {
+            var offers = new ArrayList<Offer>();
+            offers.add(new Offer("confirm", "Done", null, null));
+            for (Card card : remaining) {
+                offers.add(cardOffer("choose_card", label.apply(card), card, card));
+            }
+            int choice = pick("choose_card", progress(title, chosen.size(), max), offers);
+            if (choice == 0) {
+                break;
+            }
+            chosen.add(remaining.remove(choice - 1));
+        }
+        return chosen;
+    }
+
+    /**
+     * Taps creatures (Convoke), artifacts (Improvise) or either (Waterbend) to pay a cost, one at a time. Each card pays
+     * the shard Forge's own desktop picks for it, so the mana still owed afterwards is the same either way.
+     */
+    @Override
+    public Map<Card, ManaCostShard> chooseCardsForConvokeOrImprovise(SpellAbility sa, ManaCost manaCost,
+            CardCollectionView untappedCards, boolean artifacts, boolean creatures, Integer maxReduction) {
+        if (!interactive() || costPayments == 0 || untappedCards.isEmpty()) {
+            return super.chooseCardsForConvokeOrImprovise(sa, manaCost, untappedCards, artifacts, creatures, maxReduction);
+        }
+        String verb = artifacts ? (creatures ? "waterbend" : "improvise") : "convoke";
+        String noun = artifacts ? (creatures ? "permanent" : "artifact") : "creature";
+        var remaining = new ManaCostBeingPaid(manaCost);
+        var available = new ArrayList<Card>();
+        untappedCards.forEach(available::add);
+        var chosen = new LinkedHashMap<Card, ManaCostShard>();
+        int max = Math.min(manaCost.getCMC(), available.size());
+        if (maxReduction != null) {
+            max = Math.min(max, maxReduction);
+        }
+        while (!available.isEmpty() && !remaining.isPaid() && chosen.size() < max) {
+            var offers = new ArrayList<Offer>();
+            offers.add(new Offer("confirm", "Done", null, null));
+            for (Card card : available) {
+                if (canPayViaConvoke(card, remaining, artifacts)) {
+                    byte color = convokeColor(card, remaining, artifacts, false);
+                    ManaCostShard shard = new ManaCostBeingPaid(remaining).payManaViaConvoke(color);
+                    offers.add(cardOffer("choose_card", "Tap " + ViewProjector.nameFor(card, player) + " for " + verb
+                            + " (" + shard + ")", card, card));
+                }
+            }
+            if (offers.size() == 1) {
+                break;
+            }
+            int choice = pick("choose_card", progress("Tap " + noun + " for " + verb, chosen.size(), max), offers);
+            if (choice == 0) {
+                break;
+            }
+            Card card = (Card) offers.get(choice).payload();
+            byte color = convokeColor(card, remaining, artifacts, true);
+            ManaCostShard shard = remaining.payManaViaConvoke(color);
+            if (shard == null) {
+                // A color this card cannot pay for (only offered for multicolor cards); leave it out of the choice.
+                available.remove(card);
+                continue;
+            }
+            chosen.put(card, shard);
+            available.remove(card);
+        }
+        return chosen;
+    }
+
+    /** Whether tapping this card could pay some part of what is still owed. */
+    private static boolean canPayViaConvoke(Card card, ManaCostBeingPaid remaining, boolean artifacts) {
+        byte color = artifacts ? ManaCostShard.COLORLESS.getColorMask() : card.getColor().getColor();
+        return new ManaCostBeingPaid(remaining).payManaViaConvoke(color) != null;
+    }
+
+    /**
+     * The color a card pays towards the cost. Improvise and waterbend pay generic mana; a convoking creature pays the
+     * colors its controller picks when it has more than one color the cost still needs.
+     */
+    private byte convokeColor(Card card, ManaCostBeingPaid remaining, boolean artifacts, boolean ask) {
+        if (artifacts) {
+            return ManaCostShard.COLORLESS.getColorMask();
+        }
+        ColorSet colors = card.getColor();
+        if (colors.isMulticolor()) {
+            colors = ColorSet.fromMask(colors.getColor() & remaining.getUnpaidColors());
+        }
+        if (ask && colors.isMulticolor()) {
+            var choices = new ArrayList<MagicColor.Color>(colors.getOrderedColors());
+            if (remaining.getUnpaidShards(ManaCostShard.GENERIC) > 0) {
+                choices.add(MagicColor.Color.COLORLESS);
+            }
+            return choices.size() == 1
+                    ? choices.get(0).getColorMask()
+                    : chooseColorFrom("Tap " + ViewProjector.nameFor(card, player) + " for convoke: which color?", choices);
+        }
+        return colors.getColor();
     }
 
     @Override
