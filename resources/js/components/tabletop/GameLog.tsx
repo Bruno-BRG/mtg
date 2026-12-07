@@ -36,10 +36,11 @@ export const GameLog: React.FC<GameLogProps> = ({ lines }) => {
                 type="button"
                 onClick={() => setOpen(true)}
                 aria-label="Open the game log"
-                className="fixed bottom-3 left-3 z-30 flex max-w-[min(340px,calc(100vw-1.5rem))] items-center gap-2 rounded-full border border-line bg-surface-1/95 px-3 py-1.5 text-left text-[11px] text-ink-muted shadow-lg hover:border-gold/60 hover:text-ink"
+                className="fixed bottom-3 left-3 z-30 flex max-w-[min(340px,calc(100vw-1.5rem))] items-center gap-2 rounded-full border border-line bg-surface-1/95 px-3 py-1.5 text-left text-[11px] text-ink-muted shadow-lg hover:border-gold/60 hover:text-ink max-sm:top-16 max-sm:bottom-auto max-sm:left-2 max-sm:p-2"
             >
                 <ScrollText className="h-3.5 w-3.5 shrink-0 text-gold" />
-                <span className="truncate">{latest ? latest.text : 'Game log'}</span>
+                {/* On a phone the hand fills the bottom edge, so the log waits under the header as an icon. */}
+                <span className="truncate max-sm:sr-only">{latest ? latest.text : 'Game log'}</span>
             </button>
         );
     }
@@ -47,7 +48,7 @@ export const GameLog: React.FC<GameLogProps> = ({ lines }) => {
     return (
         <aside
             aria-label="Game log"
-            className="fixed bottom-3 left-3 z-30 flex max-h-[55vh] w-[min(360px,calc(100vw-1.5rem))] flex-col rounded-md border border-line bg-surface-1/95 shadow-2xl pointer-fine:backdrop-blur-sm"
+            className="fixed bottom-3 left-3 z-30 flex max-h-[55vh] max-sm:top-16 max-sm:bottom-auto max-sm:left-2 w-[min(360px,calc(100vw-1.5rem))] flex-col rounded-md border border-line bg-surface-1/95 shadow-2xl pointer-fine:backdrop-blur-sm"
         >
             <div className="flex items-center justify-between border-b border-line px-3 py-2">
                 <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-gold">

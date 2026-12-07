@@ -1350,7 +1350,7 @@
 
 /* ---- The stack window: a card that pops in, a colour per kind of object, targets as pills. ---- */
 .stack-window {
-    animation: stack-window-in 0.34s cubic-bezier(0.2, 0.9, 0.25, 1.1) both;
+    animation: stack-window-drop 0.34s cubic-bezier(0.2, 0.9, 0.25, 1.1) both;
     --kind: var(--color-gold);
 }
 .stack-window[data-kind='ability'] {
@@ -1401,16 +1401,17 @@
     animation: resolve-pulse 1.8s ease-in-out infinite;
 }
 .stack-window-pill {
-    animation: stack-window-in 0.25s ease both;
+    animation: stack-window-drop 0.25s ease both;
 }
-@keyframes stack-window-in {
+/* Drops a panel in where it stands. Its position (right edge, or centred by Tailwind's translate) stays its own. */
+@keyframes stack-window-drop {
     from {
         opacity: 0;
-        transform: translate(-50%, -14px) scale(0.94);
+        transform: translateY(-14px) scale(0.94);
     }
     to {
         opacity: 1;
-        transform: translate(-50%, 0) scale(1);
+        transform: none;
     }
 }
 @keyframes stack-card-in {
@@ -1600,7 +1601,7 @@
     background: rgb(18 16 13 / 0.95);
     border-color: rgb(217 178 106 / 0.5);
     color: var(--color-gold-soft);
-    animation: stack-window-in 0.3s ease both;
+    animation: stack-window-drop 0.3s ease both;
 }
 .result-bar.result-defeat {
     border-color: rgb(184 56 74 / 0.6);
