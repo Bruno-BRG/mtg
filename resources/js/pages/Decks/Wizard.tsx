@@ -81,16 +81,19 @@ export default function DeckWizard() {
         let cancelled = false;
         setLoadingCommanders(true);
         const defaultQuery =
-            trendTab === 'new'
-                ? 'is:commander order:released'
-                : trendTab === 'classic'
-                  ? 'is:commander year<=2020 order:edhrec'
-                  : 'is:commander order:edhrec';
-        const q = search.trim() ? `is:commander ${search.trim()}` : defaultQuery;
+            trendTab === 'new' ? 'Legendary' : trendTab === 'classic' ? 'Dragon' : 'Legendary';
+        const q = search.trim() ? search.trim() : defaultQuery;
         const timer = window.setTimeout(() => {
-            api.get<{ data: Card[] }>(`/api/cards/search?q=${encodeURIComponent(q)}&per_page=24`)
+            api.get<{ data: Card[] }>(`/api/cards/search?q=${encodeURIComponent(q)}&per_page=40`)
                 .then((res) => {
-                    if (!cancelled) setCommanders(res.data ?? []);
+                    if (cancelled) return;
+                    const raw = res.data ?? [];
+                    const onlyCommanders = raw.filter((c) => {
+                        const t = c.type_line.toLowerCase();
+                        const o = (c.oracle_text ?? '').toLowerCase();
+                        return (t.includes('legendary') && t.includes('creature')) || o.includes('can be your commander');
+                    });
+                    setCommanders((onlyCommanders.length > 0 ? onlyCommanders : raw).slice(0, 24));
                 })
                 .catch(() => {
                     if (!cancelled) setCommanders([]);
@@ -98,7 +101,7 @@ export default function DeckWizard() {
                 .finally(() => {
                     if (!cancelled) setLoadingCommanders(false);
                 });
-        }, search.trim() ? 240 : 0);
+        }, search.trim() ? 220 : 0);
         return () => {
             cancelled = true;
             window.clearTimeout(timer);
