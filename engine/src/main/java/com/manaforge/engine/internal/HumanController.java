@@ -51,6 +51,7 @@ import org.apache.commons.lang3.tuple.ImmutablePair;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -75,6 +76,32 @@ final class HumanController extends PlayerControllerAi {
     /** Payload of the option that attacks as the rules require. */
     private static final Object AS_REQUIRED = new Object();
 
+    /** A step the person can stop at: the seven the table's phase bar draws. */
+    private enum Stop {
+        BEGIN("Beginning"), MAIN1("Main 1"), ATTACKERS("Attackers"), BLOCKERS("Blockers"), DAMAGE("Combat Damage"),
+        MAIN2("Main 2"), END("End Step");
+
+        private final String label;
+
+        Stop(String label) {
+            this.label = label;
+        }
+
+        /** The stop that covers this step, or null when none does. */
+        static Stop of(PhaseType phase) {
+            return switch (phase) {
+                case UNTAP, UPKEEP, DRAW -> BEGIN;
+                case MAIN1 -> MAIN1;
+                case COMBAT_BEGIN, COMBAT_DECLARE_ATTACKERS -> ATTACKERS;
+                case COMBAT_DECLARE_BLOCKERS -> BLOCKERS;
+                case COMBAT_FIRST_STRIKE_DAMAGE, COMBAT_DAMAGE, COMBAT_END -> DAMAGE;
+                case MAIN2 -> MAIN2;
+                case END_OF_TURN, CLEANUP -> END;
+                default -> null;
+            };
+        }
+    }
+
     private record Remove(Card card) {
     }
 
@@ -87,6 +114,8 @@ final class HumanController extends PlayerControllerAi {
     private int passingFrom = -1;
     /** Full control: the seat is asked at every step it holds priority, not only where it has a play. Toggled by the person. */
     private boolean fullControl;
+    /** The steps the person stops at. The seat is asked at each of them, even with nothing to play or while passing turn. */
+    private final EnumSet<Stop> stops = EnumSet.noneOf(Stop.class);
     /** Trigger answers the person gave "every time" or "never", by card name, so the same trigger is not asked again. */
     private final Map<String, Boolean> alwaysAnswers = new HashMap<>();
 
@@ -201,6 +230,13 @@ final class HumanController extends PlayerControllerAi {
         return myTurn ? phase.isMain() : phase == PhaseType.END_OF_TURN;
     }
 
+    /** Whether the person set a stop on the step the game is at now. */
+    private boolean stopHere(Game game) {
+        PhaseType phase = game.getPhaseHandler().getPhase();
+        Stop stop = phase == null ? null : Stop.of(phase);
+        return stop != null && stops.contains(stop);
+    }
+
     /** The name of the object on top of the stack, as this seat may name it. */
     private static String topOfStack(Game game) {
         var top = game.getStack().peekAbility();
@@ -210,7 +246,8 @@ final class HumanController extends PlayerControllerAi {
 
     private List<SpellAbility> deckPriority() {
         var game = player.getGame();
-        if (skipsPriority(game)) {
+        boolean atStop = stopHere(game);
+        if (skipsPriority(game) && !atStop) {
             return null;
         }
         // Something waits on the stack: every seat is asked before it resolves, even with no answer to give, so each
@@ -233,7 +270,7 @@ final class HumanController extends PlayerControllerAi {
             }
         }
         boolean hasPlay = offers.size() > 1;
-        if (!stackWaits && !fullControl && (!hasPlay || !stopsHere(game))) {
+        if (!stackWaits && !fullControl && !atStop && (!hasPlay || !stopsHere(game))) {
             // Nothing to play here, or a step the seat does not stop at: it moves on without asking the person.
             return null;
         }
@@ -241,12 +278,25 @@ final class HumanController extends PlayerControllerAi {
             offers.add(new Offer("pass_turn", "Pass turn", null, PASS_TURN));
         }
         offers.add(new Offer("full_control", fullControl ? "Full control: on" : "Full control: off", null, FULL_CONTROL));
+        if (!stackWaits) {
+            for (Stop stop : Stop.values()) {
+                offers.add(new Offer("set_stop", "Stop at " + stop.label + ": " + (stops.contains(stop) ? "on" : "off"),
+                        null, stop));
+            }
+        }
         String title = stackWaits ? topOfStack(game) + " is on the stack" : "You have priority";
         int choice = pick("priority", title, offers);
         Object payload = offers.get(choice).payload();
         if (payload == FULL_CONTROL) {
             // Not an answer to the game: the seat is asked again with the new setting, as the journal records the choice.
             fullControl = !fullControl;
+            return deckPriority();
+        }
+        if (payload instanceof Stop stop) {
+            // Also not an answer to the game: the seat is asked again, with the stop taken off or put on.
+            if (!stops.remove(stop)) {
+                stops.add(stop);
+            }
             return deckPriority();
         }
         if (payload == PASS_TURN) {

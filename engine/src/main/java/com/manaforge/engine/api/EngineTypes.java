@@ -120,7 +120,8 @@ public final class EngineTypes {
     /**
      * One answer the seat may give. kind is one of: pass, pass_turn, play_land, cast, activate, target, mode,
      * choose_card, choose_player, decline, confirm, keep, mulligan, play_first, draw_first,
-     * attack, no_attack, block, no_block, top, bottom, graveyard, auto_pay, pay_pool, tap_mana, other.
+     * attack, no_attack, block, no_block, top, bottom, graveyard, auto_pay, pay_pool, tap_mana, full_control,
+     * set_stop, other.
      * cardId, when present, refers to CardView.id and lets the UI highlight the object.
      * card is the card itself, for a card the seat may see only because the choice shows it to them: a card looked at
      * in a library (a dig, a search, a scry), or a revealed hand. It is set on every option that names a visible card.

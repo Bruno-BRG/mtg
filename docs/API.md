@@ -142,10 +142,10 @@ An option's `card` is the card it is about, as the viewer may see it, even when 
 shows the cards looked at); it is `null` for an option about no card or a card hidden from the viewer.
 Option `kind` values: `pass`, `pass_turn` (pass every step until this seat's next main phase; offered only with an empty stack), `play_land`, `cast`, `activate`, `target`, `mode`, `choose_card`, `choose_player`,
 `decline`, `confirm`, `keep`, `mulligan`, `play_first`, `draw_first`, `attack`, `no_attack`, `block`, `no_block`,
-`top`, `bottom`, `graveyard` (where a card looked at in a library goes), `auto_pay`, `pay_pool`, `tap_mana`, `full_control` (toggles whether the seat is asked at every step; the prompt is asked again), `other`.
+`top`, `bottom`, `graveyard` (where a card looked at in a library goes), `auto_pay`, `pay_pool`, `tap_mana`, `full_control` (toggles whether the seat is asked at every step; the prompt is asked again), `set_stop` (labelled `Stop at <step>: on` or `off`; toggles a stop at that step and the prompt is asked again), `other`.
 
 Priority stops: with an empty stack a seat is only asked in its own main phases, in declare blockers when it is in the
-combat, and in other seats' end steps; every other step passes for it. While anything is on the stack every seat with
+combat, and in other seats' end steps; every other step passes for it. A stop the person set (`set_stop`, one of Beginning, Main 1, Attackers, Blockers, Combat Damage, Main 2, End Step) asks the seat at every step of that kind, even with nothing to play and while `pass_turn` is in force. While anything is on the stack every seat with
 priority is asked, its first option being `pass` labelled `Resolve`, so each player can read the spell and respond.
 Prompt `kind` values: `priority`, `target`, `mode`, `choose_card`, `choose_player`, `mulligan`, `play_or_draw`,
 `attackers`, `blockers`, `confirm`, `pay_mana`, `other`.
