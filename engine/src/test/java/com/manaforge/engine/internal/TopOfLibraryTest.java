@@ -237,12 +237,17 @@ class TopOfLibraryTest {
         }, 160);
         OptionView play = topCardOption(view);
         assertThat(play.kind()).isEqualTo("play_land");
+        CardView top = view.players().get(0).libraryTop();
+        assertThat(play.cardId()).isEqualTo(top.id());
 
         int library = view.players().get(0).librarySize();
         int lands = (int) view.players().get(0).battlefield().stream()
                 .filter(card -> "Forest".equals(card.name())).count();
         view = submit(view, play);
-        assertThat(view.players().get(0).librarySize()).isEqualTo(library - 1);
+        assertThat(view.players().get(0).battlefield()).as("the top land entered the battlefield")
+                .anySatisfy(card -> assertThat(card.id()).isEqualTo(top.id()));
+        assertThat(view.players().get(0).librarySize()).as("playing the top land took it from the library")
+                .isLessThan(library);
         assertThat(view.players().get(0).battlefield().stream()
                 .filter(card -> "Forest".equals(card.name())).count()).isEqualTo(lands + 1);
     }

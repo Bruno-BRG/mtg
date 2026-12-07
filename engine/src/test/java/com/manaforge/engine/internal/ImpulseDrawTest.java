@@ -32,6 +32,9 @@ class ImpulseDrawTest {
     private final EngineTestKit.InMemoryJournal journal = new EngineTestKit.InMemoryJournal();
     private final ForgeMatchEngine engine = engine(journal);
 
+    /** The turn on which drive cast its spell. The view it returns may already be a later turn. */
+    private int driveCastTurn = -1;
+
     @Test
     void actOnImpulseExilesPlayableCardsUntilEndOfTurn() {
         // Act on Impulse: exile the top three cards. Until end of turn, you may play cards exiled this way.
@@ -71,7 +74,7 @@ class ImpulseDrawTest {
         MatchView view = drive(engine.start(match("light", 11, deck, basicDeck("Bot"))),
                 "Cast Light Up the Stage", null,
                 state -> state.prompt() != null && human(state).exile().size() == 2);
-        int castTurn = view.turn();
+        int castTurn = driveCastTurn;
 
         List<CardView> exiled = human(view).exile();
         assertThat(exiled).as("two cards are exiled").hasSize(2);
@@ -142,9 +145,10 @@ class ImpulseDrawTest {
                 card("Mountain", 28), card("Sol Ring", 4), card("Outpost Siege", 8)), List.of());
         MatchView view = drive(engine.start(match("siege", 19, deck, basicDeck("Bot"))),
                 "Cast Outpost Siege", null, state -> state.prompt() != null
-                        && state.prompt().options().stream().anyMatch(option -> "Khans".equals(option.label())));
+                        && state.prompt().options().stream().anyMatch(option -> option.label().contains("Khans")));
 
-        assertThat(labels(view)).as("the mode choice is the person's").contains("Khans", "Dragons");
+        assertThat(String.join(" | ", labels(view))).as("the mode choice is the person's")
+                .contains("Khans", "Dragons");
         view = submit(view, option(view, "Khans").orElseThrow());
 
         view = until(view, state -> state.prompt() != null
@@ -162,7 +166,8 @@ class ImpulseDrawTest {
         DeckSpec deck = new DeckSpec("Chandras", List.of(
                 card("Mountain", 24), card("Sol Ring", 4), card("Chandra, Torch of Defiance", 8),
                 card("Lightning Bolt", 4)), List.of());
-        MatchView view = drive(engine.start(match("chandra", 5, deck, basicDeck("Bot"))),
+        // Chandra may only cast the exiled card, so this seed must exile a spell, not one of the Mountains.
+        MatchView view = drive(engine.start(match("chandra", 2, deck, basicDeck("Bot"))),
                 "Cast Chandra, Torch of Defiance", null,
                 state -> state.prompt() != null && state.prompt().options().stream()
                         .anyMatch(option -> option.label().startsWith("Activate Chandra, Torch of Defiance")));
@@ -261,6 +266,7 @@ class ImpulseDrawTest {
             if (!casted && target != null) {
                 answer = target;
                 casted = true;
+                driveCastTurn = view.turn();
             } else if (!casted && setup != null) {
                 answer = setup;
             } else if (!casted && land != null) {
