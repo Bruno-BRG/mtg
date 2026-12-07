@@ -30,6 +30,6 @@ export default defineConfig({
             '/login/oauth2': 'http://localhost:8080',
         },
         // The backend and Forge are not frontend sources; their builds would only trigger reloads.
-        watch: { ignored: ['**/backend/**', '**/forge/**', '**/dist/**', '**/target/**'] },
+        watch: { ignored: ['**/.claude/**', '**/backend/**', '**/forge/**', '**/dist/**', '**/target/**'] },
     },
 });
