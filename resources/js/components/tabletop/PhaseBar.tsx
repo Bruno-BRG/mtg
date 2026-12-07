@@ -79,7 +79,7 @@ interface PhaseBarProps {
  * MTG Arena-style turn phase rail. Lights up the active step in gold on your turn
  * and in ember red on an opponent's turn. Clicking any step sets/clears a Phase Stop.
  */
-export const PhaseBar: React.FC<PhaseBarProps> = ({ phase, myTurn, stops, onToggleStop }) => {
+export const PhaseBar: React.FC<PhaseBarProps> = React.memo(({ phase, myTurn, stops, onToggleStop }) => {
     const normalized = phase.toUpperCase();
     const activeIndex = PHASE_STOPS.findIndex((stop) => stop.matches(normalized));
 
@@ -129,4 +129,4 @@ export const PhaseBar: React.FC<PhaseBarProps> = ({ phase, myTurn, stops, onTogg
             </div>
         </div>
     );
-};
+});

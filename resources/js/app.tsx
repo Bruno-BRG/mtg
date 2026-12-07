@@ -1,5 +1,5 @@
 import '../css/app.css';
-import { StrictMode } from 'react';
+import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Route, Routes } from 'react-router';
 
@@ -8,16 +8,17 @@ import { registerServiceWorker } from './lib/pwa';
 import { RequireUser, SessionProvider } from './lib/session';
 import Login from './pages/Auth/Login';
 import Register from './pages/Auth/Register';
-import BrawlIndex from './pages/Brawl/Index';
-import CardsIndex from './pages/Cards/Index';
-import DecksIndex from './pages/Decks/Index';
-import DeckShow from './pages/Decks/Show';
-import DeckWizard from './pages/Decks/Wizard';
 import ErrorPage from './pages/Error';
 import LobbyIndex from './pages/Lobby/Index';
-import ProfileEdit from './pages/Profile/Edit';
-import TablesShow from './pages/Tables/Show';
 import Welcome from './pages/Welcome';
+
+const BrawlIndex = lazy(() => import('./pages/Brawl/Index'));
+const CardsIndex = lazy(() => import('./pages/Cards/Index'));
+const DecksIndex = lazy(() => import('./pages/Decks/Index'));
+const DeckShow = lazy(() => import('./pages/Decks/Show'));
+const DeckWizard = lazy(() => import('./pages/Decks/Wizard'));
+const ProfileEdit = lazy(() => import('./pages/Profile/Edit'));
+const TablesShow = lazy(() => import('./pages/Tables/Show'));
 
 setCardMotion(readCardMotion());
 registerServiceWorker();
@@ -29,27 +30,35 @@ createRoot(root).render(
     <StrictMode>
         <BrowserRouter>
             <SessionProvider>
-                <Routes>
-                    <Route index element={<LobbyIndex />} />
-                    <Route path="login" element={<Login />} />
-                    <Route path="register" element={<Register />} />
-                    <Route
-                        path="profile"
-                        element={
-                            <RequireUser>
-                                <ProfileEdit />
-                            </RequireUser>
-                        }
-                    />
-                    <Route path="brawl" element={<BrawlIndex />} />
-                    <Route path="cards" element={<CardsIndex />} />
-                    <Route path="decks" element={<DecksIndex />} />
-                    <Route path="decks/wizard" element={<DeckWizard />} />
-                    <Route path="decks/:id" element={<DeckShow />} />
-                    <Route path="tables/:code" element={<TablesShow />} />
-                    <Route path="welcome" element={<Welcome />} />
-                    <Route path="*" element={<ErrorPage status={404} message="Page not found" />} />
-                </Routes>
+                <Suspense
+                    fallback={
+                        <div className="flex min-h-screen items-center justify-center bg-void text-xs text-ink-faint">
+                            Loading…
+                        </div>
+                    }
+                >
+                    <Routes>
+                        <Route index element={<LobbyIndex />} />
+                        <Route path="login" element={<Login />} />
+                        <Route path="register" element={<Register />} />
+                        <Route
+                            path="profile"
+                            element={
+                                <RequireUser>
+                                    <ProfileEdit />
+                                </RequireUser>
+                            }
+                        />
+                        <Route path="brawl" element={<BrawlIndex />} />
+                        <Route path="cards" element={<CardsIndex />} />
+                        <Route path="decks" element={<DecksIndex />} />
+                        <Route path="decks/wizard" element={<DeckWizard />} />
+                        <Route path="decks/:id" element={<DeckShow />} />
+                        <Route path="tables/:code" element={<TablesShow />} />
+                        <Route path="welcome" element={<Welcome />} />
+                        <Route path="*" element={<ErrorPage status={404} message="Page not found" />} />
+                    </Routes>
+                </Suspense>
             </SessionProvider>
         </BrowserRouter>
     </StrictMode>,

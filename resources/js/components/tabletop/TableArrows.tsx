@@ -58,7 +58,7 @@ interface TableArrowsProps {
  * - Top stack spell/ability -> its targets on the board (for both human and bot spells)
  * - Live aiming arrows when dragging to attack or choosing a target
  */
-export const TableArrows: React.FC<TableArrowsProps> = ({ combat, stack, players, aiming }) => {
+export const TableArrows: React.FC<TableArrowsProps> = React.memo(({ combat, stack, players, aiming }) => {
     const [segments, setSegments] = useState<ArrowSegment[]>([]);
     const [tick, setTick] = useState(0);
 
@@ -273,4 +273,4 @@ export const TableArrows: React.FC<TableArrowsProps> = ({ combat, stack, players
             })}
         </svg>
     );
-};
+});
