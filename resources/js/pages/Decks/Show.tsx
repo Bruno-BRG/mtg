@@ -26,10 +26,7 @@ import {
 import { AppLayout } from '../../layouts/AppLayout';
 import { ProxyCard } from '../../components/ProxyCard';
 import { TiltCard } from '../../components/TiltCard';
-import { BracketGoalPanel } from '../../components/BracketGoalPanel';
-import { DeckCompositionPanel } from '../../components/DeckCompositionPanel';
 import { DeckProfilePanel, deckRevision } from '../../components/DeckProfilePanel';
-import { DEFAULT_SUGGESTION_PREFERENCES } from '../../components/DeckTuningGoals';
 import { deckStrategyCoverage } from '../../lib/bracketGoal';
 import { ColorIdentityPips, ManaCost, ManaPip } from '../../components/ManaSymbols';
 import { SleeveBack } from '../../components/SleeveBack';
@@ -284,7 +281,6 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
         });
 
     const commanderItem = cards.find((item) => item.zone === 'commander') ?? null;
-    const [suggestionPreferences, setSuggestionPreferences] = useState(DEFAULT_SUGGESTION_PREFERENCES);
     const coverage = useMemo(() => deckStrategyCoverage(cards), [cards]);
     const commanderCandidates = cards.filter((item) => {
         const t = item.card.type_line.toLowerCase();
@@ -685,29 +681,6 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
 
                     <BracketSummaryCard analytics={analytics} format={deck.format} />
                     <DeckProfilePanel deckId={deck.id} revision={deckRevision(cards)} />
-                    <div id="bracket-goal" className="scroll-mt-20">
-                        <BracketGoalPanel
-                            deck={deck}
-                            cards={cards}
-                            analytics={analytics}
-                            canEdit={canEdit}
-                            preferences={suggestionPreferences}
-                            onChanged={reload}
-                        />
-                    </div>
-
-                    <DeckCompositionPanel
-                        deckId={deck.id}
-                        identity={deck.color_identity}
-                        canEdit={canEdit}
-                        onChanged={reload}
-                        cards={cards}
-                        analytics={analytics}
-                        coverage={coverage}
-                        preferences={suggestionPreferences}
-                        onPreferences={setSuggestionPreferences}
-                    />
-
                     <section className="rounded-lg border border-line bg-surface-1 p-5">
                         <div className="flex items-baseline justify-between">
                             <p className="font-display text-3xl text-ink tabular-nums">
@@ -761,24 +734,26 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                         </ul>
                     </section>
 
-                    {deck.format.toLowerCase() === 'commander' ? (
-                        <DeckWizardPanel
-                            deck={deck}
-                            cards={cards}
-                            analytics={analytics}
-                            canEdit={canEdit}
-                            onChanged={reload}
-                            onToast={showToast}
-                        />
-                    ) : (
-                        <ConstructedTunePanel
-                            deck={deck}
-                            cards={cards}
-                            canEdit={canEdit}
-                            onChanged={reload}
-                            onToast={showToast}
-                        />
-                    )}
+                    <div id="bracket-goal" className="scroll-mt-20">
+                        {deck.format.toLowerCase() === 'commander' ? (
+                            <DeckWizardPanel
+                                deck={deck}
+                                cards={cards}
+                                analytics={analytics}
+                                canEdit={canEdit}
+                                onChanged={reload}
+                                onToast={showToast}
+                            />
+                        ) : (
+                            <ConstructedTunePanel
+                                deck={deck}
+                                cards={cards}
+                                canEdit={canEdit}
+                                onChanged={reload}
+                                onToast={showToast}
+                            />
+                        )}
+                    </div>
 
                     <section className="rounded-lg border border-line bg-surface-1 p-5">
                         <div className="mb-3 flex items-center justify-between">
