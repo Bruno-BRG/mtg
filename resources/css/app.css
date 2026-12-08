@@ -781,11 +781,6 @@
         transform: rotate(90deg);
     }
 }
-[data-drop-zone][data-drop-hover] {
-    outline: 1.5px dashed var(--color-gold);
-    outline-offset: -2px;
-    background-color: rgb(217 178 106 / 0.06);
-}
 /* A hand card in the air may leave its row, so the row stops clipping it while it is dragged. */
 .hand-row:has(.table-card[data-dragging]) {
     overflow: visible;

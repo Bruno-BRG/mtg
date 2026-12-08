@@ -41,10 +41,6 @@
         background 0.2s ease,
         box-shadow 0.2s ease;
 }
-.stage-drop[data-drop-hover] {
-    background: rgb(242 196 109 / 0.07);
-    box-shadow: inset 0 0 0 2px rgb(242 196 109 / 0.55);
-}
 
 /* Portrait screens: the table only plays sideways. */
 .stage-rotate {
@@ -329,7 +325,8 @@
         0 0 14px #a78bff;
 }
 
-/* Tapped: a full quarter turn and darker art, whole card or art crop alike; the plate stays upright. */
+/* Whole cards: tapped takes a full quarter turn, darker art and the plate turned back upright. Art crops are landscape
+   and turn only slightly (app.css, data-card-style='art'), so these rules apply to whole cards alone. */
 .stage-real .table-card[data-look='stage'] {
     --stage-radius: 7px;
 }
@@ -337,13 +334,13 @@
     top: auto;
     bottom: 10px;
 }
-.stage-real .table-card[data-look='stage'][data-tapped] .table-card-body {
+.stage-real .table-card[data-look='stage'][data-card-style='full'][data-tapped] .table-card-body {
     transform: rotate(90deg);
 }
-.stage-real .table-card[data-look='stage'][data-tapped] .stage-art {
+.stage-real .table-card[data-look='stage'][data-card-style='full'][data-tapped] .stage-art {
     filter: grayscale(0.85) brightness(0.42) contrast(1.15);
 }
-.stage-real .table-card[data-look='stage'][data-tapped] .stage-pt {
+.stage-real .table-card[data-look='stage'][data-card-style='full'][data-tapped] .stage-pt {
     transform: rotate(-90deg);
 }
 /* An attacker is tapped but busy: it keeps its colour. */
@@ -1340,10 +1337,6 @@ button.stage-chip {
 .stage-drop-zone > * {
     pointer-events: auto;
 }
-.stage-drop-zone[data-drop-hover] > .stage-drop {
-    background: rgb(242 196 109 / 0.07);
-    box-shadow: inset 0 0 0 2px rgb(242 196 109 / 0.55);
-}
 
 /* The battlefield's plane: the mat, the hologram, the cards and the piles lie on it, tilted back (BoardPlane in
    HoloBoard.tsx). */
@@ -1400,11 +1393,6 @@ button.stage-chip {
     fill: var(--holo);
     stroke: none;
 }
-.stage-holo-sweep {
-    fill: none;
-    mix-blend-mode: screen;
-    opacity: 0.8;
-}
 @media (prefers-reduced-motion: no-preference) {
     .stage-holo-lines {
         animation: holoFlicker 5s ease-in-out infinite;
@@ -1414,11 +1402,6 @@ button.stage-chip {
     }
     .stage-holo-runes {
         animation: holoTurn 60s linear infinite reverse;
-    }
-}
-@media (prefers-reduced-motion: reduce) {
-    .stage-holo-sweep {
-        display: none;
     }
 }
 @keyframes holoFlicker {

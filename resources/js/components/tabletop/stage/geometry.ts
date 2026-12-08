@@ -64,6 +64,8 @@ export interface TableLayout {
          */
         shift: number;
     };
+    /** A library or graveyard pile: portrait in both modes, as the cards in it are. */
+    pile: [number, number];
     hand: { top: number; width: number; height: number; step: number };
     log: { x: number; y: number };
     settings: { x: number; y: number };
@@ -72,7 +74,13 @@ export interface TableLayout {
     stack: { x: number; y: number; w: number; h: number };
 }
 
-export function tableLayout(width: number, height: number, opponents: number, view: BoardView = 'tilted'): TableLayout {
+export function tableLayout(
+    width: number,
+    height: number,
+    opponents: number,
+    view: BoardView = 'tilted',
+    mode: StageMode = 'realistic',
+): TableLayout {
     const cx = Math.round(width / 2);
     const multi = opponents > 1;
     const hand = { top: height - 104, width: 168, height: 234, step: 116 };
@@ -84,24 +92,29 @@ export function tableLayout(width: number, height: number, opponents: number, vi
         // cards on a real mat would.
         // Seen from above, nothing recedes, so the whole table must fit on the screen at smaller cards.
         const flat = view === 'flat';
+        // The realistic cards: whole cards, portrait. Compact draws the same slots landscape, as the prototype does.
         const card: RowSize = flat ? [84, 117, 14] : [112, 156, 16];
+        const compact = mode === 'compact';
+        const land: RowSize = compact ? (flat ? [70, 50, 12] : [92, 66, 16]) : card;
+        const creature: RowSize = compact ? (flat ? [112, 82, 14] : [148, 108, 26]) : card;
         const rowGap = 16;
         const landY = 104;
-        const creatureY = landY + card[1] + rowGap;
-        const myLandY = height - 236 - card[1];
-        const myCreatureY = myLandY - rowGap - card[1];
+        const creatureY = landY + land[1] + rowGap;
+        const myLandY = height - 236 - land[1];
+        const myCreatureY = myLandY - rowGap - creature[1];
         // The two sides' rows stand this far apart across the seam, once the opponent's side is pushed up the plane.
         const across = flat ? 70 : 92;
-        const shift = Math.min(flat ? 8 : Infinity, Math.max(0, creatureY + card[1] - (myCreatureY - across)));
+        const shift = Math.min(flat ? 8 : Infinity, Math.max(0, creatureY + creature[1] - (myCreatureY - across)));
         return {
             width,
             height,
             cx,
-            seam: Math.round((creatureY + card[1] - shift + myCreatureY) / 2),
+            pile: [card[0], card[1]],
+            seam: Math.round((creatureY + creature[1] - shift + myCreatureY) / 2),
             multi,
             me: {
-                land: card,
-                creature: card,
+                land,
+                creature,
                 landY: myLandY,
                 creatureY: myCreatureY,
                 // A default; the table page fits the rows to the field it draws at a playmat's proportions.
@@ -109,11 +122,13 @@ export function tableLayout(width: number, height: number, opponents: number, vi
                 portraitTop: height - 224,
                 zonesX: cx - 234,
                 zonesY: height - 220,
-                commander: { x: cx + 64, y: height - 224, w: 66, h: 92 },
+                commander: compact
+                    ? { x: cx + 64, y: height - 224, w: 112, h: 82 }
+                    : { x: cx + 64, y: height - 224, w: 66, h: 92 },
             },
             opponent: {
-                land: card,
-                creature: card,
+                land,
+                creature,
                 landY,
                 creatureY,
                 rowWidth: width - 788,
@@ -139,28 +154,40 @@ export function tableLayout(width: number, height: number, opponents: number, vi
         return { x, width: panelWidth, cx: x + Math.round(panelWidth / 2) };
     });
     const portraitTop = height - 252;
+    // Compact cards are landscape. The lands keep the bottom edge the whole cards put them on, and each row of
+    // creatures stands the same gap above its lands.
+    const compact = mode === 'compact';
+    const myLand: RowSize = compact ? [92, 66, 16] : [70, 98, 12];
+    const myCreature: RowSize = compact ? [148, 108, 26] : [104, 145, 22];
+    const oppLand: RowSize = compact ? [70, 50, 12] : [52, 73, 8];
+    const oppCreature: RowSize = compact ? [124, 90, 22] : [84, 117, 18];
+    const meLandY = height - 260 - myLand[1];
+    const oppLandY = 106;
     return {
         width,
         height,
         cx,
+        pile: [70, 98],
         seam: 344,
         multi,
         me: {
-            land: [70, 98, 12],
-            creature: [104, 145, 22],
-            landY: height - 358,
-            creatureY: height - 516,
+            land: myLand,
+            creature: myCreature,
+            landY: meLandY,
+            creatureY: meLandY - 13 - myCreature[1],
             rowWidth: width - 640,
             portraitTop,
             zonesX: cx - 234,
             zonesY: portraitTop + 4,
-            commander: { x: cx + 64, y: portraitTop, w: 66, h: 92 },
+            commander: compact
+                ? { x: cx + 64, y: portraitTop, w: 112, h: 82 }
+                : { x: cx + 64, y: portraitTop, w: 66, h: 92 },
         },
         opponent: {
-            land: [52, 73, 8],
-            creature: [84, 117, 18],
-            landY: 106,
-            creatureY: 186,
+            land: oppLand,
+            creature: oppCreature,
+            landY: oppLandY,
+            creatureY: oppLandY + oppLand[1] + 7,
             rowWidth: panelWidth - 24,
             portraitTop: 16,
             portraitSize: 66,
@@ -214,7 +241,8 @@ export function layoutRow(
         const w = w0 * k;
         const h = h0 * k;
         const lead = (it: RowItem) => (it.attachments * EQUIP_PEEK + (it.copies - 1) * PILE_PEEK) * k;
-        const side = (it: RowItem) => (it.tapped ? (h - w) / 2 : 0);
+        // A portrait card turned a quarter needs the room of its width. A landscape card only tilts, so it needs none.
+        const side = (it: RowItem) => (it.tapped && h > w ? (h - w) / 2 : 0);
         const body = items.reduce((t, it) => t + lead(it) + 2 * side(it) + w, 0);
         return { w, h, lead, side, body };
     };

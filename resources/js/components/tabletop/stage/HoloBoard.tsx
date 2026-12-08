@@ -10,7 +10,7 @@ export interface BoardRect {
 
 /**
  * Where the hologram goes, in the same pixels as the cards: the stage's size, the seam between the halves, the centre
- * of the sigil, one field frame per side and the row the plane tilts about.
+ * of the sigil, one field per side and the row the plane tilts about.
  */
 export interface BoardLayout {
     width: number;
@@ -30,7 +30,7 @@ export const BOARD_TILT = { perspective: 1400, angle: 40 };
 
 /**
  * The battlefield's plane. Everything inside lies on the playmat in perspective: the mat, the hologram, the cards and
- * the piles, so a card dropped on the field lands on the same surface the frames are drawn on.
+ * the piles, so a card dropped on the field lands on the same surface the field is drawn on.
  */
 export function BoardPlane({
     layout,
@@ -77,24 +77,9 @@ function starPath(cx: number, cy: number, r: number): string {
     }).join(' ');
 }
 
-/** Quarter rings in each corner of a frame, the frame's ornament. */
-function cornerArcs(f: BoardRect, inset: number): string {
-    const corners: [number, number, number, number][] = [
-        [f.x + inset, f.y + inset, 1, 1],
-        [f.x + f.w - inset, f.y + inset, -1, 1],
-        [f.x + f.w - inset, f.y + f.h - inset, -1, -1],
-        [f.x + inset, f.y + f.h - inset, 1, -1],
-    ];
-    return corners
-        .flatMap(([x, y, sx, sy]) =>
-            [14, 24].map((r) => `M${x + sx * r} ${y} A${r} ${r} 0 0 ${sx * sy > 0 ? 1 : 0} ${x} ${y + sy * r}`),
-        )
-        .join(' ');
-}
-
 /**
- * The field under the cards: the seat's playmat as a flat print, and over it a hologram in the mat's glow colour (a
- * frame around each side's field, the seam and the sigil where it crosses the middle).
+ * The field under the cards: the seat's playmat as a flat print, and over it a hologram in the mat's glow colour (the
+ * tinted field of each side, the seam and the sigil where it crosses the middle).
  */
 export function HoloField({
     layout,
@@ -143,19 +128,6 @@ export function HoloField({
                             <feMergeNode in="SourceGraphic" />
                         </feMerge>
                     </filter>
-                    <linearGradient id="holo-sweep" x1="0" x2="1" y1="0" y2="0.3">
-                        <stop offset="0" stopColor={glow} stopOpacity="0" />
-                        <stop offset="0.5" stopColor="#ffffff" stopOpacity="0.9" />
-                        <stop offset="1" stopColor={glow} stopOpacity="0" />
-                        <animateTransform
-                            attributeName="gradientTransform"
-                            type="translate"
-                            from="-1 0"
-                            to="1.4 0"
-                            dur="6s"
-                            repeatCount="indefinite"
-                        />
-                    </linearGradient>
                     <linearGradient id="holo-seam" x1="0" x2="1">
                         <stop offset="0" stopColor={glow} stopOpacity="0" />
                         <stop offset="0.12" stopColor={glow} stopOpacity="0.9" />
@@ -175,21 +147,6 @@ export function HoloField({
                     />
                 ))}
                 <g className="stage-holo-lines" filter="url(#holo-glow)">
-                    {fields.map((f, i) => (
-                        <g key={`frame${i}`}>
-                            <rect x={f.x} y={f.y} width={f.w} height={f.h} rx={22} strokeWidth={2} />
-                            <rect
-                                x={f.x + 7}
-                                y={f.y + 7}
-                                width={f.w - 14}
-                                height={f.h - 14}
-                                rx={16}
-                                strokeWidth={1}
-                                opacity={0.5}
-                            />
-                            <path d={cornerArcs(f, 7)} strokeWidth={1.4} />
-                        </g>
-                    ))}
                     <line x1={left - 40} y1={seam} x2={cx - R * 1.3} y2={seam} stroke="url(#holo-seam)" />
                     <line x1={cx + R * 1.3} y1={seam} x2={right + 40} y2={seam} stroke="url(#holo-seam)" />
                     {knots.map((x) => (
@@ -218,12 +175,6 @@ export function HoloField({
                             );
                         })}
                     </g>
-                </g>
-                {/* A band of light sweeping across the frames now and then, as a hologram refreshes. */}
-                <g className="stage-holo-sweep" stroke="url(#holo-sweep)">
-                    {fields.map((f, i) => (
-                        <rect key={`sweep${i}`} x={f.x} y={f.y} width={f.w} height={f.h} rx={22} strokeWidth={2.5} />
-                    ))}
                 </g>
             </svg>
         </>

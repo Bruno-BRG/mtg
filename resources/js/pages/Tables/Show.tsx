@@ -48,7 +48,7 @@ import { useCoarsePointer } from '../../lib/useCoarsePointer';
 import { useSession } from '../../lib/session';
 import { useApi, usePageTitle } from '../../lib/useApi';
 import { useMatch, type MatchState } from '../../lib/useMatch';
-import type { CardView, MatchView, OptionView, Seat } from '../../types/match';
+import type { CardView, MatchView, OptionView, PromptView, Seat } from '../../types/match';
 import type { GameTable, TableState } from '../../types/mtg';
 import ErrorPage from '../Error';
 
@@ -978,6 +978,10 @@ function MatchTable({
             void choose(options[0]);
             return;
         }
+        if (options.length === 0 && prompt?.kind === 'pay_mana') {
+            setNotice('This card cannot pay for it. Use the option below the table to continue.');
+            return;
+        }
         setInspected(card);
     }
 
@@ -1066,7 +1070,10 @@ function MatchTable({
     // Whole cards or art crops change only each card's picture: every size and place on the table stays the same.
     const wholeCards = cardStyle !== 'art';
     const faceMode: StageMode = wholeCards ? 'realistic' : 'compact';
-    const L = tableLayout(stage.width, stage.height, opponents.length, boardView);
+    const L = tableLayout(stage.width, stage.height, opponents.length, boardView, faceMode);
+    /** An opponent's commander: a whole card standing up, or landscape in compact like the permanents. */
+    const opponentCommander = (multi: boolean): [number, number] =>
+        faceMode === 'compact' ? (multi ? [70, 50] : [84, 60]) : multi ? [52, 73] : [60, 84];
     const W = stage.width;
     const fights = fightColors(view.combat);
     const attackedSeats = new Set(view.combat.map((line) => line.defender_seat));
@@ -1097,7 +1104,7 @@ function MatchTable({
     const dockHint =
         dockHeading?.detail ??
         (prompt?.kind === 'pay_mana'
-            ? 'Tap highlighted lands to pay, or press Space to auto pay.'
+            ? payManaHint(prompt)
             : prompt && plainOptions.length === 0 && optionsByCard.size > 0
               ? selectedId === null
                   ? 'Tap a highlighted card to select it. Hold it for details.'
@@ -1143,6 +1150,7 @@ function MatchTable({
                     width={w}
                     height={h}
                     cardId={card.id}
+                    styleMode={cardStyle}
                     zone={zoneOf(seat, row === 'creature' ? 'creatures' : isLandView(card) ? 'lands' : 'other')}
                     tapped={card.tapped}
                     summoningSick={card.summoning_sick}
@@ -1193,6 +1201,7 @@ function MatchTable({
                     width={w}
                     height={h}
                     cardId={card.id}
+                    styleMode={cardStyle}
                     zone={zoneOf(seat, 'command')}
                     playable={options.length > 0}
                     selected={selectedId === card.id}
@@ -1236,7 +1245,7 @@ function MatchTable({
     // The opponent's side is laid out from the top of the stage, then pushed up the tilted plane by this much.
     const shift = L.opponent.shift;
     // Library, graveyard and exile are the size of a card on the battlefield, as on a real table.
-    const pileCard: [number, number] = [L.me.land[0], L.me.land[1]];
+    const pileCard: [number, number] = L.pile;
     const [pileW, pileH] = pileCard;
     const PILE_GAP = 20;
     // Each field frame wraps the rows its cards are laid in. Toward the seam it takes at most half the open ground
@@ -1496,7 +1505,7 @@ function MatchTable({
                                         </div>
                                         {commander && (
                                             <CommandZone x={pcx + 50} y={4}>
-                                                {commanderCard(commander, opponent.seat, 52, 73)}
+                                                {commanderCard(commander, opponent.seat, ...opponentCommander(true))}
                                             </CommandZone>
                                         )}
                                         {under && (
@@ -1525,7 +1534,7 @@ function MatchTable({
                                         />
                                         {commander && (
                                             <CommandZone x={L.cx + 210} y={4}>
-                                                {commanderCard(commander, opponent.seat, 60, 84)}
+                                                {commanderCard(commander, opponent.seat, ...opponentCommander(false))}
                                             </CommandZone>
                                         )}
                                         <OpponentHand
@@ -2104,6 +2113,22 @@ function CardInspector({
             </div>
         </div>
     );
+}
+
+/**
+ * What a mana prompt can do right now, said from the options the engine really offers. Space only auto-pays when that
+ * option is there, and a card only pays when it is highlighted; with neither, the way out is the refuse option.
+ */
+function payManaHint(prompt: PromptView): string {
+    const auto = prompt.options.some((o) => o.kind === 'auto_pay');
+    const taps = prompt.options.some((o) => o.kind === 'tap_mana');
+    if (taps && auto) return 'Tap highlighted lands to pay, or press Space to auto pay.';
+    if (taps) return 'Tap highlighted lands to pay.';
+    if (auto) return 'Press Space to auto pay.';
+    const refuse = prompt.options.find((o) => o.kind === 'decline');
+    return refuse
+        ? `No untapped mana can pay this. Choose "${refuse.label}" below to continue.`
+        : 'No untapped mana can pay this.';
 }
 
 function statusLine(view: MatchView, mySeat: number, seatName: (seat: number) => string): string {
