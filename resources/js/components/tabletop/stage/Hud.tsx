@@ -51,6 +51,7 @@ export function Portrait({
             <div
                 className={`stage-portrait${active ? ' stage-portrait-active' : ''}${targetable ? ' stage-portrait-target' : ''}`}
                 data-seat-target={seat}
+                data-board-socket="circle"
                 role={targetable ? 'button' : 'img'}
                 tabIndex={targetable ? 0 : undefined}
                 aria-label={targetable ? `Target ${name}` : `${name}, ${life} life`}
@@ -111,7 +112,14 @@ export function Zones({ x, y, seat, library, graveyard, exile, sleeveId, library
     const top = graveyard[0];
     return (
         <div className="stage-hud stage-zones" style={{ left: x, top: y }}>
-            <div className="stage-zone" title={`Library: ${library}`} data-library-seat={seat}>
+            <div
+                className="stage-zone"
+                title={`Library: ${library}`}
+                data-library-seat={seat}
+                data-board-socket="pad"
+                data-pile={libraryTop ? undefined : 'library'}
+                data-count={library}
+            >
                 {libraryTop ?? (
                     <div className="stage-pile">
                         <SleeveBack sleeveId={sleeveId} compact />
@@ -122,6 +130,9 @@ export function Zones({ x, y, seat, library, graveyard, exile, sleeveId, library
             <button
                 type="button"
                 className="stage-zone"
+                data-board-socket="pad"
+                data-pile="graveyard"
+                data-count={graveyard.length}
                 title={`Graveyard: ${graveyard.length}`}
                 onClick={() => onOpen('graveyard')}
             >
@@ -132,7 +143,15 @@ export function Zones({ x, y, seat, library, graveyard, exile, sleeveId, library
                 </div>
                 <span className="stage-zc">{graveyard.length}</span>
             </button>
-            <button type="button" className="stage-zone" title={`Exile: ${exile}`} onClick={() => onOpen('exile')}>
+            <button
+                type="button"
+                className="stage-zone"
+                data-board-socket="pad"
+                data-pile="exile"
+                data-count={exile}
+                title={`Exile: ${exile}`}
+                onClick={() => onOpen('exile')}
+            >
                 <div className="stage-ex" />
                 <span className="stage-zc">{exile}</span>
             </button>
@@ -143,7 +162,7 @@ export function Zones({ x, y, seat, library, graveyard, exile, sleeveId, library
 /** The command zone: a label over the commander card, which the caller draws so it keeps its actions. */
 export function CommandZone({ x, y, children }: { x: number; y: number; children: ReactNode }) {
     return (
-        <div className="stage-cmdz" style={{ left: x, top: y }}>
+        <div className="stage-cmdz" style={{ left: x, top: y }} data-board-socket="pad">
             <div className="stage-cmdl">Commander</div>
             {children}
         </div>

@@ -57,6 +57,56 @@ function doneAnswer(options: OptionView[]): OptionView | undefined {
     );
 }
 
+/** Past this many answers (a creature type, a card name, a colour of many) the dock shows a filter and a scrolling list. */
+const LONG_LIST = 8;
+
+/** A long list of answers: a filter box over a list that scrolls inside the dock instead of running off the screen. */
+function ChoiceList({
+    options,
+    busy,
+    onChoose,
+}: {
+    options: OptionView[];
+    busy: boolean;
+    onChoose: (option: OptionView) => void;
+}) {
+    const [query, setQuery] = useState('');
+    const needle = query.trim().toLowerCase();
+    const shown = needle ? options.filter((option) => option.label.toLowerCase().includes(needle)) : options;
+    return (
+        <div className="stage-choice">
+            <input
+                type="search"
+                className="stage-choice-filter"
+                placeholder={`Search ${options.length} choices`}
+                aria-label="Filter the choices"
+                value={query}
+                autoFocus
+                onChange={(event) => setQuery(event.target.value)}
+                onKeyDown={(event) => {
+                    if (event.key === 'Enter' && shown.length === 1 && !busy) onChoose(shown[0]);
+                }}
+            />
+            <div className="stage-choice-list" role="listbox" aria-label="Choices">
+                {shown.map((option) => (
+                    <button
+                        key={option.id}
+                        type="button"
+                        role="option"
+                        aria-selected={false}
+                        className="stage-choice-item"
+                        disabled={busy}
+                        onClick={() => onChoose(option)}
+                    >
+                        {option.label}
+                    </button>
+                ))}
+                {shown.length === 0 && <div className="stage-choice-empty">No choice matches</div>}
+            </div>
+        </div>
+    );
+}
+
 interface StageDockProps {
     x: number;
     /** Distance from the bottom of the stage: the dock grows upward when it has more answers. */
@@ -155,17 +205,21 @@ export function StageDock(props: StageDockProps) {
                 </button>
             )}
             {props.extra}
-            {secondary.map((option) => (
-                <button
-                    key={option.id}
-                    type="button"
-                    className="stage-secondary"
-                    disabled={busy}
-                    onClick={() => onChoose(option)}
-                >
-                    {option.label}
-                </button>
-            ))}
+            {secondary.length > LONG_LIST ? (
+                <ChoiceList key={prompt?.prompt_id} options={secondary} busy={busy} onChoose={onChoose} />
+            ) : (
+                secondary.map((option) => (
+                    <button
+                        key={option.id}
+                        type="button"
+                        className="stage-secondary"
+                        disabled={busy}
+                        onClick={() => onChoose(option)}
+                    >
+                        {option.label}
+                    </button>
+                ))
+            )}
             {prompt?.kind === 'attackers' && props.attackReady > 1 && (
                 <button type="button" className="stage-secondary" onClick={props.onToggleAttackAll}>
                     {props.attackAll ? 'Stop attacking' : `Attack with all (${props.attackReady})`}

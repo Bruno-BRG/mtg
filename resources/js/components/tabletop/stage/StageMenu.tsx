@@ -19,6 +19,9 @@ interface StageMenuProps {
     onCloseTable: () => void;
     onConcede: () => void;
     onToggleMode: () => void;
+    /** The battlefield the match is fought on; choosing moves to the next one. */
+    fieldLabel: string;
+    onNextField: () => void;
     onToggleMute: () => void;
     onToggleAutoPay: () => void;
     onToggleFullControl: () => void;
@@ -114,6 +117,9 @@ export function StageMenu(props: StageMenuProps) {
                         onClick={props.onToggleMode}
                     >
                         Mode <span className="stage-menu-value">{props.realistic ? 'Realistic' : 'Compact'}</span>
+                    </button>
+                    <button type="button" role="menuitem" onClick={props.onNextField}>
+                        Battlefield <span className="stage-menu-value">{props.fieldLabel}</span>
                     </button>
                     <button
                         type="button"

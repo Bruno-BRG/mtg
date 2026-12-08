@@ -1442,3 +1442,117 @@ button.stage-chip {
     pointer-events: none;
     opacity: 1;
 }
+
+/* With the 3D table drawn, its carved seam replaces the flat one. */
+.stage-living:has(canvas) ~ .stage-seam,
+.stage-living:has(canvas) ~ .stage-seam-glow {
+    display: none;
+}
+
+/* The battlefield's plane, tilted with the same perspective as the WebGL table (BoardPlane in LivingBoard.tsx). */
+.stage-board3d {
+    position: absolute;
+    inset: 0;
+}
+.stage-plane {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+}
+.stage-plane .stage-drop-zone,
+.stage-plane .stage-spot {
+    transform-style: preserve-3d;
+}
+
+/* A permanent arriving on the battlefield drops out of the air onto the cloth, and its shadow (drawn by the table)
+   tightens under it as it lands. */
+@keyframes stageLand {
+    0% {
+        transform: translate3d(0, 30px, 160px);
+        opacity: 0;
+    }
+    25% {
+        opacity: 1;
+    }
+    80% {
+        transform: translate3d(0, 0, -2px);
+    }
+    100% {
+        transform: none;
+    }
+}
+@media (prefers-reduced-motion: no-preference) {
+    .stage-plane .stage-spot > * {
+        animation: stageLand 0.45s cubic-bezier(0.4, 0, 0.6, 1) both;
+    }
+}
+
+/* With the 3D field drawn, each pile is a real stack on the ground; the HTML pile keeps only its click and count. */
+.stage:has(> .stage-living canvas) [data-pile] > :first-child {
+    opacity: 0;
+}
+
+/* A long list of answers (a creature type, a card name): a filter over a list that scrolls inside the dock. */
+.stage-choice {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.stage-choice-filter {
+    min-height: 40px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 10px;
+    background: rgb(10 11 18 / 0.92);
+    color: #ffffff;
+    font:
+        500 14px/1 Inter,
+        sans-serif;
+    box-shadow: inset 0 0 0 1px rgb(242 196 109 / 0.55);
+    outline: none;
+}
+.stage-choice-filter:focus {
+    box-shadow: inset 0 0 0 2px #f2c46d;
+}
+.stage-choice-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 340px;
+    padding: 4px;
+    overflow-y: auto;
+    border-radius: 12px;
+    background: rgb(20 22 32 / 0.9);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
+    overscroll-behavior: contain;
+}
+.stage-choice-item {
+    flex: none;
+    min-height: 34px;
+    padding: 4px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: #ffffff;
+    text-align: left;
+    font:
+        500 14px/1.2 Inter,
+        sans-serif;
+    cursor: pointer;
+}
+.stage-choice-item:hover:not(:disabled),
+.stage-choice-item:focus-visible {
+    background: rgb(242 196 109 / 0.16);
+    outline: none;
+}
+.stage-choice-item:disabled {
+    opacity: 0.55;
+    cursor: wait;
+}
+.stage-choice-empty {
+    padding: 8px 10px;
+    color: #8f93a6;
+    font:
+        500 13px/1.2 Inter,
+        sans-serif;
+}

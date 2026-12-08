@@ -251,8 +251,8 @@ export function attachmentsByHost(cards: CardView[]): Map<number, CardView[]> {
 /**
  * Groups identical permanents into piles: the same name, tapped or untapped, and the same power and toughness. Any kind
  * of card stacks, lands and creatures and tokens alike, so ten copies of one card take the room of one. A card with
- * counters, one that is face down, one in combat, one with something to do, and one with cards attached stay on their
- * own, so each stays tappable and its combat role and attachments stay visible.
+ * counters, one that is face down, one in combat, one with something to do (other than a land), and one with cards
+ * attached stay on their own, so each stays tappable and its combat role and attachments stay visible.
  */
 export function piles(
     cards: CardView[],
@@ -270,13 +270,14 @@ export function piles(
             !card.face_down &&
             card.counters.length === 0 &&
             !combat.has(card.id) &&
-            !actionable(card) &&
+            // A land that only taps for mana still piles with its copies: clicking the pile taps the front one.
+            (isLandView(card) || !actionable(card)) &&
             attachments.length === 0;
         if (!stackable) {
             result.push({ key: `p${card.id}`, cards: [card], attachments });
             continue;
         }
-        const key = `${card.name}|${card.tapped ? 't' : 'u'}|${card.stats ?? ''}`;
+        const key = `${card.name}|${card.tapped ? 't' : 'u'}|${card.stats ?? ''}|${actionable(card) ? 'a' : ''}`;
         const pile = byKey.get(key);
         if (pile) {
             pile.cards.push(card);
