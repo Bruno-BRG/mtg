@@ -169,6 +169,9 @@ export function Zones({
                                 alt={top.name}
                                 data-whole={real ? '' : undefined}
                             />
+                        ) : top ? (
+                            // No picture for the top card (a token, say): its name on a dark face, not the pile's paper.
+                            <span className="stage-gy-name">{top.name}</span>
                         ) : null}
                     </div>
                 </PileStack>

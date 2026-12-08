@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { isCreatureLaneView } from '../../../lib/matchView';
 import type { CardView } from '../../../types/match';
 import { attachmentsByHost, piles, type CombatRole, type Pile } from '../Battlefield';
-import { layoutRow, type RowSize, type RowSpot } from './geometry';
+import { cardSize, layoutSeat, type RowItem, type RowSize, type RowSpot, type StageMode } from './geometry';
 
 export interface FieldCardArgs {
     card: CardView;
@@ -16,6 +16,8 @@ export interface FieldCardArgs {
 
 interface SeatFieldProps {
     cards: CardView[];
+    /** How the cards are drawn. The rows keep their places; the size of the cards adapts to the style and the count. */
+    mode: StageMode;
     creature: RowSize;
     land: RowSize;
     creatureY: number;
@@ -46,32 +48,36 @@ export function SeatField(props: SeatFieldProps) {
         combat,
         tucked,
     );
-    return (
-        <>
-            {renderRow(props, others, 'land')}
-            {renderRow(props, creatures, 'creature')}
-        </>
-    );
-}
-
-function renderRow(props: SeatFieldProps, row: Pile[], kind: 'creature' | 'land'): ReactNode[] {
-    const size = kind === 'creature' ? props.creature : props.land;
-    const y = kind === 'creature' ? props.creatureY : props.landY;
-    const spots = layoutRow(
-        row.map((pile) => ({
-            key: pile.key,
-            copies: pile.cards.length,
-            attachments: pile.attachments.length,
-            tapped: pile.cards[0].tapped,
-            attacking: props.combat.get(pile.cards[0].id) === 'attacking',
-        })),
-        size,
-        y,
+    // The whole seat is laid out at once: its cards share one scale, the largest at which the lines they need fit the
+    // seat's block of the table, so a crowded seat shrinks all its cards together instead of one row alone.
+    const laid = layoutSeat(
+        { creatures: rowItems(props, creatures), lands: rowItems(props, others) },
+        cardSize(props.creature, props.mode),
+        cardSize(props.land, props.mode),
+        props.creatureY + props.creature[1] / 2,
+        props.landY + props.land[1] / 2,
+        Math.min(props.creatureY, props.landY),
+        Math.max(props.creatureY + props.creature[1], props.landY + props.land[1]),
         props.cx,
         props.rowWidth,
         props.side === 'near' ? 1 : -1,
     );
-    return row.flatMap((pile, i) => placePile(props, pile, spots[i], kind));
+    return (
+        <>
+            {others.flatMap((pile, i) => placePile(props, pile, laid.lands[i], 'land'))}
+            {creatures.flatMap((pile, i) => placePile(props, pile, laid.creatures[i], 'creature'))}
+        </>
+    );
+}
+
+function rowItems(props: SeatFieldProps, row: Pile[]): RowItem[] {
+    return row.map((pile) => ({
+        key: pile.key,
+        copies: pile.cards.length,
+        attachments: pile.attachments.length,
+        tapped: pile.cards[0].tapped,
+        attacking: props.combat.get(pile.cards[0].id) === 'attacking',
+    }));
 }
 
 function placePile(props: SeatFieldProps, pile: Pile, spot: RowSpot, kind: 'creature' | 'land'): ReactNode[] {

@@ -558,6 +558,19 @@
     background: rgb(255 255 255 / 0.03);
     box-shadow: 0 0 0 1px rgb(255 255 255 / 0.2);
 }
+.stage-gy-name {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    padding: 6px;
+    background: #151826;
+    color: rgb(255 255 255 / 0.7);
+    font-size: 11px;
+    line-height: 1.2;
+    text-align: center;
+}
 .stage-gy img {
     width: 100%;
     height: 100%;

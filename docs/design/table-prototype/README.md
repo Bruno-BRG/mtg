@@ -45,7 +45,15 @@ step (strategy, archetype, pace, bracket, budget, mana base) is not drawn yet.
 - All table text is in English.
 - Card border is the card's colour identity, split diagonally for two or three colours. No mana dots.
 - Copies of a card and attached Equipment peek out to the left of the card, never on top. No copy counter.
-- Compact mode: landscape art crops, tapped cards turn 20° and get a cyan tap badge and sheen.
+- Card size adapts. Each seat gets the largest scale at which its cards fit the width and height of its block of the
+  mat, so a crowded seat becomes two or three lines of cards instead of one line of tiny ones, and lands and creatures
+  shrink together, a little at a time. Compact cards are wider landscape crops, so the style needs less height.
+  Few cards sit exactly in the rows of the table (`layoutSeat` in `stage/geometry.ts`).
+- A playmat holds only cards. The opponent's portrait and life stand past the far edge of its mat; the viewer's
+  portrait, commander and hand stand past the near edge of theirs (`matTop` and `matBottom` in `stage/geometry.ts`).
+- Compact mode: landscape art crops, tapped cards turn 20° and get a cyan tap badge and sheen. The card style never
+  changes the table: the playmat, rows, piles, portraits and camera are sized for whole cards in both styles, and a
+  compact card is a landscape crop wider than the slot (`cardSize` in `stage/geometry.ts`).
 - Realistic mode: whole cards, tapped cards turn 90° and go dark, no badge.
 - Choice screens (search, modes) always show whole cards. Nothing on the table is ever blurred.
 - Arrows are tapered glowing paths with no dashes.

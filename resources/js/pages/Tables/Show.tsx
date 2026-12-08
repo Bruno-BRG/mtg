@@ -1226,60 +1226,37 @@ function MatchTable({
     const pileCard: [number, number] = L.pile;
     const [pileW, pileH] = pileCard;
     const PILE_GAP = 20;
-    // Each field frame wraps the rows its cards are laid in. Toward the seam it takes at most half the open ground
-    // between the two sides' rows, so the frames never meet; away from it the frame runs on under the portrait.
+    // Each field frame is a playmat and holds only its cards. Toward the seam it takes at most half the open ground
+    // between the two sides' rows, so the frames never meet. Its outer edge is fixed by the layout: the viewer's mat
+    // ends above the viewer's portrait, commander and hand, and the opponent's begins below the opponent's portrait,
+    // so nothing but cards ever stands on a mat.
     const opponentRowsBottom = Math.max(
         L.opponent.landY + L.opponent.land[1],
         L.opponent.creatureY + L.opponent.creature[1],
     );
     const rowsGap = Math.min(L.me.landY, L.me.creatureY) - (opponentRowsBottom - shift);
     const seamPad = Math.max(14, Math.min(40, Math.floor((rowsGap - 24) / 2)));
-    const OUTER_PAD = 40;
-    // `grow` extends a frame away from the seam: under the viewer's portrait, or up the table behind the opponent's.
-    const rowsOf = (
-        side: typeof L.me | typeof L.opponent,
-        x: number,
-        w: number,
-        toSeam: 'up' | 'down',
-        lift = 0,
-        grow = 0,
-    ) => {
-        const rowsTop = Math.min(side.landY, side.creatureY) - (toSeam === 'up' ? seamPad : OUTER_PAD);
-        const top = (lift === 0 ? Math.max(30, rowsTop) : rowsTop - lift) - (toSeam === 'down' ? grow : 0);
-        const bottom =
-            Math.max(side.landY + side.land[1], side.creatureY + side.creature[1]) +
-            (toSeam === 'down' ? seamPad : OUTER_PAD) -
-            lift +
-            (toSeam === 'up' ? grow : 0);
+    const rowsOf = (side: typeof L.me | typeof L.opponent, x: number, w: number, toSeam: 'up' | 'down', lift = 0) => {
+        const rowsBottom = Math.max(side.landY + side.land[1], side.creatureY + side.creature[1]);
+        const top =
+            toSeam === 'up'
+                ? Math.min(side.landY, side.creatureY) - seamPad
+                : (side as typeof L.opponent).matTop - lift;
+        const bottom = toSeam === 'down' ? rowsBottom + seamPad - lift : (side as typeof L.me).matBottom;
         return { x, y: top, w, h: bottom - top };
     };
-    // With one opponent each side's half of the mat has a real playmat's proportions, 24 by 14 inches. It grows away
-    // from the seam as far as the hand below and the top of the table allow (the tilted plane recedes, so its far edge
-    // may start a little above the stage), and is as wide as that height asks while a pile still fits on each side.
-    const MAT_RATIO = 24 / 14;
-    const myNatural = rowsOf(L.me, 0, 0, 'up');
-    const opponentNatural = rowsOf(L.opponent, 0, 0, 'down', shift);
+    // With one opponent each side's mat is as wide as the table's width allows while a pile still fits on each side.
     const widest = W - 2 * (24 + pileW + PILE_GAP);
-    const grow = L.multi
-        ? 0
-        : Math.max(
-              0,
-              Math.min(
-                  L.height - 40 - (myNatural.y + myNatural.h),
-                  opponentNatural.y - (boardView === 'flat' ? 4 : -400),
-                  Math.floor(widest / MAT_RATIO) - myNatural.h,
-              ),
-          );
-    const fieldW = L.multi ? W - 400 : Math.round((myNatural.h + grow) * MAT_RATIO);
+    const fieldW = L.multi ? W - 400 : Math.min(widest, 1024);
     const fieldX = Math.round((W - fieldW) / 2);
     // The hologram's frames sit exactly where each side's cards are played.
     const myField = { x: fieldX, y: L.seam + 10, w: fieldW, h: Math.max(0, L.me.portraitTop - L.seam - 20) };
-    const myFrame = rowsOf(L.me, fieldX, fieldW, 'up', 0, grow);
+    const myFrame = rowsOf(L.me, fieldX, fieldW, 'up');
     const opponentFrames = L.multi
         ? L.opponent.panels
               .slice(0, opponents.length)
               .map((panel) => rowsOf(L.opponent, panel.x + 12, panel.width - 24, 'down'))
-        : [rowsOf(L.opponent, fieldX, fieldW, 'down', shift, grow)];
+        : [rowsOf(L.opponent, fieldX, fieldW, 'down', shift)];
     // The rows fill their frame, short of its rounded corners.
     const myRowWidth = L.multi ? L.me.rowWidth : fieldW - 40;
     const opponentRowWidth = L.multi ? L.opponent.rowWidth : fieldW - 40;
@@ -1418,6 +1395,7 @@ function MatchTable({
                                 )}
                                 <SeatField
                                     cards={opponent.battlefield}
+                                    mode={faceMode}
                                     creature={L.opponent.creature}
                                     land={L.opponent.land}
                                     creatureY={L.opponent.creatureY}
@@ -1511,20 +1489,20 @@ function MatchTable({
                                             onOpen={(zoneName) => setZone({ seat: opponent.seat, zone: zoneName })}
                                         />
                                         {commander && (
-                                            <CommandZone x={L.cx + 210} y={4}>
+                                            <CommandZone x={L.cx + 210} y={4 + L.opponent.portraitTop - 8}>
                                                 {commanderCard(commander, opponent.seat, ...opponentCommander(false))}
                                             </CommandZone>
                                         )}
                                         <OpponentHand
                                             cx={L.cx + 340}
-                                            top={-26}
+                                            top={-26 + L.opponent.portraitTop - 8}
                                             count={opponent.hand_size}
                                             sleeveId={seatSleeve(opponent.seat)}
                                             seat={opponent.seat}
                                         />
                                         <SeatLabel
                                             x={L.cx + 410}
-                                            y={18}
+                                            y={18 + L.opponent.portraitTop - 8}
                                             name={opponent.name}
                                             lines={[`${bot ? 'Bot' : 'Player'} · ${opponent.hand_size} in hand`]}
                                         />
@@ -1547,6 +1525,7 @@ function MatchTable({
                         />
                         <SeatField
                             cards={me.battlefield}
+                            mode={faceMode}
                             creature={L.me.creature}
                             land={L.me.land}
                             creatureY={L.me.creatureY}
