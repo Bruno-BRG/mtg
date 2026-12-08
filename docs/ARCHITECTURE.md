@@ -1,0 +1,224 @@
+# Architecture
+
+ManaForge is a browser table for Magic: The Gathering. One Spring Boot process serves the React app and the JSON API, and runs Forge, the rules engine, inside the same JVM. PostgreSQL (H2 locally) keeps accounts, cards, decks, tables and the match journal.
+
+For the HTTP contract see [API.md](API.md). For the Forge pin, trim policy and verification gates see [FORGE-JAVA-MIGRATION.md](FORGE-JAVA-MIGRATION.md). For the bots see [BOTS.md](BOTS.md). For the look of the app see [DESIGN.md](DESIGN.md).
+
+## System
+
+```mermaid
+flowchart LR
+    subgraph Browser
+        UI["React app<br/>resources/js"]
+    end
+    subgraph JVM["Spring Boot process (backend/)"]
+        WEB["Controllers<br/>auth · cards · decks · tables · brawl"]
+        SVC["Domain services<br/>DeckService · TableService · MatchService"]
+        JRN["JdbcMatchJournal"]
+        subgraph ENG["engine/ (Forge host)"]
+            API["MatchEngine · EngineCatalog"]
+            RT["MatchRuntime<br/>one virtual thread per match"]
+            VP["ViewProjector"]
+            FORGE["Forge b1eebd8c<br/>rules · card scripts · AI"]
+        end
+    end
+    DB[("PostgreSQL / H2")]
+    SCRY["Scryfall<br/>images · bulk data · prices"]
+    EDH["EDHREC / metagame"]
+
+    UI -- "JSON + SSE /api" --> WEB
+    WEB --> SVC
+    SVC --> API
+    API --> RT --> FORGE
+    RT --> VP
+    SVC --> DB
+    JRN --> DB
+    RT -- "write-ahead choices" --> JRN
+    WEB -- "image cache" --> SCRY
+    SVC -- "deck ideas" --> EDH
+```
+
+The browser never computes rules. It renders the seat view it is sent and submits one of the options offered.
+
+## Repository
+
+| Path | What it holds |
+| --- | --- |
+| `forge/` | Vendored Forge (GPL-3.0): `forge-core`, `forge-game`, `forge-ai`, `forge-gui` and the resources they load. |
+| `engine/` | Maven module `com.manaforge.engine`. `api/` is the contract the backend calls; `internal/` holds the runtime. |
+| `backend/` | Spring Boot 3.5, Java 21. Domain packages, Flyway migrations, security. |
+| `resources/js/` | React 19 + TypeScript, react-router, `fetch`. Pages, components, hooks. |
+| `resources/css/` | `app.css` (Tailwind theme, table styles), `screens.css` (app screens), `stage.css` (table stage). |
+| `docs/` | This folder. `design/` holds the approved design canvas boards and their generators. |
+
+## Backend packages
+
+```mermaid
+flowchart TB
+    config["config<br/>security · CSRF · Jackson · SPA routing"]
+    auth["auth<br/>sessions · Google OAuth · users"]
+    cards["cards<br/>catalog · search · image cache · Scryfall updater"]
+    decks["decks<br/>CRUD · formats · wizard · analytics · power"]
+    tables["tables<br/>tables · seats · bots · matches"]
+    brawl["brawl<br/>packs · pool · deck builder"]
+    prices["prices"]
+    cosmetics["cosmetics"]
+    persistence["persistence<br/>match journal"]
+    web["web<br/>errors · shared API types"]
+    engine[["engine module"]]
+
+    tables --> decks
+    tables --> engine
+    tables --> persistence
+    decks --> cards
+    decks --> engine
+    decks --> prices
+    brawl --> decks
+    brawl --> cards
+    auth --> cosmetics
+```
+
+| Package | Main classes | Role |
+| --- | --- | --- |
+| `auth` | `AuthController`, `AuthService`, `GoogleOAuthSuccessHandler` | Sign-up, sign-in, session cookie, profile and cosmetics. |
+| `cards` | `CardController`, `CardRepository`, `CardImageService`, `ScryfallCatalogUpdater`, `SqliteCatalogImporter` | Card search, printings, image proxy and cache, catalog import and daily update. |
+| `decks` | `DeckController`, `DeckService`, `DeckFormats`, `DeckWizardController`, `DeckPower`, `DeckTuner` | Decks and their cards, format checks through Forge, wizard suggestions, power and bracket. |
+| `tables` | `TableController`, `TableService`, `MatchService`, `IdleTables`, `BotPersonas` | Tables and seats, bot seats, starting a match, submitting choices, closing idle tables. |
+| `brawl` | `BrawlController`, `BrawlService`, `BrawlBuilder` | Booster packs, the player's pool, building a Brawl deck from it. |
+| `persistence` | `JdbcMatchJournal` | Write-ahead journal of matches and choices. |
+| `web` | error mapping | `{ message, errors?, unresolved? }` with the status codes in `API.md`. |
+
+## Engine
+
+| Class | Role |
+| --- | --- |
+| `ForgeMatchEngine` | Implements `MatchEngine`: start, view, submit, recover. |
+| `ForgeRuntime`, `HeadlessGui`, `EngineConfig` | Load Forge's card database once, headless, in a background thread. `/api/health` reports `loading` until it is ready. |
+| `MatchRuntime` | One match: its Forge `Game`, its virtual thread, the pending prompt. |
+| `HumanController` | Turns Forge's questions to a person into prompts, and parks the match thread until a choice arrives. |
+| `EngineLock` | Forge's statics are shared, so every engine step runs under one lock. A waiting person releases it. |
+| `ViewProjector` | Builds the per-seat view. Opponent hands, libraries and face-down cards become counts or placeholders. |
+| `DeckResolver` | Resolves deck card names to Forge cards; `EngineCatalog.unresolved` lists the ones it cannot. |
+| `ReplayDriver` | Rebuilds a match from its journal after a restart. |
+| `EngineBot`, `BotSettings`, `LearnedPositionValue`, `PositionModel` | The bot levels and the learned position model ([BOTS.md](BOTS.md)). |
+
+## A choice, end to end
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant B as Browser (useMatch)
+    participant C as TableController
+    participant M as MatchService
+    participant E as MatchEngine
+    participant J as Journal (DB)
+    participant T as Match thread (Forge)
+
+    T->>T: Forge asks the seat a question
+    T-->>E: pending prompt (revision, prompt_id, options)
+    E-->>B: SSE: new view for each seat
+    B->>C: POST choice {revision, prompt_id, option_id}
+    C->>M: choose(caller, table)
+    M->>M: find the caller's own seat (403 if none)
+    M->>E: submit(match, seat, revision, prompt_id, option_id)
+    alt stale revision or prompt
+        E-->>B: 409 StaleChoice
+    else option not offered, or seat does not owe it
+        E-->>B: 422 IllegalChoice
+    else valid
+        E->>J: write choice (seat, optionKey)
+        J-->>E: ok
+        E->>T: complete the future
+        T->>T: Forge resumes under EngineLock
+        E-->>B: SSE: next view
+    end
+```
+
+Rules this flow keeps:
+
+- The seat comes from the caller's place at the table, never from the request.
+- A choice is written to the journal before the match thread sees it. If the write fails, the choice is rejected and the game does not change.
+- HTTP threads only complete futures. They never run Forge code.
+
+## Match lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Open: create table
+    Open --> Open: join · pick deck · add bot · ready
+    Open --> Checking: host starts
+    Checking --> Open: 422 deck not legal / unresolved cards
+    Checking --> Running: engine starts the match (seed journaled)
+    Running --> Running: prompt → choice (journaled)
+    Running --> Finished: a player wins / concedes
+    Running --> Error: replay mismatch · bot or match budget spent
+    Open --> Closed: host closes · idle timeout
+    Finished --> [*]
+    Closed --> [*]
+    Error --> [*]
+```
+
+## Restart recovery
+
+```mermaid
+flowchart LR
+    R["Backend restarts"] --> T["First request touches a match"]
+    T --> L["Load journal: seed, decks, seat kinds,<br/>Forge revision, accepted choices"]
+    L --> P["ReplayDriver plays the game again<br/>answering each prompt from the journal"]
+    P --> Q{"Prompt matches the<br/>recorded optionKey?"}
+    Q -- yes --> N["Next choice"] --> P
+    Q -- "all replayed" --> OK["Match resumes where it was"]
+    Q -- no --> X["Match marked error<br/>(never resumed on a different game)"]
+```
+
+Bots stay replayable because Forge's AI runs in fixed-work mode and draws its randomness from the match seed ([BOTS.md](BOTS.md)).
+
+## Data
+
+```mermaid
+erDiagram
+    users ||--o{ decks : owns
+    decks ||--o{ deck_cards : contains
+    cards ||--o{ deck_cards : "printing of"
+    users ||--o{ game_tables : hosts
+    game_tables ||--o{ table_seats : has
+    users ||--o{ table_seats : sits
+    decks ||--o{ table_seats : brings
+    game_tables ||--o{ matches : plays
+    matches ||--o{ match_choices : journals
+    users ||--o{ brawl_packs : opens
+    users ||--o{ brawl_cards : pools
+    cards ||--o| card_prices : priced
+    cards ||--o{ card_name_aliases : "also named"
+```
+
+Migrations are in `backend/src/main/resources/db/migration` (`V1__init.sql` onwards). A schema change is always a new migration.
+
+The card catalog comes from Scryfall printings. It is imported once from `import/database.sqlite` and topped up daily by `ScryfallCatalogUpdater` with cards Forge can resolve. Card images are fetched from Scryfall on first use and cached under `data/`.
+
+## Front end
+
+```mermaid
+flowchart TB
+    app["app.tsx<br/>routes · session · theme"] --> layout["AppLayout<br/>sx-root shell, header, nav"]
+    layout --> lobby["Lobby/Index<br/>/"]
+    layout --> decks["Decks/Index<br/>/decks"]
+    layout --> show["Decks/Show<br/>/decks/:id"]
+    layout --> wizard["Decks/Wizard<br/>/decks/wizard"]
+    layout --> cardsP["Cards/Index<br/>/cards"]
+    layout --> brawlP["Brawl/Index<br/>/brawl"]
+    layout --> profile["Profile/Edit<br/>/profile"]
+    app --> table["Tables/Show<br/>/tables/:code"]
+    table --> ready["TableReadyRoom<br/>before the match"]
+    table --> stage["tabletop/stage<br/>Hud · SeatField · StageDock · StageStack"]
+    table --> useMatch["useMatch<br/>SSE match view + submit"]
+```
+
+- `lib/api.ts` wraps `fetch` with the CSRF cookie and the error shape. `useApi` loads data for a page.
+- `lib/useMatch.ts` follows the match over `EventSource` and posts choices with the current `revision` and `prompt_id`.
+- `lib/deckAnalytics.ts` and `bracketGoal.ts` give the player advice (curve, roles, bracket). They are not legality checks.
+- The table page fills the screen in landscape. The other pages sit in `AppLayout`.
+
+## Running it
+
+See the [README](../README.md) for local development (`mvn verify`, `spring-boot:run`, `npm run dev`) and Docker.

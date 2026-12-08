@@ -10,7 +10,7 @@ The Rust engine and the Laravel/Inertia server were removed. Git keeps them at t
 - `engine/`: Maven module `com.manaforge.engine`, the Forge host. `engine/src/main/java/com/manaforge/engine/api/` is the contract the backend calls (`MatchEngine`, `EngineCatalog`, `EngineExceptions`, `EngineTypes`). `.../internal/` holds the match runtime, the seat view projection, the engine lock and the Forge wiring.
 - `backend/`: Spring Boot 3.5, Java 21, Maven. Packages: `auth`, `cards`, `config`, `decks`, `persistence` (the JDBC match journal), `tables` (tables and matches), `web` (shared API types and error mapping). Flyway migrations are in `src/main/resources/db/migration`. `src/main/resources/static` is filled from `dist/` only during the Docker build. Do not commit built assets there.
 - `resources/js/`: React and TypeScript front end, with react-router and `fetch`. `resources/css/` and `resources/images/` hold the styles and images. `index.html`, `public/`, `vite.config.ts`, `tsconfig.json` and `package.json` sit at the root.
-- `docs/`: `API.md` is the HTTP contract and the source for JSON shapes. `FORGE-JAVA-MIGRATION.md` holds the architecture, the Forge trim policy, the verification gates and the open items.
+- `docs/`: `ARCHITECTURE.md` explains the system with diagrams. `DESIGN.md` maps the design canvas in `docs/design/` to the CSS and pages. `API.md` is the HTTP contract and the source for JSON shapes. `FORGE-JAVA-MIGRATION.md` holds the architecture, the Forge trim policy, the verification gates and the open items.
 - `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `.env.example`: the image and the local stack. `.github/workflows/ci.yml` runs `mvn verify`, `npm run types:check`, `npm run build` and a Docker build on pushes to `main`, `master` and `0.x`, and on pull requests.
 - Local only, all gitignored: `import/database.sqlite` (the card catalog), `data/` and `backend/data/` (H2 files and the card image cache), and `dist/` (Vite output).
 
@@ -79,6 +79,8 @@ Check these before assuming a rule is enforced:
 ## Docs
 
 - `README.md`: what ManaForge is, local development and Docker.
+- `docs/ARCHITECTURE.md`: system, packages, choice flow, recovery and data, with diagrams.
+- `docs/DESIGN.md`: design system, `sx-*` classes and the board each page follows.
 - `docs/API.md`: HTTP contract, auth, the `MatchView` shape and error codes.
 - `docs/FORGE-JAVA-MIGRATION.md`: architecture, Forge trim policy, verification gates and open items.
 - `CLAUDE.md` points to this file.

@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Commander table — 4 players, Realistic</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Spectral:wght@500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#f2c46d}a:hover{color:#ffe2a3}
+@keyframes atkPulse{0%,100%{box-shadow:0 0 0 2px #ff4d6a,0 0 18px 3px rgba(255,77,106,.55),0 12px 24px rgba(0,0,0,.6)}50%{box-shadow:0 0 0 2px #ff8094,0 0 34px 9px rgba(255,77,106,.85),0 12px 24px rgba(0,0,0,.6)}}
+@keyframes tgtPulse{0%,100%{box-shadow:0 0 0 3px #a78bff,0 0 18px 4px rgba(167,139,255,.55)}50%{box-shadow:0 0 0 3px #d3c6ff,0 0 34px 10px rgba(167,139,255,.9)}}
+@keyframes sheen{0%{background-position:150% 0}100%{background-position:-60% 0}}
+@keyframes foil{0%{background-position:0% 50%}100%{background-position:300% 50%}}
+@keyframes flow{to{stroke-dashoffset:-32}}
+@keyframes glowGold{0%,100%{box-shadow:0 0 0 3px #f2c46d,0 0 16px rgba(242,196,109,.5),0 14px 28px rgba(0,0,0,.6)}50%{box-shadow:0 0 0 3px #ffe2a3,0 0 30px rgba(242,196,109,.9),0 14px 28px rgba(0,0,0,.6)}}
+@keyframes activeRing{0%,100%{filter:brightness(1)}50%{filter:brightness(1.25)}}
+.c{position:absolute;isolation:isolate;border-radius:10px;background:#07080d;box-shadow:-6px 0 12px rgba(0,0,0,.7),0 10px 22px rgba(0,0,0,.6);transition:transform .18s ease;cursor:pointer}
+.c::before{content:'';position:absolute;inset:0;border-radius:10px;padding:3px;background:linear-gradient(135deg,var(--b1,#c4cad6) 0%,var(--b1,#c4cad6) 30%,var(--b2,#c4cad6) 36%,var(--b2,#c4cad6) 64%,var(--b3,#c4cad6) 70%,var(--b3,#c4cad6) 100%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;z-index:3;pointer-events:none}
+.c::after{content:'';position:absolute;inset:0;border-radius:10px;background:linear-gradient(160deg,rgba(255,255,255,.22) 0%,rgba(255,255,255,0) 34%);z-index:2;pointer-events:none}
+.c:hover{transform:translateY(-5px) scale(1.05);z-index:30}
+.c.tap:hover{transform:rotate(20deg) scale(1.06)}
+.art{display:block;width:100%;height:100%;object-fit:cover;border-radius:10px}
+.nm{position:absolute;left:0;right:0;top:0;height:22px;padding:0 8px;box-sizing:border-box;border-radius:10px 10px 0 0;background:linear-gradient(rgba(7,8,13,.94),rgba(7,8,13,.6));font:600 11.5px/22px Inter,sans-serif;color:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:4}
+.pt{position:absolute;right:-8px;bottom:-10px;min-width:46px;height:30px;padding:0 7px;box-sizing:border-box;border-radius:8px;background:linear-gradient(#ffffff,#d9dce6);color:#07080d;font:800 17px/30px Inter,sans-serif;text-align:center;font-variant-numeric:tabular-nums;box-shadow:0 0 0 2px #07080d,0 5px 12px rgba(0,0,0,.55);z-index:5}
+.pt.sm{min-width:38px;height:24px;font-size:14px;line-height:24px;right:-6px;bottom:-8px}
+.pt .up{color:#0f8a45}
+.realmode .kws{top:auto;bottom:10px}
+.realmode .tap{transform:rotate(90deg)}
+.realmode .tap:hover{transform:rotate(90deg) scale(1.06)}
+.realmode .tap .art{filter:grayscale(.85) brightness(.42) contrast(1.15)}
+.realmode .tap .pt{transform:rotate(-90deg)}
+.realmode .c,.realmode .art,.realmode .c::before,.realmode .c::after,.realmode .sheen{border-radius:7px}
+.kws{position:absolute;left:6px;top:27px;display:flex;gap:4px;z-index:4}
+.kw{width:24px;height:24px;border-radius:12px;background:rgba(7,8,13,.85);box-shadow:0 0 0 1px rgba(255,255,255,.25);display:flex;align-items:center;justify-content:center}
+.tap{transform:rotate(20deg)}
+.tap .art{filter:grayscale(.85) brightness(.5) contrast(1.15)}
+.sheen{position:absolute;inset:0;border-radius:10px;background:linear-gradient(105deg,transparent 35%,rgba(94,225,255,.4) 50%,transparent 65%);background-size:250% 100%;animation:sheen 2.6s ease-in-out infinite;z-index:2;pointer-events:none}
+.tapb{position:absolute;right:7px;top:28px;width:30px;height:30px;border-radius:15px;background:#07080d;box-shadow:0 0 0 2px #5ee1ff,0 0 14px #5ee1ff;display:flex;align-items:center;justify-content:center;z-index:5}
+.tapb.mid{right:auto;top:50%;left:50%;width:26px;height:26px;margin:-13px 0 0 -13px}
+.atk{animation:atkPulse 1.3s ease-in-out infinite}
+.tgt{animation:tgtPulse 1.3s ease-in-out infinite}
+.flag{position:absolute;right:-9px;top:-11px;width:28px;height:28px;border-radius:14px;display:flex;align-items:center;justify-content:center;z-index:6;box-shadow:0 0 0 2px #07080d}
+.flag.red{background:#ff4d6a;box-shadow:0 0 0 2px #07080d,0 0 14px #ff4d6a}
+.flag.violet{background:#8b6cff;box-shadow:0 0 0 2px #07080d,0 0 14px #a78bff}
+.count{position:absolute;right:-10px;top:-12px;height:24px;padding:0 8px;border-radius:12px;background:linear-gradient(#ffe2a3,#f2c46d);color:#2a1d05;font:800 13px/24px Inter,sans-serif;box-shadow:0 0 0 2px #07080d,0 0 12px rgba(242,196,109,.6);z-index:6}
+.equip .art{filter:brightness(.85)}
+.eqb{position:absolute;left:5px;top:50%;width:26px;height:26px;margin-top:-13px;border-radius:13px;background:#07080d;box-shadow:0 0 0 2px var(--b1);display:flex;align-items:center;justify-content:center;z-index:4}
+.ghost{pointer-events:none}
+.ghost .art{filter:brightness(.72)}
+.ghost{box-shadow:4px 0 10px rgba(0,0,0,.7)}
+.pips{position:absolute;left:5px;bottom:5px;display:flex;gap:3px;z-index:5}
+.pips span{width:13px;height:13px;border-radius:7px;box-shadow:0 0 0 2px #07080d,0 0 8px rgba(0,0,0,.6)}
+.tap .pips{opacity:.6}
+.cmdz{position:absolute;display:flex;flex-direction:column;gap:5px}
+.cmdl{font:600 11px/14px Inter,sans-serif;color:#f2c46d}
+.foil{position:absolute;inset:0;border-radius:10px;background:linear-gradient(115deg,transparent 20%,rgba(255,110,200,.3) 35%,rgba(110,220,255,.3) 50%,rgba(255,236,130,.3) 65%,transparent 80%);background-size:300% 100%;mix-blend-mode:color-dodge;animation:foil 5s linear infinite;z-index:2;pointer-events:none}
+.slv{position:relative;border-radius:7px;background:radial-gradient(circle at 50% 38%,var(--s1) 0,var(--s2) 58%,var(--s3) 100%);box-shadow:inset 0 0 0 2px var(--rim),inset 0 0 0 4px rgba(0,0,0,.35),0 4px 10px rgba(0,0,0,.5);overflow:hidden}
+.slv::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(45deg,rgba(255,255,255,.07) 0 2px,transparent 2px 9px);pointer-events:none}
+.emb{position:absolute;left:50%;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;transform:rotate(45deg);box-shadow:0 0 0 2px var(--rim),0 0 12px var(--s1);background:var(--s3)}
+.pile{border-radius:7px;box-shadow:3px -3px 0 #1a1c26,6px -6px 0 #11121a}
+.zone{position:relative;display:flex;flex-direction:column;align-items:center}
+.zc{position:absolute;bottom:-9px;left:50%;transform:translateX(-50%);min-width:26px;height:20px;padding:0 6px;box-sizing:border-box;border-radius:10px;background:#07080d;box-shadow:0 0 0 1px rgba(255,255,255,.22);font:700 12px/20px Inter,sans-serif;color:#ffffff;text-align:center;font-variant-numeric:tabular-nums}
+.gy{border-radius:7px;overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.2)}
+.gy img{width:100%;height:100%;object-fit:cover;filter:saturate(.8) brightness(.75)}
+.ex{border-radius:7px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);background:repeating-linear-gradient(-45deg,rgba(255,255,255,.04) 0 4px,transparent 4px 8px)}
+.por{position:absolute;border-radius:50%;overflow:hidden;z-index:8}
+.por img{width:100%;height:100%;object-fit:cover}
+.por.active{animation:activeRing 2s ease-in-out infinite}
+.life{position:absolute;width:72px;height:32px;border-radius:16px;background:#07080d;font:600 22px/32px Spectral,serif;color:#ffffff;text-align:center;font-variant-numeric:tabular-nums;z-index:9}
+.who{position:absolute;display:flex;flex-direction:column;gap:2px}
+.who b{font:500 17px/22px Spectral,serif;color:#ffffff}
+.who span{font:500 12px/16px Inter,sans-serif;color:#b9bccb}
+.hand{position:absolute;padding:3px;box-sizing:border-box;border-radius:12px;background:linear-gradient(135deg,var(--s1),var(--s2) 50%,var(--s3));box-shadow:0 12px 26px rgba(0,0,0,.65);transform-origin:50% 100%;transition:transform .18s ease,top .18s ease;cursor:pointer}
+.hand img{display:block;width:100%;height:100%;border-radius:9px}
+.hand.play{animation:glowGold 1.6s ease-in-out infinite}
+.hand:hover{top:690px !important;transform:none !important;z-index:40}
+.hud{opacity:.45;transition:opacity .25s ease}
+.hud:hover,.hud.live{opacity:1}
+.pill{position:absolute;display:flex;align-items:center;gap:12px;padding:10px 16px 10px 10px;border-radius:999px;background:rgba(9,10,16,.8);box-shadow:0 0 0 1px rgba(255,255,255,.1),0 10px 24px rgba(0,0,0,.5);z-index:20}
+.turn{width:40px;height:40px;border-radius:20px;background:linear-gradient(135deg,#ffe2a3,#f2c46d 50%,#b4842d);color:#2a1d05;font:700 15px/40px Inter,sans-serif;text-align:center}
+.logbtn{width:100%;min-height:44px;display:flex;align-items:center;gap:10px;padding:0 14px;border:0;border-radius:22px;background:rgba(9,10,16,.82);box-shadow:0 0 0 1px rgba(255,255,255,.1);color:#d6d8e3;font:500 13px/18px Inter,sans-serif;cursor:pointer}
+.logpanel{margin-top:8px;padding:12px 14px;border-radius:14px;background:rgba(9,10,16,.92);box-shadow:0 0 0 1px rgba(255,255,255,.1),0 16px 36px rgba(0,0,0,.6);display:flex;flex-direction:column;gap:8px}
+.log{margin:0;font:400 12.5px/17px Inter,sans-serif;color:#b9bccb}
+.log b{font-weight:600;color:#ffffff}
+.preview{position:absolute;z-index:35}
+.dot{width:9px;height:9px;border-radius:5px;background:#4ade80;box-shadow:0 0 10px #4ade80}
+.primary{height:56px;border:0;border-radius:12px;background:#f2c46d;color:#1f1505;font:700 18px/1 Inter,sans-serif;letter-spacing:.01em;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35),0 0 0 1px #7a5a1c,0 10px 22px rgba(0,0,0,.55)}
+.primary:hover{filter:brightness(1.08)}
+.kbd{font:700 12px/1 Inter,sans-serif;padding:4px 6px;border-radius:5px;background:rgba(42,29,5,.16)}
+.secondary{height:46px;border:0;border-radius:12px;background:rgba(20,22,32,.9);color:#ffffff;font:600 16px/1 Inter,sans-serif;box-shadow:inset 0 0 0 1px rgba(255,255,255,.18);cursor:pointer}
+.phases{display:flex;gap:3px}
+.ph{width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;background:rgba(9,10,16,.85);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.ph.done{opacity:.55}
+.ph.now{background:#f2c46d;box-shadow:0 0 12px rgba(242,196,109,.7)}
+.secondary:hover{box-shadow:inset 0 0 0 1px #f2c46d}
+.auto{position:relative;display:flex;align-items:center;justify-content:space-between;min-height:44px;font:500 13px/16px Inter,sans-serif;color:#d6d8e3;cursor:pointer}
+.sw{position:relative;width:38px;height:22px;border-radius:11px;background:#262836;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+.sw span{position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:8px;background:#b9bccb}
+.icon{width:44px;height:44px;border:0;border-radius:12px;background:rgba(9,10,16,.8);box-shadow:0 0 0 1px rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.flow{stroke-dasharray:3 13;animation:flow .7s linear infinite}
+.panel{position:absolute;border-radius:22px}
+.cdmg{display:flex;gap:6px}
+.cdmg span{height:22px;padding:0 8px;border-radius:11px;background:rgba(9,10,16,.85);box-shadow:0 0 0 1px rgba(255,255,255,.14);font:600 11px/22px Inter,sans-serif;color:#d6d8e3;white-space:nowrap}
+</style>
+</helmet>
+<div class="realmode" style="position: relative; width: 1440px; height: 900px; overflow: hidden; font-family: Inter, sans-serif; color: #ffffff; background: radial-gradient(40% 50% at 16% -6%, rgba(79,163,255,.4), rgba(79,163,255,0) 70%), radial-gradient(40% 50% at 50% -6%, rgba(63,208,138,.36), rgba(63,208,138,0) 70%), radial-gradient(40% 50% at 84% -6%, rgba(63,214,224,.4), rgba(63,214,224,0) 70%), radial-gradient(110% 60% at 50% 106%, rgba(255,90,61,.42), rgba(255,90,61,0) 62%), radial-gradient(ellipse at 50% 50%, #1b1f33 0%, #0d0f1a 70%, #07080d 100%)">
+<div style="position: absolute; left: 0; right: 0; top: 344px; height: 2px; background: linear-gradient(90deg, rgba(242,196,109,0), rgba(242,196,109,.75) 30%, rgba(242,196,109,.75) 70%, rgba(242,196,109,0)); box-shadow: 0 0 18px rgba(242,196,109,.5)"></div>
+<div class="panel" style="left: 8px; top: 8px; width: 464px; height: 326px; background: linear-gradient(180deg, #4fa3ff26, rgba(9,10,16,0) 70%); box-shadow: 0 0 0 1px rgba(255,255,255,.08);"></div>
+<div class="por" style="left: 207px; top: 16px; width: 66px; height: 66px; box-shadow: 0 0 0 3px #4fa3ff, 0 0 0 6px #07080d, 0 0 26px #4fa3ff"><img src="/_blob/18c5e6db17f9c6e4c93837e0ba015f65" alt="Portrait: Oloro"></div>
+<div class="life" style="left: 204px; top: 66px; box-shadow: 0 0 0 2px #4fa3ff, 0 6px 14px rgba(0,0,0,.6)">38</div>
+<div class="who hud" style="left: 24px; top: 16px"><b>Oloro</b><span>Bot · Esper</span><span>6 in hand</span></div>
+<div class="hud" style="position: absolute; left: 144px; top: 14px" title="Library: 61"><div class="pile"><div class="slv" style="width: 40px; height: 56px; --s1:#7cc4ff;--s2:#1f5fc0;--s3:#0a1d47;--rim:#dfe9ff"><span class="emb"></span></div></div><span class="zc" style="bottom: -9px">61</span></div>
+<div class="cmdz" style="left: 290px; top: 4px">
+<div class="cmdl">Commander · tax 0</div>
+<div class="c cmd" style="position: relative; width: 52px; height: 73px; --b1: #f6ecc4; --b2: #4fa3ff; --b3: #a98bc4" onMouseEnter="{{ peek.oloro }}"><img class="art" src="/_blob/3b039d46a202909f8403cdb673ea0f72" alt="Commander: Oloro"><div class="foil"></div></div>
+</div>
+<div class="c opp land" style="left: 113px; top: 106px; width: 52px; height: 73px; --b1: #4fa3ff; --b2: #4fa3ff; --b3: #4fa3ff" onMouseEnter="{{ peek.risland }}"><img class="art" src="/_blob/24c40b46bf3f0b6c61678e655ca447a1" alt="Island"></div>
+<div class="c opp land tap" style="left: 184px; top: 106px; width: 52px; height: 73px; --b1: #4fa3ff; --b2: #4fa3ff; --b3: #4fa3ff" onMouseEnter="{{ peek.risland }}"><img class="art" src="/_blob/24c40b46bf3f0b6c61678e655ca447a1" alt="Island, tapped"></div>
+<div class="c opp land" style="left: 255px; top: 106px; width: 52px; height: 73px; --b1: #f6ecc4; --b2: #f6ecc4; --b3: #f6ecc4" onMouseEnter="{{ peek.rplains }}"><img class="art" src="/_blob/9b838828bbd58a1a6e6d526e3bdc488f" alt="Plains"></div>
+<div class="c opp land" style="left: 315px; top: 106px; width: 52px; height: 73px; --b1: #c4cad6; --b2: #c4cad6; --b3: #c4cad6" onMouseEnter="{{ peek.rsolring }}"><img class="art" src="/_blob/c41f86a45b559f9f1acf9badd3c84357" alt="Sol Ring"></div>
+<div class="c opp" style="left: 79px; top: 186px; width: 84px; height: 117px; --b1: #f6ecc4; --b2: #f6ecc4; --b3: #f6ecc4" onMouseEnter="{{ peek.rserraangel }}"><img class="art" src="/_blob/bf21ce5394abb9d19afb0c961833c1d7" alt="Serra Angel"><div class="kws"><span class="kw" title="Flying"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" role="img" aria-label="Flying" style="stroke: #ffffff; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round"><path d="M3 15c5-1 8-5 9-11 1 6 4 10 9 11-4 0-7 2-9 5-2-3-5-5-9-5z"></path></svg></span><span class="kw" title="Vigilance"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" role="img" aria-label="Vigilance" style="stroke: #ffffff; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"></path><circle cx="12" cy="12" r="2.6"></circle></svg></span></div><div class="pt sm">4/4</div></div>
+<div class="c opp tap" style="left: 198px; top: 186px; width: 84px; height: 117px; --b1: #f6ecc4; --b2: #f6ecc4; --b3: #f6ecc4" onMouseEnter="{{ peek.rheroofbladehold }}"><img class="art" src="/_blob/c8c3d3259fdfe143f03b9f91d0218a3f" alt="Hero of Bladehold, tapped"><div class="pt sm">3/4</div></div>
+<div class="c opp" style="left: 317px; top: 186px; width: 84px; height: 117px; --b1: #f6ecc4; --b2: #f6ecc4; --b3: #f6ecc4" onMouseEnter="{{ peek.rstarfieldshepherd }}"><img class="art" src="/_blob/e1e0af352121754328c43be04837e71d" alt="Starfield Shepherd"><div class="kws"><span class="kw" title="Flying"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" role="img" aria-label="Flying" style="stroke: #ffffff; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round"><path d="M3 15c5-1 8-5 9-11 1 6 4 10 9 11-4 0-7 2-9 5-2-3-5-5-9-5z"></path></svg></span></div><div class="pt sm">3/2</div></div>
+<div class="hud cdmg" style="position: absolute; left: 24px; top: 310px"><span>Commander damage: from you 0 · from Urza 0</span></div>
+<div class="panel" style="left: 488px; top: 8px; width: 464px; height: 326px; background: linear-gradient(180deg, #3fd08a26, rgba(9,10,16,0) 70%); box-shadow: 0 0 0 1px rgba(255,255,255,.08);"></div>
+<div class="por" style="left: 687px; top: 16px; width: 66px; height: 66px; box-shadow: 0 0 0 3px #3fd08a, 0 0 0 6px #07080d, 0 0 26px #3fd08a"><img src="/_blob/828791a43d1db6720b7b8c2d85754d83" alt="Portrait: Muldrotha"></div>
+<div class="life" style="left: 684px; top: 66px; box-shadow: 0 0 0 2px #3fd08a, 0 6px 14px rgba(0,0,0,.6)">27</div>
+<div class="who hud" style="left: 504px; top: 16px"><b>Muldrotha</b><span>Bot · Sultai</span><span>3 in hand</span></div>
+<div class="hud" style="position: absolute; left: 624px; top: 14px" title="Library: 54"><div class="pile"><div class="slv" style="width: 40px; height: 56px; --s1:#6ff0a8;--s2:#13804f;--s3:#06301f;--rim:#c9f5dc"><span class="emb"></span></div></div><span class="zc" style="bottom: -9px">54</span></div>
+<div class="cmdz" style="left: 770px; top: 4px">
+<div class="cmdl">Commander · tax 2</div>
+<div class="c cmd" style="position: relative; width: 52px; height: 73px; --b1: #a98bc4; --b2: #3fd08a; --b3: #4fa3ff" onMouseEnter="{{ peek.muldrotha }}"><img class="art" src="/_blob/8efa5d495683f0c919f5f4020fcc0bbc" alt="Commander: Muldrotha"><div class="foil"></div></div>
+</div>
+<div class="c opp land" style="left: 582px; top: 106px; width: 52px; height: 73px; --b1: #a98bc4; --b2: #a98bc4; --b3: #a98bc4" onMouseEnter="{{ peek.rswamp }}"><img class="art" src="/_blob/a0428d4cf5e2788d47e5ec148b3a48ec" alt="Swamp"></div>
+<div class="c opp land tap" style="left: 653px; top: 106px; width: 52px; height: 73px; --b1: #3fd08a; --b2: #4fa3ff; --b3: #4fa3ff" onMouseEnter="{{ peek.rbreedingpool }}"><img class="art" src="/_blob/95d3aca65e300d43f79469c32ece04c6" alt="Breeding Pool, tapped"></div>
+<div class="c opp land" style="left: 724px; top: 106px; width: 52px; height: 73px; --b1: #a98bc4; --b2: #3fd08a; --b3: #3fd08a" onMouseEnter="{{ peek.rgolgarirotfarm }}"><img class="art" src="/_blob/0e8cdf256ef48f8e0e131759a577b120" alt="Golgari Rot Farm"></div>
+<div class="c opp land tap" style="left: 795px; top: 106px; width: 52px; height: 73px; --b1: #c4cad6; --b2: #c4cad6; --b3: #c4cad6" onMouseEnter="{{ peek.rarcanesignet }}"><img class="art" src="/_blob/789e04bfe7141bbe46fb77e3fca287e2" alt="Arcane Signet, tapped"></div>
+<div class="c opp" style="left: 559px; top: 186px; width: 84px; height: 117px; --b1: #3fd08a; --b2: #4fa3ff; --b3: #4fa3ff" onMouseEnter="{{ peek.rurotitanofnatureswrath }}"><img class="art" src="/_blob/c4d4c49a59c682ad6399b3b97fb127bc" alt="Uro, Titan of Nature’s Wrath"><div class="pt sm">6/6</div></div>
+<div class="c opp tap" style="left: 678px; top: 186px; width: 84px; height: 117px; --b1: #3fd08a; --b2: #3fd08a; --b3: #3fd08a" onMouseEnter="{{ peek.rlotuscobra }}"><img class="art" src="/_blob/030a40ed3649659e0dc6ea6fdb8fa345" alt="Lotus Cobra, tapped"><div class="pt sm">2/1</div></div>
+<div class="c opp" style="left: 797px; top: 186px; width: 84px; height: 117px; --b1: #3fd08a; --b2: #3fd08a; --b3: #3fd08a" onMouseEnter="{{ peek.rdryadoftheilysiangrove }}"><img class="art" src="/_blob/8a01adf58cda188a311c55f7ea7fdc6f" alt="Dryad of the Ilysian Grove"><div class="pt sm">2/4</div></div>
+<div class="hud cdmg" style="position: absolute; left: 504px; top: 310px"><span>Commander damage: from you 6 · from Urza 0</span></div>
+<div class="panel" style="left: 968px; top: 8px; width: 464px; height: 326px; background: linear-gradient(180deg, #3fd6e026, rgba(9,10,16,0) 70%); box-shadow: 0 0 0 2px rgba(255,77,106,.85), 0 0 40px rgba(255,77,106,.35), inset 0 0 60px rgba(255,77,106,.12);"></div>
+<div class="por" style="left: 1167px; top: 16px; width: 66px; height: 66px; box-shadow: 0 0 0 3px #3fd6e0, 0 0 0 6px #07080d, 0 0 26px #3fd6e0"><img src="/_blob/1b1fd4335173c419d0307af37f0f82cd" alt="Portrait: Urza"></div>
+<div class="life" style="left: 1164px; top: 66px; box-shadow: 0 0 0 2px #3fd6e0, 0 6px 14px rgba(0,0,0,.6)">31</div>
+<div class="who hud" style="left: 984px; top: 16px"><b>Urza</b><span>Bot · Mono blue</span><span>4 in hand</span></div>
+<div class="hud" style="position: absolute; left: 1104px; top: 14px" title="Library: 57"><div class="pile"><div class="slv" style="width: 40px; height: 56px; --s1:#7af0ff;--s2:#1386a8;--s3:#062c3d;--rim:#bff6ff"><span class="emb"></span></div></div><span class="zc" style="bottom: -9px">57</span></div>
+<div class="cmdz" style="left: 1250px; top: 4px">
+<div class="cmdl">Commander · tax 0</div>
+<div class="c cmd" style="position: relative; width: 52px; height: 73px; --b1: #4fa3ff; --b2: #4fa3ff; --b3: #4fa3ff" onMouseEnter="{{ peek.urza }}"><img class="art" src="/_blob/7bc40439e67fc2d4eb5dfd76dcf4b8ee" alt="Commander: Urza"><div class="foil"></div></div>
+</div>
+<div class="c opp land" style="left: 1073px; top: 106px; width: 52px; height: 73px; --b1: #4fa3ff; --b2: #4fa3ff; --b3: #4fa3ff" onMouseEnter="{{ peek.rseatofthesynod }}"><img class="art" src="/_blob/6c1bba4743cb939ab05658d2a3b8efb1" alt="Seat of the Synod"></div>
+<div class="c opp land" style="left: 1133px; top: 106px; width: 52px; height: 73px; --b1: #4fa3ff; --b2: #4fa3ff; --b3: #4fa3ff" onMouseEnter="{{ peek.risland }}"><img class="art" src="/_blob/24c40b46bf3f0b6c61678e655ca447a1" alt="Island"></div>
+<div class="c opp land" style="left: 1193px; top: 106px; width: 52px; height: 73px; --b1: #c4cad6; --b2: #c4cad6; --b3: #c4cad6" onMouseEnter="{{ peek.rthoughtvessel }}"><img class="art" src="/_blob/debcab02454f0df1cc71c7856dc16190" alt="Thought Vessel"></div>
+<div class="c opp land tap" style="left: 1264px; top: 106px; width: 52px; height: 73px; --b1: #c4cad6; --b2: #c4cad6; --b3: #c4cad6" onMouseEnter="{{ peek.rcommandtower }}"><img class="art" src="/_blob/65282a305bd595d33eb8eecd8e778d35" alt="Command Tower, tapped"></div>
+<div class="c opp" style="left: 1056px; top: 186px; width: 84px; height: 117px; --b1: #c4cad6; --b2: #c4cad6; --b3: #c4cad6" onMouseEnter="{{ peek.rmyrbattlesphere }}"><img class="art" src="/_blob/826cff751080bbfb4b1a3fcbe7a2b673" alt="Myr Battlesphere"><div class="pt sm">4/7</div></div>
+<div class="c opp" style="left: 1158px; top: 186px; width: 84px; height: 117px; --b1: #c4cad6; --b2: #c4cad6; --b3: #c4cad6" onMouseEnter="{{ peek.rwurmcoilengine }}"><img class="art" src="/_blob/0ddeee26e69a2b4958250639edfddb1a" alt="Wurmcoil Engine"><div class="kws"><span class="kw" title="Deathtouch"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" role="img" aria-label="Deathtouch" style="stroke: #ffffff; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round"><path d="M12 3a7 7 0 0 0-4 12.7V20h8v-4.3A7 7 0 0 0 12 3z"></path><circle cx="9.5" cy="11" r="1.4"></circle><circle cx="14.5" cy="11" r="1.4"></circle></svg></span><span class="kw" title="Lifelink"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" role="img" aria-label="Lifelink" style="stroke: #ffffff; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"></path></svg></span></div><div class="pt sm">6/6</div></div>
+<div class="c opp" style="left: 1260px; top: 186px; width: 84px; height: 117px; --b1: #4fa3ff; --b2: #4fa3ff; --b3: #4fa3ff" onMouseEnter="{{ peek.retheriumsculptor }}"><img class="art" src="/_blob/8104da1b2a4a1346087db52b215dc45c" alt="Etherium Sculptor"><div class="pt sm">1/2</div></div>
+<div class="hud cdmg" style="position: absolute; left: 984px; top: 310px"><span>Commander damage: from you 0 · from Muldrotha 0</span></div>
+<div style="position: absolute; left: 1282px; top: 310px; height: 22px; padding: 0 10px; border-radius: 11px; background: #ff4d6a; font: 700 11px/22px Inter, sans-serif; color: #ffffff; box-shadow: 0 0 14px rgba(255,77,106,.7)">Under attack</div>
+<div class="c mine equip" style="left: 384px; top: 354px; width: 104px; height: 133px; --b1: #c4cad6; --b2: #c4cad6; --b3: #c4cad6" title="Bonesplitter, attached"><img class="art" src="/_blob/dc7d11833768a4805fc7722a2f95dde1" alt="Bonesplitter, attached"><div class="eqb"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="stroke: #ffffff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"></path><path d="M13 19l6-6M16 16l4 4M19 21l2-2"></path></svg></div></div>
+<div class="c mine atk" style="left: 420px; top: 348px; width: 104px; height: 145px; --b1: #3fd08a; --b2: #3fd08a; --b3: #3fd08a" onMouseEnter="{{ peek.rthrunthelasttroll }}"><img class="art" src="/_blob/11c3299807213296ee6ff3cdd9bcbe88" alt="Thrun, the Last Troll, attacking"><div class="flag red"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="stroke: #ffffff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"></path><path d="M13 19l6-6M16 16l4 4M19 21l2-2"></path></svg></div><div class="pt"><span class="up">6</span>/4</div></div>
+<div class="c mine" style="left: 546px; top: 384px; width: 104px; height: 145px; --b1: #3fd08a; --b2: #3fd08a; --b3: #3fd08a" onMouseEnter="{{ peek.rtravelingchocobo }}"><img class="art" src="/_blob/99bd40d0cafc4c1d291078d96bb68ca6" alt="Traveling Chocobo"><div class="pt">3/2</div></div>
+<div class="c mine atk" style="left: 672px; top: 348px; width: 104px; height: 145px; --b1: #ff5a3d; --b2: #ff5a3d; --b3: #ff5a3d" onMouseEnter="{{ peek.rgoblinguide }}"><img class="art" src="/_blob/4c8cdcf31d9b3fad148464fc48a1d922" alt="Goblin Guide, attacking"><div class="kws"><span class="kw" title="Haste"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" role="img" aria-label="Haste" style="stroke: #ffffff; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"></path></svg></span></div><div class="flag red"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="stroke: #ffffff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"></path><path d="M13 19l6-6M16 16l4 4M19 21l2-2"></path></svg></div><div class="pt">2/2</div></div>
+<div class="c mine ghost" style="left: 798px; top: 384px; width: 104px; height: 145px; --b1: #3fd08a; --b2: #3fd08a; --b3: #3fd08a"><img class="art" src="/_blob/84406878476aaa0502d6bc13a2513704" alt="Another Grizzly Bears"></div>
+<div class="c mine ghost" style="left: 812px; top: 384px; width: 104px; height: 145px; --b1: #3fd08a; --b2: #3fd08a; --b3: #3fd08a"><img class="art" src="/_blob/84406878476aaa0502d6bc13a2513704" alt="Another Grizzly Bears"></div>
+<div class="c mine" style="left: 826px; top: 384px; width: 104px; height: 145px; --b1: #3fd08a; --b2: #3fd08a; --b3: #3fd08a" onMouseEnter="{{ peek.rgrizzlybears }}"><img class="art" src="/_blob/84406878476aaa0502d6bc13a2513704" alt="Grizzly Bears"><div class="pt">2/2</div></div>
+<div class="c mine" style="left: 952px; top: 384px; width: 104px; height: 145px; --b1: #3fd08a; --b2: #3fd08a; --b3: #3fd08a" onMouseEnter="{{ peek.rdunechanter }}"><img class="art" src="/_blob/239611f26b178f1923a567512da34f21" alt="Dune Chanter"><div class="pt">2/3</div></div>
+<div class="c mine land" style="left: 493px; top: 542px; width: 70px; height: 98px; --b1: #ff5a3d; --b2: #ff5a3d; --b3: #ff5a3d" onMouseEnter="{{ peek.rmountain }}"><img class="art" src="/_blob/48f2094919c7df359ce32884f764e304" alt="Mountain"></div>
+<div class="c mine land tap" style="left: 589px; top: 542px; width: 70px; height: 98px; --b1: #ff5a3d; --b2: #ff5a3d; --b3: #ff5a3d" onMouseEnter="{{ peek.rmountain }}"><img class="art" src="/_blob/48f2094919c7df359ce32884f764e304" alt="Mountain, tapped"></div>
+<div class="c mine land tap" style="left: 699px; top: 542px; width: 70px; height: 98px; --b1: #3fd08a; --b2: #3fd08a; --b3: #3fd08a" onMouseEnter="{{ peek.rforest }}"><img class="art" src="/_blob/d095b59e5433b4eadde1e6b8b2ffe592" alt="Forest, tapped"></div>
+<div class="c mine land" style="left: 795px; top: 542px; width: 70px; height: 98px; --b1: #3fd08a; --b2: #3fd08a; --b3: #3fd08a" onMouseEnter="{{ peek.rforest }}"><img class="art" src="/_blob/d095b59e5433b4eadde1e6b8b2ffe592" alt="Forest"></div>
+<div class="c mine land" style="left: 877px; top: 542px; width: 70px; height: 98px; --b1: #ff5a3d; --b2: #3fd08a; --b3: #3fd08a" onMouseEnter="{{ peek.rstompingground }}"><img class="art" src="/_blob/a1ed1e7a72db35a4c81fa0e6b403a5ca" alt="Stomping Ground"></div>
+<svg width="1440" height="900" viewBox="0 0 1440 900" aria-hidden="true" style="position: absolute; left: 0; top: 0; pointer-events: none; z-index: 21">
+<linearGradient id="ar0" gradientUnits="userSpaceOnUse" x1="472" y1="348" x2="1170" y2="104"><stop offset="0" style="stop-color: #ff4d6a; stop-opacity: .15"></stop><stop offset=".55" style="stop-color: #ff4d6a; stop-opacity: .85"></stop><stop offset="1" style="stop-color: #ff4d6a; stop-opacity: 1"></stop></linearGradient>
+<path d="M473.2 348.9 L475.9 345.3 L478.9 341.8 L482.3 338.4 L486.0 334.9 L490.0 331.6 L494.3 328.2 L499.0 325.0 L503.9 321.7 L509.1 318.5 L514.6 315.4 L520.4 312.2 L526.5 309.2 L532.8 306.1 L539.4 303.1 L546.2 300.1 L553.3 297.2 L560.6 294.3 L568.1 291.4 L575.9 288.5 L583.8 285.7 L592.0 282.9 L600.4 280.1 L608.9 277.4 L617.6 274.6 L626.6 271.9 L635.6 269.2 L644.9 266.6 L654.3 263.9 L663.8 261.3 L673.5 258.6 L683.3 256.0 L693.2 253.4 L703.2 250.8 L713.4 248.2 L723.6 245.6 L734.0 243.0 L744.4 240.4 L754.9 237.9 L765.5 235.3 L776.2 232.7 L786.9 230.1 L797.6 227.5 L808.5 224.9 L819.3 222.3 L830.2 219.7 L841.1 217.1 L852.0 214.4 L862.9 211.8 L873.8 209.1 L884.7 206.4 L895.6 203.7 L906.5 201.0 L917.3 198.2 L928.1 195.4 L938.9 192.6 L949.6 189.8 L960.3 187.0 L970.9 184.1 L981.4 181.2 L991.8 178.2 L1002.2 175.2 L1012.5 172.2 L1022.6 169.2 L1032.7 166.1 L1042.6 162.9 L1052.5 159.8 L1062.2 156.5 L1071.7 153.3 L1081.1 150.0 L1090.4 146.6 L1099.5 143.2 L1108.4 139.7 L1117.2 136.2 L1125.8 132.6 L1134.2 129.0 L1142.4 125.3 L1137.0 113.6 L1129.0 117.3 L1120.8 121.0 L1112.4 124.6 L1103.8 128.2 L1095.0 131.7 L1086.1 135.2 L1077.0 138.7 L1067.7 142.1 L1058.3 145.4 L1048.8 148.7 L1039.1 152.0 L1029.3 155.3 L1019.3 158.5 L1009.3 161.7 L999.1 164.8 L988.8 167.9 L978.5 171.0 L968.1 174.0 L957.5 177.1 L947.0 180.1 L936.3 183.0 L925.6 186.0 L914.9 188.9 L904.1 191.8 L893.3 194.6 L882.4 197.5 L871.6 200.3 L860.7 203.2 L849.9 206.0 L839.0 208.8 L828.1 211.5 L817.3 214.3 L806.5 217.1 L795.7 219.8 L785.0 222.6 L774.3 225.3 L763.7 228.0 L753.1 230.8 L742.7 233.5 L732.2 236.2 L721.9 239.0 L711.7 241.7 L701.5 244.5 L691.5 247.2 L681.6 250.0 L671.8 252.7 L662.2 255.5 L652.6 258.3 L643.3 261.1 L634.0 263.9 L625.0 266.7 L616.0 269.6 L607.3 272.4 L598.8 275.3 L590.4 278.2 L582.2 281.2 L574.3 284.1 L566.5 287.1 L558.9 290.1 L551.6 293.2 L544.5 296.2 L537.7 299.3 L531.1 302.5 L524.7 305.6 L518.6 308.8 L512.8 312.1 L507.2 315.4 L502.0 318.7 L497.0 322.1 L492.3 325.5 L487.9 329.0 L483.8 332.5 L480.1 336.1 L476.6 339.7 L473.5 343.4 L470.8 347.1 Z" style="fill: url(#ar0); filter: drop-shadow(0 0 7px #ff4d6a)"></path>
+<path d="M1172.4 104.4 L1143.4 141.9 L1143.3 117.8 L1125.1 101.9 Z" style="fill: #ff4d6a; stroke: #ffffff; stroke-width: 2; stroke-linejoin: round; filter: drop-shadow(0 0 9px #ff4d6a)"></path>
+<circle cx="472" cy="348" r="6" style="fill: #ffffff; stroke: #ff4d6a; stroke-width: 3; filter: drop-shadow(0 0 6px #ff4d6a)"></circle>
+
+<linearGradient id="ar1" gradientUnits="userSpaceOnUse" x1="724" y1="348" x2="1206" y2="108"><stop offset="0" style="stop-color: #ff4d6a; stop-opacity: .15"></stop><stop offset=".55" style="stop-color: #ff4d6a; stop-opacity: .85"></stop><stop offset="1" style="stop-color: #ff4d6a; stop-opacity: 1"></stop></linearGradient>
+<path d="M724.9 349.2 L728.3 346.7 L731.8 344.2 L735.5 341.8 L739.4 339.3 L743.4 336.9 L747.6 334.5 L751.9 332.1 L756.4 329.7 L761.0 327.3 L765.7 324.9 L770.6 322.5 L775.6 320.2 L780.7 317.8 L785.9 315.5 L791.3 313.1 L796.7 310.7 L802.3 308.4 L808.0 306.0 L813.8 303.7 L819.7 301.3 L825.7 299.0 L831.7 296.6 L837.9 294.2 L844.1 291.8 L850.4 289.5 L856.8 287.1 L863.3 284.6 L869.8 282.2 L876.4 279.8 L883.1 277.3 L889.8 274.9 L896.6 272.4 L903.4 269.9 L910.3 267.4 L917.2 264.9 L924.1 262.3 L931.1 259.8 L938.1 257.2 L945.1 254.6 L952.2 251.9 L959.2 249.2 L966.3 246.6 L973.4 243.8 L980.5 241.1 L987.7 238.3 L994.8 235.5 L1001.9 232.6 L1009.0 229.8 L1016.1 226.9 L1023.2 223.9 L1030.2 220.9 L1037.3 217.9 L1044.3 214.8 L1051.3 211.7 L1058.2 208.6 L1065.2 205.4 L1072.0 202.2 L1078.9 198.9 L1085.7 195.6 L1092.4 192.2 L1099.1 188.8 L1105.7 185.3 L1112.3 181.8 L1118.8 178.2 L1125.2 174.6 L1131.5 170.9 L1137.8 167.2 L1144.0 163.4 L1150.1 159.5 L1156.1 155.6 L1162.1 151.7 L1167.9 147.6 L1173.7 143.5 L1179.3 139.3 L1184.8 135.1 L1176.8 125.0 L1171.5 129.2 L1166.1 133.3 L1160.6 137.4 L1155.0 141.5 L1149.3 145.5 L1143.5 149.4 L1137.6 153.3 L1131.6 157.1 L1125.5 160.9 L1119.4 164.6 L1113.1 168.3 L1106.8 172.0 L1100.4 175.6 L1093.9 179.1 L1087.4 182.6 L1080.8 186.1 L1074.2 189.5 L1067.5 192.8 L1060.8 196.2 L1054.0 199.5 L1047.1 202.7 L1040.3 205.9 L1033.4 209.1 L1026.4 212.2 L1019.5 215.3 L1012.5 218.4 L1005.5 221.4 L998.5 224.4 L991.5 227.4 L984.4 230.3 L977.4 233.2 L970.4 236.1 L963.4 239.0 L956.3 241.8 L949.3 244.6 L942.3 247.4 L935.4 250.1 L928.4 252.8 L921.5 255.5 L914.6 258.2 L907.8 260.9 L901.0 263.5 L894.2 266.1 L887.5 268.8 L880.8 271.3 L874.2 273.9 L867.7 276.5 L861.2 279.0 L854.7 281.6 L848.4 284.1 L842.1 286.6 L835.9 289.1 L829.8 291.6 L823.7 294.1 L817.8 296.6 L811.9 299.1 L806.1 301.6 L800.5 304.1 L794.9 306.5 L789.4 309.0 L784.1 311.5 L778.9 314.0 L773.8 316.4 L768.8 318.9 L763.9 321.4 L759.2 323.9 L754.6 326.4 L750.1 328.9 L745.8 331.4 L741.6 334.0 L737.6 336.5 L733.7 339.1 L730.0 341.6 L726.5 344.2 L723.1 346.8 Z" style="fill: url(#ar1); filter: drop-shadow(0 0 7px #ff4d6a)"></path>
+<path d="M1209.2 107.9 L1189.6 151.1 L1183.9 127.6 L1162.5 116.4 Z" style="fill: #ff4d6a; stroke: #ffffff; stroke-width: 2; stroke-linejoin: round; filter: drop-shadow(0 0 9px #ff4d6a)"></path>
+<circle cx="724" cy="348" r="6" style="fill: #ffffff; stroke: #ff4d6a; stroke-width: 3; filter: drop-shadow(0 0 6px #ff4d6a)"></circle>
+
+</svg>
+<div class="por active" style="left: 680px; top: 648px; width: 80px; height: 80px; box-shadow: 0 0 0 3px #f2c46d, 0 0 0 6px #07080d, 0 0 26px #f2c46d"><img src="/_blob/22ccdc03056203ff39c42be7a8997e2d" alt="Portrait: You"></div>
+<div class="life" style="left: 684px; top: 712px; box-shadow: 0 0 0 2px #f2c46d, 0 6px 14px rgba(0,0,0,.6)">34</div>
+<div class="hud" style="position: absolute; left: 486px; top: 652px; display: flex; gap: 8px">
+<div class="zone" title="Library: 58"><div class="pile"><div class="slv" style="width: 52px; height: 72px; --s1:#ff7a4d;--s2:#a3192f;--s3:#3b0712;--rim:#f2c46d"><span class="emb"></span></div></div><span class="zc">58</span></div>
+<div class="zone" title="Graveyard: 7"><div class="gy" style="width: 52px; height: 72px"><img src="/_blob/912c8da972c15535e4c51c6310e4185b" alt="Top of graveyard"></div><span class="zc">7</span></div>
+<div class="zone" title="Exile: 1"><div class="ex" style="width: 52px; height: 72px"></div><span class="zc">1</span></div>
+</div>
+<div class="cmdz" style="left: 784px; top: 648px">
+<div class="cmdl">Commander · tax 2</div>
+<div class="c cmd" style="position: relative; width: 66px; height: 92px; --b1: #ff5a3d; --b2: #3fd08a; --b3: #f6ecc4" onMouseEnter="{{ peek.gishath }}"><img class="art" src="/_blob/c672ce001f592723d71fee81da77d18b" alt="Commander: Gishath"><div class="foil"></div></div>
+</div>
+<div class="hud cdmg" style="position: absolute; left: 486px; top: 760px"><span>Commander damage taken: Oloro 0 · Muldrotha 9 · Urza 0</span></div>
+<div class="hand" style="left: 404px; top: 812px; width: 168px; height: 234px; transform: rotate(-8deg); --s1:#ff7a4d;--s2:#a3192f;--s3:#3b0712;--rim:#f2c46d" onMouseEnter="{{ peek.inferno }}"><img src="/_blob/621ae9ec0b5509f5fce7dda4809d36fe" alt="Inferno Titan"></div>
+<div class="hand play" style="left: 520px; top: 800px; width: 168px; height: 234px; transform: rotate(-4deg); --s1:#ff7a4d;--s2:#a3192f;--s3:#3b0712;--rim:#f2c46d" onMouseEnter="{{ peek.chain }}"><img src="/_blob/5cdc9e52e1bec5afc41987b2b65439b3" alt="Chain Lightning, playable"></div>
+<div class="hand" style="left: 636px; top: 796px; width: 168px; height: 234px; transform: rotate(0deg); --s1:#ff7a4d;--s2:#a3192f;--s3:#3b0712;--rim:#f2c46d" onMouseEnter="{{ peek.confluence }}"><img src="/_blob/48cf8bc2faa7f1da21a763d749ee65a0" alt="Fiery Confluence"></div>
+<div class="hand play" style="left: 752px; top: 800px; width: 168px; height: 234px; transform: rotate(4deg); --s1:#ff7a4d;--s2:#a3192f;--s3:#3b0712;--rim:#f2c46d" onMouseEnter="{{ peek.mountainFull }}"><img src="/_blob/48f2094919c7df359ce32884f764e304" alt="Mountain, playable"></div>
+<div class="hand" style="left: 868px; top: 812px; width: 168px; height: 234px; transform: rotate(8deg); --s1:#ff7a4d;--s2:#a3192f;--s3:#3b0712;--rim:#f2c46d" onMouseEnter="{{ peek.bears }}"><img src="/_blob/84406878476aaa0502d6bc13a2513704" alt="Grizzly Bears"></div>
+<div class="hud" style="position: absolute; left: 20px; top: 846px; width: 320px">
+<button type="button" class="logbtn" onClick="{{ toggleLog }}" aria-expanded="{{ logOpen }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="stroke: #f2c46d; stroke-width: 2; stroke-linecap: round"><path d="M4 6h16M4 12h16M4 18h10"></path></svg><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left"><b>You</b> attacked Urza with Thrun and Goblin Guide.</span><span style="color: #8f93a6">{{ logLabel }}</span></button>
+<sc-if value="{{ logOpen }}" hint-placeholder-val="{{ false }}"><div class="logpanel"><p class="log"><b>Muldrotha</b> played Breeding Pool from the graveyard.</p><p class="log"><b>Urza</b> created a Construct.</p><p class="log"><b>You</b> cast Gishath from the command zone (tax 2).</p><p class="log"><b>You</b> attacked Urza with Thragtusk and Goblin Guide.</p></div></sc-if>
+</div>
+<button type="button" class="hud icon" aria-label="Table settings" style="position: absolute; left: 1384px; top: 352px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="stroke: #d6d8e3; stroke-width: 2; stroke-linecap: round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"></path><circle cx="16" cy="7" r="2"></circle><circle cx="10" cy="17" r="2"></circle></svg></button>
+<div class="preview" style="left: 20px; top: 452px; width: 200px">
+<div style="width: 200px; height: 279px; border-radius: 14px; overflow: hidden; box-shadow: 0 0 0 1px rgba(255,255,255,.14), 0 24px 60px rgba(0,0,0,.75)"><img src="{{ previewSrc }}" alt="{{ previewName }}" style="display: block; width: 100%; height: 100%"></div>
+<div style="font: 500 12px/16px Inter, sans-serif; color: #b9bccb; margin-top: 8px">Hover a card to inspect it</div>
+</div>
+<div class="hud live" style="position: absolute; left: 1204px; top: 636px; width: 220px; display: flex; flex-direction: column; gap: 10px; z-index: 25">
+<div style="display: flex; align-items: center; gap: 8px; font: 600 13px/16px Inter, sans-serif; color: #ffffff"><span class="dot"></span>Choose attackers</div>
+<div style="display: flex; flex-direction: column; gap: 6px" title="Turn order: you → Oloro → Muldrotha → Urza">
+<div style="display: flex; justify-content: space-between; font: 600 12px/16px Inter, sans-serif"><span style="color: #f2c46d">Turn 7</span><span style="color: #ffffff">Attackers</span></div>
+<div class="phases"><span class="ph done" title="Untap"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" role="img" aria-label="Untap" style="stroke: #d6d8e3; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round"><path d="M20 12a8 8 0 1 1-2.6-5.9"></path><path d="M20 4v5h-5"></path></svg></span><span class="ph done" title="Upkeep"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" role="img" aria-label="Upkeep" style="stroke: #d6d8e3; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round"><path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9"></path></svg></span><span class="ph done" title="Draw"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" role="img" aria-label="Draw" style="stroke: #d6d8e3; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round"><rect x="6" y="3" width="12" height="18" rx="2"></rect><path d="M10 8h4"></path></svg></span><span class="ph done" title="Main 1"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" role="img" aria-label="Main 1" style="stroke: #d6d8e3; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round"><path d="M12 3l8 9-8 9-8-9z"></path></svg></span><span class="ph now" title="Attackers"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" role="img" aria-label="Attackers" style="stroke: #1f1505; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"></path><path d="M13 19l6-6M16 16l4 4"></path></svg></span><span class="ph" title="Blockers"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" role="img" aria-label="Blockers" style="stroke: #d6d8e3; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round"><path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"></path></svg></span><span class="ph" title="Damage"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" role="img" aria-label="Damage" style="stroke: #d6d8e3; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round"><path d="M12 2l2.2 6.2L20 6l-3.2 5.4L22 14l-6 .6L17 21l-5-4-5 4 1-6.4-6-.6 5.2-2.6L4 6l5.8 2.2z"></path></svg></span><span class="ph" title="Main 2"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" role="img" aria-label="Main 2" style="stroke: #d6d8e3; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round"><path d="M12 3l8 9-8 9-8-9z"></path><path d="M12 9v6"></path></svg></span><span class="ph" title="End"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" role="img" aria-label="End" style="stroke: #d6d8e3; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round"><path d="M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z"></path></svg></span></div>
+</div>
+<button type="button" class="primary">Confirm attack</button>
+<button type="button" class="secondary">Cancel</button>
+<label class="auto">Auto-pass<input type="checkbox" aria-label="Auto-pass" style="position: absolute; opacity: 0; width: 1px; height: 1px"><span class="sw"><span></span></span></label>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+const PREVIEWS = {"serra":{"n":"Serra Angel","s":"/_blob/bf21ce5394abb9d19afb0c961833c1d7"},"hero":{"n":"Hero of Bladehold","s":"/_blob/c8c3d3259fdfe143f03b9f91d0218a3f"},"mulldrifter":{"n":"Mulldrifter","s":"/_blob/19f9a5b2f44a1e5b6f43b997dc5bd60a"},"guide":{"n":"Goblin Guide","s":"/_blob/4c8cdcf31d9b3fad148464fc48a1d922"},"gishath":{"n":"Gishath, Sun’s Avatar","s":"/_blob/c672ce001f592723d71fee81da77d18b"},"oloro":{"n":"Oloro, Ageless Ascetic","s":"/_blob/3b039d46a202909f8403cdb673ea0f72"},"muldrotha":{"n":"Muldrotha, the Gravetide","s":"/_blob/8efa5d495683f0c919f5f4020fcc0bbc"},"urza":{"n":"Urza, Lord High Artificer","s":"/_blob/7bc40439e67fc2d4eb5dfd76dcf4b8ee"},"bears":{"n":"Grizzly Bears","s":"/_blob/84406878476aaa0502d6bc13a2513704"},"bolt":{"n":"Lightning Bolt","s":"/_blob/26e94e3931cad2a251fe8b6a82f3a604"},"inferno":{"n":"Inferno Titan","s":"/_blob/621ae9ec0b5509f5fce7dda4809d36fe"},"chain":{"n":"Chain Lightning","s":"/_blob/5cdc9e52e1bec5afc41987b2b65439b3"},"confluence":{"n":"Fiery Confluence","s":"/_blob/48cf8bc2faa7f1da21a763d749ee65a0"},"mountainFull":{"n":"Mountain","s":"/_blob/48f2094919c7df359ce32884f764e304"},"risland":{"n":"Island","s":"/_blob/24c40b46bf3f0b6c61678e655ca447a1"},"rplains":{"n":"Plains","s":"/_blob/9b838828bbd58a1a6e6d526e3bdc488f"},"rsolring":{"n":"Sol Ring","s":"/_blob/c41f86a45b559f9f1acf9badd3c84357"},"rserraangel":{"n":"Serra Angel","s":"/_blob/bf21ce5394abb9d19afb0c961833c1d7"},"rheroofbladehold":{"n":"Hero of Bladehold","s":"/_blob/c8c3d3259fdfe143f03b9f91d0218a3f"},"rmulldrifter":{"n":"Mulldrifter","s":"/_blob/19f9a5b2f44a1e5b6f43b997dc5bd60a"},"rstarfieldshepherd":{"n":"Starfield Shepherd","s":"/_blob/e1e0af352121754328c43be04837e71d"},"rthrunthelasttroll":{"n":"Thrun, the Last Troll","s":"/_blob/11c3299807213296ee6ff3cdd9bcbe88"},"rtravelingchocobo":{"n":"Traveling Chocobo","s":"/_blob/99bd40d0cafc4c1d291078d96bb68ca6"},"rgoblinguide":{"n":"Goblin Guide","s":"/_blob/4c8cdcf31d9b3fad148464fc48a1d922"},"rgrizzlybears":{"n":"Grizzly Bears","s":"/_blob/84406878476aaa0502d6bc13a2513704"},"rdunechanter":{"n":"Dune Chanter","s":"/_blob/239611f26b178f1923a567512da34f21"},"rbonesplitter":{"n":"Bonesplitter","s":"/_blob/dc7d11833768a4805fc7722a2f95dde1"},"rmountain":{"n":"Mountain","s":"/_blob/48f2094919c7df359ce32884f764e304"},"rforest":{"n":"Forest","s":"/_blob/d095b59e5433b4eadde1e6b8b2ffe592"},"rstompingground":{"n":"Stomping Ground","s":"/_blob/a1ed1e7a72db35a4c81fa0e6b403a5ca"},"rurotitanofnatureswrath":{"n":"Uro, Titan of Nature’s Wrath","s":"/_blob/c4d4c49a59c682ad6399b3b97fb127bc"},"rlotuscobra":{"n":"Lotus Cobra","s":"/_blob/030a40ed3649659e0dc6ea6fdb8fa345"},"rdryadoftheilysiangrove":{"n":"Dryad of the Ilysian Grove","s":"/_blob/8a01adf58cda188a311c55f7ea7fdc6f"},"rswamp":{"n":"Swamp","s":"/_blob/a0428d4cf5e2788d47e5ec148b3a48ec"},"rbreedingpool":{"n":"Breeding Pool","s":"/_blob/95d3aca65e300d43f79469c32ece04c6"},"rgolgarirotfarm":{"n":"Golgari Rot Farm","s":"/_blob/0e8cdf256ef48f8e0e131759a577b120"},"rarcanesignet":{"n":"Arcane Signet","s":"/_blob/789e04bfe7141bbe46fb77e3fca287e2"},"rmyrbattlesphere":{"n":"Myr Battlesphere","s":"/_blob/826cff751080bbfb4b1a3fcbe7a2b673"},"rwurmcoilengine":{"n":"Wurmcoil Engine","s":"/_blob/0ddeee26e69a2b4958250639edfddb1a"},"retheriumsculptor":{"n":"Etherium Sculptor","s":"/_blob/8104da1b2a4a1346087db52b215dc45c"},"rseatofthesynod":{"n":"Seat of the Synod","s":"/_blob/6c1bba4743cb939ab05658d2a3b8efb1"},"rthoughtvessel":{"n":"Thought Vessel","s":"/_blob/debcab02454f0df1cc71c7856dc16190"},"rcommandtower":{"n":"Command Tower","s":"/_blob/65282a305bd595d33eb8eecd8e778d35"}};
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { peek: 'urza', logOpen: false };
+  }
+  renderVals() {
+    const peek = {};
+    Object.keys(PREVIEWS).forEach((k) => { peek[k] = () => this.setState({ peek: k }); });
+    const cur = PREVIEWS[this.state.peek] || PREVIEWS['urza'];
+    return {
+      peek,
+      previewSrc: cur.s,
+      previewName: cur.n,
+      logOpen: this.state.logOpen,
+      logLabel: this.state.logOpen ? 'Close' : 'Log',
+      toggleLog: () => this.setState({ logOpen: !this.state.logOpen }),
+    };
+  }
+}
+</script>
+</body>
+</html>
