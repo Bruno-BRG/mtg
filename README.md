@@ -63,6 +63,7 @@ ManaForge is licensed under the GNU General Public License v3.0, in [`LICENSE.md
 
 - [`docs/README.md`](docs/README.md): index of the documentation
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): system, packages, choice flow and data, with diagrams
+- [`docs/REPOSITORY.md`](docs/REPOSITORY.md): what each folder is, how `forge/`, `engine/` and `backend/` fit together, and where a change belongs
 - [`docs/DESIGN.md`](docs/DESIGN.md): design system and how the screens map to the design canvas
 - [`docs/API.md`](docs/API.md): the HTTP API
 - [`docs/FORGE-JAVA-MIGRATION.md`](docs/FORGE-JAVA-MIGRATION.md): architecture, migration plan and open items

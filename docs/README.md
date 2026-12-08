@@ -3,6 +3,7 @@
 | Document | What it covers |
 | --- | --- |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | The system, repository, backend packages, engine, how a choice flows, match lifecycle, restart recovery, data model and front end, with diagrams |
+| [REPOSITORY.md](REPOSITORY.md) | What each folder is, how `forge/`, `engine/` and `backend/` depend on each other, the Maven build, and where a change belongs, with diagrams |
 | [API.md](API.md) | The HTTP contract: auth, endpoints, the `MatchView` shape, error codes |
 | [DESIGN.md](DESIGN.md) | Design system: tokens, `sx-*` building blocks, which page follows which board, responsive rules |
 | [design/table-prototype/](design/table-prototype/README.md) | The approved design canvas: table and app-screen boards, their generators and the table decisions |

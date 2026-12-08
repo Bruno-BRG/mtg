@@ -42,6 +42,8 @@ The browser never computes rules. It renders the seat view it is sent and submit
 
 ## Repository
 
+For what each folder is, how `forge/`, `engine/` and `backend/` depend on each other, and where a change belongs, see [REPOSITORY.md](REPOSITORY.md).
+
 | Path | What it holds |
 | --- | --- |
 | `forge/` | Vendored Forge (GPL-3.0): `forge-core`, `forge-game`, `forge-ai`, `forge-gui` and the resources they load. |
@@ -101,6 +103,10 @@ flowchart TB
 | `DeckResolver` | Resolves deck card names to Forge cards; `EngineCatalog.unresolved` lists the ones it cannot. |
 | `ReplayDriver` | Rebuilds a match from its journal after a restart. |
 | `EngineBot`, `BotSettings`, `LearnedPositionValue`, `PositionModel` | The bot levels and the learned position model ([BOTS.md](BOTS.md)). |
+| `ForgeProperties` | Binds `manaforge.forge.*`: the resource directory and the pinned Forge revision reported in every view. |
+| `PromptedCosts` | Costs where a person chooses, such as which cards to exile. Forge's AI picks them for a bot seat; a person's seat is asked. |
+| `PositionFeatures` | What the learned model sees. Never a card name, so the model learns the game and not a deck. |
+| `GameFixture` | A test seam that arranges zones. Production matches never set one. |
 
 ## A choice, end to end
 
