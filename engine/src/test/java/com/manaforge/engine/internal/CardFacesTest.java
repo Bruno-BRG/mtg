@@ -121,6 +121,8 @@ class CardFacesTest {
 
         CardView token = cardByType(human(view).battlefield(), "Creature - Human");
         assertThat(token.stats()).isEqualTo("1/1");
+        assertThat(token.scryfallId()).as("a token shares its set and number with real cards, so it is found by name only")
+                .startsWith("scry-name-");
         PlayerView asSeenBy = humanAsSeenByOpponent(view);
         assertThat(asSeenBy.hand()).as("the opponent never sees the hand").isEmpty();
         assertThat(asSeenBy.handSize()).isEqualTo(human(view).hand().size());

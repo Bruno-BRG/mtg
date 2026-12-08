@@ -392,7 +392,7 @@ final class ViewProjector {
                 ? (front.getType().isCreature() ? front.getBasePower() + "/" + front.getBaseToughness() : null)
                 : card.isCreature() ? card.getNetPower() + "/" + card.getNetToughness() : null;
         return new CardView(card.getId(), name, setCode, number,
-                scryfallId(name, setCode, number), typeLine,
+                printingId(card, name, setCode, number), typeLine,
                 card.isTapped(), summoningSick(card), faceDown, stats, counters(card), controller,
                 front != null ? oracleText(front) : oracleText(card),
                 front != null ? manaCost(front) : manaCost(card),
@@ -533,8 +533,21 @@ final class ViewProjector {
 
     private String scryfallIdOf(Card card) {
         IPaperCard printed = card.getPaperCard();
-        return scryfallId(card.getName(), printed == null ? null : printed.getEdition(),
+        return printingId(card, card.getName(), printed == null ? null : printed.getEdition(),
                 printed == null ? null : printed.getCollectorNumber());
+    }
+
+    /**
+     * The catalog id of the picture for a card. A token carries the edition of the card that made it and a collector
+     * number of its own, and the catalog holds no tokens, so that number would land on a real card of the same set (an
+     * Ultron token shown as the card Ultron). A token is looked up by name only: a copy of a real card finds that card,
+     * and a token the catalog does not know has no picture and is drawn from its name and stats.
+     */
+    private String printingId(Card card, String name, String setCode, String number) {
+        if (card.isToken()) {
+            return printing.scryfallIdByName(name).orElse(null);
+        }
+        return scryfallId(name, setCode, number);
     }
 
     private String scryfallId(String name, String setCode, String number) {
