@@ -4,6 +4,7 @@ import { catalogImageUrl } from '../../../lib/cardArt';
 import type { CardView, LogLine } from '../../../types/match';
 import { SleeveBack } from '../../SleeveBack';
 import { LifeChange } from '../TableCues';
+import { PileStack } from './HoloBoard';
 
 /** Each seat's colour on the table: the viewer red, the opponents blue, green and teal, as in the prototype. */
 export const SEAT_TINTS = ['#4fa3ff', '#3fd08a', '#3fd6e0'];
@@ -51,6 +52,7 @@ export function Portrait({
             <div
                 className={`stage-portrait${active ? ' stage-portrait-active' : ''}${targetable ? ' stage-portrait-target' : ''}`}
                 data-seat-target={seat}
+
                 role={targetable ? 'button' : 'img'}
                 tabIndex={targetable ? 0 : undefined}
                 aria-label={targetable ? `Target ${name}` : `${name}, ${life} life`}
@@ -104,36 +106,84 @@ interface ZonesProps {
     /** The top of the library when an effect shows it. */
     libraryTop?: ReactNode;
     onOpen: (zone: 'graveyard' | 'exile') => void;
+    /**
+     * Where each pile lies on the field, from x and y. Without it the three stand side by side (the four-player
+     * table's opponents).
+     */
+    places?: Record<'library' | 'graveyard' | 'exile', [number, number]>;
+    /** Each pile's card size when it is placed on the field. */
+    size?: [number, number];
+    /** Whole-card mode: the graveyard's top card is shown whole, as the battlefield shows its cards. */
+    real?: boolean;
 }
 
-/** Library, graveyard and exile side by side, each with its count (zones() in the prototype). */
-export function Zones({ x, y, seat, library, graveyard, exile, sleeveId, libraryTop, onOpen }: ZonesProps) {
+/** Library, graveyard and exile, each a stack of cards on the mat with its count (zones() in the prototype). */
+export function Zones({
+    x,
+    y,
+    seat,
+    library,
+    graveyard,
+    exile,
+    sleeveId,
+    libraryTop,
+    onOpen,
+    places,
+    size,
+    real = false,
+}: ZonesProps) {
     const top = graveyard[0];
+    const at = (zone: 'library' | 'graveyard' | 'exile') =>
+        places ? { position: 'absolute' as const, left: places[zone][0], top: places[zone][1] } : undefined;
     return (
-        <div className="stage-hud stage-zones" style={{ left: x, top: y }}>
-            <div className="stage-zone" title={`Library: ${library}`} data-library-seat={seat}>
-                {libraryTop ?? (
-                    <div className="stage-pile">
-                        <SleeveBack sleeveId={sleeveId} compact />
-                    </div>
-                )}
+        <div
+            className={`stage-hud stage-hud-live stage-zones${places ? ' stage-zones-placed' : ''}`}
+            style={{
+                left: x,
+                top: y,
+                ...(size ? { ['--pile-w' as string]: `${size[0]}px`, ['--pile-h' as string]: `${size[1]}px` } : {}),
+            }}
+        >
+            <div className="stage-zone" style={at('library')} title={`Library: ${library}`} data-library-seat={seat}>
+                <PileStack count={library}>
+                    {libraryTop ?? (
+                        <div className="stage-pile">
+                            <SleeveBack sleeveId={sleeveId} compact />
+                        </div>
+                    )}
+                </PileStack>
                 <span className="stage-zc">{library}</span>
             </div>
             <button
                 type="button"
                 className="stage-zone"
+                style={at('graveyard')}
                 title={`Graveyard: ${graveyard.length}`}
                 onClick={() => onOpen('graveyard')}
             >
-                <div className="stage-gy">
-                    {top?.scryfall_id ? (
-                        <img src={catalogImageUrl(top.scryfall_id, 'art_crop')} alt="Top of graveyard" />
-                    ) : null}
-                </div>
+                <PileStack count={graveyard.length}>
+                    <div className="stage-gy">
+                        {top?.scryfall_id ? (
+                            <img
+                                src={catalogImageUrl(top.scryfall_id, real ? 'normal' : 'art_crop')}
+                                alt={top.name}
+                                data-whole={real ? '' : undefined}
+                            />
+                        ) : null}
+                    </div>
+                </PileStack>
                 <span className="stage-zc">{graveyard.length}</span>
             </button>
-            <button type="button" className="stage-zone" title={`Exile: ${exile}`} onClick={() => onOpen('exile')}>
-                <div className="stage-ex" />
+            <button
+                type="button"
+                className="stage-zone"
+                style={at('exile')}
+                title={`Exile: ${exile}`}
+                onClick={() => onOpen('exile')}
+            >
+                <PileStack count={exile}>
+                    <div className="stage-ex" />
+                </PileStack>
                 <span className="stage-zc">{exile}</span>
             </button>
         </div>

@@ -4,7 +4,11 @@
  * placed from the top edge and things near the bottom from the bottom edge, so a taller stage only widens the middle.
  */
 
+/** How a card's face is drawn: its art crop or the whole card. Sizes and places do not depend on it. */
 export type StageMode = 'compact' | 'realistic';
+
+/** How the battlefield is seen: tilted back, or straight from above. */
+export type BoardView = 'tilted' | 'flat';
 
 /** Card width, height and the gap between cards of a row. */
 export type RowSize = [number, number, number];
@@ -26,7 +30,6 @@ export interface OpponentPanel {
 }
 
 export interface TableLayout {
-    mode: StageMode;
     width: number;
     height: number;
     cx: number;
@@ -54,6 +57,12 @@ export interface TableLayout {
         portraitTop: number;
         portraitSize: number;
         panels: OpponentPanel[];
+        /**
+         * How far up the plane the opponent's whole side is moved. The battlefield lies tilted back, so its far side
+         * recedes and has room above the screen's top edge; the opponent's half is laid out from the top as before and
+         * then pushed up into that room, which leaves both fields deeper.
+         */
+        shift: number;
     };
     hand: { top: number; width: number; height: number; step: number };
     log: { x: number; y: number };
@@ -63,8 +72,7 @@ export interface TableLayout {
     stack: { x: number; y: number; w: number; h: number };
 }
 
-export function tableLayout(mode: StageMode, width: number, height: number, opponents: number): TableLayout {
-    const real = mode === 'realistic';
+export function tableLayout(width: number, height: number, opponents: number, view: BoardView = 'tilted'): TableLayout {
     const cx = Math.round(width / 2);
     const multi = opponents > 1;
     const hand = { top: height - 104, width: 168, height: 234, step: 116 };
@@ -72,40 +80,47 @@ export function tableLayout(mode: StageMode, width: number, height: number, oppo
     const stack = { x: width - 234, y: 96, w: 196, h: 273 };
 
     if (!multi) {
-        const landY = real ? 104 : 110;
-        const creatureY = real ? 214 : 196;
-        const creature: RowSize = real ? [104, 145, 22] : [148, 108, 26];
-        const land: RowSize = real ? [70, 98, 12] : [92, 66, 16];
-        const myCreatureY = height - (real ? 490 : 434);
+        // Every permanent on the battlefield is one size, lands and creatures alike, and the piles match it, as real
+        // cards on a real mat would.
+        // Seen from above, nothing recedes, so the whole table must fit on the screen at smaller cards.
+        const flat = view === 'flat';
+        const card: RowSize = flat ? [84, 117, 14] : [112, 156, 16];
+        const rowGap = 16;
+        const landY = 104;
+        const creatureY = landY + card[1] + rowGap;
+        const myLandY = height - 236 - card[1];
+        const myCreatureY = myLandY - rowGap - card[1];
+        // The two sides' rows stand this far apart across the seam, once the opponent's side is pushed up the plane.
+        const across = flat ? 70 : 92;
+        const shift = Math.min(flat ? 8 : Infinity, Math.max(0, creatureY + card[1] - (myCreatureY - across)));
         return {
-            mode,
             width,
             height,
             cx,
-            seam: Math.round((creatureY + creature[1] + myCreatureY) / 2) + (real ? -18 : -1),
+            seam: Math.round((creatureY + card[1] - shift + myCreatureY) / 2),
             multi,
             me: {
-                land,
-                creature,
-                landY: height - (real ? 328 : 310),
+                land: card,
+                creature: card,
+                landY: myLandY,
                 creatureY: myCreatureY,
-                rowWidth: width - 540,
+                // A default; the table page fits the rows to the field it draws at a playmat's proportions.
+                rowWidth: width - 788,
                 portraitTop: height - 224,
                 zonesX: cx - 234,
                 zonesY: height - 220,
-                commander: real
-                    ? { x: cx + 64, y: height - 224, w: 66, h: 92 }
-                    : { x: cx + 64, y: height - 228, w: 112, h: 82 },
+                commander: { x: cx + 64, y: height - 224, w: 66, h: 92 },
             },
             opponent: {
-                land,
-                creature: [creature[0], creature[1], creature[2] + 2],
+                land: card,
+                creature: card,
                 landY,
                 creatureY,
-                rowWidth: width - 540,
+                rowWidth: width - 788,
                 portraitTop: 8,
                 portraitSize: 80,
                 panels: [{ x: 0, width, cx }],
+                shift,
             },
             hand,
             log: { x: 20, y: 18 },
@@ -123,36 +138,34 @@ export function tableLayout(mode: StageMode, width: number, height: number, oppo
         const x = 8 + i * (panelWidth + gap);
         return { x, width: panelWidth, cx: x + Math.round(panelWidth / 2) };
     });
-    const portraitTop = height - (real ? 252 : 260);
+    const portraitTop = height - 252;
     return {
-        mode,
         width,
         height,
         cx,
         seam: 344,
         multi,
         me: {
-            land: real ? [70, 98, 12] : [92, 66, 16],
-            creature: real ? [104, 145, 22] : [148, 108, 26],
-            landY: height - (real ? 358 : 352),
-            creatureY: height - (real ? 516 : 480),
-            rowWidth: width - 540,
+            land: [70, 98, 12],
+            creature: [104, 145, 22],
+            landY: height - 358,
+            creatureY: height - 516,
+            rowWidth: width - 640,
             portraitTop,
             zonesX: cx - 234,
             zonesY: portraitTop + 4,
-            commander: real
-                ? { x: cx + 64, y: portraitTop, w: 66, h: 92 }
-                : { x: cx + 64, y: height - 264, w: 112, h: 82 },
+            commander: { x: cx + 64, y: portraitTop, w: 66, h: 92 },
         },
         opponent: {
-            land: real ? [52, 73, 8] : [70, 50, 12],
-            creature: real ? [84, 117, 18] : [124, 90, 22],
-            landY: real ? 106 : 112,
-            creatureY: real ? 186 : 188,
+            land: [52, 73, 8],
+            creature: [84, 117, 18],
+            landY: 106,
+            creatureY: 186,
             rowWidth: panelWidth - 24,
             portraitTop: 16,
             portraitSize: 66,
             panels,
+            shift: 0,
         },
         hand,
         log: { x: 20, y: height - 54 },
@@ -194,7 +207,6 @@ export function layoutRow(
     y: number,
     cx: number,
     maxWidth: number,
-    real: boolean,
     attackDirection: 1 | -1,
 ): RowSpot[] {
     if (items.length === 0) return [];
@@ -202,7 +214,7 @@ export function layoutRow(
         const w = w0 * k;
         const h = h0 * k;
         const lead = (it: RowItem) => (it.attachments * EQUIP_PEEK + (it.copies - 1) * PILE_PEEK) * k;
-        const side = (it: RowItem) => (real && it.tapped ? (h - w) / 2 : 0);
+        const side = (it: RowItem) => (it.tapped ? (h - w) / 2 : 0);
         const body = items.reduce((t, it) => t + lead(it) + 2 * side(it) + w, 0);
         return { w, h, lead, side, body };
     };

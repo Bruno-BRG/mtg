@@ -19,6 +19,12 @@ interface StageMenuProps {
     onCloseTable: () => void;
     onConcede: () => void;
     onToggleMode: () => void;
+    /** The playmat under the field; choosing moves to the next one. */
+    playmatLabel: string;
+    onNextPlaymat: () => void;
+    /** The battlefield seen straight from above instead of tilted back. */
+    flatView: boolean;
+    onToggleView: () => void;
     onToggleMute: () => void;
     onToggleAutoPay: () => void;
     onToggleFullControl: () => void;
@@ -114,6 +120,17 @@ export function StageMenu(props: StageMenuProps) {
                         onClick={props.onToggleMode}
                     >
                         Mode <span className="stage-menu-value">{props.realistic ? 'Realistic' : 'Compact'}</span>
+                    </button>
+                    <button
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={props.flatView}
+                        onClick={props.onToggleView}
+                    >
+                        View <span className="stage-menu-value">{props.flatView ? 'Top-down' : 'Tilted'}</span>
+                    </button>
+                    <button type="button" role="menuitem" onClick={props.onNextPlaymat}>
+                        Playmat <span className="stage-menu-value">{props.playmatLabel}</span>
                     </button>
                     <button
                         type="button"

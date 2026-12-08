@@ -10,6 +10,9 @@ const MAX_BACKOFF_MS = 10_000;
 const PACE_MS = 1100;
 const CATCH_UP_PACE_MS = 380;
 const BACKLOG = 24;
+/** How long the seat's own answer waits for the engine's steps before it, when the stream has not brought them yet. */
+const STEP_GRACE_MS = 250;
+const OWN_STEP_PACE_MS = 700;
 
 export interface MatchState {
     match: MatchView | null;
@@ -38,6 +41,9 @@ export function useMatch(code: string, enabled = true): MatchState {
     const queue = useRef<MatchView[]>([]);
     const shownAt = useRef(0);
     const drainTimer = useRef<number | undefined>(undefined);
+    const holdUntil = useRef(0);
+    /** The frame of the seat's own answer while it waits behind the steps before it. */
+    const ownFrame = useRef(0);
 
     const show = useCallback((view: MatchView, sameRevision: boolean) => {
         const last = seen.current;
@@ -53,8 +59,10 @@ export function useMatch(code: string, enabled = true): MatchState {
 
     const schedule = useCallback(() => {
         if (drainTimer.current !== undefined || queue.current.length === 0) return;
-        const pace = queue.current.length > BACKLOG ? CATCH_UP_PACE_MS : PACE_MS;
-        const wait = Math.max(0, shownAt.current + pace - performance.now());
+        // Steps before the seat's own answer play quicker, so its next prompt is not held long.
+        const owed = queue.current[0].frame <= ownFrame.current;
+        const pace = queue.current.length > BACKLOG ? CATCH_UP_PACE_MS : owed ? OWN_STEP_PACE_MS : PACE_MS;
+        const wait = Math.max(0, shownAt.current + pace - performance.now(), holdUntil.current - performance.now());
         drainTimer.current = window.setTimeout(() => {
             drainTimer.current = undefined;
             const next = queue.current.shift();
@@ -63,9 +71,34 @@ export function useMatch(code: string, enabled = true): MatchState {
         }, wait);
     }, [show]);
 
-    /** A view the seat asked for (its own choice, a refetch) is shown at once; queued older views are dropped. */
+    /**
+     * A view the seat asked for (its own choice, a refetch) is shown at once; queued older views are dropped. When the
+     * engine published steps between the shown view and this one (the combat after declaring attackers, a bot's reply),
+     * it waits its turn behind them instead, so those steps and their animations still play.
+     */
     const apply = useCallback(
         (view: MatchView) => {
+            const last = seen.current;
+            if (
+                last &&
+                last.matchId === view.match_id &&
+                view.revision > last.revision &&
+                view.frame > last.frame + 1
+            ) {
+                queue.current = [
+                    ...queue.current.filter(
+                        (queued) => queued.match_id === view.match_id && queued.frame !== view.frame,
+                    ),
+                    view,
+                ].sort((a, b) => a.frame - b.frame);
+                // The stream may still be bringing the steps before this view: give them a moment to arrive.
+                holdUntil.current = performance.now() + STEP_GRACE_MS;
+                ownFrame.current = view.frame;
+                window.clearTimeout(drainTimer.current);
+                drainTimer.current = undefined;
+                schedule();
+                return;
+            }
             queue.current = queue.current.filter(
                 (queued) =>
                     queued.match_id === view.match_id &&
@@ -74,13 +107,14 @@ export function useMatch(code: string, enabled = true): MatchState {
             );
             show(view, true);
         },
-        [show],
+        [show, schedule],
     );
 
-    /** A view from the stream waits its turn behind the ones before it. */
+    /** A view from the stream waits its turn behind the ones before it, and before the seat's own answer if it is later. */
     const enqueue = useCallback(
         (view: MatchView) => {
             queue.current.push(view);
+            queue.current.sort((a, b) => (a.match_id === b.match_id ? a.frame - b.frame : 0));
             schedule();
         },
         [schedule],

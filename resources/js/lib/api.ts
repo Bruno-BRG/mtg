@@ -76,7 +76,7 @@ function safeJson(text: string): unknown {
 /** Typed JSON client for the ManaForge API. Every call resolves to the parsed body, or rejects with ApiError. */
 export const api = {
     get: <T>(path: string, signal?: AbortSignal) => request<T>('GET', path, undefined, signal),
-    post: <T>(path: string, body?: unknown) => request<T>('POST', path, body),
+    post: <T>(path: string, body?: unknown, signal?: AbortSignal) => request<T>('POST', path, body, signal),
     put: <T>(path: string, body?: unknown) => request<T>('PUT', path, body),
     patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, body),
     del: (path: string) => request<void>('DELETE', path),

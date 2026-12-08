@@ -17,6 +17,8 @@ export interface PlaymatOption {
     base: string;
     /** The colour of the printed zone lines and labels. */
     ink: string;
+    /** The table hologram drawn over the mat: field frames, seam and sigil. */
+    glow: string;
 }
 
 export interface FinishOption {
@@ -130,6 +132,7 @@ export const PLAYMAT_OPTIONS: PlaymatOption[] = [
         subtitle: 'Woven black cloth with an eight-point seal',
         base: '#16181b',
         ink: '#d9d3c1',
+        glow: '#f2c46d',
     },
     {
         id: 'astral-nebula',
@@ -137,6 +140,7 @@ export const PLAYMAT_OPTIONS: PlaymatOption[] = [
         subtitle: 'Night felt with a star chart',
         base: '#162a41',
         ink: '#c5d6e8',
+        glow: '#6fc3ff',
     },
     {
         id: 'emerald-sanctum',
@@ -144,6 +148,7 @@ export const PLAYMAT_OPTIONS: PlaymatOption[] = [
         subtitle: 'Card-room baize with a rosette',
         base: '#1d3a2c',
         ink: '#e0d9bd',
+        glow: '#7be0a0',
     },
     {
         id: 'molten-forge',
@@ -151,6 +156,7 @@ export const PLAYMAT_OPTIONS: PlaymatOption[] = [
         subtitle: 'Blueprint grid with a cog',
         base: '#2d3238',
         ink: '#d5dae0',
+        glow: '#8fd8ff',
     },
     {
         id: 'azorius-marble',
@@ -158,6 +164,7 @@ export const PLAYMAT_OPTIONS: PlaymatOption[] = [
         subtitle: 'Damask cloth with a heraldic seal',
         base: '#3c1c21',
         ink: '#e4c995',
+        glow: '#ff8a5c',
     },
     {
         id: 'velvet-void',
@@ -165,6 +172,7 @@ export const PLAYMAT_OPTIONS: PlaymatOption[] = [
         subtitle: 'Moonlit sea with rolling waves',
         base: '#174444',
         ink: '#c9e3da',
+        glow: '#5ff0d8',
     },
 ];
 

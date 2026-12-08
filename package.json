@@ -18,14 +18,12 @@
         "react-dom": "^19.3.0",
         "react-router": "^7.18.7",
         "tailwindcss": "^4.3.3",
-        "three": "^0.180.0",
         "typescript": "^5.9.3",
         "vgpu": "^0.6.0",
         "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001"
     },
     "devDependencies": {
         "@types/node": "^22.13.5",
-        "@types/three": "^0.180.0",
         "@vgpu/wgsl": "^0.6.0",
         "vite-plus": "1.8.0"
     },

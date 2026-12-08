@@ -51,7 +51,6 @@ export function KeywordIcon({ d, label, size }: { d: string; label: string; size
 export const SWORD_PATH = 'M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2';
 export const SHIELD_PATH = 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z';
 const AIM_PATH = 'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 2v5M12 17v5M2 12h5M17 12h5';
-const TAP_PATH = 'M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5';
 
 export function FlagIcon({ d, size = 15 }: { d: string; size?: number }) {
     return (
@@ -75,8 +74,8 @@ interface StageFaceProps {
 }
 
 /**
- * A permanent as the prototype draws it (card() in gen.mjs): the art crop in Compact, the whole card in Realistic, the
- * name on top, keyword icons, a tap badge and the power/toughness plate. The frame, the tilt and the glow come from
+ * A permanent as the prototype draws it (card() in gen.mjs): the art crop in Compact, with its name on top, or the whole
+ * card in Realistic, keyword icons and the power/toughness plate. Only the picture differs between the two. The frame, the tilt and the glow come from
  * the CSS of .table-card[data-look='stage'].
  */
 export function StageFace({ card, mode, land = false, small = false, combat, aim, sleeveId }: StageFaceProps) {
@@ -113,7 +112,6 @@ export function StageFace({ card, mode, land = false, small = false, combat, aim
                     <span>{card.name}</span>
                 </div>
             )}
-            {!real && card.tapped && !combat && <span className="stage-sheen" aria-hidden="true" />}
             {!real && !land && <span className="stage-name">{card.name}</span>}
             {icons.length > 0 && (
                 <span className="stage-kws">
@@ -128,11 +126,6 @@ export function StageFace({ card, mode, land = false, small = false, combat, aim
                             />
                         );
                     })}
-                </span>
-            )}
-            {!real && card.tapped && !combat && (
-                <span className={`stage-tap${land ? ' stage-tap-mid' : ''}`} role="img" aria-label="Tapped">
-                    <FlagIcon d={TAP_PATH} size={land ? 14 : 16} />
                 </span>
             )}
             {combat && (

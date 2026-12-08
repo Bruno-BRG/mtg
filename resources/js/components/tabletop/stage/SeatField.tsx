@@ -22,7 +22,6 @@ interface SeatFieldProps {
     landY: number;
     cx: number;
     rowWidth: number;
-    real: boolean;
     /** near: the viewer's side, attackers step up. far: an opponent's, attackers step down. */
     side: 'near' | 'far';
     combat: Map<number, CombatRole>;
@@ -70,7 +69,6 @@ function renderRow(props: SeatFieldProps, row: Pile[], kind: 'creature' | 'land'
         y,
         props.cx,
         props.rowWidth,
-        props.real,
         props.side === 'near' ? 1 : -1,
     );
     return row.flatMap((pile, i) => placePile(props, pile, spots[i], kind));
@@ -90,6 +88,24 @@ function placePile(props: SeatFieldProps, pile: Pile, spot: RowSpot, kind: 'crea
         );
     });
     const front = pile.cards[pile.cards.length - 1];
+    // The pile's footprint on the mat, under its cards: their edge and the shadow they cast. It turns sideways under
+    // a tapped card and follows an attacker as it steps out.
+    const sideways = front.tapped;
+    const slotW = (sideways ? h : w) + copiesLead + spot.equipPeek * pile.attachments.length;
+    const slotH = sideways ? w : h;
+    nodes.push(
+        <div
+            key={`slot${pile.key}`}
+            className="stage-slot"
+            style={{
+                left: (sideways ? x - (h - w) / 2 : x) - copiesLead - spot.equipPeek * pile.attachments.length,
+                top: sideways ? y + (h - w) / 2 : y,
+                width: slotW,
+                height: slotH,
+            }}
+            aria-hidden
+        />,
+    );
     pile.cards.forEach((card, i) => {
         const back = pile.cards.length - 1 - i;
         const isFront = card === front;
