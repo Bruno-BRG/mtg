@@ -92,7 +92,7 @@ class MatchController {
             // The first write sends the response headers, so the client sees the stream open now, not after a keepalive.
             emitter.send(SseEmitter.event().comment("connected"));
             MatchView view = engine.view(match.matchId(), match.seat());
-            long seen = view.revision();
+            long seen = view.frame();
             if (view.revision() > since) {
                 emitter.send(matchEvent(view));
             }
@@ -100,7 +100,7 @@ class MatchController {
                 Optional<MatchView> next = engine.awaitChange(match.matchId(), match.seat(), seen, KEEPALIVE);
                 if (next.isPresent()) {
                     view = next.get();
-                    seen = view.revision();
+                    seen = view.frame();
                     emitter.send(matchEvent(view));
                 } else {
                     emitter.send(SseEmitter.event().comment(" keepalive"));

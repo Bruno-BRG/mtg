@@ -57,7 +57,7 @@ class LibraryChoiceTest {
         }
 
         assertThat(view.players().get(0).hand()).anySatisfy(card -> assertThat(card.id()).isEqualTo(chosen));
-        assertThat(engine(journal).view("dig", 0)).isEqualTo(view);
+        assertThat(engine(journal).view("dig", 0)).usingRecursiveComparison().ignoringFields("frame").isEqualTo(view);
     }
 
     @Test

@@ -121,6 +121,13 @@ final class MatchRuntime {
     private PendingPrompt pending;
     private final MatchView[] settled;
     private RuntimeException failure;
+    // Monitor: every published view set, newest last, so a watcher sees each step of a bot's turn in order.
+    private record Frame(long number, MatchView[] views) {}
+    private static final int FRAMES_KEPT = 64;
+    private final ArrayDeque<Frame> frames = new ArrayDeque<>();
+    private long frame;
+    // Match thread only: the last combat damage step a frame was shown for, so a damage burst shows once.
+    private String damageShown;
     // Monitor: seats that asked to concede, and those whose request the match thread has not applied yet.
     private final Set<Integer> requested = new HashSet<>();
     private final ArrayDeque<Integer> conceding = new ArrayDeque<>();
@@ -250,6 +257,7 @@ final class MatchRuntime {
                 }
             }
             projector.bind(game);
+            game.subscribeToEvents(new Progress());
             if (fixture == null) {
                 match.startGame(game);
             } else {
@@ -600,6 +608,9 @@ final class MatchRuntime {
                     settled[seat] = ViewProjector.restate(settled[seat], settledRevision, ERROR, null);
                 }
             }
+            if (settled[0] != null) {
+                System.arraycopy(addFrame(settled.clone()), 0, settled, 0, settled.length);
+            }
             changed.signalAll();
         } finally {
             monitor.unlock();
@@ -663,6 +674,33 @@ final class MatchRuntime {
             }
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
+        } finally {
+            monitor.unlock();
+        }
+    }
+
+    /**
+     * Waits for the first published view after the given frame: a settled one or a step of the engine's work. Each
+     * frame is returned once, in order, so a bot's turn plays out step by step. Empty on timeout.
+     */
+    Optional<MatchView> awaitFrameAfter(int seat, long sinceFrame, Duration timeout) {
+        long nanos = timeout.toNanos();
+        monitor.lock();
+        try {
+            while (true) {
+                for (Frame published : frames) {
+                    if (published.number() > sinceFrame && published.views()[seat] != null) {
+                        return Optional.of(published.views()[seat]);
+                    }
+                }
+                if (nanos <= 0) {
+                    return Optional.empty();
+                }
+                nanos = changed.awaitNanos(nanos);
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return Optional.empty();
         } finally {
             monitor.unlock();
         }
@@ -752,10 +790,70 @@ final class MatchRuntime {
             }
             status = newStatus;
             settledRevision = revision;
-            System.arraycopy(views, 0, settled, 0, settled.length);
+            System.arraycopy(addFrame(views), 0, settled, 0, settled.length);
             changed.signalAll();
         } finally {
             monitor.unlock();
+        }
+    }
+
+    /** Stamps a view set with the next frame number and keeps it for watchers. Under the monitor. */
+    private MatchView[] addFrame(MatchView[] views) {
+        frame++;
+        var stamped = new MatchView[views.length];
+        for (int seat = 0; seat < views.length; seat++) {
+            stamped[seat] = views[seat] == null ? null : ViewProjector.withFrame(views[seat], frame);
+        }
+        frames.addLast(new Frame(frame, stamped));
+        while (frames.size() > FRAMES_KEPT) {
+            frames.removeFirst();
+        }
+        return stamped;
+    }
+
+    /**
+     * Publishes the board as it stands while the engine keeps working: a turn starting, a land, a spell, attackers,
+     * blockers, combat damage. Without these frames a bot's whole turn reached the table as one jump. Nothing is
+     * shown during a recovery replay or in a fixture, and the engine never waits for a watcher.
+     */
+    private void showProgress() {
+        if (fixture != null || (replay != null && !replay.isEmpty()) || game == null) {
+            return;
+        }
+        MatchView[] views = projectAll(RUNNING, null);
+        monitor.lock();
+        try {
+            if (failure != null || settled[0] == null || !RUNNING.equals(status)) {
+                return;
+            }
+            addFrame(views);
+            changed.signalAll();
+        } finally {
+            monitor.unlock();
+        }
+    }
+
+    /** Forge's game events that change what the table shows. Called on the match thread, under EngineLock. */
+    private final class Progress {
+        @com.google.common.eventbus.Subscribe
+        public void on(forge.game.event.GameEvent event) {
+            if (event instanceof forge.game.event.GameEventTurnBegan
+                    || event instanceof forge.game.event.GameEventLandPlayed
+                    || event instanceof forge.game.event.GameEventSpellAbilityCast
+                    || event instanceof forge.game.event.GameEventSpellResolved
+                    || event instanceof forge.game.event.GameEventAttackersDeclared
+                    || event instanceof forge.game.event.GameEventBlockersDeclared
+                    || event instanceof forge.game.event.GameEventCombatEnded) {
+                showProgress();
+            } else if (event instanceof forge.game.event.GameEventPlayerDamaged
+                    || event instanceof forge.game.event.GameEventCardDamaged) {
+                var phases = game.getPhaseHandler();
+                String step = phases.getTurn() + ":" + phases.getPhase();
+                if (phases.inCombat() && !step.equals(damageShown)) {
+                    damageShown = step;
+                    showProgress();
+                }
+            }
         }
     }
 

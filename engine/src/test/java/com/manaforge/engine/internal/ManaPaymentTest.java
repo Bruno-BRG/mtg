@@ -67,7 +67,7 @@ class ManaPaymentTest {
         assertThat(myBattlefield(view).stream().filter(c -> c.name().equals("Forest") && c.tapped())).hasSize(2);
 
         // The journal holds each tap, so a restart rebuilds the same game.
-        assertThat(engine(journal).view("mana-manual", 0)).isEqualTo(view);
+        assertThat(engine(journal).view("mana-manual", 0)).usingRecursiveComparison().ignoringFields("frame").isEqualTo(view);
     }
 
     @Test

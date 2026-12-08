@@ -55,7 +55,7 @@ class ConcedeTest {
 
         MatchView rebuilt = engine(journal).view("rebuilt", 0);
 
-        assertThat(rebuilt).isEqualTo(conceded);
+        assertThat(rebuilt).usingRecursiveComparison().ignoringFields("frame").isEqualTo(conceded);
         assertThat(rebuilt.finished()).isTrue();
         assertThat(rebuilt.winnerSeat()).isEqualTo(1);
     }
@@ -102,7 +102,7 @@ class ConcedeTest {
                 .singleElement()
                 .satisfies(entry -> assertThat(entry.seat()).isEqualTo(2));
         MatchView live = engine.view("table", 0);
-        assertThat(engine(journal).view("table", 0)).isEqualTo(live);
+        assertThat(engine(journal).view("table", 0)).usingRecursiveComparison().ignoringFields("frame").isEqualTo(live);
     }
 
     /** Answers whichever seat owes a decision, until the given seat holds priority. */

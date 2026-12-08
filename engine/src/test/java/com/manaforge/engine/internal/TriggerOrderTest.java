@@ -54,7 +54,7 @@ class TriggerOrderTest {
         assertThat(life(view, me)).as("every ordered trigger resolved").isGreaterThanOrEqualTo(life + options.size());
 
         var restarted = engine(journal);
-        assertThat(restarted.view(ID, me)).isEqualTo(view);
+        assertThat(restarted.view(ID, me)).usingRecursiveComparison().ignoringFields("frame").isEqualTo(view);
     }
 
     private static int life(MatchView view, int seat) {

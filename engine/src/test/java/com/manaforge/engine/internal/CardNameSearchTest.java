@@ -90,7 +90,7 @@ class CardNameSearchTest {
                 .noneMatch(label -> label.startsWith(ACTIVATE_LOOTER));
 
         // Both searched names are journaled by the full-list option key, so a restart replays the same decision.
-        assertThat(engine(journal).view(ID, 0)).isEqualTo(view);
+        assertThat(engine(journal).view(ID, 0)).usingRecursiveComparison().ignoringFields("frame").isEqualTo(view);
     }
 
     private boolean searchable(MatchView view) {

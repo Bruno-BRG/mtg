@@ -195,7 +195,8 @@ public final class EngineTypes {
             List<CombatLine> combat,
             List<LogLine> log,
             Opening opening,
-            TableState table) {}
+            TableState table,
+            long frame) {}
 
     /**
      * How the first player was decided: one d20 roll per seat (ties are rolled again), the seat that won it, and the seat

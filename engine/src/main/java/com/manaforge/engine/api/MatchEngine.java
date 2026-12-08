@@ -47,8 +47,8 @@ public interface MatchEngine {
     MatchView concede(String matchId, int seat);
 
     /**
-     * Waits until the seat's view has changed since sinceRevision, or until timeout. Empty on timeout.
-     * Used by the event stream; it never advances the engine.
+     * Waits for the seat's first view published after the frame sinceFrame (a settled view or a step of the engine's
+     * work), or until timeout. Empty on timeout. Used by the event stream; it never advances the engine.
      */
-    Optional<MatchView> awaitChange(String matchId, int seat, long sinceRevision, Duration timeout);
+    Optional<MatchView> awaitChange(String matchId, int seat, long sinceFrame, Duration timeout);
 }

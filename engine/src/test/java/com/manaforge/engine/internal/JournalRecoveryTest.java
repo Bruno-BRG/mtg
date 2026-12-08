@@ -46,7 +46,8 @@ class JournalRecoveryTest {
         var restarted = engine(journal);
         MatchView rebuilt = restarted.view(ID, 0);
 
-        assertThat(rebuilt).isEqualTo(view);
+        // The frame numbers what was published; a replay publishes no steps, so only the game state must match.
+        assertThat(rebuilt).usingRecursiveComparison().ignoringFields("frame").isEqualTo(view);
         assertThat(journal.entries(ID)).hasSize((int) view.revision());
 
         MatchView next = answerFirst(restarted, rebuilt);
@@ -71,7 +72,8 @@ class JournalRecoveryTest {
 
         MatchView rebuilt = engine(journal).view(ID, 0);
 
-        assertThat(rebuilt).isEqualTo(view);
+        // The frame numbers what was published; a replay publishes no steps, so only the game state must match.
+        assertThat(rebuilt).usingRecursiveComparison().ignoringFields("frame").isEqualTo(view);
     }
 
     /** The companion is chosen before the first turn; the journal must rebuild that choice and its command zone. */
@@ -96,7 +98,8 @@ class JournalRecoveryTest {
 
         MatchView rebuilt = engine(journal).view(ID, 0);
 
-        assertThat(rebuilt).isEqualTo(view);
+        // The frame numbers what was published; a replay publishes no steps, so only the game state must match.
+        assertThat(rebuilt).usingRecursiveComparison().ignoringFields("frame").isEqualTo(view);
     }
 
     @Test

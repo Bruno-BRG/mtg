@@ -136,9 +136,12 @@ Clients must echo `revision` and `prompt_id` from the latest `prompt`. A `409` r
   },
   "waiting_seat": 0,
   "combat": [{ "attacker_id": 204, "defender_seat": 0, "blocker_ids": [] }],
-  "opening": { "rolls": [16, 3], "winner_seat": 0, "first_seat": 0 }
+  "opening": { "rolls": [16, 3], "winner_seat": 0, "first_seat": 0 },
+  "frame": 17
 }
 ```
+
+`frame` numbers the views a seat is sent, in order. `revision` changes only when a decision is taken, so a bot's turn can move through many frames under one revision: its upkeep, draw, each phase and each attack step. The stream sends each new frame as it is published. On reconnect a client passes the revision it last saw in `since`, and the server sends the current view at once when that revision is behind. Clients use `frame` to tell one view from the next and to pace them, so a bot's turn reads as a sequence.
 
 `prompt` is `null` unless the seat owes a decision. `status` is `running`, `waiting`, `finished`, or `error`.
 A `searchable` prompt (a card-name choice such as Pithing Needle or Meddling Mage) offers far more options than a view

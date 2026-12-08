@@ -128,7 +128,8 @@ class MultiSeatMatchTest {
 
         var restarted = engine(journal);
         for (int seat = 0; seat < 4; seat++) {
-            assertThat(restarted.view(ID, seat)).isEqualTo(engine.view(ID, seat));
+            assertThat(restarted.view(ID, seat)).usingRecursiveComparison().ignoringFields("frame")
+                    .isEqualTo(engine.view(ID, seat));
         }
     }
 

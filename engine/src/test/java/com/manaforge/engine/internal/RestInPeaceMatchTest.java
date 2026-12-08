@@ -67,7 +67,7 @@ class RestInPeaceMatchTest {
         assertThat(bot(view).hand()).isEmpty();
 
         var restarted = engine(journal, new RestInPeaceFixture());
-        assertThat(restarted.view(ID, 0)).isEqualTo(view);
+        assertThat(restarted.view(ID, 0)).usingRecursiveComparison().ignoringFields("frame").isEqualTo(view);
 
         MatchView next = act(restarted, view, "Pass priority");
         assertThat(next.revision()).isEqualTo(view.revision() + 1);

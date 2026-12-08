@@ -32,6 +32,8 @@ import forge.game.combat.Combat;
 import forge.game.combat.CombatUtil;
 import forge.game.cost.Cost;
 import forge.game.cost.CostDecisionMakerBase;
+import forge.game.cost.CostDiscard;
+import forge.game.cost.CostSacrifice;
 import forge.game.cost.CostPart;
 import forge.game.cost.CostPartMana;
 import forge.game.cost.CostPartWithList;
@@ -302,11 +304,31 @@ final class HumanController extends PlayerControllerAi {
                 offers.add(new Offer(priorityKind(spell), priorityLabel(card, spell, player), cardId(card), spell, card));
             }
         }
-        boolean hasPlay = offers.size() > 1;
+        // Mana abilities a seat may use from priority: any permanent it controls, tapped or sacrificed as its cost says.
+        // A sacrifice or discard is never a click, so those costs are left to the mana prompt, which asks the person.
+        var manaOffers = new ArrayList<Offer>();
+        for (Card source : player.getCardsIn(ZoneType.Battlefield)) {
+            for (SpellAbility mana : source.getManaAbilities()) {
+                mana.setActivatingPlayer(player);
+                var cost = mana.getPayCosts();
+                boolean clickable = cost != null && !cost.hasSpecificCostType(CostSacrifice.class)
+                        && !cost.hasSpecificCostType(CostDiscard.class);
+                if (clickable && !mana.getRestrictions().isInstantSpeed() && mana.canPlay(true)
+                        && ComputerUtilCost.canPayCost(mana, player, false)) {
+                    manaOffers.add(new Offer("tap_mana", "Tap " + source.getName() + " · " + mana.getDescription(),
+                            cardId(source), mana));
+                }
+            }
+        }
+        boolean myMain = game.getPhaseHandler().getPlayerTurn() == player && game.getStack().isEmpty()
+                && game.getPhaseHandler().getPhase() != null && game.getPhaseHandler().getPhase().isMain();
+        boolean hasPlay = offers.size() > 1 || (myMain && !manaOffers.isEmpty());
         if (!stackWaits && !fullControl && !atStop && (!hasPlay || !stopsHere(game))) {
             // Nothing to play here, or a step the seat does not stop at: it moves on without asking the person.
             return null;
         }
+        // Mana abilities go after the plays, so the plays keep their journaled positions.
+        offers.addAll(manaOffers);
         if (!stackWaits) {
             offers.add(new Offer("pass_turn", "Pass turn", null, PASS_TURN));
         }

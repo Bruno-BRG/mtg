@@ -137,11 +137,11 @@ final class ForgeMatchEngine implements MatchEngine {
     }
 
     @Override
-    public Optional<MatchView> awaitChange(String matchId, int seat, long sinceRevision, Duration timeout) {
+    public Optional<MatchView> awaitChange(String matchId, int seat, long sinceFrame, Duration timeout) {
         requireSeatNumber(matchId, seat);
         MatchRuntime match = open(matchId);
         requireSeat(match, matchId, seat);
-        return match.awaitRevisionAfter(seat, sinceRevision, timeout);
+        return match.awaitFrameAfter(seat, sinceFrame, timeout);
     }
 
     private MatchRuntime open(String matchId) {

@@ -13,6 +13,7 @@ import com.manaforge.engine.api.PrintingIndex;
 import forge.card.CardStateName;
 import forge.card.ColorSet;
 import forge.card.MagicColor;
+import forge.card.mana.ManaAtom;
 import forge.card.mana.ManaCost;
 import forge.game.Game;
 import forge.game.GameEntity;
@@ -101,7 +102,8 @@ final class ViewProjector {
                 combat(game),
                 log(game, seat),
                 opening,
-                table(game));
+                table(game),
+                0);
     }
 
     /** How many lines of the game log a view carries. */
@@ -193,6 +195,13 @@ final class ViewProjector {
         return List.copyOf(lines);
     }
 
+    /** Same view stamped with the frame it was published in, so a watcher can tell two views of one revision apart. */
+    static MatchView withFrame(MatchView view, long frame) {
+        return new MatchView(view.matchId(), view.seat(), view.revision(), view.turn(), view.phase(), view.activeSeat(),
+                view.finished(), view.winnerSeat(), view.status(), view.players(), view.stack(), view.prompt(),
+                view.forgeRevision(), view.waitingSeat(), view.combat(), view.log(), view.opening(), view.table(), frame);
+    }
+
     /** Same view with a different status, revision or prompt. Used for the running placeholder and for errors. */
     static MatchView restate(MatchView view, long revision, String status, PromptView prompt) {
         return new MatchView(
@@ -213,7 +222,8 @@ final class ViewProjector {
                 view.combat(),
                 view.log(),
                 view.opening(),
-                view.table());
+                view.table(),
+                view.frame());
     }
 
     /**
@@ -553,7 +563,7 @@ final class ViewProjector {
         putIfPositive(amounts, "B", pool.getAmountOfColor(MagicColor.BLACK));
         putIfPositive(amounts, "R", pool.getAmountOfColor(MagicColor.RED));
         putIfPositive(amounts, "G", pool.getAmountOfColor(MagicColor.GREEN));
-        putIfPositive(amounts, "C", pool.getAmountOfColor(MagicColor.COLORLESS));
+        putIfPositive(amounts, "C", pool.getAmountOfColor((byte) ManaAtom.COLORLESS));
         return Map.copyOf(amounts);
     }
 

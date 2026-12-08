@@ -158,6 +158,64 @@ class ClassicCardsTest {
         assertThat(view.prompt().sourceCard().name()).isEqualTo("Lightning Bolt");
     }
 
+    // ---- Sol Ring ----
+
+    @Test
+    void solRingTapsForTwoColorlessFromPriority() {
+        // As in Arena, an ordinary mana ability is tapped from priority to float mana, not only while paying a cost.
+        DeckSpec deck = new DeckSpec("Rings", List.of(card("Mountain", 24), card("Sol Ring", 10)), List.of());
+        MatchView view = toPriority(engine, engine.start(match("sol-ring", 109, deck, passiveBot())));
+
+        view = castAndResolve(view, "Sol Ring");
+        view = advance(view, state -> priority(state) && state.activeSeat() == 0
+                && state.phase().startsWith("MAIN") && state.stack().isEmpty()
+                && battlefield(state, 0).stream().anyMatch(c -> "Sol Ring".equals(c.name()) && !c.tapped()));
+
+        String offered = labels(view).toString();
+        OptionView ring = view.prompt().options().stream()
+                .filter(option -> "tap_mana".equals(option.kind()))
+                .filter(option -> option.label().startsWith("Tap Sol Ring"))
+                .findFirst().orElseThrow(() -> new AssertionError("Sol Ring was not offered: " + offered));
+        int ringId = ring.cardId();
+        view = submit(view, ring);
+
+        assertThat(view.players().get(0).manaPool()).as("Sol Ring adds {C}{C}").containsEntry("C", 2);
+        assertThat(battlefield(view, 0)).anySatisfy(c -> {
+            assertThat(c.id()).isEqualTo(ringId);
+            assertThat(c.tapped()).isTrue();
+        });
+    }
+
+    @Test
+    void aPlainLandIsTappedForManaFromPriorityAndAGratuitousSacrificeIsNot() {
+        // Any permanent with a tap-only mana ability is offered from priority in the seat's own main phase, as Arena does.
+        // Tinder Wall's ability sacrifices the Wall, so it is never a click: it stays with the mana prompt, which asks.
+        DeckSpec deck = new DeckSpec("Tapping", List.of(card("Forest", 22), card("Tinder Wall", 8),
+                card("Dragon Fodder", 8)), List.of());
+        MatchView view = toPriority(engine, engine.start(match("tap-any", 110, deck, passiveBot())));
+
+        view = castAndResolve(view, "Tinder Wall");
+        view = advance(view, state -> priority(state) && state.activeSeat() == 0
+                && state.phase().startsWith("MAIN") && state.stack().isEmpty()
+                && battlefield(state, 0).stream().anyMatch(c -> "Forest".equals(c.name()) && !c.tapped()));
+
+        List<String> options = view.prompt().options().stream().map(OptionView::label).toList();
+        assertThat(options).as("the Wall cannot be tapped by a click")
+                .noneMatch(label -> label.startsWith("Tap Tinder Wall"));
+        OptionView forest = view.prompt().options().stream()
+                .filter(option -> "tap_mana".equals(option.kind()))
+                .filter(option -> option.label().startsWith("Tap Forest"))
+                .findFirst().orElseThrow(() -> new AssertionError("No Forest offered: " + options));
+        int forestId = forest.cardId();
+        view = submit(view, forest);
+
+        assertThat(view.players().get(0).manaPool()).as("the Forest made green").containsEntry("G", 1);
+        assertThat(battlefield(view, 0)).anySatisfy(c -> {
+            assertThat(c.id()).isEqualTo(forestId);
+            assertThat(c.tapped()).isTrue();
+        });
+    }
+
     // ---- Lion's Eye Diamond ----
 
     @Test
