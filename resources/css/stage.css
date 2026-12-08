@@ -450,8 +450,7 @@
     scale: 1.04;
 }
 /* The point where the attacker's arrow lands: two rings ripple out from it. */
-.table-card[data-look='stage'][data-combat='blocking']::before,
-.stage-impact::after {
+.table-card[data-look='stage'][data-combat='blocking']::before {
     content: '';
     position: absolute;
     left: 50%;
@@ -469,14 +468,6 @@
 }
 .table-card[data-look='stage'][data-combat='blocking'] {
     --pc: var(--fight, #5ee1ff);
-}
-.table-card[data-look='stage'][data-combat='blocking'] .stage-impact {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-}
-.table-card[data-look='stage'][data-combat='blocking'] .stage-impact::after {
-    animation-delay: 1.15s;
 }
 /* An opponent's blocker meets the attack from above, so the arrow lands on its bottom edge; mine from below. */
 .table-card[data-look='stage'][data-combat='blocking'][data-side='far'] {
@@ -518,7 +509,6 @@
 @media (prefers-reduced-motion: reduce) {
     .table-card[data-look='stage'] .table-card-body,
     .table-card[data-look='stage']::before,
-    .stage-impact::after,
     .stage-portrait-active {
         animation: none !important;
     }

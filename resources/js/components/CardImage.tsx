@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { catalogImageUrl, scryfallImageUrl } from '../lib/cardArt';
 import type { Card } from '../types/mtg';
 

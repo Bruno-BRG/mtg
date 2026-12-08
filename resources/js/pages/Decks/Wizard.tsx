@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import {
     ArrowLeft,
@@ -608,7 +608,7 @@ export default function DeckWizard() {
                 );
             }
             showToast('Deck saved!');
-            navigate(`/decks/${deckId}`);
+            void navigate(`/decks/${deckId}`);
         } catch (err) {
             showToast(errorMessage(err, 'Could not save deck.'));
         } finally {
@@ -1664,7 +1664,7 @@ export default function DeckWizard() {
                                     </div>
                                 ) : (
                                     <div className="divide-y divide-line rounded-xl border border-line">
-                                        {section.items.map((e, idx) => (
+                                        {section.items.map((e) => (
                                             <div
                                                 key={e.card.id}
                                                 className="group flex items-center gap-3 px-3 py-1.5 text-sm"

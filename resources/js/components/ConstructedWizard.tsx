@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { ArrowLeft, Check, FileText, Layers, Loader2, RefreshCw, Search, Sparkles, Wand2, X } from 'lucide-react';
 import { api, errorMessage } from '../lib/api';
@@ -215,7 +215,7 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
     useEffect(() => {
         if (format !== 'casual') return;
         let cancelled = false;
-        Promise.all(
+        void Promise.all(
             PLANS.map((p) =>
                 api
                     .get<{ data: Card[] }>(`/api/cards/search?q=${encodeURIComponent(p.card)}&per_page=8`)
@@ -343,7 +343,7 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
                     })
                     .catch(() => undefined);
             }
-            navigate(`/decks/${created.deck.id}`);
+            void navigate(`/decks/${created.deck.id}`);
         } catch (err) {
             setError(errorMessage(err, 'Could not save the deck.'));
         } finally {

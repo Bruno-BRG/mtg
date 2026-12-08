@@ -29,7 +29,7 @@ import { TiltCard } from '../../components/TiltCard';
 import { DeckProfilePanel, deckRevision } from '../../components/DeckProfilePanel';
 import { deckStrategyCoverage } from '../../lib/bracketGoal';
 import { frontFace, isLandType } from '../../lib/cardType';
-import { ColorIdentityPips, ManaCost, ManaPip } from '../../components/ManaSymbols';
+import { ManaCost, ManaPip } from '../../components/ManaSymbols';
 import { SxPips } from '../../components/SxPips';
 import { SleeveBack } from '../../components/SleeveBack';
 import { BracketSummaryCard, DeckAnalyticsPanel } from '../../components/DeckAnalyticsPanel';
@@ -684,7 +684,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                         </div>
 
                         <ul className="sx-tlist">
-                            {TYPE_ROWS.map(({ name, icon: Icon }) => {
+                            {TYPE_ROWS.map(({ name }) => {
                                 const count = typeCounts[name] ?? 0;
                                 const active = typeFilter === name;
                                 return (

@@ -1,20 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { cardMotionStrength } from '../../lib/cardMotion';
 import { BoardPlane, HoloField, type BoardLayout } from '../../components/tabletop/stage/HoloBoard';
-import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
-import {
-    AlertTriangle,
-    Archive,
-    Ban,
-    Flag,
-    Heart,
-    MessageCircle,
-    Shield,
-    Skull,
-    Volume2,
-    VolumeX,
-    X,
-} from 'lucide-react';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router';
+import { X } from 'lucide-react';
 import { ProxyCard } from '../../components/ProxyCard';
 import { SleeveBack } from '../../components/SleeveBack';
 import type { CombatRole } from '../../components/tabletop/Battlefield';
@@ -23,7 +11,6 @@ import { NameSearch } from '../../components/tabletop/NameSearch';
 import { FloatingMana } from '../../components/tabletop/ManaPoolBar';
 import { MatchResult } from '../../components/tabletop/MatchResult';
 import { OpeningRoll } from '../../components/tabletop/OpeningRoll';
-import { OptionButton } from '../../components/tabletop/OptionButton';
 import { OptionLabel } from '../../components/tabletop/OptionLabel';
 import { parseStopOption, phaseStopId } from '../../components/tabletop/PhaseBar';
 import { fightColors, TableArrows, type AimingArrow } from '../../components/tabletop/TableArrows';
@@ -53,14 +40,11 @@ import { TableReadyRoom } from '../../components/tabletop/TableReadyRoom';
 import { api, ApiError, errorMessage } from '../../lib/api';
 import { readTableCardStyle, setTableCardStyle, type TableCardStyle } from '../../lib/cardStyle';
 import { getPlaymat, PLAYMAT_OPTIONS } from '../../lib/cosmetics';
-import { playmatArtUrl } from '../../lib/cosmeticArt';
 import { AvatarMark } from '../../components/AvatarMark';
-import { cardFromView, hiddenFace, isLandView, optionsForCard, phaseLabel, toManaPool } from '../../lib/matchView';
+import { cardFromView, hiddenFace, isLandView, optionsForCard, toManaPool } from '../../lib/matchView';
 import { isMuted, setMuted, tableSounds } from '../../lib/tableSounds';
 import { useTableMotion, zoneOf } from '../../lib/tableMotion';
 import { useCoarsePointer } from '../../lib/useCoarsePointer';
-import { usePhoneTable } from '../../lib/usePhoneTable';
-import { useShortTable } from '../../lib/useShortTable';
 import { useSession } from '../../lib/session';
 import { useApi, usePageTitle } from '../../lib/useApi';
 import { useMatch, type MatchState } from '../../lib/useMatch';
@@ -228,25 +212,6 @@ function MatchTable({
     const [hoveredCard, setHoveredCard] = useState<CardView | null>(null);
     /** Sound mute state persisted in localStorage. */
     const [muted, setMutedState] = useState<boolean>(() => isMuted());
-    /** Card size preference ('normal' | 'large' | 'xl') persisted in localStorage for readability. */
-    const [cardScale, setCardScale] = useState<'normal' | 'large' | 'xl'>(() => {
-        try {
-            const raw = localStorage.getItem('manaforge:card_scale');
-            return raw === 'large' || raw === 'xl' ? raw : 'normal';
-        } catch {
-            return 'normal';
-        }
-    });
-    const scaleFactor = cardScale === 'xl' ? 1.38 : cardScale === 'large' ? 1.2 : 1;
-    function cycleCardScale() {
-        const next = cardScale === 'normal' ? 'large' : cardScale === 'large' ? 'xl' : 'normal';
-        setCardScale(next);
-        try {
-            localStorage.setItem('manaforge:card_scale', next);
-        } catch {
-            // Ignore storage errors
-        }
-    }
     /** Battlefield style preference: the whole card, or art only. Persisted like the card size. */
     const [cardStyle, setCardStyle] = useState<TableCardStyle>(() => readTableCardStyle());
     /** The battlefield tilted back, or seen straight from above, kept between visits. */
@@ -298,8 +263,7 @@ function MatchTable({
     const [lifeShaking, setLifeShaking] = useState(false);
     /** Brief visual flash when a spell/ability resolves from the stack. */
     const [resolveFlash, setResolveFlash] = useState(false);
-    /** Quick Emotes menu & active floating emote bubble. */
-    const [emoteOpen, setEmoteOpen] = useState(false);
+    /** The emote floating over the table right now, if any. */
     const [activeEmote, setActiveEmote] = useState<string | null>(null);
     const prevSoundState = useRef<{
         turn: number;
@@ -330,9 +294,7 @@ function MatchTable({
     const blockDropAt = useRef(0);
     const fieldRef = useRef<HTMLDivElement>(null);
     useTableMotion(fieldRef, view);
-    const short = useShortTable();
     const coarse = useCoarsePointer();
-    const phone = usePhoneTable();
     const stage = useStage();
     /** The preview keeps the last card the pointer rested on, as the prototype's preview panel does. */
     const lastHovered = useRef<CardView | null>(null);
@@ -410,9 +372,6 @@ function MatchTable({
     // Plain answers only: a card's actions sit on the card and a stop on the phase bar. pass_turn gets the dock's own
     // End Turn button, and full control lives in the dock's gear menu.
     const dockOptions = plainOptions.filter((option) => option.kind !== 'pass_turn' && option.kind !== 'full_control');
-    /** The one gold answer in the top prompt bar; the rest keep their kind's colour and icon. */
-    const topBarPrimary = primaryPromptOption(plainOptions);
-
     // Synthesized MTG Arena sound cues on key match state transitions.
     useEffect(() => {
         const myLife = me?.life ?? null;
@@ -501,7 +460,6 @@ function MatchTable({
             if (e.key === 'Escape') {
                 setInspected(null);
                 setZone(null);
-                setEmoteOpen(false);
                 return;
             }
             if (e.key === 'Control' && !e.repeat) {
@@ -647,7 +605,6 @@ function MatchTable({
     }
 
     function sendEmote(text: string) {
-        setEmoteOpen(false);
         setActiveEmote(text);
         window.setTimeout(() => setActiveEmote((curr) => (curr === text ? null : curr)), 2800);
     }
@@ -893,8 +850,6 @@ function MatchTable({
     const combat = combatRoles(view);
     /** A choice about cards the table does not show (a dig, a scry) or that places cards opens its own window. */
     const choosingCards = prompt?.searchable ? false : needsCardChoice(prompt, (id) => findCard(view, id) !== null);
-    /** While something waits on the stack, the seat answers in the response window instead of the prompt bar. */
-    const respondingToStack = prompt?.kind === 'priority' && view.stack.length > 0;
     /** Play or draw is answered on the opening roll screen, not in the prompt bar. */
     const choosingOpening = prompt?.kind === 'play_or_draw' && view.opening !== null;
     const seatName = (seat: number) => view.players.find((player) => player.seat === seat)?.name ?? `Seat ${seat}`;
@@ -915,7 +870,7 @@ function MatchTable({
         setBusy(true);
         try {
             await api.post(`/api/tables/${encodeURIComponent(table.code)}/close`);
-            navigate('/');
+            void navigate('/');
         } catch (failure) {
             setNotice(errorMessage(failure, 'The table could not be closed.'));
             setBusy(false);
@@ -924,21 +879,8 @@ function MatchTable({
 
     const inspectedOptions = inspected ? (optionsByCard.get(inspected.id) ?? []) : [];
     const selectedId = selection && selection.promptId === (prompt?.prompt_id ?? null) ? selection.cardId : null;
-    const selectedCard = selectedId === null ? null : findCard(view, selectedId);
-    const selectedOptions = selectedCard ? (optionsByCard.get(selectedCard.id) ?? []) : [];
-    const selectedInHand = selectedCard !== null && (me?.hand.some((card) => card.id === selectedCard.id) ?? false);
     // On a touch screen a hand card takes two taps to play while the seat holds priority (see handTap).
     const twoTapHand = coarse && prompt?.kind === 'priority';
-
-    // Eight cards fit a tablet's hand row only when they are a little narrower than on a desktop; a phone needs smaller still.
-    const baseHandWidth = phone
-        ? 84
-        : short
-          ? 110
-          : typeof window !== 'undefined' && window.innerWidth < 1024
-            ? 116
-            : 140;
-    const handCardWidth = Math.round(baseHandWidth * scaleFactor);
 
     async function choose(option: OptionView) {
         if (!prompt || busy) return;
@@ -1078,17 +1020,6 @@ function MatchTable({
             fromX: rect.left + rect.width / 2,
             fromY: rect.top + rect.height / 2,
         };
-    }
-
-    /** One action plays at once. Several, or none, open the card's details, which list them. */
-    function playOrDetails(card: CardView) {
-        if (busy) return;
-        const options = optionsByCard.get(card.id) ?? [];
-        if (options.length === 1) {
-            void choose(options[0]);
-            return;
-        }
-        setInspected(card);
     }
 
     /** Dropping a hand card on the table plays it. Several actions leave it selected, so the bar lists them. */
@@ -1953,16 +1884,6 @@ function MatchTable({
     );
 }
 
-/** A zone's title on the mat, with its card count when the zone shows a list. */
-function ZoneTitle({ label, count }: { label: string; count?: number }) {
-    return (
-        <div className="mb-1.5 flex items-center gap-2">
-            <span className="zone-title">{label}</span>
-            {count !== undefined && <span className="zone-count">{count}</span>}
-        </div>
-    );
-}
-
 function BoardCard({
     card,
     width,
@@ -2062,29 +1983,10 @@ function findCard(view: MatchView, id: number): CardView | null {
     return null;
 }
 
-/** The label of the bar's main button: a single play reads as "Play card", several actions as a count. */
-function playLabel(options: OptionView[]): string {
-    if (options.length > 1) return `Actions (${options.length})`;
-    return /^(Play|Cast)\b/.test(options[0].label) ? 'Play card' : options[0].label;
-}
-
 /** The blocker of "Block with X: which attacker?", as the engine words the follow-up prompt. */
 function blockerNameFromTitle(title: string): string | null {
     const match = /^Block with (.+?): which attacker\?$/i.exec(title.trim());
     return match ? match[1] : null;
-}
-
-/** The one answer the top prompt bar raises: a confirm/keep, else the first answer that is not a refusal. */
-function primaryPromptOption(options: OptionView[]): OptionView | null {
-    const affirmative = options.find((option) =>
-        ['confirm', 'keep', 'play_first', 'draw_first', 'cast', 'play_land', 'activate'].includes(option.kind),
-    );
-    if (affirmative) return affirmative;
-    return (
-        options.find(
-            (option) => !['decline', 'mulligan', 'pass', 'pass_turn', 'no_attack', 'no_block'].includes(option.kind),
-        ) ?? null
-    );
 }
 
 function ZoneViewer({
