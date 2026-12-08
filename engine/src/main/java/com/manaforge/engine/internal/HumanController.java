@@ -170,7 +170,7 @@ final class HumanController extends PlayerControllerAi {
 
     /** Only the match's own live game asks the browser. Forge's simulated copies and the fixture path do not. */
     private boolean live() {
-        return !match.fixture() && player.getGame() == match.game();
+        return (!match.fixture() || match.fixtureAsksPerson()) && player.getGame() == match.game();
     }
 
     private boolean interactive() {
@@ -1693,6 +1693,7 @@ final class HumanController extends PlayerControllerAi {
         }
         var pool = player.getManaPool();
         String name = ability.getHostCard() == null ? "this" : ViewProjector.publicName(ability.getHostCard());
+        boolean attackTax = prompt != null && prompt.startsWith(ATTACK_TAX_PROMPT);
         while (!toPay.isPaid()) {
             var offers = new ArrayList<Offer>();
             if (ComputerUtilMana.canPayManaCost(toPay, ability, player, effect)) {
@@ -1708,8 +1709,12 @@ final class HumanController extends PlayerControllerAi {
                     offers.add(new Offer("tap_mana", source.getName() + " · " + mana.getDescription(), cardId(source), mana));
                 }
             }
-            offers.add(new Offer("decline", "Cancel", null, null));
-            Object payload = offers.get(pick("pay_mana", "Pay " + toPay.toString(false, pool) + " for " + name, offers))
+            // Refusing a tax keeps the creature home; refusing an unless-cost lets the effect happen.
+            offers.add(new Offer("decline", attackTax ? "Don't attack with " + name : effect ? "Don't pay" : "Cancel", null, null));
+            String title = attackTax
+                    ? "Pay " + toPay.toString(false, pool) + " to attack with " + name + attackTaxSourceNote(ability.getHostCard())
+                    : "Pay " + toPay.toString(false, pool) + " for " + name;
+            Object payload = offers.get(pick("pay_mana", title, offers))
                     .payload();
             if (payload == null) {
                 return false;
@@ -1724,6 +1729,37 @@ final class HumanController extends PlayerControllerAi {
             }
         }
         return true;
+    }
+
+    /** Forge's wording for the cost a creature pays to attack (CombatUtil), which the attack tax prompt starts with. */
+    private static final String ATTACK_TAX_PROMPT = "Pay additional cost to declare ";
+
+    /** " (Sphere of Safety)" when a static ability on the battlefield makes this creature pay to attack, or "". */
+    private String attackTaxSourceNote(Card attacker) {
+        Combat combat = player.getGame().getCombat();
+        if (attacker == null || combat == null) {
+            return "";
+        }
+        GameEntity defender = combat.getDefenderByAttacker(attacker);
+        if (defender == null) {
+            for (GameEntity candidate : combat.getDefenders()) {
+                defender = candidate;
+                break;
+            }
+        }
+        if (defender == null) {
+            return "";
+        }
+        var names = new ArrayList<String>();
+        for (Card source : player.getGame().getCardsIn(ZoneType.STATIC_ABILITIES_SOURCE_ZONES)) {
+            for (StaticAbility staticAbility : source.getStaticAbilities()) {
+                if (staticAbility.getAttackCost(attacker, defender, List.of()) != null) {
+                    names.add(ViewProjector.publicName(source));
+                    break;
+                }
+            }
+        }
+        return names.isEmpty() ? "" : " (" + String.join(", ", names) + ")";
     }
 
     private static final Object AUTO_PAY = new Object();
@@ -1823,6 +1859,28 @@ final class HumanController extends PlayerControllerAi {
         return confirmQuestion(question, sa == null ? null : sa.getHostCard(), "Yes", "No");
     }
 
+    /**
+     * An unless-cost of life, asked about the card it concerns when the effect names one. A repeated effect (Sylvan Library)
+     * moves each card in turn, so the card it is on is the last one it remembers.
+     */
+    private boolean confirmLifePayment(CostPart cost, SpellAbility sa) {
+        Card about = sa == null || sa.getHostCard() == null ? null : lastRemembered(sa.getHostCard());
+        if (about == null) {
+            return confirmPayment(cost, "{0}?", sa);
+        }
+        return confirmQuestion(cost + " for " + ViewProjector.nameFor(about, player) + "?", about, "Pay life", "Don't pay");
+    }
+
+    private static Card lastRemembered(Card host) {
+        Card last = null;
+        for (Object remembered : host.getRemembered()) {
+            if (remembered instanceof Card card) {
+                last = card;
+            }
+        }
+        return last;
+    }
+
     @Override
     public boolean payCostToPreventEffect(Cost cost, SpellAbility sa, boolean alreadyPaid, FCollectionView<Player> allPayers) {
         if (!interactive()) {
@@ -1832,7 +1890,7 @@ final class HumanController extends PlayerControllerAi {
         // prompt, which offers a cancel; the other parts are paid without asking, so the yes-or-no comes first here.
         var parts = cost.getCostParts();
         if (!parts.isEmpty() && parts.stream().allMatch(part -> part instanceof CostPayLife)
-                && !confirmPayment(parts.getFirst(), "{0}?", sa)) {
+                && !confirmLifePayment(parts.getFirst(), sa)) {
             return false;
         }
         return PlaySpellAbility.payCostDuringAbilityResolve(this, player, cost, sa, null);

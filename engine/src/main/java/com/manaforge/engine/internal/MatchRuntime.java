@@ -232,6 +232,11 @@ final class MatchRuntime {
         return fixture != null;
     }
 
+    /** Whether a fixture leaves the seat its own decisions, see {@link GameFixture#asksPerson()}. */
+    boolean fixtureAsksPerson() {
+        return fixture != null && fixture.asksPerson();
+    }
+
     /**
      * The match's own random stream, seeded on first use. Forge wraps the stream it is given, so the wrapper is
      * kept and reinstalled on every lock step; the draw count then stays with this match. Call only under EngineLock.

@@ -1,5 +1,6 @@
 package com.manaforge.engine.internal;
 
+import com.manaforge.engine.api.EngineExceptions.StaleChoice;
 import com.manaforge.engine.api.EngineTypes.DeckSpec;
 import com.manaforge.engine.api.EngineTypes.MatchView;
 import com.manaforge.engine.api.EngineTypes.OptionView;
@@ -16,6 +17,7 @@ import static com.manaforge.engine.internal.EngineTestKit.card;
 import static com.manaforge.engine.internal.EngineTestKit.engine;
 import static com.manaforge.engine.internal.EngineTestKit.match;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Forge's AI never decides for a person: searches, X, the cards paid as a cost, attackers and the other choices an effect
@@ -198,6 +200,22 @@ class HumanChoicesTest {
 
         assertThat(view.prompt().options()).isNotEmpty();
         assertThat(view.prompt().options()).allSatisfy(option -> assertThat(option.card()).isNotNull());
+    }
+
+    @Test
+    void aCardPickedAmongSeveralIsNotOfferedAgainAndItsAnswerIsSpent() {
+        DeckSpec deck = new DeckSpec("Storms", List.of(card("Island", 20), card("Brainstorm", 20)), List.of());
+        MatchView view = drive(engine.start(match("storm-pick", 12, deck, basicDeck("Bot"))), "Cast Brainstorm", "Play Island",
+                state -> state.prompt() != null && "choose_card".equals(state.prompt().kind()), null);
+
+        OptionView first = view.prompt().options().stream().filter(option -> option.card() != null).findFirst().orElseThrow();
+        int picked = first.card().id();
+        MatchView next = submit(view, first);
+
+        assertThat(next.prompt().kind()).isEqualTo("choose_card");
+        assertThat(next.prompt().options()).noneMatch(option -> option.card() != null && option.card().id() == picked);
+        assertThatThrownBy(() -> engine.submit(view.matchId(), 0, view.revision(), view.prompt().promptId(), first.id()))
+                .isInstanceOf(StaleChoice.class);
     }
 
     @Test

@@ -10,4 +10,12 @@ import forge.game.Game;
 interface GameFixture {
 
     void arrange(Game game);
+
+    /**
+     * Whether the seat is asked its own decisions (attacks, mana, targets) in this arranged game. A fixture that tests a
+     * prompt the person owes sets this; the others leave Forge's own choices in place, as before.
+     */
+    default boolean asksPerson() {
+        return false;
+    }
 }
