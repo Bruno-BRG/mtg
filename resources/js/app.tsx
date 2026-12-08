@@ -1,10 +1,12 @@
 import '../css/app.css';
 import '../css/screens.css';
+import '../css/performance.css';
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Route, Routes } from 'react-router';
 
 import { readCardMotion, setCardMotion } from './lib/cardMotion';
+import { applyPerformance } from './lib/performance';
 import { registerServiceWorker } from './lib/pwa';
 import { RequireUser, SessionProvider } from './lib/session';
 import Login from './pages/Auth/Login';
@@ -22,6 +24,7 @@ const ProfileEdit = lazy(() => import('./pages/Profile/Edit'));
 const TablesShow = lazy(() => import('./pages/Tables/Show'));
 
 setCardMotion(readCardMotion());
+applyPerformance();
 registerServiceWorker();
 
 const root = document.getElementById('root');

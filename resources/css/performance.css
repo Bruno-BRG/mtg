@@ -1,0 +1,104 @@
+/* Performance modes. lib/performance.ts puts the level on <html> as data-perf="high | balanced | light"; High is the
+   stylesheet as written and changes nothing here. Imported after app.css so these rules win by order.
+
+   Balanced holds every looping glow still. A paused animation with a negative delay keeps the frame it is parked on,
+   so each glow stays lit as a still without a copy of its keyframes. The animations that repaint a box-shadow or a
+   filter every frame are the cost on a tablet, not the glow itself. Only looping animations belong in the list: a
+   one-shot animation parked this way would stay stuck on a half-played frame. !important is needed because the
+   rules that start these animations are more specific than a mode selector, and the `animation` shorthand resets
+   the play state.
+
+   Light adds the layers that make the GPU blend or blur: blend modes, the hologram's glow filter, foil overlays,
+   backdrop blur and the stacked shadows under every card. */
+
+:root:is([data-perf='balanced'], [data-perf='light'])
+    :is(
+        .table-card[data-look='stage'][data-playable]:not([data-combat]) .table-card-body,
+        .table-card[data-look='stage'][data-combat='attacking'] .table-card-body,
+        .table-card[data-look='stage'][data-combat='blocking'] .table-card-body,
+        .table-card[data-look='stage'][data-aim] .table-card-body,
+        .stage-hand-card .table-card[data-playable] .table-card-body,
+        .table-card[data-playable]:not([data-selected]):not([data-combat]):not([data-tapped]) .table-card-body,
+        .stage-portrait-active,
+        .stage-portrait-target,
+        .stage-holo-lines,
+        .stage-holo-sigil,
+        .stage-holo-runes,
+        .stage-foil,
+        .finish-ghost,
+        .playable-mana-aura,
+        .summoning-sick-badge svg,
+        .arena-player-active,
+        .seat-active,
+        .targetable-ring,
+        .table-arrow-flow,
+        .blocker-ready-ring,
+        .block-target-ring,
+        .stack-resolve,
+        .arcane-ring-cw,
+        .arcane-ring-ccw,
+        .arcane-mote
+    ) {
+    animation-play-state: paused !important;
+    animation-delay: -0.7s !important;
+}
+/* A pseudo-element cannot sit inside :is(), so the glows drawn on one are listed on their own. */
+:root:is([data-perf='balanced'], [data-perf='light']) .targeted-reticle::after,
+:root:is([data-perf='balanced'], [data-perf='light']) .finish-foil::before,
+:root:is([data-perf='balanced'], [data-perf='light']) .finish-gilded::before,
+:root:is([data-perf='balanced'], [data-perf='light']) .finish-nebula::before {
+    animation-play-state: paused !important;
+    animation-delay: -0.7s !important;
+}
+/* The ripple under a blocker fades in and out around an invisible rest, so parked it would hang in the air. */
+:root:is([data-perf='balanced'], [data-perf='light']) .table-card[data-look='stage'][data-combat='blocking']::before {
+    animation: none !important;
+}
+:root:is([data-perf='balanced'], [data-perf='light']) :is(.tune-backdrop, .ready-room.sx-root .ready-footer) {
+    backdrop-filter: none !important;
+}
+
+:root[data-perf='light'] .stage-holo-lines {
+    filter: none !important;
+    mix-blend-mode: normal;
+}
+:root[data-perf='light']
+    :is(.stage-foil, .finish-foil, .finish-gilded, .finish-prismatic, .finish-ghost, .finish-nebula) {
+    display: none !important;
+}
+/* A permanent arriving on the field drops in with the 3D animation only at higher levels. */
+:root[data-perf='light'] .stage-plane .stage-spot > * {
+    animation: none !important;
+}
+/* One shadow under each card instead of three. */
+:root[data-perf='light'] .stage-slot {
+    box-shadow: 0 5px 9px rgb(0 0 0 / 0.5);
+}
+:root[data-perf='light'] :is(.table-arrow path, .table-arrow circle, .stack-window-card, .cast-reveal) {
+    filter: none !important;
+}
+
+/* The frame-rate counter Show.tsx draws when it is switched on in the settings. */
+.fps-meter {
+    position: fixed;
+    bottom: 8px;
+    left: 8px;
+    z-index: 90;
+    padding: 4px 8px;
+    border-radius: 8px;
+    background: rgb(7 8 13 / 0.82);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
+    color: #b9bccb;
+    font:
+        600 12px/14px ui-monospace,
+        SFMono-Regular,
+        Menlo,
+        monospace;
+    pointer-events: none;
+}
+.fps-meter b {
+    color: #fff;
+}
+.fps-meter[data-slow] b {
+    color: #ff8094;
+}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import sky from '../../images/sky.webp';
+import { performanceLevel } from '../lib/performance';
 import { usePageTitle } from '../lib/useApi';
 
 export default function Welcome() {
@@ -50,9 +51,12 @@ function Terrain() {
     useEffect(() => {
         let stop: (() => void) | undefined;
         let cancelled = false;
+        const level = performanceLevel();
+        // Light keeps the sky image: the terrain draws over 170 000 instances every frame.
+        if (level === 'light') return;
 
         import('../welcome/terrain')
-            .then(({ renderTerrain }) => renderTerrain(canvas.current!))
+            .then(({ renderTerrain }) => renderTerrain(canvas.current!, level === 'high'))
             .then((dispose) => {
                 if (cancelled) return dispose();
                 stop = dispose;

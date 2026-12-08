@@ -13,8 +13,9 @@ import { MatchResult } from '../../components/tabletop/MatchResult';
 import { OpeningRoll } from '../../components/tabletop/OpeningRoll';
 import { OptionLabel } from '../../components/tabletop/OptionLabel';
 import { parseStopOption, phaseStopId } from '../../components/tabletop/PhaseBar';
-import { fightColors, TableArrows, type AimingArrow } from '../../components/tabletop/TableArrows';
+import { aimingArrow, fightColors, TableArrows } from '../../components/tabletop/TableArrows';
 import { TableCard } from '../../components/tabletop/TableCard';
+import { FpsMeter } from '../../components/tabletop/FpsMeter';
 import { CombatBanner, LifeFlash, TableNotices, TurnBanner } from '../../components/tabletop/TableCues';
 import { frameColors, frameVars } from '../../components/tabletop/stage/cardColors';
 import { tableLayout, type BoardView, type StageMode } from '../../components/tabletop/stage/geometry';
@@ -42,6 +43,16 @@ import { readTableCardStyle, setTableCardStyle, type TableCardStyle } from '../.
 import { getPlaymat, PLAYMAT_OPTIONS } from '../../lib/cosmetics';
 import { AvatarMark } from '../../components/AvatarMark';
 import { cardFromView, hiddenFace, isLandView, optionsForCard, selectionLine, toManaPool } from '../../lib/matchView';
+import { createLiveValue } from '../../lib/liveValue';
+import {
+    nextPerformanceMode,
+    performanceLevel,
+    PERFORMANCE_MODES,
+    setPerformanceMode,
+    setShowFps,
+    usePerformanceMode,
+    useShowFps,
+} from '../../lib/performance';
 import { isMuted, setMuted, tableSounds } from '../../lib/tableSounds';
 import { useTableMotion, zoneOf } from '../../lib/tableMotion';
 import { useCoarsePointer } from '../../lib/useCoarsePointer';
@@ -172,6 +183,9 @@ interface ZoneRef {
     zone: 'graveyard' | 'exile';
 }
 
+/** The card the pointer is over. A live value, so hovering renders the preview only. */
+const hoveredCardValue = createLiveValue<CardView | null>(null);
+
 /** How long a choice the engine refused as stale is held back before the same prompt may be answered again. */
 const REFUSED_HOLD_MS = 1500;
 /** How long a choice may wait for the engine's answer before the page follows the stream instead. */
@@ -208,16 +222,21 @@ function MatchTable({
     const [zone, setZone] = useState<ZoneRef | null>(null);
     /** The card a finger is holding: a small preview that closes when the hold ends. */
     const [peek, setPeek] = useState<CardView | null>(null);
-    /** Desktop hover card preview on the side of the screen (MTG Arena style). */
-    const [hoveredCard, setHoveredCard] = useState<CardView | null>(null);
+    /** Desktop hover card preview on the side of the screen (MTG Arena style). Not state here: see hoveredCardValue. */
+    const setHoveredCard = hoveredCardValue.set;
+    useEffect(() => () => hoveredCardValue.set(null), []);
     /** Sound mute state persisted in localStorage. */
     const [muted, setMutedState] = useState<boolean>(() => isMuted());
     /** Battlefield style preference: the whole card, or art only. Persisted like the card size. */
     const [cardStyle, setCardStyle] = useState<TableCardStyle>(() => readTableCardStyle());
-    /** The battlefield tilted back, or seen straight from above, kept between visits. */
-    const [boardView, setBoardView] = useState<BoardView>(() =>
-        localStorage.getItem('manaforge.view') === 'flat' ? 'flat' : 'tilted',
-    );
+    /** The battlefield tilted back, or seen straight from above, kept between visits. Light performance starts it flat. */
+    const [boardView, setBoardView] = useState<BoardView>(() => {
+        const saved = localStorage.getItem('manaforge.view');
+        if (saved === 'flat' || saved === 'tilted') return saved;
+        return performanceLevel() === 'light' ? 'flat' : 'tilted';
+    });
+    const performanceMode = usePerformanceMode();
+    const showFps = useShowFps();
     function toggleBoardView() {
         const next: BoardView = boardView === 'flat' ? 'tilted' : 'flat';
         localStorage.setItem('manaforge.view', next);
@@ -275,8 +294,8 @@ function MatchTable({
         myLife: number | null;
         finished: boolean;
     } | null>(null);
-    /** Live MTG Arena-style aiming arrow when targeting or dragging an attacker. */
-    const [aiming, setAiming] = useState<AimingArrow | null>(null);
+    /** Live MTG Arena-style aiming arrow when targeting or dragging an attacker. It follows the pointer, so it is not state here. */
+    const setAiming = aimingArrow.set;
     /** The card being cast/activated while we are picking targets, so it can float above the board as the arrow origin. */
     const [castingCard, setCastingCard] = useState<CardView | null>(null);
     /** Card ids clicked as targets during the current targeting sequence, so they stay visibly marked until confirmed. */
@@ -298,9 +317,6 @@ function MatchTable({
     useTableMotion(fieldRef, view);
     const coarse = useCoarsePointer();
     const stage = useStage();
-    /** The preview keeps the last card the pointer rested on, as the prototype's preview panel does. */
-    const lastHovered = useRef<CardView | null>(null);
-    if (hoveredCard) lastHovered.current = hoveredCard;
 
     const mySeat = view.seat;
     /** The seat's commander: the card in its command zone, else the last one seen there. Forge's tax effect is not it. */
@@ -1223,7 +1239,6 @@ function MatchTable({
     const handStep =
         hand.length > 1 ? Math.min(L.hand.step, (handRoom - L.hand.width) / (hand.length - 1)) : L.hand.step;
     const handLeft = L.cx - (L.hand.width + handStep * (hand.length - 1)) / 2;
-    const previewCard = hoveredCard ?? lastHovered.current;
 
     const nextPlaymat = () => {
         const index = PLAYMAT_OPTIONS.findIndex((mat) => mat.id === playmat.id);
@@ -1666,30 +1681,20 @@ function MatchTable({
                     onNextPlaymat={nextPlaymat}
                     flatView={boardView === 'flat'}
                     onToggleView={toggleBoardView}
+                    performanceLabel={PERFORMANCE_MODES.find((mode) => mode.id === performanceMode)?.name ?? 'Auto'}
+                    onNextPerformance={() => setPerformanceMode(nextPerformanceMode(performanceMode))}
+                    showFps={showFps}
+                    onToggleFps={() => setShowFps(!showFps)}
                     onToggleMute={toggleMute}
                     onToggleAutoPay={toggleAutoPayMana}
                     onToggleFullControl={() => fullControlOption && void choose(fullControlOption)}
                     onEmote={sendEmote}
                 />
-                {previewCard && !inspected && !peek && (
-                    <CardPreview
-                        x={L.preview.x}
-                        y={L.preview.y}
-                        w={L.preview.w}
-                        h={L.preview.h}
-                        card={
-                            <ProxyCard
-                                card={cardFromView(previewCard)}
-                                sleeveId={seatSleeve(previewCard.controller_seat)}
-                                size="lg"
-                                interactive={false}
-                                faceDown={hiddenFace(previewCard)}
-                                counters={previewCard.counters.length}
-                                className="!w-full"
-                            />
-                        }
-                    />
-                )}
+                <HoverPreview
+                    box={L.preview}
+                    hidden={inspected !== null || peek !== null}
+                    sleeveOf={seatSleeve}
+                />
 
                 <StageStack
                     x={L.stack.x}
@@ -1785,9 +1790,9 @@ function MatchTable({
                 combat={view.combat}
                 stack={view.stack}
                 players={view.players}
-                aiming={aiming}
                 scale={stage.scale}
             />
+            {showFps && <FpsMeter />}
             <TurnBanner turn={view.turn} activeSeat={view.active_seat} mySeat={mySeat} seatName={seatName} />
             <LifeFlash life={me.life} />
             <CombatBanner view={view} mySeat={mySeat} />
@@ -1932,6 +1937,46 @@ function combatRoles(view: MatchView): Map<number, CombatRole> {
         for (const blocker of line.blocker_ids) roles.set(blocker, 'blocking');
     }
     return roles;
+}
+
+/**
+ * The card under the pointer, shown whole at the left of the table. It keeps the last card the pointer rested on, as
+ * the prototype's preview panel does. It reads the hovered card itself, so moving across the table renders this and
+ * not the table.
+ */
+function HoverPreview({
+    box,
+    hidden,
+    sleeveOf,
+}: {
+    box: { x: number; y: number; w: number; h: number };
+    hidden: boolean;
+    sleeveOf: (seat: number) => string | null;
+}) {
+    const hovered = hoveredCardValue.use();
+    const last = useRef<CardView | null>(null);
+    if (hovered) last.current = hovered;
+    const card = hovered ?? last.current;
+    if (!card || hidden) return null;
+    return (
+        <CardPreview
+            x={box.x}
+            y={box.y}
+            w={box.w}
+            h={box.h}
+            card={
+                <ProxyCard
+                    card={cardFromView(card)}
+                    sleeveId={sleeveOf(card.controller_seat)}
+                    size="lg"
+                    interactive={false}
+                    faceDown={hiddenFace(card)}
+                    counters={card.counters.length}
+                    className="!w-full"
+                />
+            }
+        />
+    );
 }
 
 /** The card, large, while a finger holds it. It takes no pointer events, so a drag passes straight through it. */

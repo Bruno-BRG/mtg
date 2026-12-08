@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { cardMotionStrength } from './cardMotion';
+import { performanceLevel } from './performance';
 import type { MatchView } from '../types/match';
 
 const FLIGHT_MS = 700;
@@ -57,6 +58,11 @@ export function useTableMotion(rootRef: RefObject<HTMLElement | null>, view: Mat
     useLayoutEffect(() => {
         const root = rootRef.current;
         if (!root) return;
+        // With motion off nothing is animated, so the table is not measured: reading every card's box forces a layout.
+        if (!cardMotionStrength()) {
+            last.current = null;
+            return;
+        }
         const before = last.current;
         const now: Snapshot = {
             cards: placedCards(root),
@@ -65,7 +71,6 @@ export function useTableMotion(rootRef: RefObject<HTMLElement | null>, view: Mat
             locations: zoneLocations(view),
         };
         last.current = now;
-        if (!cardMotionStrength()) return;
 
         if (before) {
             animateChange(root, before, now, view.seat);
@@ -307,8 +312,8 @@ function fadeOut(was: Placed): void {
     animation.onfinish = () => ghost.remove();
 }
 
-/** How many ash motes a permanent leaves, and how long the whole dissolution takes. */
-const DISSOLVE_MOTES = 7;
+/** How many ash motes a permanent leaves, by performance level, and how long the whole dissolution takes. */
+const DISSOLVE_MOTES = { high: 7, balanced: 3, light: 0 };
 const DISSOLVE_MS = 900;
 
 /**
@@ -335,7 +340,7 @@ function dissolve(was: Placed): void {
 
 /** Small warm flecks that float up out of a dissolving permanent, then go out. */
 function ashMotes(rect: DOMRect): void {
-    for (let index = 0; index < DISSOLVE_MOTES; index += 1) {
+    for (let index = 0; index < DISSOLVE_MOTES[performanceLevel()]; index += 1) {
         const mote = document.createElement('span');
         mote.className = index % 2 === 0 ? 'table-ash' : 'table-ember';
         Object.assign(mote.style, {

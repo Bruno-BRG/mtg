@@ -25,6 +25,12 @@ interface StageMenuProps {
     /** The battlefield seen straight from above instead of tilted back. */
     flatView: boolean;
     onToggleView: () => void;
+    /** How much the table draws; choosing moves to the next mode. The same setting is in the profile. */
+    performanceLabel: string;
+    onNextPerformance: () => void;
+    /** The frame-rate counter over the table. */
+    showFps: boolean;
+    onToggleFps: () => void;
     onToggleMute: () => void;
     onToggleAutoPay: () => void;
     onToggleFullControl: () => void;
@@ -131,6 +137,17 @@ export function StageMenu(props: StageMenuProps) {
                     </button>
                     <button type="button" role="menuitem" onClick={props.onNextPlaymat}>
                         Playmat <span className="stage-menu-value">{props.playmatLabel}</span>
+                    </button>
+                    <button type="button" role="menuitem" onClick={props.onNextPerformance}>
+                        Performance <span className="stage-menu-value">{props.performanceLabel}</span>
+                    </button>
+                    <button
+                        type="button"
+                        role="menuitemcheckbox"
+                        aria-checked={props.showFps}
+                        onClick={props.onToggleFps}
+                    >
+                        FPS counter <span className="stage-menu-value">{props.showFps ? 'On' : 'Off'}</span>
                     </button>
                     <button
                         type="button"

@@ -6,9 +6,10 @@ const COLUMNS = 560;
 const ROWS = 320;
 const INTRO_SECONDS = 2.4;
 
-export async function renderTerrain(canvas: HTMLCanvasElement): Promise<() => void> {
+/** `sharp` draws at up to twice the device's pixels; without it the terrain draws at one pixel per pixel. */
+export async function renderTerrain(canvas: HTMLCanvasElement, sharp = true): Promise<() => void> {
     const gpu = await init();
-    const output = surface(gpu, canvas, { dpr: [1, 2], clearColor: [0, 0, 0, 0] });
+    const output = surface(gpu, canvas, { dpr: sharp ? [1, 2] : [1, 1], clearColor: [0, 0, 0, 0] });
 
     const terrain = draw(gpu, {
         shader,

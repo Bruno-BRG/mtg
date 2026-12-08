@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createLiveValue } from '../../lib/liveValue';
 import type { CombatLine, PlayerView, StackItem } from '../../types/match';
 
 export interface AimingArrow {
@@ -10,6 +11,12 @@ export interface AimingArrow {
     toY: number;
     tone: 'attack' | 'block' | 'target';
 }
+
+/**
+ * The live arrow while aiming or dragging. It follows the pointer, so it lives here and not in the table page's state:
+ * only the arrows render when it moves, never the whole table.
+ */
+export const aimingArrow = createLiveValue<AimingArrow | null>(null);
 
 /** The prototype's arrow colours: red for an attack, violet for a target, and one colour per blocked fight. */
 export const ATTACK_RED = '#ff4d6a';
@@ -193,7 +200,6 @@ interface TableArrowsProps {
     combat: CombatLine[];
     stack: StackItem[];
     players: PlayerView[];
-    aiming: AimingArrow | null;
     /** Screen pixels per design pixel of the stage, so the arrows keep the prototype's thickness. */
     scale?: number;
 }
@@ -203,7 +209,8 @@ interface TableArrowsProps {
  * each attacker to its blockers in the colour of that fight; the top of the stack to its targets; and the live arrow
  * while aiming or dragging.
  */
-export const TableArrows: React.FC<TableArrowsProps> = React.memo(({ combat, stack, players, aiming, scale = 1 }) => {
+export const TableArrows: React.FC<TableArrowsProps> = React.memo(({ combat, stack, players, scale = 1 }) => {
+    const aiming = aimingArrow.use();
     const [segments, setSegments] = useState<ArrowSegment[]>([]);
     const latest = useRef({ combat, stack, players });
     latest.current = { combat, stack, players };

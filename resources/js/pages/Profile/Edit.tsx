@@ -17,6 +17,14 @@ import {
     getPlaymat,
 } from '../../lib/cosmetics';
 import { readCardMotion, setCardMotion, type CardMotion } from '../../lib/cardMotion';
+import {
+    levelOf,
+    PERFORMANCE_MODES,
+    setPerformanceMode,
+    setShowFps,
+    usePerformanceMode,
+    useShowFps,
+} from '../../lib/performance';
 import { CARD_ART_MODES } from '../../lib/cardArt';
 import { ProxyCard } from '../../components/ProxyCard';
 import { STARTER_COMMANDER_DECK } from '../../lib/starterDeck';
@@ -33,6 +41,14 @@ function ProfileForm({ user }: { user: User }) {
     const { setUser, showToast } = useSession();
     const [motion, setMotion] = React.useState<CardMotion>('full');
     React.useEffect(() => setMotion(readCardMotion()), []);
+    const performanceMode = usePerformanceMode();
+    const showFps = useShowFps();
+    // The header's performance menu links here by anchor, which the router does not scroll to by itself.
+    React.useEffect(() => {
+        if (window.location.hash === '#performance') {
+            document.getElementById('performance')?.scrollIntoView({ block: 'start' });
+        }
+    }, []);
     const form = useForm({
         name: user.name,
         title: user.title,
@@ -218,6 +234,57 @@ function ProfileForm({ user }: { user: User }) {
                             />
                         </div>
                         {form.errors.card_art_mode && <p className="sx-danger">{form.errors.card_art_mode}</p>}
+                    </section>
+
+                    <section className="sx-panel sx-col" id="performance" style={{ scrollMarginTop: 72 }}>
+                        <h2 className="sx-h4">Performance</h2>
+                        <span className="sx-small sx-muted">
+                            How much the table and the pages draw. Saved on this browser, so a tablet can run lighter
+                            than your computer.
+                        </span>
+                        <div className="sx-optgrid">
+                            {PERFORMANCE_MODES.map((entry) => {
+                                const active = performanceMode === entry.id;
+                                return (
+                                    <button
+                                        key={entry.id}
+                                        type="button"
+                                        onClick={() => setPerformanceMode(entry.id)}
+                                        className={`sx-optrow${active ? ' on' : ''}`}
+                                    >
+                                        <div>
+                                            <b>{entry.name}</b>
+                                            <small>{entry.description}</small>
+                                        </div>
+                                        {active && (
+                                            <span className="sx-check">
+                                                <Check className="h-3 w-3" />
+                                            </span>
+                                        )}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                        <span className="sx-small sx-muted">
+                            This device draws at <b>{levelOf(performanceMode)}</b>.
+                        </span>
+                        <div className="sx-motion">
+                            <label className="sx-row sx-toggle-row">
+                                Show frame rate on the table
+                                <button
+                                    type="button"
+                                    role="switch"
+                                    aria-checked={showFps}
+                                    onClick={() => setShowFps(!showFps)}
+                                    className={`sx-switch${showFps ? ' on' : ''}`}
+                                >
+                                    <i />
+                                </button>
+                            </label>
+                            <span className="sx-small sx-muted">
+                                A counter in the corner of the table, to compare the modes on your device.
+                            </span>
+                        </div>
                     </section>
 
                     <section className="sx-panel sx-col">

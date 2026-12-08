@@ -93,6 +93,15 @@ Breakpoints are at the end of `screens.css`:
 - **≤ 1100px (tablet landscape, small laptops):** two-column page layouts (`sx-banners`, `sx-split`, `sx-prof`, `sx-dcols`) stack; deck and table grids use two columns; commander tiles use three.
 - **≤ 760px (tablet portrait, phones):** one column for decks, tables and form fields; two commander tiles per row; the card modal stacks.
 
+## Performance modes
+
+Every browser picks how much the table and the pages draw: Auto, High, Balanced or Light. The choice is in the header (gauge button), under Performance in the profile, and in the table's settings menu, next to an FPS counter for comparing modes on a device. It is saved on that browser (`manaforge.performance`), not on the account.
+
+- `lib/performance.ts` resolves the mode to a level and puts it on `<html>` as `data-perf`. Auto means Light with the data saver on, Balanced on a touch device, Balanced on a computer with four cores or less, else High.
+- `css/performance.css` holds the rules per level, imported after `app.css`. High is the stylesheet as written. Balanced parks every looping glow on one frame and drops backdrop blur. Light also drops blend modes, the hologram's glow filter, foil overlays and the stacked card shadows.
+- Light also starts the table top-down and with art-only cards, until the player picks either in the table menu. `tableMotion.ts` cuts the ash motes by level.
+- Anything that changes on every pointer move (the aiming arrow, the card under the pointer) is a `createLiveValue`, not page state, so it does not render the whole table.
+
 ## Changing the design
 
 1. Change the board in `docs/design/table-prototype/` (`gen.mjs` for the table, `screens.mjs` for app screens) and regenerate it.

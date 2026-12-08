@@ -1,14 +1,19 @@
+import { performanceLevel } from './performance';
+
 /** How permanents on the battlefield are drawn: the whole card, or the Arena-style art-only frame. */
 export type TableCardStyle = 'full' | 'art';
 
 const STORAGE_KEY = 'manaforge:card_style';
 
+/** The saved style. Until one is chosen, Light performance draws the art-only frame: smaller pictures, no card text. */
 export function readTableCardStyle(): TableCardStyle {
     try {
-        return localStorage.getItem(STORAGE_KEY) === 'art' ? 'art' : 'full';
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved === 'art' || saved === 'full') return saved;
     } catch {
-        return 'full';
+        // Fall through to the default for this device.
     }
+    return performanceLevel() === 'light' ? 'art' : 'full';
 }
 
 export function setTableCardStyle(value: TableCardStyle) {

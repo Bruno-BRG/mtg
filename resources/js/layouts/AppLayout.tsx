@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { LogOut, Palette } from 'lucide-react';
+import { Gauge, LogOut, Palette } from 'lucide-react';
 import { AvatarMark } from '../components/AvatarMark';
 import { getAvatar } from '../lib/cosmetics';
 import { errorMessage } from '../lib/api';
+import { PERFORMANCE_MODES, setPerformanceMode, setShowFps, usePerformanceMode, useShowFps } from '../lib/performance';
 import { useSession } from '../lib/session';
 import { applyTheme, COMMANDER_THEMES, getSavedThemeId } from '../lib/themes';
 
@@ -19,6 +20,9 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
     const currentPath = useLocation().pathname;
     const [themeId, setThemeId] = useState<string>(() => getSavedThemeId());
     const [themeOpen, setThemeOpen] = useState(false);
+    const [performanceOpen, setPerformanceOpen] = useState(false);
+    const performanceMode = usePerformanceMode();
+    const showFps = useShowFps();
 
     useEffect(() => {
         applyTheme(themeId);
@@ -105,6 +109,70 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
                                         </button>
                                     ))}
                                 </div>
+                            </div>
+                        )}
+                    </div>
+                    <div className="relative">
+                        <button
+                            type="button"
+                            onClick={() => setPerformanceOpen((o) => !o)}
+                            title="Performance"
+                            aria-label="Performance"
+                            aria-expanded={performanceOpen}
+                            className="sx-iconbtn"
+                        >
+                            <Gauge className="h-4 w-4" />
+                        </button>
+                        {performanceOpen && (
+                            <div className="absolute right-0 mt-2 w-72 rounded-lg border border-line-strong bg-surface-1 p-2 shadow-2xl">
+                                <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-ink-faint">
+                                    Performance
+                                </p>
+                                <div className="mt-1 flex flex-col gap-1">
+                                    {PERFORMANCE_MODES.map((entry) => (
+                                        <button
+                                            key={entry.id}
+                                            type="button"
+                                            onClick={() => setPerformanceMode(entry.id)}
+                                            className={`flex items-center gap-2.5 rounded-md px-2.5 py-2 text-left transition ${
+                                                performanceMode === entry.id
+                                                    ? 'bg-gold-dim text-gold-soft ring-1 ring-gold/50'
+                                                    : 'text-ink hover:bg-surface-2'
+                                            }`}
+                                        >
+                                            <span className="min-w-0 flex-1">
+                                                <span className="block truncate text-xs font-semibold">
+                                                    {entry.name}
+                                                </span>
+                                                <span className="block text-[10px] text-ink-faint">
+                                                    {entry.description}
+                                                </span>
+                                            </span>
+                                        </button>
+                                    ))}
+                                </div>
+                                <div className="mt-1 flex items-center justify-between gap-3 border-t border-line px-2.5 pt-2 pb-1">
+                                    <span className="text-xs text-ink">Show frame rate on the table</span>
+                                    <button
+                                        type="button"
+                                        role="switch"
+                                        aria-checked={showFps}
+                                        aria-label="Show frame rate on the table"
+                                        onClick={() => setShowFps(!showFps)}
+                                        className={`sx-switch${showFps ? ' on' : ''}`}
+                                    >
+                                        <i />
+                                    </button>
+                                </div>
+                                {user && (
+                                    <Link
+                                        to="/profile#performance"
+                                        onClick={() => setPerformanceOpen(false)}
+                                        className="block px-2.5 pt-1 pb-1.5 text-[11px] text-gold-soft hover:underline"
+                                    >
+                                        More in your profile
+                                    </Link>
+                                )}
                             </div>
                         )}
                     </div>
