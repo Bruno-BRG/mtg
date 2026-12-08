@@ -479,6 +479,22 @@ button.sx-sleeve{text-align:center}
   .sx-poolgrid{grid-template-columns:repeat(4,minmax(0,1fr))}
   .sx-modal{grid-template-columns:1fr}
   .sx-h1{white-space:normal}
+  /* Phones held upright: the header wraps onto two rows and the nav scrolls sideways, so nothing runs off the screen. */
+  .sx-top{height:auto;flex-wrap:wrap;gap:8px 12px;padding:10px 14px}
+  .sx-logo{display:none}
+  .sx-brand{font-size:14px;letter-spacing:.14em}
+  .sx-nav{order:3;width:100%;height:auto;gap:2px;overflow-x:auto;scrollbar-width:none}
+  .sx-nav::-webkit-scrollbar{display:none}
+  .sx-nav a{flex:none;padding:8px 10px}
+  .sx-nav a.on::after{left:10px;right:10px}
+  .sx-right{gap:8px}
+  .sx-user>span:last-child{display:none}
+  .sx-user{padding:4px 6px 4px 4px}
+  .sx-main{padding:16px 14px}
+  .sx-row{flex-wrap:wrap;white-space:normal}
+  .sx-seg{display:flex;max-width:100%;overflow-x:auto;scrollbar-width:none}
+  .sx-seg::-webkit-scrollbar{display:none}
+  .sx-banners{height:auto}
 }
 
 /* Table ready room on the design's look (TableReadyRoom keeps its ready-* layout). */

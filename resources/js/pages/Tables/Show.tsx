@@ -1794,6 +1794,9 @@ function MatchTable({
                     </svg>
                     <b>Turn your device sideways</b>
                     <span>The table plays in landscape only. Rotate your phone or tablet to keep playing.</span>
+                    <button type="button" className="sx-btn-s" onClick={() => navigate('/')}>
+                        Back to lobby
+                    </button>
                 </div>
             )}
         </div>
