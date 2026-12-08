@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { cardMotionStrength } from '../../lib/cardMotion';
+import { LivingBoard, boardThemeFor, type BoardTheme } from '../../components/tabletop/stage/LivingBoard';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import {
     AlertTriangle,
@@ -787,6 +789,87 @@ function MatchTable({
         tapCard(card);
     }
 
+    // Combat as Arena shows it: attackers rise when declared, then each lunges into its blocker or the player it
+    // attacks when damage is dealt.
+    const combatKey = view.combat.map((line) => `${line.attacker_id}>${line.defender_seat}`).join(',');
+    const liftedFor = useRef('');
+    /** Chosen once per table visit, so the board does not change place as cards come and go. */
+    const boardThemeRef = useRef<BoardTheme | null>(null);
+    const lungedFor = useRef('');
+    useEffect(() => {
+        if (!cardMotionStrength()) return;
+        if (combatKey === '') {
+            liftedFor.current = '';
+            return;
+        }
+        const damage = view.phase === 'COMBAT_DAMAGE' || view.phase === 'COMBAT_FIRST_STRIKE_DAMAGE';
+        const turnKey = `${view.turn}:${combatKey}`;
+        if (!damage && liftedFor.current !== turnKey) {
+            liftedFor.current = turnKey;
+            view.combat.forEach((line, index) => {
+                const el = document.querySelector<HTMLElement>(`[data-lunge="${line.attacker_id}"]`);
+                el?.animate(
+                    [
+                        { transform: 'translateY(0) scale(1)', filter: 'drop-shadow(0 0 0 rgb(0 0 0 / 0))' },
+                        {
+                            transform: 'translateY(-18px) scale(1.12)',
+                            filter: 'drop-shadow(0 18px 18px rgb(0 0 0 / .55))',
+                            offset: 0.45,
+                        },
+                        { transform: 'translateY(0) scale(1)', filter: 'drop-shadow(0 0 0 rgb(0 0 0 / 0))' },
+                    ],
+                    { duration: 650, delay: index * 90, easing: 'cubic-bezier(.2,.8,.2,1)' },
+                );
+            });
+        }
+        const damageKey = `${view.turn}:${view.phase}:${combatKey}`;
+        if (damage && lungedFor.current !== damageKey) {
+            lungedFor.current = damageKey;
+            view.combat.forEach((line, index) => {
+                const el = document.querySelector<HTMLElement>(`[data-lunge="${line.attacker_id}"]`);
+                const target =
+                    (line.blocker_ids.length > 0
+                        ? document.querySelector<HTMLElement>(`[data-card-id="${line.blocker_ids[0]}"]`)
+                        : null) ?? document.querySelector<HTMLElement>(`[data-seat-target="${line.defender_seat}"]`);
+                if (!el || !target) return;
+                const from = el.getBoundingClientRect();
+                const to = target.getBoundingClientRect();
+                const k = el.offsetWidth > 0 ? from.width / el.offsetWidth : 1;
+                const dx = (to.left + to.width / 2 - (from.left + from.width / 2)) / k;
+                const dy = (to.top + to.height / 2 - (from.top + from.height / 2)) / k;
+                el.animate(
+                    [
+                        { transform: 'translate(0, 0) scale(1)', zIndex: 50 },
+                        { transform: 'translate(0, 0) scale(1.14)', zIndex: 50, offset: 0.25 },
+                        {
+                            transform: `translate(${dx * 0.82}px, ${dy * 0.82}px) scale(1.18)`,
+                            zIndex: 50,
+                            offset: 0.5,
+                        },
+                        {
+                            transform: `translate(${dx * 0.7}px, ${dy * 0.7}px) scale(1.1)`,
+                            zIndex: 50,
+                            offset: 0.58,
+                        },
+                        { transform: 'translate(0, 0) scale(1)', zIndex: 50 },
+                    ],
+                    { duration: 900, delay: index * 160, easing: 'cubic-bezier(.5,0,.2,1)' },
+                );
+                target.animate(
+                    [
+                        { transform: 'translate(0, 0)' },
+                        { transform: 'translate(0, 0)', offset: 0.48 },
+                        { transform: 'translate(-6px, 3px)', offset: 0.54 },
+                        { transform: 'translate(5px, -3px)', offset: 0.62 },
+                        { transform: 'translate(-3px, 2px)', offset: 0.7 },
+                        { transform: 'translate(0, 0)' },
+                    ],
+                    { duration: 900, delay: index * 160 },
+                );
+            });
+        }
+    }, [combatKey, view.phase, view.turn, view.combat]);
+
     /** Every permanent fighting in the combat under way, with its part in it. */
     const combat = combatRoles(view);
     /** A choice about cards the table does not show (a dig, a scry) or that places cards opens its own window. */
@@ -1079,6 +1162,7 @@ function MatchTable({
               : () => opponentCardAction(card);
         return (
             <div
+                data-lunge={card.id}
                 onPointerDown={
                     canAttack
                         ? (e) => startAttackDrag(card, e)
@@ -1100,7 +1184,7 @@ function MatchTable({
                     summoningSick={card.summoning_sick}
                     faceDown={hiddenFace(card)}
                     counters={card.counters.length}
-                    playable={options.length > 0 && !isTarget && !canBlock && under === null}
+                    playable={options.some((o) => o.kind !== 'tap_mana') && !isTarget && !canBlock && under === null}
                     selected={selectedId === card.id}
                     title={card.name}
                     onClick={onTap}
@@ -1180,6 +1264,20 @@ function MatchTable({
     const handLeft = L.cx - (L.hand.width + handStep * (hand.length - 1)) / 2;
     const previewCard = hoveredCard ?? lastHovered.current;
 
+    // The board's place follows the seat's colours: its commander's, or else the colour most of its cards share.
+    const deckColors = (): string[] => {
+        const commander = me.command[0]?.colors;
+        if (commander) return commander.split(/[ ,]*/).filter(Boolean);
+        const counts = new Map<string, number>();
+        for (const card of [...me.hand, ...me.battlefield]) {
+            for (const color of (card.colors ?? '').split(/[ ,]*/).filter(Boolean)) {
+                counts.set(color, (counts.get(color) ?? 0) + 1);
+            }
+        }
+        const ranked = Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
+        return ranked.length > 0 ? [ranked[0][0]] : [];
+    };
+    const boardTheme: BoardTheme = (boardThemeRef.current ??= boardThemeFor(deckColors()));
     const stageBackground = L.multi
         ? [
               ...L.opponent.panels.map(
@@ -1212,6 +1310,7 @@ function MatchTable({
                     ...(stageBackground ? { background: stageBackground } : {}),
                 }}
             >
+                <LivingBoard theme={boardTheme} seam={L.seam / stage.height} still={cardMotionStrength() === 0} />
                 {/* The opponents' half: dropping a dragged attacker anywhere here attacks. */}
                 {!L.multi && (
                     <div

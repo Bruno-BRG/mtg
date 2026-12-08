@@ -480,3 +480,14 @@ button.sx-sleeve{text-align:center}
   .sx-modal{grid-template-columns:1fr}
   .sx-h1{white-space:normal}
 }
+
+/* Table ready room on the design's look (TableReadyRoom keeps its ready-* layout). */
+.ready-room.sx-root .ready-header,
+.ready-room.sx-root .ready-footer{background:rgba(13,15,23,.92);backdrop-filter:blur(8px)}
+.ready-room.sx-root .ready-header{border-bottom:1px solid rgba(255,255,255,.08)}
+.ready-room.sx-root .ready-footer{border-top:1px solid rgba(242,196,109,.28)}
+.ready-room.sx-root .ready-seats li{border:0;border-radius:12px;background:rgba(9,10,16,.82);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
+.ready-room.sx-root .ready-seats li:first-child{box-shadow:inset 0 0 0 1px rgba(242,196,109,.6)}
+.ready-room.sx-root .ready-seats strong{font:600 14px/18px Inter;color:#fff}
+.ready-room.sx-root .ready-deck{border:0;border-radius:14px;background:rgba(9,10,16,.82);box-shadow:inset 0 0 0 1px rgba(242,196,109,.35)}
+.ready-room.sx-root .ready-deck select,.ready-room.sx-root .ready-seats select{border-radius:10px}

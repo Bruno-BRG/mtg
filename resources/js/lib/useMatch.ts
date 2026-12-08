@@ -7,9 +7,9 @@ const MAX_BACKOFF_MS = 10_000;
  * Stream views are shown at least this far apart, so a burst of moves (a bot's whole turn) plays out step by step
  * and each animation can finish. A long backlog catches up at the faster pace.
  */
-const PACE_MS = 900;
-const CATCH_UP_PACE_MS = 220;
-const BACKLOG = 6;
+const PACE_MS = 1100;
+const CATCH_UP_PACE_MS = 380;
+const BACKLOG = 24;
 
 export interface MatchState {
     match: MatchView | null;
@@ -33,7 +33,7 @@ export function useMatch(code: string, enabled = true): MatchState {
     const [loaded, setLoaded] = useState(false);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [live, setLive] = useState(false);
-    const seen = useRef<{ matchId: string; revision: number; finished: boolean } | null>(null);
+    const seen = useRef<{ matchId: string; revision: number; frame: number; finished: boolean } | null>(null);
 
     const queue = useRef<MatchView[]>([]);
     const shownAt = useRef(0);
@@ -42,9 +42,11 @@ export function useMatch(code: string, enabled = true): MatchState {
     const show = useCallback((view: MatchView, sameRevision: boolean) => {
         const last = seen.current;
         if (last && last.matchId === view.match_id) {
-            if (view.revision < last.revision || (!sameRevision && view.revision === last.revision)) return;
+            if (view.revision < last.revision) return;
+            // A step of the same revision is new only when it was published later.
+            if (!sameRevision && view.revision === last.revision && view.frame <= last.frame) return;
         }
-        seen.current = { matchId: view.match_id, revision: view.revision, finished: view.finished };
+        seen.current = { matchId: view.match_id, revision: view.revision, frame: view.frame, finished: view.finished };
         shownAt.current = performance.now();
         setMatch(view);
     }, []);
@@ -65,7 +67,10 @@ export function useMatch(code: string, enabled = true): MatchState {
     const apply = useCallback(
         (view: MatchView) => {
             queue.current = queue.current.filter(
-                (queued) => queued.match_id === view.match_id && queued.revision > view.revision,
+                (queued) =>
+                    queued.match_id === view.match_id &&
+                    (queued.revision > view.revision ||
+                        (queued.revision === view.revision && queued.frame > view.frame)),
             );
             show(view, true);
         },

@@ -202,6 +202,11 @@ export interface MatchView {
     /** How the first player was decided. Null for a match whose opening was not rolled (and before the roll). */
     opening: Opening | null;
     table: TableState;
+    /**
+     * The order this view was published in. The engine also publishes the steps of a turn it plays on its own (a bot's
+     * land, spell, attack), which share one revision, so the frame tells them apart.
+     */
+    frame: number;
 }
 
 /** The d20 roll for who starts: one roll per seat (indexed by seat), the seat that won it, and who goes first once it chose. */

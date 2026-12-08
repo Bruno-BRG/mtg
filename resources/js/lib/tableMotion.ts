@@ -129,7 +129,7 @@ function animateChange(root: HTMLElement, before: Snapshot, now: Snapshot, mySea
         }
         const pile = card.zone === hand && drew(mySeat) ? pileRect(root, mySeat) : null;
         if (pile) {
-            draw(card.el, pile, card.rect, drawn * DRAW_STAGGER_MS);
+            showcaseDraw(card.el, pile, card.rect, drawn * SHOWCASE_STAGGER_MS);
             drawn += 1;
         } else {
             enter(card.el);
@@ -226,6 +226,34 @@ function slide(el: HTMLElement, from: DOMRect, to: DOMRect): void {
         duration: SLIDE_MS,
         easing: EASE_OUT,
     });
+}
+
+const SHOWCASE_MS = 1250;
+const SHOWCASE_STAGGER_MS = 420;
+
+/**
+ * A card drawn during the game, as Arena shows it: it leaves the library, grows in the middle of the table, holds there
+ * long enough to read, then drops into its place in the hand.
+ */
+function showcaseDraw(el: HTMLElement, from: DOMRect, to: DOMRect, delay: number): void {
+    const k = screenScale(el, to);
+    const cx = to.left + to.width / 2;
+    const cy = to.top + to.height / 2;
+    const fromX = (from.left + from.width / 2 - cx) / k;
+    const fromY = (from.top + from.height / 2 - cy) / k;
+    const midX = (window.innerWidth / 2 - cx) / k;
+    const midY = (window.innerHeight * 0.48 - cy) / k;
+    const grow = Math.min(2.2, (window.innerHeight * 0.34) / Math.max(1, to.height));
+    el.animate(
+        [
+            { opacity: 0, transform: `translate(${fromX}px, ${fromY}px) scale(0.45) rotate(-8deg)`, offset: 0 },
+            { opacity: 1, transform: `translate(${midX}px, ${midY}px) scale(${grow}) rotate(0deg)`, offset: 0.32 },
+            { opacity: 1, transform: `translate(${midX}px, ${midY}px) scale(${grow}) rotate(0deg)`, offset: 0.62 },
+            { opacity: 1, transform: 'translate(0px, 0px) scale(1) rotate(0deg)', offset: 1 },
+        ],
+        { duration: SHOWCASE_MS, delay, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' },
+    );
+    el.animate([{ zIndex: 60 }, { zIndex: 60 }], { duration: SHOWCASE_MS + delay, fill: 'none' });
 }
 
 function draw(el: HTMLElement, from: DOMRect, to: DOMRect, delay: number): void {

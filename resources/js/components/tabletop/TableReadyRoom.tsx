@@ -266,19 +266,21 @@ export function TableReadyRoom({
           : 'Ask the host for an invite link to take an open seat.';
 
     return (
-        <div className="ready-room text-ink">
+        <div className="ready-room sx-root text-ink">
             <header className="ready-header">
-                <Link to="/" className="flex items-center gap-2 text-sm text-ink-muted hover:text-ink">
-                    <ArrowLeft size={16} /> Lobby
+                <Link to="/" className="sx-back" style={{ textDecoration: 'none' }}>
+                    <ArrowLeft size={14} /> Lobby
                 </Link>
-                <span className="text-sm capitalize text-ink-muted">{table.format}</span>
+                <span className="sx-muted capitalize">{table.format}</span>
             </header>
             <main className="ready-main">
-                <div className="mb-5">
-                    <h1 className="font-display text-4xl leading-tight">{table.name}</h1>
-                    <p className="mt-1 text-sm text-ink-muted">{subtitle}</p>
-                    {lastMatch && <p className="mt-1 text-sm text-ink">{lastMatchLine(lastMatch, viewerSeatNumber)}</p>}
-                    <p className="mt-1 font-mono text-[11px] text-ink-faint">Code: {table.code}</p>
+                <div className="sx-col mb-5" style={{ gap: 6 }}>
+                    <h1 className="sx-h1 sx-rtitle" style={{ whiteSpace: 'normal' }}>
+                        {table.name}
+                    </h1>
+                    <p className="sx-muted">{subtitle}</p>
+                    {lastMatch && <p className="sx-muted text-ink">{lastMatchLine(lastMatch, viewerSeatNumber)}</p>}
+                    <span className="sx-mono">Code: {table.code}</span>
                 </div>
 
                 <DeckLimitsBar
@@ -316,20 +318,19 @@ export function TableReadyRoom({
                 )}
 
                 {isHost && inviteUrl && (
-                    <section
-                        aria-label="Invite link"
-                        className="mb-5 flex flex-wrap items-center gap-3 rounded-md border border-line bg-surface-1 px-4 py-3"
-                    >
-                        <div className="min-w-0 flex-1">
-                            <p className="text-sm font-semibold text-ink">Invite a friend</p>
-                            <p className="text-xs text-ink-muted">Whoever opens this link takes the first open seat.</p>
+                    <section aria-label="Invite link" className="sx-bar2 mb-5">
+                        <div className="sx-col min-w-[14rem] flex-1" style={{ gap: 2 }}>
+                            <b className="sx-h4">Invite a friend</b>
+                            <span className="sx-muted sx-small">
+                                Whoever opens this link takes the first open seat.
+                            </span>
                         </div>
                         <input
                             readOnly
                             value={inviteUrl}
                             onFocus={(event) => event.currentTarget.select()}
                             aria-label="Invite link address"
-                            className="min-w-[14rem] flex-[2] rounded border border-line bg-void px-2.5 py-1.5 font-mono text-xs text-ink"
+                            className="sx-linkbox min-w-[14rem] flex-[2] border-0 outline-none"
                         />
                         <div className="flex gap-2">
                             <SeatButton onClick={() => void copyInvite()}>
@@ -536,17 +537,19 @@ export function TableReadyRoom({
                             type="button"
                             onClick={() => void closeTable()}
                             disabled={busy || starting}
-                            className="inline-flex items-center gap-2 rounded px-4 py-2.5 text-sm text-ink-muted transition-colors hover:text-ink disabled:opacity-40"
+                            className="sx-btn-s disabled:opacity-40"
+                            style={{ gap: 8, padding: '0 16px' }}
                         >
-                            <Archive size={16} /> Close table
+                            <Archive size={14} /> Close table
                         </button>
                         <button
                             type="button"
                             onClick={() => void startMatch()}
                             disabled={!canStart}
-                            className="btn-primary inline-flex items-center gap-2 rounded px-5 py-2.5 text-sm font-semibold disabled:opacity-40"
+                            className="sx-btn-p disabled:opacity-40"
+                            style={{ gap: 8, padding: '0 20px' }}
                         >
-                            <Swords size={16} /> {starting ? 'Starting…' : 'Ready up'}
+                            <Swords size={14} /> {starting ? 'Starting…' : 'Ready up'}
                         </button>
                     </div>
                 ) : (
@@ -576,14 +579,11 @@ function DeckLimitsBar({
     useEffect(() => setDraft(limits), [limits.min, limits.max, limits.price]);
     const select = 'rounded border border-line bg-void px-2 py-1 text-xs text-ink focus:border-gold focus:outline-none';
     return (
-        <section
-            aria-label="Deck limits"
-            className="mb-5 flex flex-wrap items-center gap-3 rounded-md border border-line bg-surface-1 px-4 py-3"
-        >
+        <section aria-label="Deck limits" className="sx-bar2 mb-5">
             <Scale size={16} className="text-gold" />
-            <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-ink">{limitsLine(limits)}</p>
-                <p className="text-xs text-ink-muted">
+            <div className="sx-col min-w-0 flex-1" style={{ gap: 2 }}>
+                <b className="sx-h4">{limitsLine(limits)}</b>
+                <p className="sx-muted sx-small">
                     {hasLimits(limits)
                         ? 'Seats take decks within these limits. A deck outside them can be tuned to fit.'
                         : 'This table takes decks of any bracket and value.'}
@@ -674,7 +674,8 @@ function SeatButton({ children, disabled, onClick }: { children: ReactNode; disa
             type="button"
             disabled={disabled}
             onClick={onClick}
-            className="inline-flex items-center gap-1 rounded border border-line-strong bg-surface-2 px-2.5 py-1 text-xs font-semibold text-ink hover:bg-surface-3 disabled:opacity-40"
+            className="sx-btn-s disabled:opacity-40"
+            style={{ height: 32, padding: '0 12px', gap: 6, fontSize: 12.5 }}
         >
             {children}
         </button>
