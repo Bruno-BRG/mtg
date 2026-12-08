@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { cardMotionStrength } from '../../lib/cardMotion';
 import { BoardPlane, HoloField, type BoardLayout } from '../../components/tabletop/stage/HoloBoard';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router';
@@ -43,6 +43,7 @@ import { readTableCardStyle, setTableCardStyle, type TableCardStyle } from '../.
 import { getPlaymat, PLAYMAT_OPTIONS } from '../../lib/cosmetics';
 import { AvatarMark } from '../../components/AvatarMark';
 import { cardFromView, hiddenFace, isLandView, optionsForCard, selectionLine, toManaPool } from '../../lib/matchView';
+import { plusCounters } from '../../lib/counters';
 import { createLiveValue } from '../../lib/liveValue';
 import {
     nextPerformanceMode,
@@ -59,6 +60,7 @@ import { useCoarsePointer } from '../../lib/useCoarsePointer';
 import { useSession } from '../../lib/session';
 import { useApi, usePageTitle } from '../../lib/useApi';
 import { useMatch, type MatchState } from '../../lib/useMatch';
+import { useTableEvents } from '../../lib/useTableEvents';
 import type { CardView, MatchView, OptionView, PromptView, Seat } from '../../types/match';
 import type { GameTable, TableState } from '../../types/mtg';
 import ErrorPage from '../Error';
@@ -80,6 +82,20 @@ export default function TablesShow() {
     const setTable = table.setData;
     const refetchMatch = match.refetch;
     usePageTitle(`${table.data?.table.name ?? 'Table'} — ManaForge`);
+
+    // A friend sat down, a deck changed or the host started the match: reload the table, and look for the match.
+    const matchOpen = match.match !== null;
+    const reloadTable = table.reload;
+    useTableEvents(
+        useCallback(
+            (changed: string | null) => {
+                if (changed !== null && changed !== code) return;
+                reloadTable();
+                if (!matchOpen) void refetchMatch();
+            },
+            [code, matchOpen, reloadTable, refetchMatch],
+        ),
+    );
 
     // An invite link seats the friend who opened it in the first open seat, then drops the token from the address.
     useEffect(() => {
@@ -301,6 +317,8 @@ function MatchTable({
     /** Card ids clicked as targets during the current targeting sequence, so they stay visibly marked until confirmed. */
     const [pickedTargetIds, setPickedTargetIds] = useState<number[]>([]);
     const attackDragRef = useRef<{ cardId: number; option: OptionView; fromX: number; fromY: number } | null>(null);
+    /** Whom the creature just dropped to attack was dropped on: a player's seat, or a planeswalker's card id. */
+    const attackIntentRef = useRef<{ seat?: number; card?: number } | null>(null);
     /** A blocker dragged onto an attacker: the attacker it is dropped on, answered in the next prompt. */
     const blockDragRef = useRef<{
         option: OptionView;
@@ -598,7 +616,7 @@ function MatchTable({
 
     // Total incoming unblocked/attacking power aimed at the viewer during combat.
     const incomingPower = view.combat
-        .filter((line) => line.defender_seat === mySeat)
+        .filter((line) => line.defender_seat === mySeat && line.defender_card_id === null)
         .reduce((sum, line) => {
             const card = findCard(view, line.attacker_id);
             const pow = card?.stats ? parseInt(card.stats.split('/')[0], 10) : 0;
@@ -682,7 +700,16 @@ function MatchTable({
             attackDragRef.current = null;
             setAiming(null);
             const target = document.elementFromPoint(e.clientX, e.clientY);
-            if (target?.closest('.arena-seat, [data-seat-target], [data-attack-drop]')) {
+            // Where it was dropped says whom it attacks: a planeswalker's card, or the player. The engine asks "whom?"
+            // next when there is more than one choice, and that question is answered from here.
+            const droppedOn = target?.closest<HTMLElement>('[data-card-id]');
+            const walker = droppedOn ? findCard(view, Number(droppedOn.dataset.cardId)) : null;
+            if (walker && walker.controller_seat !== mySeat && /planeswalker|battle/i.test(walker.type_line)) {
+                attackIntentRef.current = { card: walker.id };
+                void choose(drag.option);
+            } else if (target?.closest('.arena-seat, [data-seat-target], [data-attack-drop]')) {
+                const seat = target.closest<HTMLElement>('[data-seat-target]')?.dataset.seatTarget;
+                attackIntentRef.current = seat === undefined ? null : { seat: Number(seat) };
                 void choose(drag.option);
             }
         };
@@ -693,6 +720,26 @@ function MatchTable({
             window.removeEventListener('pointerup', onUp);
         };
     }, [prompt?.kind, prompt?.prompt_id]);
+
+    // "Attack with X: whom?" is answered by where the creature was dropped, so a drop on the player never attacks a
+    // planeswalker and a drop on a planeswalker never attacks the player. Without a drop to go by, the person answers.
+    useEffect(() => {
+        const intent = attackIntentRef.current;
+        if (prompt?.kind === 'attackers') {
+            attackIntentRef.current = null;
+            return;
+        }
+        if (!intent || prompt?.kind !== 'target' || !prompt.title.endsWith(': whom?')) return;
+        attackIntentRef.current = null;
+        const answer =
+            intent.card !== undefined
+                ? prompt.options.find((option) => option.card_id === intent.card)
+                : intent.seat !== undefined
+                  ? targetOptionBySeat.get(intent.seat)
+                  : undefined;
+        if (answer) void choose(answer);
+    }, [prompt?.kind, prompt?.prompt_id]);
+
     // Drag-to-block: a blocker dropped on an attacker picks the block now, and the attacker is answered in the next prompt.
     useEffect(() => {
         if (prompt?.kind !== 'blockers') {
@@ -808,7 +855,11 @@ function MatchTable({
             const target =
                 (line.blocker_ids.length > 0
                     ? document.querySelector<HTMLElement>(`[data-card-id="${line.blocker_ids[0]}"]`)
-                    : null) ?? document.querySelector<HTMLElement>(`[data-seat-target="${line.defender_seat}"]`);
+                    : null) ??
+                (line.defender_card_id !== null
+                    ? document.querySelector<HTMLElement>(`[data-card-id="${line.defender_card_id}"]`)
+                    : null) ??
+                document.querySelector<HTMLElement>(`[data-seat-target="${line.defender_seat}"]`);
             if (!spot || !target) return;
             const from = spot.getBoundingClientRect();
             const to = target.getBoundingClientRect();
@@ -1079,7 +1130,9 @@ function MatchTable({
         faceMode === 'compact' ? (multi ? [70, 50] : [84, 60]) : multi ? [52, 73] : [60, 84];
     const W = stage.width;
     const fights = fightColors(view.combat);
-    const attackedSeats = new Set(view.combat.map((line) => line.defender_seat));
+    const attackedSeats = new Set(
+        view.combat.filter((line) => line.defender_card_id === null).map((line) => line.defender_seat),
+    );
     const seatSleeve = (seat: number) =>
         seat === mySeat ? sleeveId : (seats.find((s) => s.seat === seat)?.sleeve ?? null);
     const seatBot = (seat: number) => seats.find((s) => s.seat === seat)?.is_bot ?? false;
@@ -1160,7 +1213,7 @@ function MatchTable({
                     tapped={card.tapped}
                     summoningSick={card.summoning_sick}
                     faceDown={hiddenFace(card)}
-                    counters={card.counters.length}
+                    counters={plusCounters(card.counters)}
                     playable={options.some((o) => o.kind !== 'tap_mana') && !isTarget && !canBlock && under === null}
                     selected={selectedId === card.id}
                     title={card.name}
@@ -1690,11 +1743,7 @@ function MatchTable({
                     onToggleFullControl={() => fullControlOption && void choose(fullControlOption)}
                     onEmote={sendEmote}
                 />
-                <HoverPreview
-                    box={L.preview}
-                    hidden={inspected !== null || peek !== null}
-                    sleeveOf={seatSleeve}
-                />
+                <HoverPreview box={L.preview} hidden={inspected !== null || peek !== null} sleeveOf={seatSleeve} />
 
                 <StageStack
                     x={L.stack.x}
@@ -1786,12 +1835,7 @@ function MatchTable({
                     className="spell-resolve-flash pointer-events-none fixed top-1/2 left-1/2 z-40 h-40 w-40 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-gold/70 bg-gold/10"
                 />
             )}
-            <TableArrows
-                combat={view.combat}
-                stack={view.stack}
-                players={view.players}
-                scale={stage.scale}
-            />
+            <TableArrows combat={view.combat} stack={view.stack} players={view.players} scale={stage.scale} />
             {showFps && <FpsMeter />}
             <TurnBanner turn={view.turn} activeSeat={view.active_seat} mySeat={mySeat} seatName={seatName} />
             <LifeFlash life={me.life} />
@@ -1913,7 +1957,7 @@ function BoardCard({
                 tapped={card.tapped}
                 summoningSick={card.summoning_sick}
                 faceDown={hiddenFace(card)}
-                counters={card.counters.length}
+                counters={plusCounters(card.counters)}
                 playable={playable}
                 selected={selected}
                 title={card.name}
@@ -1971,7 +2015,7 @@ function HoverPreview({
                     size="lg"
                     interactive={false}
                     faceDown={hiddenFace(card)}
-                    counters={card.counters.length}
+                    counters={plusCounters(card.counters)}
                     className="!w-full"
                 />
             }
@@ -1988,7 +2032,7 @@ function CardPeek({ card }: { card: CardView }) {
                 size="xl"
                 interactive={false}
                 faceDown={hiddenFace(card)}
-                counters={card.counters.length}
+                counters={plusCounters(card.counters)}
                 className="!w-[min(280px,64vw)]"
             />
         </div>
@@ -2105,7 +2149,7 @@ function CardInspector({
                     size="xl"
                     interactive={false}
                     faceDown={hiddenFace(card)}
-                    counters={card.counters.length}
+                    counters={plusCounters(card.counters)}
                     className="!w-[min(340px,80vw)]"
                 />
 

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ChevronUp, Eye } from 'lucide-react';
 import { cardFromView, selectionLine } from '../../lib/matchView';
+import { plusCounters } from '../../lib/counters';
 import type { CardView, OptionView, PromptView } from '../../types/match';
 import { ProxyCard } from '../ProxyCard';
 import { OptionLabel } from './OptionLabel';
@@ -127,7 +128,7 @@ export function CardChoice({
                                         card={cardFromView(card)}
                                         size={width >= 140 ? 'sm' : 'xs'}
                                         interactive={false}
-                                        counters={card.counters.length}
+                                        counters={plusCounters(card.counters)}
                                         className="!w-full"
                                     />
                                 </button>

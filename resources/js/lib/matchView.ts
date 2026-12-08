@@ -1,6 +1,7 @@
 import type { ManaPool } from '../components/tabletop/ManaPoolBar';
 import type { CardView, OptionView, PromptView, StackItem } from '../types/match';
 import type { Card } from '../types/mtg';
+import { loyaltyCounters } from './counters';
 
 /** A Card with only the fields the table can know from the engine. Text fields stay empty. */
 export function makeCard(fields: Pick<Card, 'name' | 'scryfall_id'> & Partial<Card>): Card {
@@ -56,6 +57,7 @@ export function hiddenFace(view: CardView): boolean {
 
 export function cardFromView(view: CardView): Card {
     const [power, toughness] = splitStats(view.stats);
+    const loyalty = loyaltyCounters(view.counters);
     return makeCard({
         id: view.id,
         name: view.name,
@@ -68,6 +70,8 @@ export function cardFromView(view: CardView): Card {
         colors: view.colors ?? '',
         power,
         toughness,
+        // A planeswalker's loyalty is the number of its loyalty counters.
+        loyalty: loyalty === null ? null : String(loyalty),
     });
 }
 

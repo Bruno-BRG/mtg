@@ -75,7 +75,11 @@ function measure(combat: CombatLine[], stack: StackItem[], players: PlayerView[]
         if (!attacker) continue;
         if (line.blocker_ids.length === 0) {
             // Unblocked, or blocks not declared yet: the arrow points at the player it attacks.
-            const defender = boxOf(`[data-seat-target="${line.defender_seat}"]`);
+            const defender = boxOf(
+                line.defender_card_id !== null
+                    ? `[data-card-id="${line.defender_card_id}"]`
+                    : `[data-seat-target="${line.defender_seat}"]`,
+            );
             if (defender)
                 next.push({ key: `atk-${line.attacker_id}`, ...between(attacker, defender, 4), color: ATTACK_RED });
             continue;
@@ -215,7 +219,9 @@ export const TableArrows: React.FC<TableArrowsProps> = React.memo(({ combat, sta
     const latest = useRef({ combat, stack, players });
     latest.current = { combat, stack, players };
 
-    const combatKey = combat.map((c) => `${c.attacker_id}>${c.defender_seat}:${c.blocker_ids.join(',')}`).join('|');
+    const combatKey = combat
+        .map((c) => `${c.attacker_id}>${c.defender_seat}/${c.defender_card_id ?? ''}:${c.blocker_ids.join(',')}`)
+        .join('|');
     const stackKey = stack.length > 0 ? `${stack.length}:${stack[stack.length - 1].targets.join(',')}` : '';
     const hasStaticArrows = combat.length > 0 || (stack.length > 0 && stack[stack.length - 1].targets.length > 0);
 

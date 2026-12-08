@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { catalogImageUrl, fallBackToScryfallImage } from '../../../lib/cardArt';
+import { counterName, loyaltyCounters, otherCounters, plusCounters, plusLabel } from '../../../lib/counters';
 import { hiddenFace } from '../../../lib/matchView';
 import type { CardView } from '../../../types/match';
 import { SleeveBack } from '../../SleeveBack';
+import { TokenArt } from '../TokenArt';
 import type { StageMode } from './geometry';
 
 /** Keyword icons in the prototype's line style, in the order a card shows them. */
@@ -85,10 +87,11 @@ export function StageFace({ card, mode, land = false, small = false, combat, aim
     const size = real ? 'normal' : 'art_crop';
     const held = card.keywords ?? [];
     const icons = KEYWORD_ICONS.filter((kw) => kw.names.some((name) => held.includes(name))).slice(0, 4);
-    const plusCounters = card.counters.filter((c) => /p1p1|\+1\/\+1/i.test(c)).length;
-    const otherCounters = card.counters.length - plusCounters;
+    const net = plusCounters(card.counters);
+    const loyalty = loyaltyCounters(card.counters);
+    const others = otherCounters(card.counters);
     const stats = card.stats;
-    const raised = plusCounters > 0;
+    const raised = net > 0;
 
     return (
         <>
@@ -108,9 +111,7 @@ export function StageFace({ card, mode, land = false, small = false, combat, aim
                     }}
                 />
             ) : (
-                <div className="stage-art stage-art-missing">
-                    <span>{card.name}</span>
-                </div>
+                <TokenArt card={card} className="stage-art" />
             )}
             {!real && !land && <span className="stage-name">{card.name}</span>}
             {icons.length > 0 && (
@@ -151,9 +152,23 @@ export function StageFace({ card, mode, land = false, small = false, combat, aim
                     {raised ? <span className="stage-pt-up">{stats}</span> : stats}
                 </span>
             )}
-            {otherCounters > 0 && (
-                <span className="stage-counters" title={card.counters.join(', ')}>
-                    {otherCounters}
+            {(net !== 0 || loyalty !== null || others.length > 0) && (
+                <span className="stage-counters">
+                    {net !== 0 && (
+                        <span className={`stage-counter ${net > 0 ? 'stage-counter-plus' : 'stage-counter-minus'}`}>
+                            {plusLabel(net)}
+                        </span>
+                    )}
+                    {loyalty !== null && (
+                        <span className="stage-counter stage-counter-loyalty" title="Loyalty">
+                            {loyalty}
+                        </span>
+                    )}
+                    {others.map(({ name, count }) => (
+                        <span key={name} className="stage-counter" title={`${counterName(name)} counters`}>
+                            {count} {counterName(name)}
+                        </span>
+                    ))}
                 </span>
             )}
         </>

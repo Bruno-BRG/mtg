@@ -47,6 +47,28 @@ class TableApiTest extends ApiTest {
     }
 
     @Test
+    void theLobbyStreamTellsOpenPagesWhenATableIsCreatedOrSeatsChange() throws Exception {
+        MockHttpSession watcher = register("Watcher");
+        MockHttpSession host = register("Host");
+        MvcResult stream = mvc.perform(get("/api/tables/stream").session(watcher))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+
+        String code = createTable(host, "Friday game");
+        fillWithBot(host, code, 1, 200);
+
+        String frames = stream.getResponse().getContentAsString();
+        assertThat(frames).contains("event:table");
+        assertThat(frames).contains("\"code\":\"" + code + "\"");
+        assertThat(frames.split("event:table", -1).length - 1).isGreaterThanOrEqualTo(2);
+    }
+
+    @Test
+    void theLobbyStreamIsForSignedInPeopleOnly() throws Exception {
+        call(get("/api/tables/stream"), null, 401);
+    }
+
+    @Test
     void aTableHasTwoToFourSeats() throws Exception {
         MockHttpSession host = register("Host");
 

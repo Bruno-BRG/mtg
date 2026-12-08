@@ -12,6 +12,7 @@ import { cardArtUrl } from '../../lib/cardArt';
 import { useSession } from '../../lib/session';
 import { useForm } from '../../lib/useForm';
 import { useApi, usePageTitle } from '../../lib/useApi';
+import { useTableEvents } from '../../lib/useTableEvents';
 import { seatFilled } from '../../types/match';
 import type { Deck, DeckSummary, GameTable } from '../../types/mtg';
 
@@ -52,6 +53,8 @@ export default function LobbyIndex() {
     const navigate = useNavigate();
     const { user, showToast } = useSession();
     const tables = useApi<{ tables: GameTable[] }>('/api/tables');
+    // A table opened, filled or closed by someone else shows up without a refresh.
+    useTableEvents(tables.reload);
     const decks = useApi<{ decks: DeckSummary[] }>(user ? '/api/decks' : null);
     const myDecks = useMemo<Deck[]>(() => (decks.data?.decks ?? []).map((item) => item.deck), [decks.data]);
     const tableList = tables.data?.tables ?? [];
@@ -613,9 +616,9 @@ export default function LobbyIndex() {
                                             }
                                         }}
                                         options={BRACKET_CHOICES.map(([value, label]) => ({
-                                                value: String(value),
-                                                label: String(label),
-                                            }))}
+                                            value: String(value),
+                                            label: String(label),
+                                        }))}
                                     />
                                 </label>
                                 <label className="block">
@@ -629,9 +632,9 @@ export default function LobbyIndex() {
                                             }
                                         }}
                                         options={BRACKET_CHOICES.map(([value, label]) => ({
-                                                value: String(value),
-                                                label: String(label),
-                                            }))}
+                                            value: String(value),
+                                            label: String(label),
+                                        }))}
                                     />
                                 </label>
                                 <label className="block">

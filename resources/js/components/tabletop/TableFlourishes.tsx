@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { cardMotionStrength } from '../../lib/cardMotion';
 import { stackCard } from '../../lib/matchView';
+import { plusCounters } from '../../lib/counters';
 import type { MatchView, StackItem } from '../../types/match';
 import { ProxyCard } from '../ProxyCard';
 
@@ -68,7 +69,7 @@ export function TableFlourishes({
         const next = new Map<number, { stats: string | null; counters: number }>();
         for (const player of view.players) {
             for (const card of player.battlefield) {
-                next.set(card.id, { stats: card.stats, counters: card.counters.length });
+                next.set(card.id, { stats: card.stats, counters: plusCounters(card.counters) });
             }
         }
         const before = statsRef.current;

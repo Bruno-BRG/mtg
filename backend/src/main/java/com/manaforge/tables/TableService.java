@@ -50,7 +50,15 @@ public class TableService {
     private final MatchJournal journal;
     private final TableDecks tableDecks;
 
-    public TableService(TableRepository tables, DeckRepository decks, MatchJournal journal, TableDecks tableDecks) {
+    private final TableEvents events;
+
+    public TableService(
+            TableRepository tables,
+            DeckRepository decks,
+            MatchJournal journal,
+            TableDecks tableDecks,
+            TableEvents events) {
+        this.events = events;
         this.tables = tables;
         this.decks = decks;
         this.journal = journal;
@@ -75,7 +83,9 @@ public class TableService {
         long id = tables.insert(freeCode(), principal.id(), in.name().strip(), format, players, startingLife, rules);
         tables.insertSeats(id, principal.id(), players);
         tables.setInviteToken(id, newInviteToken());
-        return tables.findById(id).orElseThrow();
+        GameTable created = tables.findById(id).orElseThrow();
+        events.changed(created.code());
+        return created;
     }
 
     /** The table with its seats. Only the host is sent the invite link. */
@@ -97,6 +107,7 @@ public class TableService {
                         in.bracketMin() == null ? table.bracketMin() : in.bracketMin(),
                         in.bracketMax() == null ? table.bracketMax() : in.bracketMax(),
                         in.maxDeckPrice() == null ? table.maxDeckPrice() : in.maxDeckPrice()));
+        events.changed(code);
         return tables.findById(table.id()).orElseThrow();
     }
 
@@ -118,6 +129,7 @@ public class TableService {
         int seat = tables.firstOpenSeat(table.id())
                 .orElseThrow(() -> ApiException.conflict("This table is full."));
         tables.occupy(table.id(), seat, principal.id());
+        events.changed(code);
         return detail(principal, code);
     }
 
@@ -140,6 +152,7 @@ public class TableService {
             journal.setStatus(match.matchId(), "abandoned");
         });
         tables.close(table.id());
+        events.changed(code);
     }
 
     /** A seat that a person other than the host holds. Only a table without one may be closed in the middle of a match. */
@@ -177,6 +190,7 @@ public class TableService {
         requireTableFormat(table, deck);
         tableDecks.requireEligible(table, deck);
         tables.setSeatDeck(table.id(), seat, deck.id());
+        events.changed(code);
         return seatsResponse(table);
     }
 
@@ -208,6 +222,7 @@ public class TableService {
                 ? tableDecks.tunedCopy(table, source, principal.id(), name, false)
                 : tableDecks.tunedCopy(table, source, botOwnerId(), name, true);
         tables.setSeatDeck(table.id(), seat, tuned.id());
+        events.changed(code);
         SeatsResponse after = seatsResponse(table);
         return new TunedSeat(tuned.id(), tuned.name(), after.table(), after.seats());
     }
@@ -262,6 +277,7 @@ public class TableService {
         } else if (chosen != null && !chosen.equals(row.botLevel())) {
             tables.setBotLevel(table.id(), seat, chosen);
         }
+        events.changed(code);
         return seatsResponse(table);
     }
 
@@ -294,6 +310,7 @@ public class TableService {
             throw ApiException.conflict("The host keeps the first seat.");
         }
         tables.clearSeat(table.id(), seat);
+        events.changed(code);
         return seatsResponse(table);
     }
 

@@ -190,7 +190,9 @@ final class ViewProjector {
             for (Card blocker : combat.getBlockers(attacker)) {
                 blockers.add(blocker.getId());
             }
-            lines.add(new CombatLine(attacker.getId(), defending == null ? -1 : seatOf(defending), List.copyOf(blockers)));
+            Integer defenderCard = defender instanceof Card card ? card.getId() : null;
+            lines.add(new CombatLine(attacker.getId(), defending == null ? -1 : seatOf(defending), defenderCard,
+                    List.copyOf(blockers)));
         }
         return List.copyOf(lines);
     }

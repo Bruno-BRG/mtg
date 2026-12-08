@@ -29,6 +29,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @RestController
 @RequestMapping("/api/tables")
@@ -37,9 +38,21 @@ class TableController {
     private final TableService tables;
     private final MatchService matches;
 
-    TableController(TableService tables, MatchService matches) {
+    private final TableEvents events;
+
+    TableController(TableService tables, MatchService matches, TableEvents events) {
         this.tables = tables;
         this.matches = matches;
+        this.events = events;
+    }
+
+    /**
+     * Server-sent events for the lobby: one "table" event with the table's code whenever a table is created, changed,
+     * started or closed, and a keepalive comment every 15 seconds. The page reloads what it shows when one arrives.
+     */
+    @GetMapping("/stream")
+    SseEmitter stream() {
+        return events.subscribe();
     }
 
     @GetMapping

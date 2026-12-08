@@ -63,6 +63,7 @@ import org.apache.commons.lang3.tuple.ImmutablePair;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -823,6 +824,10 @@ final class HumanController extends PlayerControllerAi {
         }
         var candidates = new ArrayList<T>();
         options.forEach(candidates::add);
+        if (!optional && reveal == null && candidates.size() == 1 && candidates.get(0) instanceof Player) {
+            // "Chooser: you" (Deep-Cavern Bat, Duress): a mandatory choice among one player is no choice, so nobody is asked.
+            return candidates.get(0);
+        }
         var offers = new ArrayList<Offer>();
         if (optional) {
             offers.add(new Offer("decline", "Decline", null, null));
@@ -1162,6 +1167,8 @@ final class HumanController extends PlayerControllerAi {
         }
         var defenders = new ArrayList<GameEntity>();
         combat.getDefenders().forEach(defenders::add);
+        // The player comes first, so the plain answer to "whom?" is the player and a planeswalker is a deliberate pick.
+        defenders.sort(Comparator.comparing((GameEntity defender) -> !(defender instanceof Player)));
         String problem = null;
         while (true) {
             var offers = new ArrayList<Offer>();

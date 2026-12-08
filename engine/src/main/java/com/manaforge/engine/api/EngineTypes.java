@@ -144,9 +144,10 @@ public final class EngineTypes {
 
     /**
      * One attacking creature in the combat now under way. defenderSeat is the seat it attacks, or the seat that controls
-     * the planeswalker or battle it attacks. blockerIds lists the creatures blocking it, empty while unblocked.
+     * the planeswalker or battle it attacks. defenderCardId is that planeswalker or battle, and null when the creature
+     * attacks the player. blockerIds lists the creatures blocking it, empty while unblocked.
      */
-    public record CombatLine(int attackerId, int defenderSeat, List<Integer> blockerIds) {}
+    public record CombatLine(int attackerId, int defenderSeat, Integer defenderCardId, List<Integer> blockerIds) {}
 
     /**
      * One answer the seat may give. kind is one of: pass, pass_turn, play_land, cast, activate, target, mode,

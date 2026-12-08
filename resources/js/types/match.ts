@@ -148,6 +148,8 @@ export interface OptionView {
 export interface CombatLine {
     attacker_id: number;
     defender_seat: number;
+    /** The planeswalker or battle it attacks; null when it attacks the player. */
+    defender_card_id: number | null;
     blocker_ids: number[];
 }
 

@@ -26,8 +26,11 @@ class IdleTables {
     private final TransactionTemplate transactions;
     private final Duration idleClose;
 
+    private final TableEvents events;
+
     IdleTables(TableRepository tables, MatchJournal journal, TransactionTemplate transactions,
-            ManaForgeProperties properties) {
+            ManaForgeProperties properties, TableEvents events) {
+        this.events = events;
         this.tables = tables;
         this.journal = journal;
         this.transactions = transactions;
@@ -62,6 +65,7 @@ class IdleTables {
         }
         journal.findOpenByTable(table.code()).ifPresent(match -> journal.setStatus(match.matchId(), "abandoned"));
         tables.close(tableId);
+        events.changed(table.code());
         return true;
     }
 }

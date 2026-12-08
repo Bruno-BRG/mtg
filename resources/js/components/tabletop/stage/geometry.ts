@@ -229,7 +229,7 @@ export function tableLayout(
 /** A card in compact mode is the art crop of a whole card: landscape, this tall for its width. */
 const CROP_RATIO = 0.72;
 /** A compact card is wider than the whole card's slot, as the landscape cards of the prototype are. */
-const CROP_WIDEN = 1.25;
+const CROP_WIDEN = 1.6;
 
 /**
  * The size a card has at full scale in its row, with the gap between neighbours. A whole card fills its slot; a

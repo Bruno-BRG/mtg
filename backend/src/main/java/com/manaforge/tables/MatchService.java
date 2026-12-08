@@ -60,6 +60,7 @@ public class MatchService {
     private final TransactionTemplate transactions;
     private final ManaForgeProperties properties;
     private final TableDecks tableDecks;
+    private final TableEvents events;
 
     public MatchService(
             TableService tableService,
@@ -70,7 +71,9 @@ public class MatchService {
             EngineCatalog catalog,
             TransactionTemplate transactions,
             ManaForgeProperties properties,
-            TableDecks tableDecks) {
+            TableDecks tableDecks,
+            TableEvents events) {
+        this.events = events;
         this.tableService = tableService;
         this.tables = tables;
         this.decks = decks;
@@ -92,6 +95,7 @@ public class MatchService {
             MatchView view = engine.start(new MatchSpec(record.matchId(), code, record.seed(), record.seats()));
             journal.setStatus(record.matchId(), view.status());
             tables.touchByCode(code);
+            events.changed(code);
             return view;
         } catch (RuntimeException ex) {
             journal.setStatus(record.matchId(), "error");
@@ -118,6 +122,7 @@ public class MatchService {
         // running view must not overwrite that record, so only a settled status is written here.
         if (!"running".equals(view.status())) {
             journal.setStatus(match.matchId(), view.status());
+            events.changed(code);
         }
         tables.touchByCode(code);
         return view;
@@ -139,6 +144,7 @@ public class MatchService {
                 .orElseThrow(() -> ApiException.notFound("No match is open on this table."));
         MatchView view = engine.concede(match.matchId(), match.seat());
         journal.setStatus(match.matchId(), view.status());
+        events.changed(code);
         tables.touchByCode(code);
         return view;
     }

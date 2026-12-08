@@ -2,6 +2,7 @@ import React from 'react';
 import { Bot, Heart, Layers, Skull, CircleDashed, UserRound } from 'lucide-react';
 import type { TableCardStyle } from '../../lib/cardStyle';
 import { cardFromView, hiddenFace } from '../../lib/matchView';
+import { plusCounters } from '../../lib/counters';
 import { zoneOf } from '../../lib/tableMotion';
 import { useShortTable } from '../../lib/useShortTable';
 import type { CardView, PlayerView } from '../../types/match';
@@ -115,7 +116,7 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
                     zone={zone}
                     tapped={view.tapped}
                     faceDown={hiddenFace(view)}
-                    counters={view.counters.length}
+                    counters={plusCounters(view.counters)}
                     title={isTargetable ? `Target ${view.name}` : givesAnswer ? `Block ${view.name}` : view.name}
                     combat={role}
                     summoningSick={view.summoning_sick}

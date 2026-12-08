@@ -64,6 +64,7 @@ Deck legality (`legality: { legal, problems }`, in `DeckSummary` and `DeckDetail
 | Method | Path | Body | Response |
 | --- | --- | --- | --- |
 | GET | `/api/tables` | — | `200 { tables: TableSummary[] }`: `TableSummary` is a `GameTable` plus `seats: Seat[]` and `host_name` |
+| GET | `/api/tables/stream` | — | `text/event-stream` for the lobby and the ready room. Event `table` carries `{ code }` whenever a table is created, edited, joined, seated, started, finished, conceded or closed. It never carries table data: the page reloads through `GET /api/tables` or `GET /api/tables/{code}`, which decide what each person may see. Nothing is replayed, so a client that reconnects reloads once. A `: connected` comment opens the stream and a `: keepalive` comment follows every 15 s. `401` when not signed in. |
 | POST | `/api/tables` | `{ name, format?, starting_life?, max_players?, bracket_min?, bracket_max?, max_deck_price? }` | `201 { table }`. The caller is the host and holds seat 0. `max_players` is 2 to 4 (default 2) and cannot change later; `422` otherwise. The deck limits are optional: brackets 1 to 5 and a value cap in whole US dollars. `422` (`errors.bracket_min`) when the lowest bracket is above the highest. |
 | GET | `/api/tables/{code}` | — | `200 { table, host_user_id, seats: Seat[], match_status: string \| null, last_match: LastMatch \| null, invite_token? }`. `match_status` is set while a match is open. `last_match` is the newest match once it has finished or errored, until the next match starts: `{ status: "finished" \| "error", winner_seat: number \| null, winner_name: string \| null }`. A draw has no winner. `invite_token` is sent to the host only. |
 | PATCH | `/api/tables/{code}` | `{ name?, format?, starting_life?, bracket_min?, bracket_max?, max_deck_price? }` | `200 { table }` (host only). A field left out keeps its value; `bracket_min: 1`, `bracket_max: 5` and `max_deck_price: 0` remove that limit. |
@@ -135,7 +136,7 @@ Clients must echo `revision` and `prompt_id` from the latest `prompt`. A `409` r
     ]
   },
   "waiting_seat": 0,
-  "combat": [{ "attacker_id": 204, "defender_seat": 0, "blocker_ids": [] }],
+  "combat": [{ "attacker_id": 204, "defender_seat": 0, "defender_card_id": null, "blocker_ids": [] }],
   "opening": { "rolls": [16, 3], "winner_seat": 0, "first_seat": 0 },
   "frame": 17
 }
@@ -161,7 +162,7 @@ decision is a single pick. It is for display only: the options are still the onl
 `waiting_seat` is the seat whose decision the match waits on (any viewer sees it, the prompt itself only goes to that seat), or `null`.
 `opening` is how the first player was decided: every seat rolls a d20 (ties are rolled again), `rolls` is indexed by seat, and `winner_seat` chooses to play or draw. A person is asked (prompt kind `play_or_draw`, options `play_first` and `draw_first`) and `first_seat` is `null` until they answer; a bot always plays first. The rolls come from the match's seeded random stream, so a replay from the journal rolls the same. `null` for a fixture match.
 A player's `library_top` is the top card of that library when an effect lets the viewer look at it (Muad'Dib, Prophet Foretold; Lens of Clarity; Courser of Kruphix), and `null` otherwise. Forge decides who may look, so an opponent never gets your top card unless an effect reveals it to them.
-`combat` lists each attacker with the seat it attacks (for a planeswalker or battle, that permanent's controller; `-1` if unknown) and its blockers; it is empty outside combat.
+`combat` lists each attacker with the seat it attacks (for a planeswalker or battle, that permanent's controller; `-1` if unknown), the `defender_card_id` of that planeswalker or battle (`null` when it attacks the player) and its blockers; it is empty outside combat.
 An option's `card` is the card it is about, as the viewer may see it, even when that card is in a library (a dig or scry
 shows the cards looked at); it is `null` for an option about no card or a card hidden from the viewer.
 Option `kind` values: `pass`, `pass_turn` (pass every step until this seat's next main phase; offered only with an empty stack), `play_land`, `cast`, `activate`, `target`, `mode`, `choose_card`, `choose_player`,

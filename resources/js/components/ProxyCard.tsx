@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Card, CardArtMode } from '../types/mtg';
 import { cardMotionStrength } from '../lib/cardMotion';
+import { plusLabel } from '../lib/counters';
 import { catalogImageUrl, scryfallImageUrl, useCardArtMode } from '../lib/cardArt';
 import { ManaCost, ManaPip } from './ManaSymbols';
 import { SleeveBack } from './SleeveBack';
+import { TokenArt } from './tabletop/TokenArt';
 
 export type ProxyCardArtMode = CardArtMode;
 
@@ -452,6 +454,10 @@ const ProxyCardBase: React.FC<ProxyCardProps> = ({
                                     background: `radial-gradient(circle at ${cx}% ${cy}%, ${palette.artA} 0%, ${palette.artB} 72%, #110f0e 100%)`,
                                 }}
                             >
+                                {/* No printing to draw (a token): its own emblem covers the generic art below. */}
+                                {!hasValidScryfallId && (
+                                    <TokenArt card={card} className="absolute inset-0 z-[5] h-full w-full" />
+                                )}
                                 <svg
                                     viewBox="0 0 200 120"
                                     className="h-full w-full"
@@ -722,8 +728,8 @@ const ProxyCardBase: React.FC<ProxyCardProps> = ({
                 </div>
             )}
             {counters !== 0 && (
-                <div className="absolute -bottom-2 -left-2 z-40 flex h-6 min-w-6 items-center justify-center rounded-full border border-emerald-400/70 bg-emerald-950/95 px-2 text-xs font-bold text-emerald-200 shadow-lg">
-                    {counters > 0 ? `+${counters}/+${counters}` : `${counters}/${counters}`}
+                <div className="absolute bottom-2 left-2 z-40 flex h-6 min-w-6 items-center justify-center rounded-full border border-emerald-400/70 bg-emerald-950/95 px-2 text-xs font-bold text-emerald-200 shadow-lg">
+                    {plusLabel(counters)}
                 </div>
             )}
         </div>
