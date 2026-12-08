@@ -26,6 +26,23 @@ export function makeCard(fields: Pick<Card, 'name' | 'scryfall_id'> & Partial<Ca
     };
 }
 
+/**
+ * What a one-pick-at-a-time choice still needs, in words: "1 of 2 chosen · choose 1 more", or, once the minimum is
+ * met, "1 of up to 3 chosen · confirm or choose more". Null on a single pick.
+ */
+export function selectionLine(prompt: PromptView | null): string | null {
+    const selection = prompt?.selection;
+    if (!selection) return null;
+    const { chosen, min, max } = selection;
+    if (chosen < min) {
+        const total = max === min ? `${chosen} of ${min} chosen` : `${chosen} chosen`;
+        return `${total} · choose ${min - chosen} more`;
+    }
+    if (max !== null && chosen >= max) return `${chosen} of ${max} chosen`;
+    const total = max === null ? `${chosen} chosen` : `${chosen} of up to ${max} chosen`;
+    return `${total} · confirm or choose more`;
+}
+
 /** The name the engine gives a face-down card the viewing seat may not look at. */
 export const FACE_DOWN_NAME = 'Face-down card';
 

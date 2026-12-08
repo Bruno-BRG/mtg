@@ -41,7 +41,7 @@ import { api, ApiError, errorMessage } from '../../lib/api';
 import { readTableCardStyle, setTableCardStyle, type TableCardStyle } from '../../lib/cardStyle';
 import { getPlaymat, PLAYMAT_OPTIONS } from '../../lib/cosmetics';
 import { AvatarMark } from '../../components/AvatarMark';
-import { cardFromView, hiddenFace, isLandView, optionsForCard, toManaPool } from '../../lib/matchView';
+import { cardFromView, hiddenFace, isLandView, optionsForCard, selectionLine, toManaPool } from '../../lib/matchView';
 import { isMuted, setMuted, tableSounds } from '../../lib/tableSounds';
 import { useTableMotion, zoneOf } from '../../lib/tableMotion';
 import { useCoarsePointer } from '../../lib/useCoarsePointer';
@@ -762,10 +762,11 @@ function MatchTable({
         tapCard(card);
     }
 
-    // Combat as Arena shows it: attackers rise when declared, then each lunges into its blocker or the player it
-    // attacks when damage is dealt.
+    // Combat as the table shows it. An attacker takes its step when it is declared, and the layout places it there,
+    // footprint and all. When damage is dealt, each attacker lunges into its blocker or the player it attacks and back.
+    // The lunge moves the card's object (its spot) and its footprint together, by translation alone, so no shadow is
+    // left behind.
     const combatKey = view.combat.map((line) => `${line.attacker_id}>${line.defender_seat}`).join(',');
-    const liftedFor = useRef('');
     /** The playmat picked in the menu, kept between visits; null shows the one chosen in the profile. */
     const [matChoice, setMatChoice] = useState<string | null>(() => {
         const saved = localStorage.getItem('manaforge.playmat');
@@ -773,77 +774,52 @@ function MatchTable({
     });
     const lungedFor = useRef('');
     useEffect(() => {
-        if (!cardMotionStrength()) return;
-        if (combatKey === '') {
-            liftedFor.current = '';
-            return;
-        }
+        if (!cardMotionStrength() || combatKey === '') return;
         const damage = view.phase === 'COMBAT_DAMAGE' || view.phase === 'COMBAT_FIRST_STRIKE_DAMAGE';
-        const turnKey = `${view.turn}:${combatKey}`;
-        if (!damage && liftedFor.current !== turnKey) {
-            liftedFor.current = turnKey;
-            view.combat.forEach((line, index) => {
-                const el = document.querySelector<HTMLElement>(`[data-lunge="${line.attacker_id}"]`);
-                el?.animate(
-                    [
-                        { transform: 'translateY(0) scale(1)', filter: 'drop-shadow(0 0 0 rgb(0 0 0 / 0))' },
-                        {
-                            transform: 'translateY(-18px) scale(1.12)',
-                            filter: 'drop-shadow(0 18px 18px rgb(0 0 0 / .55))',
-                            offset: 0.45,
-                        },
-                        { transform: 'translateY(0) scale(1)', filter: 'drop-shadow(0 0 0 rgb(0 0 0 / 0))' },
-                    ],
-                    { duration: 650, delay: index * 90, easing: 'cubic-bezier(.2,.8,.2,1)' },
-                );
-            });
-        }
         const damageKey = `${view.turn}:${view.phase}:${combatKey}`;
-        if (damage && lungedFor.current !== damageKey) {
-            lungedFor.current = damageKey;
-            view.combat.forEach((line, index) => {
-                const el = document.querySelector<HTMLElement>(`[data-lunge="${line.attacker_id}"]`);
-                const target =
-                    (line.blocker_ids.length > 0
-                        ? document.querySelector<HTMLElement>(`[data-card-id="${line.blocker_ids[0]}"]`)
-                        : null) ?? document.querySelector<HTMLElement>(`[data-seat-target="${line.defender_seat}"]`);
-                if (!el || !target) return;
-                const from = el.getBoundingClientRect();
-                const to = target.getBoundingClientRect();
-                const k = el.offsetWidth > 0 ? from.width / el.offsetWidth : 1;
-                const dx = (to.left + to.width / 2 - (from.left + from.width / 2)) / k;
-                const dy = (to.top + to.height / 2 - (from.top + from.height / 2)) / k;
-                el.animate(
-                    [
-                        { transform: 'translate(0, 0) scale(1)', zIndex: 50 },
-                        { transform: 'translate(0, 0) scale(1.14)', zIndex: 50, offset: 0.25 },
-                        {
-                            transform: `translate(${dx * 0.82}px, ${dy * 0.82}px) scale(1.18)`,
-                            zIndex: 50,
-                            offset: 0.5,
-                        },
-                        {
-                            transform: `translate(${dx * 0.7}px, ${dy * 0.7}px) scale(1.1)`,
-                            zIndex: 50,
-                            offset: 0.58,
-                        },
-                        { transform: 'translate(0, 0) scale(1)', zIndex: 50 },
-                    ],
-                    { duration: 900, delay: index * 160, easing: 'cubic-bezier(.5,0,.2,1)' },
-                );
-                target.animate(
-                    [
-                        { transform: 'translate(0, 0)' },
-                        { transform: 'translate(0, 0)', offset: 0.48 },
-                        { transform: 'translate(-6px, 3px)', offset: 0.54 },
-                        { transform: 'translate(5px, -3px)', offset: 0.62 },
-                        { transform: 'translate(-3px, 2px)', offset: 0.7 },
-                        { transform: 'translate(0, 0)' },
-                    ],
-                    { duration: 900, delay: index * 160 },
-                );
-            });
-        }
+        if (!damage || lungedFor.current === damageKey) return;
+        lungedFor.current = damageKey;
+        view.combat.forEach((line, index) => {
+            const spot = document.querySelector<HTMLElement>(`[data-lunge="${line.attacker_id}"]`);
+            const target =
+                (line.blocker_ids.length > 0
+                    ? document.querySelector<HTMLElement>(`[data-card-id="${line.blocker_ids[0]}"]`)
+                    : null) ?? document.querySelector<HTMLElement>(`[data-seat-target="${line.defender_seat}"]`);
+            if (!spot || !target) return;
+            const from = spot.getBoundingClientRect();
+            const to = target.getBoundingClientRect();
+            const k = spot.offsetWidth > 0 ? from.width / spot.offsetWidth : 1;
+            const dx = (to.left + to.width / 2 - (from.left + from.width / 2)) / k;
+            const dy = (to.top + to.height / 2 - (from.top + from.height / 2)) / k;
+            // Translation only: the footprint (data-slot-of) runs the same keys, so it travels with the card.
+            const keys: Keyframe[] = [
+                { transform: 'translate(0px, 0px)' },
+                { transform: `translate(${dx * 0.82}px, ${dy * 0.82}px)`, offset: 0.5 },
+                { transform: `translate(${dx * 0.7}px, ${dy * 0.7}px)`, offset: 0.58 },
+                { transform: 'translate(0px, 0px)' },
+            ];
+            const timing: KeyframeAnimationOptions = {
+                duration: 900,
+                delay: index * 160,
+                easing: 'cubic-bezier(.5,0,.2,1)',
+            };
+            spot.animate(
+                keys.map((frame) => ({ ...frame, zIndex: 50 })),
+                timing,
+            );
+            document.querySelector<HTMLElement>(`[data-slot-of="${line.attacker_id}"]`)?.animate(keys, timing);
+            target.animate(
+                [
+                    { transform: 'translate(0, 0)' },
+                    { transform: 'translate(0, 0)', offset: 0.48 },
+                    { transform: 'translate(-6px, 3px)', offset: 0.54 },
+                    { transform: 'translate(5px, -3px)', offset: 0.62 },
+                    { transform: 'translate(-3px, 2px)', offset: 0.7 },
+                    { transform: 'translate(0, 0)' },
+                ],
+                { duration: 900, delay: index * 160 },
+            );
+        });
     }, [combatKey, view.phase, view.turn, view.combat]);
 
     /** Every permanent fighting in the combat under way, with its part in it. */
@@ -1101,7 +1077,7 @@ function MatchTable({
                       detail: `${attackersFacingMe.length} attacker${attackersFacingMe.length === 1 ? '' : 's'} · ${blockedCount} assigned · click a creature, then an attacker`,
                   }
             : null;
-    const dockHint =
+    const actionHint =
         dockHeading?.detail ??
         (prompt?.kind === 'pay_mana'
             ? payManaHint(prompt)
@@ -1112,6 +1088,9 @@ function MatchTable({
                     ? 'Tap the selected card again to choose it.'
                     : 'Tap the selected card again to play it.'
               : null);
+    // On a choice made one pick at a time, the count comes first: how many are chosen and how many are still owed.
+    const progress = selectionLine(prompt);
+    const dockHint = progress && actionHint ? `${progress}. ${actionHint}` : (progress ?? actionHint);
     const dockShown = !finished && !choosingCards && !(prompt?.searchable ?? false) && !choosingOpening;
 
     /** A permanent on the stage: the prototype's face on a TableCard, which keeps every action of the old table. */
@@ -1133,7 +1112,6 @@ function MatchTable({
               : () => opponentCardAction(card);
         return (
             <div
-                data-lunge={card.id}
                 onPointerDown={
                     canAttack
                         ? (e) => startAttackDrag(card, e)

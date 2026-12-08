@@ -45,6 +45,11 @@ class DiscardToHandSizeTest {
         int inHand = mine(view).hand().size();
         assertThat(labels(view)).as("every card in hand is a choice").hasSize(inHand);
         assertThat(labels(view)).allMatch(label -> label.startsWith("Discard "));
+        if (inHand - 7 == 1) {
+            assertThat(view.prompt().selection()).as("a single discard needs no counter").isNull();
+        } else {
+            assertThat(view.prompt().selection()).as("several discards report their progress").isNotNull();
+        }
 
         // Name the Bears when they are in hand, so the test shows the seat's choice is what goes.
         OptionView chosen = view.prompt().options().stream()

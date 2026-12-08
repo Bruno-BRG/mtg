@@ -175,6 +175,17 @@ export interface PromptView {
     source?: TableAnchor | null;
     /** The card asking: on a target prompt, the spell or ability choosing its target. Null when none or hidden. */
     source_card: CardView | null;
+    /** Progress on a choice made one pick at a time (discards, targets, modes, an order). Null on a single pick. */
+    selection: PromptSelection | null;
+}
+
+export interface PromptSelection {
+    /** Picks already made in this choice. */
+    chosen: number;
+    /** Picks the seat must make before it may confirm. */
+    min: number;
+    /** The most picks the seat can make; null when there is no limit. */
+    max: number | null;
 }
 
 export interface MatchView {

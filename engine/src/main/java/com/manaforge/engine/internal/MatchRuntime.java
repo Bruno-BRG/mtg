@@ -10,6 +10,7 @@ import com.manaforge.engine.api.EngineTypes.MatchView;
 import com.manaforge.engine.api.EngineTypes.OptionView;
 import com.manaforge.engine.api.EngineTypes.Opening;
 import com.manaforge.engine.api.EngineTypes.PromptView;
+import com.manaforge.engine.api.EngineTypes.Selection;
 import com.manaforge.engine.api.MatchJournal;
 import forge.deck.Deck;
 import forge.game.Game;
@@ -288,12 +289,22 @@ final class MatchRuntime {
      * as before, unless the seat itself lost or one seat is left.
      */
     int ask(int seat, String kind, String title, List<Offer> offers) {
-        return ask(seat, kind, title, offers, null, null);
+        return ask(seat, kind, title, offers, null, null, null);
+    }
+
+    /** One step of a pick of several: the seat's view says how many are chosen and how many must and may be. */
+    int ask(int seat, String kind, String title, List<Offer> offers, Selection selection) {
+        return ask(seat, kind, title, offers, null, null, selection);
     }
 
     /** A prompt about one card, such as a spell or ability choosing its target: the seat's view shows that card. */
     int askAbout(int seat, Card source, String kind, String title, List<Offer> offers) {
-        return ask(seat, kind, title, offers, null, source);
+        return ask(seat, kind, title, offers, null, source, null);
+    }
+
+    /** A prompt about one card that is also one step of a pick of several, such as the second of two targets. */
+    int askAbout(int seat, Card source, String kind, String title, List<Offer> offers, Selection selection) {
+        return ask(seat, kind, title, offers, null, source, selection);
     }
 
     /**
@@ -301,10 +312,11 @@ final class MatchRuntime {
      * defaults and the seat searches the rest. Every offer stays answerable, and a replay matches by the full list.
      */
     int askSearchable(int seat, String kind, String title, List<Offer> offers, List<Offer> defaults) {
-        return ask(seat, kind, title, offers, defaults, null);
+        return ask(seat, kind, title, offers, defaults, null, null);
     }
 
-    private int ask(int seat, String kind, String title, List<Offer> offers, List<Offer> defaults, Card source) {
+    private int ask(int seat, String kind, String title, List<Offer> offers, List<Offer> defaults, Card source,
+            Selection selection) {
         ensureNotFailed();
         long promptId = ++promptCounter;
         List<OptionView> options = optionsOf(offers, card -> projector.cardView(card, playerAt(seat)));
@@ -330,7 +342,8 @@ final class MatchRuntime {
                 replay = null;
                 Integer conceder = nextConcession();
                 if (conceder == null) {
-                    int choice = awaitChoice(seat, promptId, kind, title, shown, options, searchable, sourceCard);
+                    int choice = awaitChoice(seat, promptId, kind, title, shown, options, searchable, sourceCard,
+                            selection);
                     if (choice != WAKE) {
                         return choice;
                     }
@@ -366,11 +379,11 @@ final class MatchRuntime {
 
     /** Publishes the prompt and parks the match thread until a choice, or a concession, wakes it. */
     private int awaitChoice(int seat, long promptId, String kind, String title, List<OptionView> options,
-            List<OptionView> allOptions, boolean searchable, CardView sourceCard) {
+            List<OptionView> allOptions, boolean searchable, CardView sourceCard, Selection selection) {
         long revision = acceptedNow();
         var answer = new CompletableFuture<Integer>();
         var prompt = new PromptView(promptId, revision, seat, kind, title, options, searchable, allOptions.size(),
-                sourceCard);
+                sourceCard, selection);
         publishWaiting(new PendingPrompt(promptId, revision, seat, prompt, allOptions, answer));
         int holds = EngineLock.suspend();
         try {

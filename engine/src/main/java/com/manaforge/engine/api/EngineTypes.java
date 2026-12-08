@@ -167,9 +167,19 @@ public final class EngineTypes {
      * seat finds the rest through MatchEngine.searchOptions. optionCount is how many options the prompt really offers
      * (equal to options.size() when searchable is false). sourceCard is the card the decision is for (the spell or
      * ability choosing a target), as the seat sees it, or null when there is none or the seat cannot see it.
+     * selection is set when this prompt is one step of a pick of several (cards to discard, targets, modes, cards to
+     * order): how many are chosen already and how many must and may be. It is null for a single choice.
      */
     public record PromptView(long promptId, long revision, int seat, String kind, String title, List<OptionView> options,
-            boolean searchable, int optionCount, CardView sourceCard) {}
+            boolean searchable, int optionCount, CardView sourceCard, Selection selection) {}
+
+    /**
+     * How far a pick of several has come, so the seat can be told what is left. Each card, target or mode is its own
+     * prompt; chosen counts the ones already taken in earlier prompts of the same pick. min is how many the pick needs
+     * before it may end, and max how many it may take at most, or null when there is no limit. A confirm option is
+     * offered once chosen reaches min.
+     */
+    public record Selection(int chosen, int min, Integer max) {}
 
     /**
      * status is one of: running (engine is working), waiting (a prompt is pending),

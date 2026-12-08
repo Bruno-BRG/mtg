@@ -362,7 +362,6 @@
         0 0 0 3px #ffe2a3,
         0 0 30px rgb(242 196 109 / 0.9),
         0 14px 28px rgb(0 0 0 / 0.6);
-    translate: 0 -8px;
 }
 @keyframes stageGlowGold {
     0%,
@@ -443,8 +442,6 @@
 .table-card[data-look='stage'][data-combat='blocking'] .table-card-body {
     --pc: var(--fight, #5ee1ff);
     animation: stageBlkPulse 1.1s ease-in-out infinite;
-    translate: 0 calc(var(--toward, -1) * -8px);
-    scale: 1.04;
 }
 /* The point where the attacker's arrow lands: two rings ripple out from it. */
 .table-card[data-look='stage'][data-combat='blocking']::before {
@@ -469,11 +466,9 @@
 /* An opponent's blocker meets the attack from above, so the arrow lands on its bottom edge; mine from below. */
 .table-card[data-look='stage'][data-combat='blocking'][data-side='far'] {
     --impact-y: 100%;
-    --toward: -1;
 }
 .table-card[data-look='stage'][data-combat='blocking'][data-side='near'] {
     --impact-y: 0%;
-    --toward: 1;
 }
 /* Something that can still block during the declare blockers step. */
 .table-card[data-look='stage'][data-can-block] .table-card-body {

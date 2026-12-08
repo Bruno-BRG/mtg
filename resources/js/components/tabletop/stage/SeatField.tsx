@@ -82,21 +82,31 @@ function placePile(props: SeatFieldProps, pile: Pile, spot: RowSpot, kind: 'crea
     pile.attachments.forEach((card, i) => {
         const left = x - copiesLead - spot.equipPeek * (pile.attachments.length - i);
         nodes.push(
-            <div key={card.id} className="stage-spot stage-spot-under" style={{ left, top: y + 6, zIndex: 1 + i }}>
+            <div
+                key={card.id}
+                className="stage-spot stage-spot-under"
+                data-lunge={card.id}
+                style={{ left, top: y + 6, zIndex: 1 + i }}
+            >
                 {props.renderCard({ card, w, h: h - 12, row: kind, role: undefined, under: 'attachment' })}
             </div>,
         );
     });
     const front = pile.cards[pile.cards.length - 1];
-    // The pile's footprint on the mat, under its cards: their edge and the shadow they cast. It turns sideways under
-    // a tapped card and follows an attacker as it steps out.
-    const sideways = front.tapped;
+    // The pile's footprint on the mat, under its cards: their edge and the shadow they cast. It belongs to the front
+    // card's object, so it is keyed by that card and not by the pile: a pile's key changes when its card attacks, taps
+    // or becomes playable, and a footprint keyed by it would be rebuilt at the new place at once while the card still
+    // slides there. Keyed by the card, it slides with it. A whole card turns the footprint sideways when it taps (the
+    // same rule that turns the card and makes room for it in the row). A lunge moves it with the front card
+    // (data-slot-of), so the mat never keeps a shadow the card has left.
+    const sideways = front.tapped && h > w;
     const slotW = (sideways ? h : w) + copiesLead + spot.equipPeek * pile.attachments.length;
     const slotH = sideways ? w : h;
     nodes.push(
         <div
-            key={`slot${pile.key}`}
+            key={`slot${front.id}`}
             className="stage-slot"
+            data-slot-of={front.id}
             style={{
                 left: (sideways ? x - (h - w) / 2 : x) - copiesLead - spot.equipPeek * pile.attachments.length,
                 top: sideways ? y + (h - w) / 2 : y,
@@ -113,6 +123,7 @@ function placePile(props: SeatFieldProps, pile: Pile, spot: RowSpot, kind: 'crea
             <div
                 key={card.id}
                 className={`stage-spot${isFront ? '' : ' stage-spot-under'}`}
+                data-lunge={card.id}
                 style={{ left: x - back * spot.pilePeek, top: y, zIndex: 10 + i }}
             >
                 {props.renderCard({

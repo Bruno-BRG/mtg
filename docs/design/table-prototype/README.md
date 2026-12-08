@@ -52,4 +52,7 @@ step (strategy, archetype, pace, bracket, budget, mana base) is not drawn yet.
 - Combat: arrows go from attacker to the player until blocks are declared, then from each attacker to its blockers.
   Each fight has its own colour (cyan, amber; red for unblocked). Blockers pulse in that colour and show an impact
   ripple where the arrow lands. Damage step shows damage numbers, a crack and shake on creatures that die.
+- An attacker steps toward its foe; a blocker pulses in its fight's colour. The card and its footprint move together and
+  never lift or cast a shadow. At damage the attacker lunges at its target and returns.
+- A choice made one pick at a time shows its count under the title, for example "1 of 2 chosen · choose 1 more".
 - Action dock (bottom right): status, turn, phase icons, primary button (flat gold, Inter 700 18px), secondary button.

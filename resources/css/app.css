@@ -1097,13 +1097,10 @@
 .battlefield-pile {
     padding-inline-end: 0.35rem;
 }
-/* Combat: attackers step toward their foe and glow red, blockers step up to meet them in blue. */
-.table-card[data-combat] .table-card-body {
-    translate: 0 calc(var(--forward, -1) * var(--w) * 0.14);
-    transition: translate 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2);
-}
+/* Combat: attackers glow red and blockers blue. A combat card never moves its body: where it stands is set by the
+   layout (an attacker takes one step, footprint and all), and any lunge moves the whole card object (see
+   components/tabletop/stage/SeatField.tsx and pages/Tables/Show.tsx). */
 .table-card[data-combat='attacking'] .table-card-body {
-    animation: attack-lunge 0.95s cubic-bezier(0.3, 0.9, 0.3, 1);
     box-shadow:
         0 0 0 2px #e0524a,
         0 0 18px rgb(224 82 74 / 0.6);
@@ -1113,29 +1110,9 @@
         0 0 0 2px #5aa0e6,
         0 0 16px rgb(90 160 230 / 0.55);
 }
-.table-card[data-tapped][data-combat='attacking'] .table-card-body {
-    animation: attack-lunge-tapped 0.95s cubic-bezier(0.3, 0.9, 0.3, 1);
-}
-.table-card[data-card-style='art'][data-tapped][data-combat='attacking'] .table-card-body {
-    animation: attack-lunge-tilted 0.95s cubic-bezier(0.3, 0.9, 0.3, 1);
-}
 /* An attacker is tapped but busy: it keeps its colour, as in Arena. */
 .table-card[data-card-style='art'][data-tapped][data-combat]:not([data-dragging]) .table-card-body {
     filter: none;
-}
-@keyframes attack-lunge-tilted {
-    0% {
-        translate: 0 0;
-        transform: rotate(14deg);
-    }
-    45% {
-        translate: 0 calc(var(--forward, -1) * var(--w) * 0.3);
-        transform: rotate(14deg) scale(1.06);
-    }
-    100% {
-        translate: 0 calc(var(--forward, -1) * var(--w) * 0.14);
-        transform: rotate(14deg);
-    }
 }
 .combat-badge {
     position: absolute;
@@ -1203,34 +1180,6 @@
         animation: none;
     }
 }
-@keyframes attack-lunge {
-    0% {
-        translate: 0 0;
-    }
-    45% {
-        translate: 0 calc(var(--forward, -1) * var(--w) * 0.42);
-        scale: 1.06;
-    }
-    100% {
-        translate: 0 calc(var(--forward, -1) * var(--w) * 0.14);
-        scale: 1;
-    }
-}
-/* An attacker taps as it attacks: the lunge must not undo the turn sideways. */
-@keyframes attack-lunge-tapped {
-    0% {
-        translate: 0 0;
-        transform: rotate(90deg);
-    }
-    45% {
-        translate: 0 calc(var(--forward, -1) * var(--w) * 0.42);
-        transform: rotate(90deg) scale(1.06);
-    }
-    100% {
-        translate: 0 calc(var(--forward, -1) * var(--w) * 0.14);
-        transform: rotate(90deg);
-    }
-}
 .combat-banner {
     position: fixed;
     left: 50%;
@@ -1258,17 +1207,12 @@
     font-size: 0.85rem;
     color: #f3c3ba;
 }
-:root[data-card-motion='off'] .combat-banner,
-:root[data-card-motion='off'] .table-card[data-combat] .table-card-body {
+:root[data-card-motion='off'] .combat-banner {
     animation: none;
 }
 @media (prefers-reduced-motion: reduce) {
     .combat-banner {
         display: none;
-    }
-    .table-card[data-combat] .table-card-body {
-        animation: none;
-        transition: none;
     }
 }
 

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ChevronUp, Eye } from 'lucide-react';
-import { cardFromView } from '../../lib/matchView';
+import { cardFromView, selectionLine } from '../../lib/matchView';
 import type { CardView, OptionView, PromptView } from '../../types/match';
 import { ProxyCard } from '../ProxyCard';
 import { OptionLabel } from './OptionLabel';
@@ -63,6 +63,7 @@ export function CardChoice({
     const cards = groups(prompt);
     const plain = prompt.options.filter((option) => option.card === null);
     const width = cards.length <= 2 ? 190 : cards.length <= 4 ? 160 : cards.length <= 6 ? 132 : 112;
+    const progress = selectionLine(prompt);
 
     if (lowered) {
         return (
@@ -73,6 +74,7 @@ export function CardChoice({
             >
                 <ChevronUp className="h-3.5 w-3.5" />
                 Back to: {prompt.title}
+                {progress && <span className="font-normal text-ink-muted">({progress})</span>}
             </button>
         );
     }
@@ -86,7 +88,14 @@ export function CardChoice({
                 className="card-choice relative flex max-h-[calc(100dvh-1.5rem)] w-full max-w-5xl flex-col gap-3 rounded-md border border-gold/50 bg-surface-1 p-4 shadow-2xl"
             >
                 <div className="flex items-start justify-between gap-3">
-                    <h2 className="font-display text-base text-gold-soft sm:text-lg">{prompt.title}</h2>
+                    <div>
+                        <h2 className="font-display text-base text-gold-soft sm:text-lg">{prompt.title}</h2>
+                        {progress && (
+                            <p className="mt-0.5 text-xs font-medium text-ink-muted" aria-live="polite">
+                                {progress}
+                            </p>
+                        )}
+                    </div>
                     <button
                         type="button"
                         onClick={() => setLowered(true)}

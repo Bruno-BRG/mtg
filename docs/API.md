@@ -128,7 +128,7 @@ Clients must echo `revision` and `prompt_id` from the latest `prompt`. A `409` r
   "prompt": {
     "prompt_id": 9, "revision": 12, "seat": 0, "kind": "priority",
     "title": "You have priority",
-    "searchable": false, "option_count": 2, "source_card": null,
+    "searchable": false, "option_count": 2, "source_card": null, "selection": null,
     "options": [
       { "id": 0, "kind": "pass", "label": "Pass priority", "card_id": null, "card": null },
       { "id": 1, "kind": "play_land", "label": "Play Plains", "card_id": 101, "card": { "id": 101, "name": "Plains", "…": "…" } }
@@ -151,6 +151,11 @@ carries: `option_count` is the real number (every legal name in the card databas
 `options`. For an ordinary prompt `searchable` is `false` and `option_count` equals `options.length`.
 `source_card` is the card a decision is for, as the seat sees it: on a `target` prompt, the spell or ability choosing
 its target. It is `null` on other prompts and when the seat cannot see that card.
+`selection` is the progress of a choice made one pick at a time (discards, several targets or modes, cards for an
+effect or a cost, an order): `{ "chosen", "min", "max" }`, where `chosen` is how many picks are already made, `min`
+how many must be made before the seat may confirm, and `max` the most it can make (already capped by what is left to
+pick). Discarding two cards reads `{ "chosen": 1, "min": 2, "max": 2 }` after the first. It is `null` when the
+decision is a single pick. It is for display only: the options are still the only answers.
 `stack` lists the bottom first: its last item is the one that resolves next. Each item has a `kind` (`spell`, `ability` or `trigger`) and `targets` (names, empty when untargeted).
 `log` is the last 80 lines of what happened, oldest first, each `{ "type", "text" }`: Forge's public game log (spells cast and resolved, land plays, combat, damage, life, deaths) plus lines only this seat sees (cards revealed to it). Phase changes and mana are left out.
 `waiting_seat` is the seat whose decision the match waits on (any viewer sees it, the prompt itself only goes to that seat), or `null`.

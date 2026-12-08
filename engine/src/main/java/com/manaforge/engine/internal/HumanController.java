@@ -1,6 +1,7 @@
 package com.manaforge.engine.internal;
 
 import com.google.common.collect.ListMultimap;
+import com.manaforge.engine.api.EngineTypes.Selection;
 import com.manaforge.engine.internal.MatchRuntime.Offer;
 import forge.StaticData;
 import forge.ai.ComputerUtil;
@@ -181,9 +182,18 @@ final class HumanController extends PlayerControllerAi {
         return match.ask(seat, kind, title, offers);
     }
 
+    /** One step of a pick of several: the seat's view also says how far the pick has come. */
+    private int pick(String kind, String title, List<Offer> offers, Selection selection) {
+        return match.ask(seat, kind, title, offers, selection);
+    }
+
     /** A prompt about one card (the spell or ability choosing a target), so the seat sees which card is asking. */
     private int pickFor(Card source, String kind, String title, List<Offer> offers) {
         return match.askAbout(seat, source, kind, title, offers);
+    }
+
+    private int pickFor(Card source, String kind, String title, List<Offer> offers, Selection selection) {
+        return match.askAbout(seat, source, kind, title, offers, selection);
     }
 
     /** Declaring attackers is a choice only when some creature could attack. */
@@ -476,7 +486,8 @@ final class HumanController extends PlayerControllerAi {
                         : new Offer("target", targetLabel(target), cardId(target), target));
             }
             offers.add(new Offer("decline", "Cancel", null, CANCEL));
-            int choice = pickFor(spell.getHostCard(), "target", "Choose target for " + spell.getHostCard().getName(), offers);
+            int choice = pickFor(spell.getHostCard(), "target", "Choose target for " + spell.getHostCard().getName(), offers,
+                    selection(spell.getTargets().size(), spell.getMinTargets(), spell.getMaxTargets(), options.size()));
             if (offers.get(choice).payload() == CANCEL) {
                 // The spell is not cast: Forge returns its card to where it was, and no mana was paid yet.
                 return false;
@@ -793,7 +804,8 @@ final class HumanController extends PlayerControllerAi {
             for (AbilitySub mode : options) {
                 offers.add(new Offer("mode", String.valueOf(mode.getDescription()), null, mode));
             }
-            int choice = pick("mode", "Choose mode for " + spell.getHostCard().getName(), offers);
+            int choice = pick("mode", "Choose mode for " + spell.getHostCard().getName(), offers,
+                    selection(choices.size(), min, num, repeat ? num - choices.size() : options.size()));
             if (canFinish && choice == 0) {
                 break;
             }
@@ -844,7 +856,8 @@ final class HumanController extends PlayerControllerAi {
             for (T entity : remaining) {
                 offers.add(entityOffer(entityKind(entity), entity));
             }
-            int choice = pick(entityPromptKind(remaining), progress(titleOr(title, "Choose"), chosen.size(), max), offers);
+            int choice = pick(entityPromptKind(remaining), titleOr(title, "Choose"), offers,
+                    selection(chosen.size(), min, max, remaining.size()));
             if (canFinish && choice == 0) {
                 break;
             }
@@ -889,9 +902,17 @@ final class HumanController extends PlayerControllerAi {
         return title == null || title.isBlank() ? fallback : title;
     }
 
-    /** The title of a pick among several, with how many are chosen so far. */
-    private static String progress(String title, int chosen, int max) {
-        return max > 1 && max < Integer.MAX_VALUE ? title + " (" + chosen + "/" + max + ")" : title;
+    /**
+     * How far a pick of several has come, for the seat's view: how many are chosen, how many the pick needs, and how
+     * many it may take, which is never more than are chosen plus those still offered (left). Null when at most one can
+     * be chosen: a single choice needs no count.
+     */
+    static Selection selection(int chosen, int min, int max, int left) {
+        int most = (int) Math.min(max, (long) chosen + left);
+        if (most <= 1) {
+            return null;
+        }
+        return new Selection(chosen, Math.max(0, Math.min(min, most)), most);
     }
 
     /**
@@ -927,6 +948,7 @@ final class HumanController extends PlayerControllerAi {
         var remaining = new ArrayList<Card>();
         cards.forEach(remaining::add);
         var ordered = new CardCollection();
+        int placed = remaining.size() - 1;
         while (remaining.size() > 1) {
             var offers = new ArrayList<Offer>();
             for (Card card : remaining) {
@@ -936,7 +958,8 @@ final class HumanController extends PlayerControllerAi {
             String title = ordered.isEmpty()
                     ? (top ? "Choose the card for the top of the library" : "Choose the card for the very bottom")
                     : (top ? "Choose the next card from the top" : "Choose the next card from the bottom");
-            ordered.add(remaining.remove(pick("choose_card", title, offers)));
+            ordered.add(remaining.remove(pick("choose_card", title, offers,
+                    selection(ordered.size(), placed, placed, remaining.size() - 1))));
         }
         ordered.addAll(remaining);
         return ordered;
@@ -1057,7 +1080,8 @@ final class HumanController extends PlayerControllerAi {
             for (Card card : cards) {
                 offers.add(cardOffer("choose_card", ViewProjector.nameFor(card, player), card, card));
             }
-            int choice = pick("choose_card", progress(titleOr(title, "Choose cards"), selected.size(), max), offers);
+            int choice = pick("choose_card", titleOr(title, "Choose cards"), offers,
+                    selection(selected.size(), min, max, cards.size()));
             if (canFinish && choice == 0) {
                 break;
             }
@@ -1111,7 +1135,8 @@ final class HumanController extends PlayerControllerAi {
             for (Card card : cards) {
                 offers.add(cardOffer("choose_card", "Discard " + card.getName(), card, card));
             }
-            int choice = pick("choose_card", title, offers);
+            // Each discard is its own prompt; the count tells the seat how many are still to go.
+            int choice = pick("choose_card", title, offers, selection(selected.size(), min, max, cards.size()));
             if (canFinish && choice == 0) {
                 break;
             }
@@ -1384,9 +1409,11 @@ final class HumanController extends PlayerControllerAi {
     private CardCollection orderCards(String title, CardCollection cards) {
         var remaining = new ArrayList<Card>(cards);
         var ordered = new CardCollection();
+        int placed = remaining.size() - 1;
         while (remaining.size() > 1) {
             Card next = chooseOne("choose_card", "choose_card", ordered.isEmpty() ? title : title + " (next)", remaining,
-                    Card::getName, card -> card, false);
+                    Card::getName, card -> card, false,
+                    selection(ordered.size(), placed, placed, remaining.size() - 1));
             remaining.remove(next);
             ordered.add(next);
         }
@@ -1399,6 +1426,12 @@ final class HumanController extends PlayerControllerAi {
     /** One item among several, each an option of its own. Null when the seat may decline and does, or nothing is offered. */
     private <T> T chooseOne(String promptKind, String optionKind, String title, List<T> items, Function<T, String> label,
             Function<T, Card> shown, boolean optional) {
+        return chooseOne(promptKind, optionKind, title, items, label, shown, optional, null);
+    }
+
+    /** One item among several, as one step of a longer choice whose progress the prompt reports. */
+    private <T> T chooseOne(String promptKind, String optionKind, String title, List<T> items, Function<T, String> label,
+            Function<T, Card> shown, boolean optional, Selection selection) {
         if (items.isEmpty()) {
             return null;
         }
@@ -1412,7 +1445,7 @@ final class HumanController extends PlayerControllerAi {
                     ? new Offer(optionKind, label.apply(item), null, item)
                     : cardOffer(optionKind, label.apply(item), card, item));
         }
-        int choice = pick(promptKind, titleOr(title, "Choose"), offers);
+        int choice = pick(promptKind, titleOr(title, "Choose"), offers, selection);
         return optional && choice == 0 ? null : items.get(choice - (optional ? 1 : 0));
     }
 
@@ -1438,7 +1471,7 @@ final class HumanController extends PlayerControllerAi {
                         : cardOffer("choose_card", label.apply(item), card, item));
             }
             int choice = pick(remaining.stream().anyMatch(item -> shown.apply(item) != null) ? "choose_card" : "other",
-                    progress(titleOr(title, "Choose"), chosen.size(), max), offers);
+                    titleOr(title, "Choose"), offers, selection(chosen.size(), min, max, remaining.size()));
             if (canFinish && choice == 0) {
                 break;
             }
@@ -1473,7 +1506,8 @@ final class HumanController extends PlayerControllerAi {
                         card, card));
             }
             int lead = canFinish || canCancel ? 1 : 0;
-            int choice = pick("choose_card", progress(titleOr(title, "Choose cards"), chosen.size(), max), offers);
+            int choice = pick("choose_card", titleOr(title, "Choose cards"), offers,
+                    selection(chosen.size(), min, max, remaining.size()));
             if (choice < lead) {
                 return canCancel ? null : chosen;
             }
@@ -2089,11 +2123,13 @@ final class HumanController extends PlayerControllerAi {
         }
         var remaining = new ArrayList<>(activePlayerSAs);
         var ordered = new ArrayList<SpellAbility>();
+        int placed = remaining.size() - 1;
         while (remaining.size() > 1) {
             SpellAbility next = chooseOne("other", "other",
                     ordered.isEmpty() ? "Which ability resolves first?" : "Which resolves next?", remaining,
                     ability -> ability.getHostCard().getName() + ": " + ability.getStackDescription(),
-                    ability -> ability.getHostCard(), false);
+                    ability -> ability.getHostCard(), false,
+                    selection(ordered.size(), placed, placed, remaining.size() - 1));
             remaining.remove(next);
             ordered.add(next);
         }
@@ -2336,9 +2372,11 @@ final class HumanController extends PlayerControllerAi {
         var remaining = new ArrayList<Card>();
         hand.forEach(remaining::add);
         while (!remaining.isEmpty() && chosen.size() < min) {
-            Card card = chooseOne("choose_card", "choose_card",
-                    "Discard a " + String.join(" or ", uTypes).toLowerCase() + " card, or " + min + " cards",
-                    remaining, c -> "Discard " + c.getName(), c -> c, false);
+            String title = chosen.isEmpty()
+                    ? "Discard a " + String.join(" or ", uTypes).toLowerCase() + " card, or " + min + " cards"
+                    : "Discard " + min + " cards";
+            Card card = chooseOne("choose_card", "choose_card", title, remaining, c -> "Discard " + c.getName(), c -> c,
+                    false, selection(chosen.size(), min, min, remaining.size()));
             remaining.remove(card);
             chosen.add(card);
             if (chosen.size() == 1 && java.util.Arrays.stream(uTypes).anyMatch(type -> card.getType().hasStringType(type))) {
@@ -2373,7 +2411,7 @@ final class HumanController extends PlayerControllerAi {
             for (Card card : remaining) {
                 offers.add(cardOffer("choose_card", label.apply(card), card, card));
             }
-            int choice = pick("choose_card", progress(title, chosen.size(), max), offers);
+            int choice = pick("choose_card", title, offers, selection(chosen.size(), 0, max, remaining.size()));
             if (choice == 0) {
                 break;
             }
@@ -2416,7 +2454,8 @@ final class HumanController extends PlayerControllerAi {
             if (offers.size() == 1) {
                 break;
             }
-            int choice = pick("choose_card", progress("Tap " + noun + " for " + verb, chosen.size(), max), offers);
+            int choice = pick("choose_card", "Tap " + noun + " for " + verb, offers,
+                    selection(chosen.size(), 0, max, offers.size() - 1));
             if (choice == 0) {
                 break;
             }

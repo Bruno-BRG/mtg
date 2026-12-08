@@ -225,6 +225,20 @@ flowchart TB
 - `lib/deckAnalytics.ts` and `bracketGoal.ts` give the player advice (curve, roles, bracket). They are not legality checks.
 - The table page fills the screen in landscape. The other pages sit in `AppLayout`.
 
+### Cards on the stage
+
+The board (`BoardPlane`) holds one object per permanent, and that object is the only thing that moves the card:
+
+- The spot (`.stage-spot`, keyed by card id) owns the card's place. `SeatField` lays out the spots, including the
+  `ATTACK_STEP` an attacker takes toward its foe, and the spot slides there by its CSS transition.
+- The card's footprint on the felt (`.stage-slot`, `data-slot-of`) is keyed by the same card id, so it slides with
+  the spot instead of being remounted when the pile changes (tapping, attacking, becoming playable).
+- The card body never moves on its own. Attackers, blockers and the selected card are marked by a glow, not a shift.
+- The damage lunge (`Tables/Show.tsx`) animates the spot (`data-lunge`) toward its blocker or the defending portrait
+  and mirrors the same keyframes on the footprint.
+- `TableArrows` measures each card's rendered body every frame, so an arrow starts and ends on the card wherever it
+  is, mid-slide or mid-lunge.
+
 ## Running it
 
 See the [README](../README.md) for local development (`mvn verify`, `spring-boot:run`, `npm run dev`) and Docker.
