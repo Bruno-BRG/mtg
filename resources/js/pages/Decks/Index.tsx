@@ -1,6 +1,7 @@
+import { CustomSelect } from '../../components/CustomSelect';
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Check, ChevronDown, Play, Search, X } from 'lucide-react';
+import { Check, Play, Search, X } from 'lucide-react';
 import { AppLayout } from '../../layouts/AppLayout';
 import { SxPips, ringStyle } from '../../components/SxPips';
 import { SleeveBack } from '../../components/SleeveBack';
@@ -269,18 +270,19 @@ export default function DecksIndex() {
                 <span className="sx-small sx-faint">
                     {visible.length} {visible.length === 1 ? 'deck' : 'decks'}
                 </span>
-                <label className="sx-sortsel">
-                    <select
-                        value={sort}
-                        onChange={(e) => setSort(e.target.value as typeof sort)}
-                        aria-label="Sort decks"
-                    >
-                        <option value="recent">Recently edited</option>
-                        <option value="name">Name</option>
-                        <option value="size">Card count</option>
-                    </select>
-                    <ChevronDown className="h-3 w-3" />
-                </label>
+                <div className="sx-sortsel w-44">
+                    <CustomSelect
+                        compact
+                        value={String(sort)}
+                        onChange={(v) => setSort(v as typeof sort)}
+                        options={[
+                            { value: 'recent', label: 'Recently edited' },
+                            { value: 'name', label: 'Name' },
+                            { value: 'size', label: 'Card count' },
+                        ]}
+                        label={'Sort decks'}
+                    />
+                </div>
             </div>
 
             {listState.error ? (
@@ -423,18 +425,18 @@ export default function DecksIndex() {
                                 </div>
                                 <div>
                                     <label className="mb-1.5 block text-sm font-medium text-ink-muted">Format</label>
-                                    <select
-                                        value={importForm.data.format}
-                                        onChange={(e) => importForm.setData('format', e.target.value)}
-                                        className="w-full rounded-md border border-line bg-void px-3.5 py-2.5 text-sm text-ink focus:border-gold focus:outline-none"
-                                    >
-                                        <option value="commander">Commander / EDH</option>
-                                        <option value="standard">Standard (60)</option>
-                                        <option value="modern">Modern (60)</option>
-                                        <option value="pauper">Pauper (60)</option>
-                                        <option value="pioneer">Pioneer (60)</option>
-                                        <option value="casual">Casual</option>
-                                    </select>
+                                    <CustomSelect
+                                        value={String(importForm.data.format)}
+                                        onChange={(v) => importForm.setData('format', v)}
+                                        options={[
+                                            { value: 'commander', label: 'Commander / EDH' },
+                                            { value: 'standard', label: 'Standard (60)' },
+                                            { value: 'modern', label: 'Modern (60)' },
+                                            { value: 'pauper', label: 'Pauper (60)' },
+                                            { value: 'pioneer', label: 'Pioneer (60)' },
+                                            { value: 'casual', label: 'Casual' },
+                                        ]}
+                                    />
                                 </div>
                             </div>
 
@@ -517,17 +519,17 @@ export default function DecksIndex() {
                             </div>
                             <div>
                                 <label className="mb-1.5 block text-sm font-medium text-ink-muted">Format</label>
-                                <select
-                                    value={createForm.data.format}
-                                    onChange={(e) => createForm.setData('format', e.target.value)}
-                                    className="w-full rounded-md border border-line bg-void px-3.5 py-2.5 text-sm text-ink focus:border-gold focus:outline-none"
-                                >
-                                    <option value="commander">Commander / EDH</option>
-                                    <option value="standard">Standard (60)</option>
-                                    <option value="modern">Modern (60)</option>
-                                    <option value="pauper">Pauper (60)</option>
-                                    <option value="casual">Casual</option>
-                                </select>
+                                <CustomSelect
+                                    value={String(createForm.data.format)}
+                                    onChange={(v) => createForm.setData('format', v)}
+                                    options={[
+                                        { value: 'commander', label: 'Commander / EDH' },
+                                        { value: 'standard', label: 'Standard (60)' },
+                                        { value: 'modern', label: 'Modern (60)' },
+                                        { value: 'pauper', label: 'Pauper (60)' },
+                                        { value: 'casual', label: 'Casual' },
+                                    ]}
+                                />
                             </div>
                             {Object.values(createForm.errors)[0] && (
                                 <p role="alert" className="text-sm text-danger">

@@ -1,3 +1,4 @@
+import { CustomSelect } from '../../components/CustomSelect';
 import React, { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import {
@@ -810,18 +811,16 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                         className="w-full rounded-full border border-line bg-surface-1/90 py-2.5 pl-10 pr-4 text-sm text-ink placeholder:text-ink-faint focus:border-gold-deep focus:outline-none"
                                     />
                                 </div>
-                                <select
-                                    value={addZone}
-                                    onChange={(e) =>
-                                        setAddZone(e.target.value as 'mainboard' | 'commander' | 'sideboard')
-                                    }
-                                    aria-label="Zone for added cards"
-                                    className="rounded-full border border-line bg-surface-1/90 px-4 py-2.5 text-sm text-ink focus:border-gold-deep focus:outline-none"
-                                >
-                                    <option value="mainboard">To mainboard</option>
-                                    <option value="commander">To commander</option>
-                                    <option value="sideboard">To sideboard</option>
-                                </select>
+                                <CustomSelect
+                                    value={String(addZone)}
+                                    onChange={(v) => setAddZone(v as 'mainboard' | 'commander' | 'sideboard')}
+                                    options={[
+                                        { value: 'mainboard', label: 'To mainboard' },
+                                        { value: 'commander', label: 'To commander' },
+                                        { value: 'sideboard', label: 'To sideboard' },
+                                    ]}
+                                    label={'Zone for added cards'}
+                                />
                                 <button
                                     type="submit"
                                     disabled={searching}
@@ -883,18 +882,17 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                             <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-ink-faint">
                                 Type
                             </span>
-                            <select
-                                value={typeFilter}
-                                onChange={(e) => setTypeFilter(e.target.value)}
-                                className="rounded-full bg-transparent py-1.5 pr-2 text-sm font-medium text-ink focus:outline-none"
-                            >
-                                <option value="all">All</option>
-                                {LIST_GROUP_ORDER.filter((g) => typeCounts[g]).map((g) => (
-                                    <option key={g} value={g}>
-                                        {g}
-                                    </option>
-                                ))}
-                            </select>
+                            <CustomSelect
+                                value={String(typeFilter)}
+                                onChange={(v) => setTypeFilter(v)}
+                                options={[
+                                    { value: 'all', label: 'All' },
+                                    ...LIST_GROUP_ORDER.filter((g) => typeCounts[g]).map((g) => ({
+                                        value: String(g),
+                                        label: String(g),
+                                    })),
+                                ]}
+                            />
                         </label>
 
                         <div className="relative min-w-[200px] flex-1">
@@ -912,14 +910,14 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                             <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-ink-faint">
                                 Sort
                             </span>
-                            <select
-                                value={sortMode}
-                                onChange={(e) => setSortMode(e.target.value as 'mv' | 'name')}
-                                className="rounded-full bg-transparent py-1.5 pr-2 text-sm font-medium text-ink focus:outline-none"
-                            >
-                                <option value="mv">Mana value</option>
-                                <option value="name">Name</option>
-                            </select>
+                            <CustomSelect
+                                value={String(sortMode)}
+                                onChange={(v) => setSortMode(v as 'mv' | 'name')}
+                                options={[
+                                    { value: 'mv', label: 'Mana value' },
+                                    { value: 'name', label: 'Name' },
+                                ]}
+                            />
                         </label>
 
                         <div className="sx-seg">
@@ -1377,48 +1375,32 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                 <div className="flex flex-wrap items-center gap-2">
                                     <label className="inline-flex items-center gap-1.5 rounded border border-line bg-surface-2 px-2.5 py-1.5 text-xs text-ink-muted">
                                         <span>Finish</span>
-                                        <select
-                                            value={selectedItem.finish}
+                                        <CustomSelect
+                                            value={String(selectedItem.finish)}
+                                            onChange={(v) => updateCardFinish(selectedItem, v as CardFinish)}
+                                            options={FINISH_OPTIONS.map((f) => ({
+                                                    value: String(f.id),
+                                                    label: String(f.name),
+                                                }))}
+                                            label={'Card Finish'}
                                             disabled={!canEdit}
-                                            onChange={(e) =>
-                                                updateCardFinish(selectedItem, e.target.value as CardFinish)
-                                            }
-                                            aria-label="Card Finish"
-                                            className="cursor-pointer bg-transparent font-medium text-ink focus:outline-none disabled:cursor-default disabled:opacity-70"
-                                        >
-                                            {FINISH_OPTIONS.map((f) => (
-                                                <option key={f.id} value={f.id} className="bg-surface-1 text-ink">
-                                                    {f.name}
-                                                </option>
-                                            ))}
-                                        </select>
+                                        />
                                     </label>
 
                                     <label className="inline-flex items-center gap-1.5 rounded border border-line bg-surface-2 px-2.5 py-1.5 text-xs text-ink-muted">
                                         <span>Zone</span>
-                                        <select
-                                            value={selectedItem.zone}
+                                        <CustomSelect
+                                            value={String(selectedItem.zone)}
+                                            onChange={(v) => isDeckZone(v) && updateCardZone(selectedItem, v)}
+                                            options={[
+                                                { value: 'mainboard', label: 'Mainboard' },
+                                                { value: 'commander', label: 'Commander' },
+                                                { value: 'sideboard', label: 'Sideboard' },
+                                                { value: 'maybeboard', label: 'Maybeboard' },
+                                            ]}
+                                            label={'Card Zone'}
                                             disabled={!canEdit}
-                                            onChange={(e) =>
-                                                isDeckZone(e.target.value) &&
-                                                updateCardZone(selectedItem, e.target.value)
-                                            }
-                                            aria-label="Card Zone"
-                                            className="cursor-pointer bg-transparent font-medium text-ink focus:outline-none disabled:cursor-default disabled:opacity-70"
-                                        >
-                                            <option value="mainboard" className="bg-surface-1 text-ink">
-                                                Mainboard
-                                            </option>
-                                            <option value="commander" className="bg-surface-1 text-ink">
-                                                Commander
-                                            </option>
-                                            <option value="sideboard" className="bg-surface-1 text-ink">
-                                                Sideboard
-                                            </option>
-                                            <option value="maybeboard" className="bg-surface-1 text-ink">
-                                                Maybeboard
-                                            </option>
-                                        </select>
+                                        />
                                     </label>
                                 </div>
 

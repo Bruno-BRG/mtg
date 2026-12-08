@@ -1,3 +1,4 @@
+import { CustomSelect } from '../../components/CustomSelect';
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Archive, Bot, Play, Plus, Search, X, Scale } from 'lucide-react';
@@ -570,31 +571,31 @@ export default function LobbyIndex() {
 
                             <label className="block">
                                 <span className="mb-1.5 block text-sm font-medium text-ink-muted">Format</span>
-                                <select
-                                    value={hostForm.data.format}
-                                    onChange={(e) => chooseHostFormat(e.target.value)}
-                                    className={inputClass}
-                                >
-                                    <option value="commander">Commander (40 life)</option>
-                                    <option value="brawl">Brawl (40 life)</option>
-                                    <option value="standard">Standard (20 life)</option>
-                                    <option value="modern">Modern (20 life)</option>
-                                    <option value="pauper">Pauper (20 life)</option>
-                                    <option value="casual">Casual (20 life)</option>
-                                </select>
+                                <CustomSelect
+                                    value={String(hostForm.data.format)}
+                                    onChange={(v) => chooseHostFormat(v)}
+                                    options={[
+                                        { value: 'commander', label: 'Commander (40 life)' },
+                                        { value: 'brawl', label: 'Brawl (40 life)' },
+                                        { value: 'standard', label: 'Standard (20 life)' },
+                                        { value: 'modern', label: 'Modern (20 life)' },
+                                        { value: 'pauper', label: 'Pauper (20 life)' },
+                                        { value: 'casual', label: 'Casual (20 life)' },
+                                    ]}
+                                />
                             </label>
 
                             <label className="block">
                                 <span className="mb-1.5 block text-sm font-medium text-ink-muted">Seats</span>
-                                <select
-                                    value={hostForm.data.players}
-                                    onChange={(e) => hostForm.setData('players', e.target.value)}
-                                    className={inputClass}
-                                >
-                                    <option value="2">2 players</option>
-                                    <option value="3">3 players</option>
-                                    <option value="4">4 players</option>
-                                </select>
+                                <CustomSelect
+                                    value={String(hostForm.data.players)}
+                                    onChange={(v) => hostForm.setData('players', v)}
+                                    options={[
+                                        { value: '2', label: '2 players' },
+                                        { value: '3', label: '3 players' },
+                                        { value: '4', label: '4 players' },
+                                    ]}
+                                />
                             </label>
 
                             <fieldset className="grid grid-cols-3 gap-3">
@@ -603,41 +604,35 @@ export default function LobbyIndex() {
                                 </legend>
                                 <label className="block">
                                     <span className="mb-1 block text-xs text-ink-faint">Lowest bracket</span>
-                                    <select
-                                        value={hostForm.data.bracket_min}
-                                        onChange={(e) => {
-                                            hostForm.setData('bracket_min', e.target.value);
-                                            if (Number(e.target.value) > Number(hostForm.data.bracket_max)) {
-                                                hostForm.setData('bracket_max', e.target.value);
+                                    <CustomSelect
+                                        value={String(hostForm.data.bracket_min)}
+                                        onChange={(v) => {
+                                            hostForm.setData('bracket_min', v);
+                                            if (Number(v) > Number(hostForm.data.bracket_max)) {
+                                                hostForm.setData('bracket_max', v);
                                             }
                                         }}
-                                        className={inputClass}
-                                    >
-                                        {BRACKET_CHOICES.map(([value, label]) => (
-                                            <option key={value} value={value}>
-                                                {label}
-                                            </option>
-                                        ))}
-                                    </select>
+                                        options={BRACKET_CHOICES.map(([value, label]) => ({
+                                                value: String(value),
+                                                label: String(label),
+                                            }))}
+                                    />
                                 </label>
                                 <label className="block">
                                     <span className="mb-1 block text-xs text-ink-faint">Highest bracket</span>
-                                    <select
-                                        value={hostForm.data.bracket_max}
-                                        onChange={(e) => {
-                                            hostForm.setData('bracket_max', e.target.value);
-                                            if (Number(e.target.value) < Number(hostForm.data.bracket_min)) {
-                                                hostForm.setData('bracket_min', e.target.value);
+                                    <CustomSelect
+                                        value={String(hostForm.data.bracket_max)}
+                                        onChange={(v) => {
+                                            hostForm.setData('bracket_max', v);
+                                            if (Number(v) < Number(hostForm.data.bracket_min)) {
+                                                hostForm.setData('bracket_min', v);
                                             }
                                         }}
-                                        className={inputClass}
-                                    >
-                                        {BRACKET_CHOICES.map(([value, label]) => (
-                                            <option key={value} value={value}>
-                                                {label}
-                                            </option>
-                                        ))}
-                                    </select>
+                                        options={BRACKET_CHOICES.map(([value, label]) => ({
+                                                value: String(value),
+                                                label: String(label),
+                                            }))}
+                                    />
                                 </label>
                                 <label className="block">
                                     <span className="mb-1 block text-xs text-ink-faint">Max deck value ($)</span>
@@ -656,17 +651,11 @@ export default function LobbyIndex() {
                             <label className="block">
                                 <span className="mb-1.5 block text-sm font-medium text-ink-muted">Deck</span>
                                 {hostDecks.length > 0 ? (
-                                    <select
-                                        value={hostForm.data.deck_id}
-                                        onChange={(e) => hostForm.setData('deck_id', e.target.value)}
-                                        className={inputClass}
-                                    >
-                                        {hostDecks.map((d) => (
-                                            <option key={d.id} value={d.id}>
-                                                {d.name}
-                                            </option>
-                                        ))}
-                                    </select>
+                                    <CustomSelect
+                                        value={String(hostForm.data.deck_id)}
+                                        onChange={(v) => hostForm.setData('deck_id', v)}
+                                        options={hostDecks.map((d) => ({ value: String(d.id), label: String(d.name) }))}
+                                    />
                                 ) : (
                                     <span className="text-sm text-ink-muted">
                                         No <span className="capitalize">{hostForm.data.format}</span> decks yet. Pick a

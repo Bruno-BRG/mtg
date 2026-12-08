@@ -11,6 +11,7 @@ import { ColorIdentityPips, ManaPip } from '../ManaSymbols';
 import { ProxyCard } from '../ProxyCard';
 import { SleeveBack } from '../SleeveBack';
 import { TuneDeckModal } from './TuneDeckModal';
+import { CustomSelect } from '../CustomSelect';
 import { DeckProfilePanel, deckRevision } from '../DeckProfilePanel';
 import { TiltCard } from '../TiltCard';
 
@@ -577,7 +578,6 @@ function DeckLimitsBar({
     const [editing, setEditing] = useState(false);
     const [draft, setDraft] = useState(limits);
     useEffect(() => setDraft(limits), [limits.min, limits.max, limits.price]);
-    const select = 'rounded border border-line bg-void px-2 py-1 text-xs text-ink focus:border-gold focus:outline-none';
     return (
         <section aria-label="Deck limits" className="sx-bar2 mb-5">
             <Scale size={16} className="text-gold" />
@@ -598,35 +598,29 @@ function DeckLimitsBar({
                 <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
                     <label className="flex items-center gap-1">
                         Brackets
-                        <select
-                            className={select}
-                            value={draft.min}
-                            onChange={(event) => {
-                                const min = Number(event.target.value);
+                        <CustomSelect
+                            compact
+                            className="w-16"
+                            label={'Lowest bracket'}
+                            value={String(draft.min)}
+                            onChange={(chosen) => {
+                                const min = Number(chosen);
                                 setDraft({ ...draft, min, max: Math.max(min, draft.max) });
                             }}
-                        >
-                            {BRACKETS.map((b) => (
-                                <option key={b} value={b}>
-                                    {b}
-                                </option>
-                            ))}
-                        </select>
+                            options={BRACKETS.map((b) => ({ value: String(b), label: String(b) }))}
+                        />
                         to
-                        <select
-                            className={select}
-                            value={draft.max}
-                            onChange={(event) => {
-                                const max = Number(event.target.value);
+                        <CustomSelect
+                            compact
+                            className="w-16"
+                            label={'Highest bracket'}
+                            value={String(draft.max)}
+                            onChange={(chosen) => {
+                                const max = Number(chosen);
                                 setDraft({ ...draft, max, min: Math.min(max, draft.min) });
                             }}
-                        >
-                            {BRACKETS.map((b) => (
-                                <option key={b} value={b}>
-                                    {b}
-                                </option>
-                            ))}
-                        </select>
+                            options={BRACKETS.map((b) => ({ value: String(b), label: String(b) }))}
+                        />
                     </label>
                     <label className="flex items-center gap-1">
                         Max $
@@ -642,7 +636,7 @@ function DeckLimitsBar({
                                     price: event.target.value === '' ? null : Number(event.target.value),
                                 })
                             }
-                            className={`${select} w-20`}
+                            className="w-20 rounded border border-line bg-void px-2 py-1 text-xs text-ink focus:border-gold focus:outline-none"
                         />
                     </label>
                     <SeatButton
@@ -682,6 +676,9 @@ function SeatButton({ children, disabled, onClick }: { children: ReactNode; disa
     );
 }
 
+/** The deck list entry that picks a deck at random. */
+const RANDOM_DECK = 'random';
+
 const LEVEL_NAMES: Record<BotLevel, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Expert' };
 
 function LevelSelect({
@@ -696,19 +693,14 @@ function LevelSelect({
     onChange: (level: BotLevel) => void;
 }) {
     return (
-        <select
-            aria-label={label}
+        <CustomSelect
+            compact
+            label={label}
             value={value}
             disabled={disabled}
-            onChange={(event) => onChange(event.target.value as BotLevel)}
-            className="rounded border border-line bg-void px-2 py-1 text-xs text-ink focus:border-gold focus:outline-none"
-        >
-            {BOT_LEVELS.map((level) => (
-                <option key={level} value={level}>
-                    {LEVEL_NAMES[level]}
-                </option>
-            ))}
-        </select>
+            onChange={(level) => onChange(level as BotLevel)}
+            options={BOT_LEVELS.map((level) => ({ value: level, label: LEVEL_NAMES[level] }))}
+        />
     );
 }
 
@@ -739,21 +731,28 @@ function DeckSelect({
     const ordered = limits
         ? [...options.filter((deck) => fits(limits, deck)), ...options.filter((deck) => !fits(limits, deck))]
         : options;
+    // Random rolls one of the decks the seat may take: those within the limits first, else any.
+    const rollable = limits ? ordered.filter((deck) => fits(limits, deck)) : ordered;
+    const pool = rollable.length > 0 ? rollable : ordered;
     return (
-        <select
-            aria-label={label}
-            value={value ?? ''}
+        <CustomSelect
+            compact
+            label={label}
+            value={value === null ? '' : String(value)}
+            placeholder="Choose a deck"
             disabled={disabled || options.length === 0}
-            onChange={(event) => onChange(Number(event.target.value))}
-            className="w-full min-w-0 max-w-full truncate rounded border border-line bg-void px-2 py-1 text-xs text-ink focus:border-gold focus:outline-none"
-        >
-            {value === null && <option value="">Choose a deck</option>}
-            {ordered.map((deck) => (
-                <option key={deck.id} value={deck.id}>
-                    {optionLabel(deck, limits)}
-                </option>
-            ))}
-        </select>
+            onChange={(chosen) => {
+                if (chosen === RANDOM_DECK) {
+                    onChange(pool[Math.floor(Math.random() * pool.length)].id);
+                } else {
+                    onChange(Number(chosen));
+                }
+            }}
+            options={[
+                { value: RANDOM_DECK, label: '🎲 Random deck' },
+                ...ordered.map((deck) => ({ value: String(deck.id), label: optionLabel(deck, limits) })),
+            ]}
+        />
     );
 }
 

@@ -257,6 +257,8 @@ function MatchTable({
     /** Desktop Full Control by holding Ctrl: held down now, and locked on by Ctrl+Shift. */
     const [ctrlHeld, setCtrlHeld] = useState(false);
     const ctrlDown = useRef(false);
+    /** Each seat's commander as last seen in its command zone, so the portrait keeps its art once it is cast. */
+    const commanders = useRef(new Map<number, CardView>());
     const ctrlLocked = useRef(false);
     const ctrlTurnedOn = useRef(false);
     /** Life-hit shake flag when the viewer takes damage. */
@@ -301,6 +303,12 @@ function MatchTable({
     if (hoveredCard) lastHovered.current = hoveredCard;
 
     const mySeat = view.seat;
+    /** The seat's commander: the card in its command zone, else the last one seen there. Forge's tax effect is not it. */
+    const commanderOf = (seat: number, command: CardView[]): CardView | null => {
+        const card = command.find((c) => c.name !== 'Commander Effect');
+        if (card) commanders.current.set(seat, card);
+        return card ?? commanders.current.get(seat) ?? null;
+    };
     const me = view.players.find((player) => player.seat === mySeat);
     const opponents = view.players.filter((player) => player.seat !== mySeat);
     const prompt = view.prompt;
@@ -1041,6 +1049,9 @@ function MatchTable({
         return <p className="px-6 py-16 text-sm text-ink-muted">Your seat is missing from this match.</p>;
     }
 
+    const myCommander = me.command.find((c) => c.name !== 'Commander Effect');
+    const myCommanderArt = commanderOf(mySeat, me.command);
+
     const zoneCards = zone ? (view.players.find((player) => player.seat === zone.seat)?.[zone.zone] ?? []) : [];
 
     // Whole cards or art crops change only each card's picture: every size and place on the table stays the same.
@@ -1367,7 +1378,8 @@ function MatchTable({
                         const pcx = panel.cx;
                         const bot = seatBot(opponent.seat);
                         const tint = tintOf(opponent.seat);
-                        const commander = opponent.command[0];
+                        const commander = opponent.command.find((c) => c.name !== 'Commander Effect');
+                        const commanderArt = commanderOf(opponent.seat, opponent.command);
                         const under = attackedSeats.has(opponent.seat);
                         if (!L.multi && i > 0) return null;
                         return (
@@ -1414,7 +1426,7 @@ function MatchTable({
                                     life={opponent.life}
                                     tint={tint}
                                     active={view.active_seat === opponent.seat}
-                                    art={commander ?? null}
+                                    art={commanderArt}
                                     bot={bot}
                                     targetable={targetOptionBySeat.has(opponent.seat)}
                                     onTarget={() => targetSeat(opponent.seat)}
@@ -1573,7 +1585,7 @@ function MatchTable({
                     life={me.life}
                     tint={MY_TINT}
                     active={view.active_seat === mySeat}
-                    art={me.command[0] ?? null}
+                    art={myCommanderArt}
                     bot={false}
                     icon={<AvatarMark id={avatarIcon} className="h-1/2 w-1/2" />}
                     targetable={targetOptionBySeat.has(mySeat)}
@@ -1596,9 +1608,9 @@ function MatchTable({
                 <div className="stage-mana" style={{ left: L.me.zonesX, top: L.me.zonesY - 44 }}>
                     <FloatingMana manaPool={toManaPool(me.mana_pool)} />
                 </div>
-                {me.command[0] && (
+                {myCommander && (
                     <CommandZone x={L.me.commander.x} y={L.me.commander.y}>
-                        {commanderCard(me.command[0], mySeat, L.me.commander.w, L.me.commander.h)}
+                        {commanderCard(myCommander, mySeat, L.me.commander.w, L.me.commander.h)}
                     </CommandZone>
                 )}
 

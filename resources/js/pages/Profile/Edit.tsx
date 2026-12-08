@@ -1,3 +1,4 @@
+import { CustomSelect } from '../../components/CustomSelect';
 import React from 'react';
 import { Check } from 'lucide-react';
 import { useSession } from '../../lib/session';
@@ -202,22 +203,19 @@ function ProfileForm({ user }: { user: User }) {
                             <span id="card-motion-help" className="sx-small sx-muted">
                                 Saved on this browser. Off keeps drag and tap controls without tilt.
                             </span>
-                            <select
-                                id="card-motion"
-                                aria-describedby="card-motion-help"
-                                value={motion}
-                                onChange={(e) => {
-                                    const value = e.target.value as CardMotion;
+                            <CustomSelect
+                                value={String(motion)}
+                                onChange={(v) => {
+                                    const value = v as CardMotion;
                                     setMotion(value);
                                     setCardMotion(value);
                                 }}
-                                className="sx-select"
-                                style={{ width: 120 }}
-                            >
-                                <option value="full">Full</option>
-                                <option value="subtle">Subtle</option>
-                                <option value="off">Off</option>
-                            </select>
+                                options={[
+                                    { value: 'full', label: 'Full' },
+                                    { value: 'subtle', label: 'Subtle' },
+                                    { value: 'off', label: 'Off' },
+                                ]}
+                            />
                         </div>
                         {form.errors.card_art_mode && <p className="sx-danger">{form.errors.card_art_mode}</p>}
                     </section>

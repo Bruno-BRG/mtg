@@ -259,18 +259,15 @@ export default function CardsIndex() {
 
                                 <label className="inline-flex items-center gap-2 rounded border border-line bg-surface-2 px-3 py-1.5 text-xs text-ink-muted">
                                     <span>Finish:</span>
-                                    <select
-                                        value={modalFinish}
-                                        onChange={(e) => setModalFinish(e.target.value as CardFinish)}
-                                        aria-label="Modal Card Finish"
-                                        className="cursor-pointer bg-transparent font-semibold text-ink focus:outline-none"
-                                    >
-                                        {FINISH_OPTIONS.map((f) => (
-                                            <option key={f.id} value={f.id} className="bg-surface-1 text-ink">
-                                                {f.name}
-                                            </option>
-                                        ))}
-                                    </select>
+                                    <CustomSelect
+                                        value={String(modalFinish)}
+                                        onChange={(v) => setModalFinish(v as CardFinish)}
+                                        options={FINISH_OPTIONS.map((f) => ({
+                                                value: String(f.id),
+                                                label: String(f.name),
+                                            }))}
+                                        label={'Modal Card Finish'}
+                                    />
                                 </label>
                             </div>
                         </div>

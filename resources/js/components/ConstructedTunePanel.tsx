@@ -1,3 +1,4 @@
+import { CustomSelect } from './CustomSelect';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, Loader2, Wand2, X } from 'lucide-react';
 import { api, errorMessage } from '../lib/api';
@@ -270,20 +271,18 @@ export const ConstructedTunePanel: React.FC<Props> = ({ deck, cards, canEdit, on
                     <label className="mb-1 block text-xs font-semibold text-ink" htmlFor="tune-archetype">
                         Tune toward
                     </label>
-                    <select
-                        id="tune-archetype"
-                        value={archetype?.id ?? ''}
+                    <CustomSelect
+                        value={String(archetype?.id ?? '')}
+                        onChange={(v) => setArchetype(archetypes.find((a) => a.id === Number(v)) ?? null)}
+                        options={[
+                            { value: '', label: 'No archetype: catalog cards only' },
+                            ...archetypes.map((a) => ({
+                                value: String(a.id),
+                                label: `${a.name} (${a.share > 0 ? `${a.share}%` : '<1%'})`,
+                            })),
+                        ]}
                         disabled={applying}
-                        onChange={(e) => setArchetype(archetypes.find((a) => a.id === Number(e.target.value)) ?? null)}
-                        className="w-full rounded-md border border-line bg-surface-2 px-2 py-1.5 text-xs text-ink"
-                    >
-                        <option value="">No archetype: catalog cards only</option>
-                        {archetypes.map((a) => (
-                            <option key={a.id} value={a.id}>
-                                {a.name} ({a.share > 0 ? `${a.share}%` : '<1%'})
-                            </option>
-                        ))}
-                    </select>
+                    />
                     {archetype && (
                         <div className="mt-2">
                             <div className="flex items-baseline justify-between text-[11px]">

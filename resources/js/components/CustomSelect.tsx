@@ -13,6 +13,11 @@ interface CustomSelectProps {
     label?: string;
     prefix?: string;
     className?: string;
+    disabled?: boolean;
+    /** Shown when no option matches the value (a deck not chosen yet). */
+    placeholder?: string;
+    /** Tighter trigger for rows that hold several controls. */
+    compact?: boolean;
 }
 
 /**
@@ -26,10 +31,13 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
     label,
     prefix,
     className = '',
+    disabled = false,
+    placeholder,
+    compact = false,
 }) => {
     const [open, setOpen] = useState(false);
     const rootRef = useRef<HTMLDivElement>(null);
-    const selected = options.find((o) => o.value === value) ?? options[0];
+    const selected = options.find((o) => o.value === value) ?? (placeholder ? undefined : options[0]);
 
     useEffect(() => {
         if (!open) return;
@@ -54,21 +62,22 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
                 aria-haspopup="listbox"
                 aria-expanded={open}
                 aria-label={label}
+                disabled={disabled}
                 onClick={() => setOpen((o) => !o)}
-                className={`flex w-full items-center justify-between gap-2 rounded-md border bg-void/90 px-3 py-2 text-left text-xs font-medium text-ink transition-colors ${
-                    open ? 'border-gold' : 'border-line hover:border-line-strong'
-                }`}
+                className={`flex w-full items-center justify-between gap-2 rounded-md border bg-void/90 text-left text-xs font-medium text-ink transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                    compact ? 'px-2 py-1' : 'px-3 py-2'
+                } ${open ? 'border-gold' : 'border-line hover:border-line-strong'}`}
             >
                 <span className="flex min-w-0 items-center gap-1.5 truncate">
                     {prefix && <span className="text-ink-faint">{prefix}</span>}
-                    <span className="truncate font-semibold text-ink">{selected?.label ?? value}</span>
+                    <span className="truncate font-semibold text-ink">{selected?.label ?? placeholder ?? value}</span>
                 </span>
                 <ChevronDown
                     className={`h-3.5 w-3.5 shrink-0 text-ink-muted transition-transform ${open ? 'rotate-180 text-gold' : ''}`}
                 />
             </button>
 
-            {open && (
+            {open && !disabled && (
                 <ul
                     role="listbox"
                     className="absolute right-0 left-0 z-50 mt-1.5 max-h-60 min-w-[160px] overflow-y-auto rounded-md border border-line-strong bg-surface-1 p-1 shadow-2xl"
