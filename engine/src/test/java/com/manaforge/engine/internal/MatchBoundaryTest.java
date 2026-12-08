@@ -18,6 +18,7 @@ import static com.manaforge.engine.internal.EngineTestKit.card;
 import static com.manaforge.engine.internal.EngineTestKit.engine;
 import static com.manaforge.engine.internal.EngineTestKit.match;
 import static com.manaforge.engine.internal.EngineTestKit.toPriority;
+import static com.manaforge.engine.internal.EngineTestKit.untilPrompt;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -128,6 +129,35 @@ class MatchBoundaryTest {
         assertThatThrownBy(() -> engine.start(match(ID, 1, basicDeck("A"), basicDeck("B"))))
                 .isInstanceOf(IllegalStateException.class);
         assertThat(journal.entries(ID)).hasSize((int) view.revision());
+    }
+
+    @Test
+    void aStepAnswerRejectsWhatASettledAnswerRejects() {
+        MatchView view = started();
+        long promptId = view.prompt().promptId();
+
+        assertThatThrownBy(() -> engine.submitStep(ID, 0, view.revision() + 1, promptId, 0)).isInstanceOf(StaleChoice.class);
+        assertThatThrownBy(() -> engine.submitStep(ID, 0, view.revision(), promptId + 1, 0)).isInstanceOf(StaleChoice.class);
+        assertThatThrownBy(() -> engine.submitStep(ID, 0, view.revision(), promptId, 999)).isInstanceOf(IllegalChoice.class);
+        assertThatThrownBy(() -> engine.submitStep(ID, 1, view.revision(), promptId, 0))
+                .isInstanceOf(IllegalChoice.class)
+                .hasMessage("The bot does not choose.");
+        assertThat(engine.view(ID, 0)).isEqualTo(view);
+        assertThat(journal.entries(ID)).hasSize((int) view.revision());
+    }
+
+    @Test
+    void aStepAnswerReturnsTheNextFrameAndTheRestOfTheTurnFollowsOnTheStream() {
+        MatchView view = started();
+
+        MatchView step = engine.submitStep(ID, 0, view.revision(), view.prompt().promptId(), 0);
+        assertThat(step.frame()).isGreaterThan(view.frame());
+        assertThat(step.players().get(1).hand()).isEmpty();
+        assertThat(journal.entries(ID)).hasSize((int) view.revision() + 1);
+
+        MatchView next = untilPrompt(engine, step);
+        assertThat(next.prompt().options()).isNotEmpty();
+        assertThat(engine.view(ID, 0)).isEqualTo(next);
     }
 
     private MatchView started() {

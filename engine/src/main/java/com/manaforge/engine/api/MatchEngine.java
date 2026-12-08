@@ -32,6 +32,14 @@ public interface MatchEngine {
     MatchView submit(String matchId, int seat, long revision, long promptId, int optionId);
 
     /**
+     * Accepts one choice exactly as submit does, but answers at the engine's next step instead of its next decision:
+     * the first view published after the choice (a step of the bot's turn, or a decision), or the end of the match.
+     * The rest of the turn reaches the seat through awaitChange. Used by the table, so a bot's turn does not hold the
+     * request until it finishes.
+     */
+    MatchView submitStep(String matchId, int seat, long revision, long promptId, int optionId);
+
+    /**
      * The options of the pending prompt whose label matches query, case-insensitively, with names that start with the
      * query first. Only for a searchable prompt: rejects a stale promptId with StaleChoice and a seat that does not owe
      * the decision with IllegalChoice. Every returned option may be submitted as its id. Empty query returns the first

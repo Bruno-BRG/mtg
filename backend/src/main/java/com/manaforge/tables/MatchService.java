@@ -106,12 +106,19 @@ public class MatchService {
                 .orElse(null);
     }
 
-    /** Takes a choice from the caller's own seat. The engine checks that the seat owes the decision. */
+    /**
+     * Takes a choice from the caller's own seat. The engine checks that the seat owes the decision. Answers at the
+     * engine's next step, so the request does not wait for the bot's whole turn; the rest arrives on the match stream.
+     */
     public MatchView choose(AuthPrincipal principal, String code, ChoiceRequest in) {
         SeatedMatch match = seatedMatch(principal, code)
                 .orElseThrow(() -> ApiException.notFound("No match is open on this table."));
-        MatchView view = engine.submit(match.matchId(), match.seat(), in.revision(), in.promptId(), in.optionId());
-        journal.setStatus(match.matchId(), view.status());
+        MatchView view = engine.submitStep(match.matchId(), match.seat(), in.revision(), in.promptId(), in.optionId());
+        // The engine records the end of a match itself, as the bot's turn may finish it after this answer returns. A
+        // running view must not overwrite that record, so only a settled status is written here.
+        if (!"running".equals(view.status())) {
+            journal.setStatus(match.matchId(), view.status());
+        }
         tables.touchByCode(code);
         return view;
     }

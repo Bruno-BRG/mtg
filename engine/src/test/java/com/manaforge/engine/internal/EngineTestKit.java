@@ -142,6 +142,17 @@ final class EngineTestKit {
         return current;
     }
 
+    /** Follows seat 0's stream from a step until the seat owes a decision again. */
+    static MatchView untilPrompt(MatchEngine engine, MatchView from) {
+        MatchView current = from;
+        while (current.prompt() == null) {
+            MatchView last = current;
+            current = engine.awaitChange(last.matchId(), 0, last.frame(), Duration.ofMinutes(1))
+                    .orElseThrow(() -> new AssertionError("No step after frame " + last.frame()));
+        }
+        return current;
+    }
+
     static List<String> names(List<CardView> cards) {
         return cards.stream().map(CardView::name).toList();
     }

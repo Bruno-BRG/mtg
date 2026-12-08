@@ -70,6 +70,11 @@ public class FakeMatchEngine implements MatchEngine {
     }
 
     @Override
+    public MatchView submitStep(String matchId, int seat, long revision, long promptId, int optionId) {
+        return submit(matchId, seat, revision, promptId, optionId);
+    }
+
+    @Override
     public List<OptionView> searchOptions(String matchId, int seat, long promptId, String query, int limit) {
         searches.add(new Search(matchId, seat, promptId, query, limit));
         if (searchFailure != null) {

@@ -481,9 +481,11 @@ final class MatchRuntime {
     /**
      * Accepts one choice from a seat. The seat must owe the pending prompt, the choice must echo it, and the option
      * must be one it offered. The journal write comes first; if it fails, nothing changes and the error propagates.
+     * Returns the frame current at acceptance, so the caller can wait for the engine's next published step.
      */
-    void accept(int seat, long revision, long promptId, int optionId, JournalWriter writer) {
+    long accept(int seat, long revision, long promptId, int optionId, JournalWriter writer) {
         CompletableFuture<Integer> answer;
+        long acceptedAt;
         monitor.lock();
         try {
             if (pending == null) {
@@ -505,11 +507,13 @@ final class MatchRuntime {
             answer = pending.answer();
             pending = null;
             status = RUNNING;
+            acceptedAt = frame;
             changed.signalAll();
         } finally {
             monitor.unlock();
         }
         answer.complete(optionId);
+        return acceptedAt;
     }
 
     /** Caps on a search answer. A browser asks for about fifty names. */
@@ -662,6 +666,40 @@ final class MatchRuntime {
         } finally {
             monitor.unlock();
         }
+    }
+
+    /**
+     * Waits until the engine has stepped past the frame atFrame, that is a frame was published since or the match left
+     * RUNNING, or until timeout. Returns the newest view for the seat: the step's own frame, or the running placeholder
+     * when the engine has not published yet. Empty when the seat has no view at all.
+     */
+    Optional<MatchView> awaitStepAfter(int seat, long atFrame, Duration timeout) {
+        long nanos = timeout.toNanos();
+        monitor.lock();
+        try {
+            try {
+                while (frame == atFrame && RUNNING.equals(status) && nanos > 0) {
+                    nanos = changed.awaitNanos(nanos);
+                }
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            }
+            return Optional.ofNullable(newestView(seat, atFrame));
+        } finally {
+            monitor.unlock();
+        }
+    }
+
+    /**
+     * The view of the newest frame for the seat when the engine has published past atFrame; otherwise the running
+     * placeholder, so the caller never receives the prompt the choice just answered. Called under the monitor.
+     */
+    private MatchView newestView(int seat, long atFrame) {
+        Frame newest = frames.peekLast();
+        if (frame > atFrame && newest != null && newest.views()[seat] != null) {
+            return newest.views()[seat];
+        }
+        return snapshot(seat);
     }
 
     /** Waits until the first decision exists or the match has failed. Used so a view never reads an empty match. */

@@ -102,15 +102,30 @@ final class ForgeMatchEngine implements MatchEngine {
     /** The seat must be a person's, and the answer is checked against the prompt that seat owes. */
     @Override
     public MatchView submit(String matchId, int seat, long revision, long promptId, int optionId) {
+        MatchRuntime match = personSeat(matchId, seat);
+        match.accept(seat, revision, promptId, optionId, entry -> journal.append(matchId, entry));
+        match.awaitSettled(WAIT);
+        return viewOf(match, seat);
+    }
+
+    /** As submit, but answers at the engine's next step. The bot's turn then arrives through awaitChange. */
+    @Override
+    public MatchView submitStep(String matchId, int seat, long revision, long promptId, int optionId) {
+        MatchRuntime match = personSeat(matchId, seat);
+        long acceptedAt = match.accept(seat, revision, promptId, optionId, entry -> journal.append(matchId, entry));
+        return match.awaitStepAfter(seat, acceptedAt, WAIT)
+                .orElseThrow(() -> new EngineUnavailable("Forge has no view of this match yet."));
+    }
+
+    /** The open match, once the seat is checked to belong to a person. The engine never answers for a bot. */
+    private MatchRuntime personSeat(String matchId, int seat) {
         requireSeatNumber(matchId, seat);
         MatchRuntime match = open(matchId);
         requireSeat(match, matchId, seat);
         if (!match.isHuman(seat)) {
             throw new IllegalChoice("The bot does not choose.");
         }
-        match.accept(seat, revision, promptId, optionId, entry -> journal.append(matchId, entry));
-        match.awaitSettled(WAIT);
-        return viewOf(match, seat);
+        return match;
     }
 
     /** Search the pending prompt's full option list. The engine checks the seat owes the prompt and its id is current. */

@@ -24,6 +24,7 @@ import static com.manaforge.engine.internal.EngineTestKit.match;
 import static com.manaforge.engine.internal.EngineTestKit.matchSeats;
 import static com.manaforge.engine.internal.EngineTestKit.person;
 import static com.manaforge.engine.internal.EngineTestKit.toPriority;
+import static com.manaforge.engine.internal.EngineTestKit.untilPrompt;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -52,6 +53,23 @@ class JournalRecoveryTest {
 
         MatchView next = answerFirst(restarted, rebuilt);
         assertThat(next.revision()).isEqualTo(view.revision() + 1);
+    }
+
+    /** Choices answered at their next step are journaled the same way, so a restart rebuilds the same decision. */
+    @Test
+    void aMatchAnsweredStepByStepReplaysTheSameDecision() {
+        var first = engine(journal);
+        MatchView current = toPriority(first, first.start(match(ID, 99, basicDeck("A"), basicDeck("B"))));
+        for (int i = 0; i < 12; i++) {
+            MatchView step = first.submitStep(ID, 0, current.revision(), current.prompt().promptId(), 0);
+            current = untilPrompt(first, step);
+        }
+
+        var restarted = engine(journal);
+        MatchView rebuilt = restarted.view(ID, 0);
+
+        assertThat(rebuilt).usingRecursiveComparison().ignoringFields("frame").isEqualTo(current);
+        assertThat(journal.entries(ID)).hasSize((int) current.revision());
     }
 
     /** The easy bot's slips and the expert bot's search (scored by the learned model) must both replay exactly. */
