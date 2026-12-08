@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Check, Layers, Play, Search, Users, X } from 'lucide-react';
+import { Check, ChevronDown, Play, Search, X } from 'lucide-react';
 import { AppLayout } from '../../layouts/AppLayout';
-import { ColorIdentityPips } from '../../components/ManaSymbols';
+import { SxPips, ringStyle } from '../../components/SxPips';
 import { SleeveBack } from '../../components/SleeveBack';
 import { api, errorMessage } from '../../lib/api';
 import { cardArtUrl, catalogImageUrl, fallBackToScryfallImage } from '../../lib/cardArt';
@@ -48,18 +48,6 @@ Deck
 
 const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 
-const IDENTITY_HEX: Record<string, string> = { W: '#f3e7b5', U: '#6ea8ff', B: '#a78bfa', R: '#ef7b5b', G: '#6cc08f' };
-
-function identityGradient(identity: string): string {
-    const colors = identity
-        .split('')
-        .map((c) => IDENTITY_HEX[c.toUpperCase()])
-        .filter(Boolean);
-    if (colors.length === 0) return 'linear-gradient(90deg, transparent, #a1a1a8, transparent)';
-    if (colors.length === 1) colors.push(colors[0]);
-    return `linear-gradient(90deg, ${colors.join(', ')})`;
-}
-
 function coverArt(item: DeckSummary): string | null {
     if (item.cover) return catalogImageUrl(item.cover.scryfall_id, 'art_crop');
     return item.deck.commander_name ? cardArtUrl(item.deck.commander_name) : null;
@@ -81,34 +69,29 @@ function editedAgo(timestamp: string): string | null {
 function PowerLine({ power }: { power: DeckPower }) {
     const hot = power.bracket >= 4;
     return (
-        <div
-            className="flex items-center gap-2 text-[12px]"
+        <span
+            className="sx-power"
             title={`Bracket ${ROMAN[power.bracket - 1]} (${power.label}) · power ${power.score}/100`}
         >
-            <span className="flex gap-0.5" aria-hidden="true">
+            <span className="sx-bars2" aria-hidden="true">
                 {ROMAN.map((_, i) => (
-                    <span
-                        key={i}
-                        className={`h-1.5 w-3 rounded-full ${
-                            i < power.bracket ? (hot ? 'bg-danger' : 'bg-gold') : 'bg-surface-3'
-                        }`}
-                    />
+                    <i key={i} className={i < power.bracket ? (hot ? 'hot' : 'on') : undefined} />
                 ))}
             </span>
-            <span className={`font-medium ${hot ? 'text-danger' : 'text-gold-soft'}`}>
+            <span className={hot ? 'sx-danger' : 'sx-gold'}>
                 {ROMAN[power.bracket - 1]} · {power.label}
             </span>
             {power.game_changers > 0 && (
-                <span className="chip border-gold/40 text-gold-soft" title="Game Changers in this deck">
+                <span className="sx-chip gold" title="Game Changers in this deck">
                     GC {power.game_changers}
                 </span>
             )}
             {power.combos > 0 && (
-                <span className="chip" title="Known two-card combos in this deck">
+                <span className="sx-chip" title="Known two-card combos in this deck">
                     {power.combos} combo{power.combos > 1 ? 's' : ''}
                 </span>
             )}
-        </div>
+        </span>
     );
 }
 
@@ -201,51 +184,47 @@ export default function DecksIndex() {
         });
     }, [source, formatFilter, query, sort]);
 
-    const backdropDeck = source.find((d) => d.deck.commander_name);
-
     const tabs = [
-        ...(user ? [{ id: 'mine' as const, label: 'My decks', icon: Layers, count: myDecks.length }] : []),
-        { id: 'community' as const, label: 'Community', icon: Users, count: publicDecks.length },
+        ...(user ? [{ id: 'mine' as const, label: 'My decks', count: myDecks.length }] : []),
+        { id: 'community' as const, label: 'Community', count: publicDecks.length },
     ];
 
+    const listState = tab === 'mine' ? mine : community;
+
     return (
-        <AppLayout
-            backdropArt={backdropDeck?.deck.commander_name ? cardArtUrl(backdropDeck.deck.commander_name) : null}
-        >
-            <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-                <div>
-                    <h1 className="page-title">{tab === 'mine' ? 'My decks' : 'Community'}</h1>
-                    <p className="mt-1 text-sm text-ink-faint">
+        <AppLayout>
+            <div className="sx-row sx-between">
+                <div className="sx-col">
+                    <h1 className="sx-h1">{tab === 'mine' ? 'My decks' : 'Community'}</h1>
+                    <span className="sx-muted">
                         {tab === 'mine'
                             ? `${myDecks.length} ${myDecks.length === 1 ? 'deck' : 'decks'}`
                             : 'Decks shared by other players'}
-                    </p>
+                    </span>
                 </div>
 
                 {user ? (
-                    <div className="flex flex-wrap items-center gap-2">
-                        <Link
-                            to="/decks/wizard"
-                            className="btn-primary inline-flex items-center gap-1.5 rounded px-4 py-2 text-sm font-semibold"
-                        >
+                    <div className="sx-row">
+                        <Link to="/decks/wizard" className="sx-btn-p" style={{ width: 120 }}>
                             + New deck
                         </Link>
                         <button
                             type="button"
                             onClick={() => setShowImport(true)}
-                            className="btn-secondary rounded px-4 py-2 text-sm font-medium"
+                            className="sx-btn-s"
+                            style={{ width: 120 }}
                         >
                             Import list
                         </button>
                     </div>
                 ) : (
-                    <Link to="/register" className="btn-primary rounded px-4 py-2 text-sm font-semibold">
+                    <Link to="/register" className="sx-btn-p">
                         Create account to import decks
                     </Link>
                 )}
             </div>
 
-            <div className="mb-4 flex flex-wrap items-center gap-4 border-b border-line">
+            <div className="sx-tabs">
                 {tabs.map((t) => (
                     <button
                         key={t.id}
@@ -254,79 +233,65 @@ export default function DecksIndex() {
                             setTab(t.id);
                             setFormatFilter('all');
                         }}
-                        className={`relative -mb-px flex items-center gap-2 border-b-2 px-1 pb-3 text-[13px] font-semibold uppercase tracking-[0.1em] transition-colors ${
-                            tab === t.id
-                                ? 'border-gold text-ink'
-                                : 'border-transparent text-ink-faint hover:text-ink-muted'
-                        }`}
+                        className={`sx-tab${tab === t.id ? ' on' : ''}`}
                     >
-                        <t.icon className="h-3.5 w-3.5" strokeWidth={1.75} />
                         {t.label}
-                        <span className="rounded-full bg-surface-3 px-1.5 text-[11px] font-medium normal-case tracking-normal text-ink-muted">
-                            {t.count}
-                        </span>
+                        <i>{t.count}</i>
                     </button>
                 ))}
 
-                <div className="relative mb-2.5 ml-auto">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-faint" />
+                <span className="sx-grow" />
+
+                <label className="sx-search" style={{ width: 260 }}>
+                    <Search className="h-[13px] w-[13px] shrink-0" />
                     <input
                         type="text"
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
                         placeholder="Search decks or commanders"
-                        className="w-64 rounded-full border border-line bg-surface-1/80 py-1.5 pl-8 pr-3 text-[13px] text-ink placeholder:text-ink-faint focus:border-gold focus:outline-none"
+                        aria-label="Search decks or commanders"
                     />
-                </div>
+                </label>
             </div>
 
-            <div className="mb-8 flex flex-wrap items-center gap-2">
+            <div className="sx-row sx-fmtrow">
                 {formats.map((f) => (
                     <button
                         key={f}
                         type="button"
                         onClick={() => setFormatFilter(f)}
-                        className={`rounded-full border px-3 py-1 text-[13px] capitalize transition-colors ${
-                            formatFilter === f
-                                ? 'border-line-strong bg-surface-3 text-ink'
-                                : 'border-line text-ink-muted hover:text-ink'
-                        }`}
+                        className={`sx-fpill${formatFilter === f ? ' on' : ''}`}
                     >
-                        {f}
+                        {f === 'all' ? 'All' : f}
                     </button>
                 ))}
-                <div className="ml-auto flex items-center gap-2 text-[13px] text-ink-faint">
-                    <span>
-                        {visible.length} {visible.length === 1 ? 'deck' : 'decks'}
-                    </span>
+                <span className="sx-grow" />
+                <span className="sx-small sx-faint">
+                    {visible.length} {visible.length === 1 ? 'deck' : 'decks'}
+                </span>
+                <label className="sx-sortsel">
                     <select
                         value={sort}
                         onChange={(e) => setSort(e.target.value as typeof sort)}
                         aria-label="Sort decks"
-                        className="cursor-pointer bg-transparent font-medium text-ink focus:outline-none"
                     >
-                        <option value="recent" className="bg-surface-1">
-                            Recently edited
-                        </option>
-                        <option value="name" className="bg-surface-1">
-                            Name
-                        </option>
-                        <option value="size" className="bg-surface-1">
-                            Card count
-                        </option>
+                        <option value="recent">Recently edited</option>
+                        <option value="name">Name</option>
+                        <option value="size">Card count</option>
                     </select>
-                </div>
+                    <ChevronDown className="h-3 w-3" />
+                </label>
             </div>
 
-            {(tab === 'mine' ? mine : community).error ? (
-                <p role="alert" className="py-14 text-center text-sm text-danger">
-                    {errorMessage((tab === 'mine' ? mine : community).error, 'The decks could not be loaded.')}
+            {listState.error ? (
+                <p role="alert" className="sx-muted">
+                    {errorMessage(listState.error, 'The decks could not be loaded.')}
                 </p>
-            ) : (tab === 'mine' ? mine : community).loading && visible.length === 0 ? (
-                <p className="py-14 text-center text-sm text-ink-muted">Loading decks…</p>
+            ) : listState.loading && visible.length === 0 ? (
+                <p className="sx-muted">Loading decks…</p>
             ) : visible.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-line px-6 py-14 text-center">
-                    <p className="text-sm font-medium text-ink">
+                <div className="sx-panel">
+                    <p className="sx-h4">
                         {source.length === 0
                             ? tab === 'mine'
                                 ? 'No decks yet.'
@@ -334,100 +299,87 @@ export default function DecksIndex() {
                             : 'No decks match.'}
                     </p>
                     {tab === 'mine' && source.length === 0 && (
-                        <p className="mt-1 text-sm text-ink-muted">
-                            Import a list from Moxfield, Archidekt or plain text.
-                        </p>
+                        <p className="sx-muted">Import a list from Moxfield, Archidekt or plain text.</p>
                     )}
                 </div>
             ) : (
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-                    {visible.map((item) => (
-                        <Link
-                            key={item.deck.id}
-                            to={`/decks/${item.deck.id}`}
-                            className="group relative flex min-h-44 flex-col overflow-hidden rounded-2xl border border-line bg-surface-1 transition-colors hover:border-line-strong"
-                        >
-                            {coverArt(item) && (
-                                <img
-                                    src={coverArt(item) ?? undefined}
-                                    alt=""
-                                    loading="lazy"
-                                    className="absolute inset-0 h-full w-full scale-105 object-cover opacity-45 transition duration-500 group-hover:scale-110 group-hover:opacity-60"
-                                />
-                            )}
-                            <div className="absolute inset-0 bg-gradient-to-r from-surface-1/95 via-surface-1/75 to-surface-1/20" />
-                            <div className="absolute inset-0 bg-gradient-to-t from-surface-1 via-transparent to-transparent" />
-                            <div
-                                className="absolute inset-x-0 top-0 h-px opacity-80"
-                                style={{ background: identityGradient(item.deck.color_identity) }}
-                            />
+                <div className="sx-decks">
+                    {visible.map((item) => {
+                        const art = coverArt(item);
+                        const edited = editedAgo(item.deck.updated_at);
+                        return (
+                            <Link key={item.deck.id} to={`/decks/${item.deck.id}`} className="sx-panel sx-deck">
+                                {art && <img className="sx-deck-bg" src={art} alt="" loading="lazy" />}
+                                <div className="sx-deck-scrim" />
 
-                            <div className="relative flex gap-4 p-4">
-                                <div className="w-[76px] shrink-0">
+                                <div className="sx-deck-main">
                                     {item.cover ? (
-                                        <img
-                                            src={catalogImageUrl(item.cover.scryfall_id, 'normal')}
-                                            onError={(event) =>
-                                                fallBackToScryfallImage(event, item.cover!.scryfall_id, 'normal')
-                                            }
-                                            alt={item.cover.name}
-                                            loading="lazy"
-                                            className="w-full rounded-[5px] shadow-[0_10px_24px_-8px_rgba(0,0,0,0.9)] ring-1 ring-black/60 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:-rotate-2"
-                                        />
-                                    ) : (
-                                        <SleeveBack sleeveId={item.deck.sleeve_style} compact />
-                                    )}
-                                </div>
-
-                                <div className="min-w-0 flex-1">
-                                    <h3 className="font-display text-xl leading-tight text-ink [overflow-wrap:anywhere]">
-                                        {item.deck.name}
-                                    </h3>
-                                    <p className="mt-0.5 text-[13px] text-ink-muted">
-                                        {item.cover?.is_commander
-                                            ? item.cover.name
-                                            : (item.deck.commander_name ?? `by ${item.owner_name}`)}
-                                    </p>
-                                    <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                                        <ColorIdentityPips identity={item.deck.color_identity} size="sm" />
-                                        <span
-                                            className={`chip ${item.legality?.legal ? 'border-ready/40 text-ready' : ''}`}
-                                            title={
-                                                item.legality?.legal
-                                                    ? 'Follows the official rules of its format'
-                                                    : (item.legality?.problems.join('\n') ?? 'Rules check unavailable')
-                                            }
+                                        <div
+                                            className={`sx-whole${item.deck.color_identity ? ' ring' : ''}`}
+                                            style={{ width: 76, height: 105, ...ringStyle(item.deck.color_identity) }}
                                         >
-                                            {item.legality?.legal && <Check className="h-3 w-3" strokeWidth={2.5} />}
-                                            {item.total_cards}
-                                        </span>
-                                    </div>
-                                    {editedAgo(item.deck.updated_at) && (
-                                        <p className="mt-2 text-xs text-ink-faint">
-                                            Edited {editedAgo(item.deck.updated_at)}
-                                        </p>
+                                            <img
+                                                src={catalogImageUrl(item.cover.scryfall_id, 'normal')}
+                                                onError={(event) =>
+                                                    fallBackToScryfallImage(event, item.cover!.scryfall_id, 'normal')
+                                                }
+                                                alt={item.cover.name}
+                                                loading="lazy"
+                                            />
+                                        </div>
+                                    ) : (
+                                        <div style={{ width: 76, flex: 'none' }}>
+                                            <SleeveBack sleeveId={item.deck.sleeve_style} compact />
+                                        </div>
                                     )}
-                                </div>
-                            </div>
 
-                            <div className="relative mt-auto flex flex-wrap items-center gap-2 px-4 pb-4">
-                                {item.total_cards > 0 && <PowerLine power={item.power} />}
-                                <span className="chip capitalize">{item.deck.format}</span>
-                                <button
-                                    type="button"
-                                    onClick={(e) => {
-                                        e.preventDefault();
-                                        launchPlaytest(item);
-                                    }}
-                                    title="Playtest"
-                                    aria-label={`Playtest ${item.deck.name}`}
-                                    className="ml-auto flex h-8 w-8 items-center justify-center rounded-full border border-line-strong bg-surface-2/90 text-ink-muted transition-colors hover:border-gold hover:text-gold"
-                                >
-                                    <Play className="h-3.5 w-3.5" strokeWidth={2} />
-                                </button>
-                            </div>
-                        </Link>
-                    ))}
+                                    <div className="sx-col sx-grow">
+                                        <h3 className="sx-h3 clip">{item.deck.name}</h3>
+                                        <span className="sx-muted sx-small clip">
+                                            {item.cover?.is_commander
+                                                ? item.cover.name
+                                                : (item.deck.commander_name ?? `by ${item.owner_name}`)}
+                                        </span>
+                                        <div className="sx-row">
+                                            <SxPips identity={item.deck.color_identity} />
+                                            <span
+                                                className={`sx-chip${item.legality?.legal ? ' ok' : ''}`}
+                                                title={
+                                                    item.legality?.legal
+                                                        ? 'Follows the official rules of its format'
+                                                        : (item.legality?.problems.join('\n') ??
+                                                          'Rules check unavailable')
+                                                }
+                                            >
+                                                {item.legality?.legal && (
+                                                    <Check className="h-2.5 w-2.5" strokeWidth={2.5} />
+                                                )}
+                                                {item.total_cards}
+                                            </span>
+                                        </div>
+                                        {edited && <span className="sx-small sx-muted">Edited {edited}</span>}
+                                    </div>
+                                </div>
+
+                                <div className="sx-deck-foot">
+                                    {item.total_cards > 0 && <PowerLine power={item.power} />}
+                                    <span className="sx-chip capitalize">{item.deck.format}</span>
+                                    <button
+                                        type="button"
+                                        onClick={(e) => {
+                                            e.preventDefault();
+                                            launchPlaytest(item);
+                                        }}
+                                        title="Playtest"
+                                        aria-label={`Playtest ${item.deck.name}`}
+                                        className="sx-playbtn"
+                                    >
+                                        <Play className="h-3 w-3 fill-current" />
+                                    </button>
+                                </div>
+                            </Link>
+                        );
+                    })}
                 </div>
             )}
 

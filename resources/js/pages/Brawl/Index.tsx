@@ -42,13 +42,6 @@ interface BuiltDeck {
 
 type Busy = 'open' | 'build' | 'play';
 
-const inputClass =
-    'w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm text-white outline-none focus:border-white/30';
-const buttonClass =
-    'rounded-lg border border-white/15 px-4 py-2 text-sm font-medium text-white transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40';
-const primaryButtonClass =
-    'rounded-lg bg-white px-4 py-2 text-sm font-semibold text-black transition hover:bg-white/85 disabled:cursor-not-allowed disabled:opacity-40';
-
 /** Brawl: open packs from Standard sets, build a 99-card deck and a commander from them, and play a bot. */
 export default function BrawlIndex() {
     usePageTitle('Brawl');
@@ -103,45 +96,50 @@ export default function BrawlIndex() {
 
     return (
         <AppLayout>
-            <div className="mb-6">
-                <h1 className="text-2xl font-semibold text-white">Brawl</h1>
-                <p className="mt-1 max-w-2xl text-sm text-white/60">
+            <div className="sx-col sx-mb" style={{ gap: 6 }}>
+                <h1 className="sx-h1">Brawl</h1>
+                <p className="sx-muted" style={{ maxWidth: 720 }}>
                     Open booster packs from Standard sets, then build a 99-card deck and a legendary commander from what
                     you pulled. Basic lands are free, so they fill whatever the packs did not give you.
                 </p>
             </div>
 
-            <div className="mb-6 grid grid-cols-3 gap-3 text-center">
+            <div className="sx-stats3 wide sx-mb">
                 <Stat label="Packs opened" value={pool.data?.packs_opened ?? 0} />
                 <Stat label="Cards in pool" value={cardCount} />
                 <Stat label="Possible commanders" value={commanders.length} />
             </div>
 
-            <section className="mb-6 rounded-2xl border border-white/10 bg-black/30 p-5">
-                <h2 className="mb-3 text-lg font-semibold text-white">Open packs</h2>
-                <div className="flex flex-wrap gap-2">
+            <section className="sx-panel sx-col sx-mb">
+                <h2 className="sx-h4">Open packs</h2>
+                <div className="sx-row">
                     <button
                         type="button"
-                        className={primaryButtonClass}
+                        className="sx-btn-p"
+                        style={{ width: 150 }}
                         disabled={busy !== null}
                         onClick={() => openPacks(1)}
                     >
                         Open a pack
                     </button>
-                    <button type="button" className={buttonClass} disabled={busy !== null} onClick={() => openPacks(6)}>
+                    <button
+                        type="button"
+                        className="sx-btn-s"
+                        style={{ width: 150 }}
+                        disabled={busy !== null}
+                        onClick={() => openPacks(6)}
+                    >
                         Open 6 packs
                     </button>
                 </div>
                 {opened.length > 0 && (
-                    <div className="mt-5 space-y-5">
+                    <div className="sx-col" style={{ gap: 14, marginTop: 6 }}>
                         {opened.map((pack, index) => (
-                            <div key={index}>
-                                <p className="mb-2 text-xs uppercase tracking-wide text-white/50">
-                                    Pack {opened.length - index}
-                                </p>
-                                <div className="grid grid-cols-5 gap-2 sm:grid-cols-8">
+                            <div key={index} className="sx-col" style={{ gap: 6 }}>
+                                <p className="sx-small sx-muted">Pack {opened.length - index}</p>
+                                <div className="sx-packrow">
                                     {pack.map((card, slot) => (
-                                        <CardTile key={`${card.name}-${slot}`} name={card.name} />
+                                        <CardTile key={`${card.name}-${slot}`} name={card.name} width={72} />
                                     ))}
                                 </div>
                             </div>
@@ -150,12 +148,12 @@ export default function BrawlIndex() {
                 )}
             </section>
 
-            <section className="mb-6 rounded-2xl border border-white/10 bg-black/30 p-5">
-                <h2 className="mb-3 text-lg font-semibold text-white">Pool</h2>
+            <section className="sx-panel sx-col sx-mb">
+                <h2 className="sx-h4">Pool</h2>
                 {cards.length === 0 ? (
-                    <p className="text-sm text-white/60">Your pool is empty. Open a pack to start it.</p>
+                    <p className="sx-muted">Your pool is empty. Open a pack to start it.</p>
                 ) : (
-                    <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8">
+                    <div className="sx-poolgrid">
                         {cards.map((entry) => (
                             <CardTile key={entry.name} name={entry.name} copies={entry.copies} />
                         ))}
@@ -163,25 +161,20 @@ export default function BrawlIndex() {
                 )}
             </section>
 
-            <section className="rounded-2xl border border-white/10 bg-black/30 p-5">
-                <h2 className="mb-1 text-lg font-semibold text-white">Build a deck</h2>
-                <p className="mb-4 text-sm text-white/60">
+            <section className="sx-panel sx-col">
+                <h2 className="sx-h4">Build a deck</h2>
+                <p className="sx-muted sx-small">
                     {commanders.length > 0
                         ? `${commanders.length} legendary creatures in your pool can command a deck.`
                         : 'No legendary creature in your pool yet. Keep opening packs.'}
                 </p>
-                <div className="grid gap-3 sm:grid-cols-2">
-                    <label className="block">
-                        <span className="mb-1.5 block text-sm font-medium text-white/70">Deck name</span>
-                        <input
-                            className={inputClass}
-                            value={deckName}
-                            maxLength={100}
-                            onChange={(event) => setDeckName(event.target.value)}
-                        />
+                <div className="sx-fields">
+                    <label className="sx-field">
+                        <span>Deck name</span>
+                        <input value={deckName} maxLength={100} onChange={(event) => setDeckName(event.target.value)} />
                     </label>
-                    <div className="block">
-                        <span className="mb-1.5 block text-sm font-medium text-white/70">Commander</span>
+                    <div className="sx-field">
+                        <span>Commander</span>
                         <CustomSelect
                             label="Commander"
                             value={commander}
@@ -193,23 +186,30 @@ export default function BrawlIndex() {
                         />
                     </div>
                 </div>
-                <div className="mt-4 flex flex-wrap gap-2">
+                <div className="sx-row">
                     <button
                         type="button"
-                        className={primaryButtonClass}
+                        className="sx-btn-p"
+                        style={{ width: 150 }}
                         disabled={busy !== null || commanders.length === 0}
                         onClick={buildDeck}
                     >
                         Build deck
                     </button>
                     {built && (
-                        <button type="button" className={buttonClass} disabled={busy !== null} onClick={playBot}>
+                        <button
+                            type="button"
+                            className="sx-btn-s"
+                            style={{ width: 180 }}
+                            disabled={busy !== null}
+                            onClick={playBot}
+                        >
                             Play against a bot
                         </button>
                     )}
                 </div>
                 {built && (
-                    <p className="mt-3 text-sm text-white/60">
+                    <p className="sx-muted">
                         {built.name} is saved to your decks. The bot will sit down with its own Brawl deck.
                     </p>
                 )}
@@ -220,22 +220,18 @@ export default function BrawlIndex() {
 
 function Stat({ label, value }: { label: string; value: number }) {
     return (
-        <div className="rounded-xl border border-white/10 bg-black/30 px-3 py-4">
-            <div className="text-2xl font-semibold text-white">{value}</div>
-            <div className="mt-1 text-xs uppercase tracking-wide text-white/50">{label}</div>
+        <div>
+            <span>{label}</span>
+            <b>{value}</b>
         </div>
     );
 }
 
-function CardTile({ name, copies }: { name: string; copies?: number }) {
+function CardTile({ name, copies, width }: { name: string; copies?: number; width?: number }) {
     return (
-        <div className="relative">
-            <img src={cardArtUrl(name)} alt={name} loading="lazy" className="w-full rounded-md" />
-            {copies !== undefined && copies > 1 && (
-                <span className="absolute right-1 top-1 rounded bg-black/70 px-1.5 text-xs font-semibold text-white">
-                    ×{copies}
-                </span>
-            )}
+        <div className="sx-btile" style={width ? { width } : undefined}>
+            <img src={cardArtUrl(name)} alt={name} loading="lazy" />
+            {copies !== undefined && copies > 1 && <span>×{copies}</span>}
         </div>
     );
 }

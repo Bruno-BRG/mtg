@@ -1,0 +1,114 @@
+import type { ReactNode } from 'react';
+import { isCreatureLaneView } from '../../../lib/matchView';
+import type { CardView } from '../../../types/match';
+import { attachmentsByHost, piles, type CombatRole, type Pile } from '../Battlefield';
+import { layoutRow, type RowSize, type RowSpot } from './geometry';
+
+export interface FieldCardArgs {
+    card: CardView;
+    w: number;
+    h: number;
+    row: 'creature' | 'land';
+    role: CombatRole | undefined;
+    /** An attached card or a copy behind the front one: drawn dimmer, under it. */
+    under: 'copy' | 'attachment' | null;
+}
+
+interface SeatFieldProps {
+    cards: CardView[];
+    creature: RowSize;
+    land: RowSize;
+    creatureY: number;
+    landY: number;
+    cx: number;
+    rowWidth: number;
+    real: boolean;
+    /** near: the viewer's side, attackers step up. far: an opponent's, attackers step down. */
+    side: 'near' | 'far';
+    combat: Map<number, CombatRole>;
+    actionable: (card: CardView) => boolean;
+    renderCard: (args: FieldCardArgs) => ReactNode;
+}
+
+/**
+ * One seat's permanents on the stage: creatures and planeswalkers in one row, lands and everything else in the other,
+ * each card placed where the prototype's row() puts it. Copies of a card pile up behind it and attachments peek out to
+ * its left; every one of them stays a card of its own, so it can still be clicked and animated.
+ */
+export function SeatField(props: SeatFieldProps) {
+    const { cards, combat, actionable } = props;
+    const tucked = attachmentsByHost(cards);
+    const tuckedIds = new Set([...tucked.values()].flat().map((card) => card.id));
+    const loose = cards.filter((card) => !tuckedIds.has(card.id));
+    const creatures = piles(loose.filter(isCreatureLaneView), actionable, combat, tucked);
+    const others = piles(
+        loose.filter((card) => !isCreatureLaneView(card)),
+        actionable,
+        combat,
+        tucked,
+    );
+    return (
+        <>
+            {renderRow(props, others, 'land')}
+            {renderRow(props, creatures, 'creature')}
+        </>
+    );
+}
+
+function renderRow(props: SeatFieldProps, row: Pile[], kind: 'creature' | 'land'): ReactNode[] {
+    const size = kind === 'creature' ? props.creature : props.land;
+    const y = kind === 'creature' ? props.creatureY : props.landY;
+    const spots = layoutRow(
+        row.map((pile) => ({
+            key: pile.key,
+            copies: pile.cards.length,
+            attachments: pile.attachments.length,
+            tapped: pile.cards[0].tapped,
+            attacking: props.combat.get(pile.cards[0].id) === 'attacking',
+        })),
+        size,
+        y,
+        props.cx,
+        props.rowWidth,
+        props.real,
+        props.side === 'near' ? 1 : -1,
+    );
+    return row.flatMap((pile, i) => placePile(props, pile, spots[i], kind));
+}
+
+function placePile(props: SeatFieldProps, pile: Pile, spot: RowSpot, kind: 'creature' | 'land'): ReactNode[] {
+    const nodes: ReactNode[] = [];
+    const { x, y, w, h } = spot;
+    const copiesLead = (pile.cards.length - 1) * spot.pilePeek;
+    // Attachments furthest left, then the copies, then the front card on top.
+    pile.attachments.forEach((card, i) => {
+        const left = x - copiesLead - spot.equipPeek * (pile.attachments.length - i);
+        nodes.push(
+            <div key={card.id} className="stage-spot stage-spot-under" style={{ left, top: y + 6, zIndex: 1 + i }}>
+                {props.renderCard({ card, w, h: h - 12, row: kind, role: undefined, under: 'attachment' })}
+            </div>,
+        );
+    });
+    const front = pile.cards[pile.cards.length - 1];
+    pile.cards.forEach((card, i) => {
+        const back = pile.cards.length - 1 - i;
+        const isFront = card === front;
+        nodes.push(
+            <div
+                key={card.id}
+                className={`stage-spot${isFront ? '' : ' stage-spot-under'}`}
+                style={{ left: x - back * spot.pilePeek, top: y, zIndex: 10 + i }}
+            >
+                {props.renderCard({
+                    card,
+                    w,
+                    h,
+                    row: kind,
+                    role: props.combat.get(card.id),
+                    under: isFront ? null : 'copy',
+                })}
+            </div>,
+        );
+    });
+    return nodes;
+}

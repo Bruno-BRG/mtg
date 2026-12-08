@@ -30,6 +30,7 @@ import { DeckProfilePanel, deckRevision } from '../../components/DeckProfilePane
 import { deckStrategyCoverage } from '../../lib/bracketGoal';
 import { frontFace, isLandType } from '../../lib/cardType';
 import { ColorIdentityPips, ManaCost, ManaPip } from '../../components/ManaSymbols';
+import { SxPips } from '../../components/SxPips';
 import { SleeveBack } from '../../components/SleeveBack';
 import { BracketSummaryCard, DeckAnalyticsPanel } from '../../components/DeckAnalyticsPanel';
 import { analyzeDeck, type DeckRole } from '../../lib/deckAnalytics';
@@ -441,41 +442,39 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
         cmcFilter !== null || roleFilter !== null || typeFilter !== 'all' || filterText.trim() !== '';
 
     return (
-        <AppLayout backdropArt={featuredCard ? catalogImageUrl(featuredCard.card.scryfall_id, 'art_crop') : null}>
-            <header className="mb-8 flex flex-wrap items-end justify-between gap-6">
-                <div className="min-w-0">
-                    <h1 className="font-display text-4xl font-medium uppercase leading-tight tracking-[0.06em] text-ink [overflow-wrap:anywhere]">
+        <AppLayout>
+            <header className="sx-dhead">
+                <div className="sx-col" style={{ gap: 8 }}>
+                    <h1 className="sx-h1 sx-dtitle" style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
                         {deck.name}
                     </h1>
-                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-ink-muted">
-                        <ColorIdentityPips identity={deck.color_identity} size="sm" />
+                    <div className="sx-row sx-meta">
+                        <SxPips identity={deck.color_identity} />
                         <span>by {ownerName}</span>
-                        <span className="text-ink-faint">·</span>
-                        <span className="capitalize">{deck.format}</span>
-                        <span className="text-ink-faint">·</span>
+                        <span className="sx-faint">·</span>
+                        <span>{deck.format}</span>
+                        <span className="sx-faint">·</span>
                         <span className="tabular-nums">
                             {totalCards} {totalCards === 1 ? 'card' : 'cards'}
                         </span>
                     </div>
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
-                        <a
-                            href="#bracket-goal"
-                            className="inline-flex items-center gap-2 rounded-full border border-line-strong bg-surface-1/80 px-3 py-1 text-sm font-medium text-ink transition-colors hover:border-gold"
-                        >
-                            <span
-                                className={`h-2 w-2 rounded-full ${analytics.bracket >= 4 ? 'bg-danger' : 'bg-gold'}`}
+                    <div className="sx-row wrap">
+                        <a href="#bracket-goal" className="sx-chip" style={{ textDecoration: 'none' }}>
+                            <i
+                                className="sx-dot gold"
+                                style={
+                                    analytics.bracket >= 4
+                                        ? { background: '#ff4d6a', boxShadow: '0 0 8px #ff4d6a' }
+                                        : undefined
+                                }
                             />
                             Bracket {analytics.bracketRoman} · {analytics.bracketLabel}
                         </a>
                         {analytics.gameChangers.length > 0 && (
-                            <span className="chip border-gold/40 text-gold-soft">
-                                GC {analytics.gameChangers.length}
-                            </span>
+                            <span className="sx-chip gold">GC {analytics.gameChangers.length}</span>
                         )}
                         {legality && (
-                            <span
-                                className={`chip ${legality.legal ? 'border-ready/40 text-ready' : 'border-danger/40 text-danger'}`}
-                            >
+                            <span className={`sx-chip ${legality.legal ? 'ok' : 'sx-pill danger'}`}>
                                 {legality.legal
                                     ? `Legal ${deck.format}`
                                     : `${legality.problems.length} rule ${legality.problems.length === 1 ? 'problem' : 'problems'}`}
@@ -491,39 +490,24 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                     )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="sx-row wrap">
                     {canEdit && (
-                        <button
-                            type="button"
-                            onClick={() => setShowCosmetics(!showCosmetics)}
-                            className="inline-flex items-center gap-2 rounded-full border border-line-strong bg-surface-1/80 px-4 py-2 text-sm text-ink transition-colors hover:border-ink-faint"
-                        >
+                        <button type="button" onClick={() => setShowCosmetics(!showCosmetics)} className="sx-btn-s">
                             <Palette className="h-4 w-4" strokeWidth={1.75} />
                             Sleeves &amp; playmat
                         </button>
                     )}
                     {canEdit && (
-                        <button
-                            type="button"
-                            onClick={deleteDeck}
-                            className="inline-flex items-center gap-2 rounded-full border border-[#ef4444]/40 bg-[#ef4444]/10 px-4 py-2 text-sm font-medium text-[#f87171] transition-colors hover:bg-[#ef4444]/20"
-                        >
+                        <button type="button" onClick={deleteDeck} className="sx-btn-s sx-btn-danger">
                             <Trash2 className="h-3.5 w-3.5" />
                             Delete deck
                         </button>
                     )}
-                    <button
-                        type="button"
-                        onClick={launchPlaytest}
-                        className="inline-flex items-center gap-2 rounded-full border border-line-strong bg-surface-1/80 px-4 py-2 text-sm text-ink transition-colors hover:border-ink-faint"
-                    >
+                    <button type="button" onClick={launchPlaytest} className="sx-btn-s">
                         <Play className="h-3.5 w-3.5 fill-current" />
                         Playtest
                     </button>
-                    <a
-                        href="#bracket-goal"
-                        className="btn-primary inline-flex items-center gap-2 rounded px-5 py-2 text-sm font-semibold"
-                    >
+                    <a href="#bracket-goal" className="sx-btn-p">
                         <Target className="h-4 w-4" strokeWidth={2} />
                         Tune deck
                     </a>
@@ -604,9 +588,9 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                 </form>
             )}
 
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
-                <aside className="space-y-4">
-                    <section className="pb-1">
+            <div className="sx-dcols">
+                <aside className="sx-aside">
+                    <section className="sx-showcase">
                         {showcaseItem ? (
                             <button
                                 type="button"
@@ -639,30 +623,25 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                             </div>
                         )}
 
-                        <div className="mt-6 flex items-start justify-between gap-3">
+                        <div className="sx-row sx-between sx-showname">
                             <div className="min-w-0">
                                 {!commanderItem && (
                                     <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-ink-faint">
                                         No commander set
                                     </p>
                                 )}
-                                <h2 className="font-display text-xl font-medium uppercase leading-tight tracking-[0.06em] text-ink">
+                                <h2 className="sx-showtitle">
                                     {commanderItem ? commanderItem.card.name : (showcaseItem?.card.name ?? deck.name)}
                                 </h2>
                             </div>
-                            <ColorIdentityPips identity={deck.color_identity} size="sm" />
+                            <SxPips identity={deck.color_identity} />
                         </div>
 
                         {coverage.length > 0 && (
-                            <div className="mt-3 flex flex-wrap gap-1.5">
+                            <div className="sx-row wrap sx-mt">
                                 {coverage.map(({ name }, i) => (
-                                    <span
-                                        key={name}
-                                        className="inline-flex items-center gap-1.5 rounded-full border border-gold/35 bg-gold/10 px-2.5 py-1 text-xs text-ink"
-                                    >
-                                        <span className="text-[10px] font-medium uppercase tracking-[0.12em] text-gold-soft">
-                                            {i === 0 ? 'Primary' : 'Secondary'}
-                                        </span>
+                                    <span key={name} className={`sx-chip${i === 0 ? ' gold' : ''}`}>
+                                        <b className="sx-kpk">{i === 0 ? 'Primary' : 'Secondary'}</b>
                                         {name}
                                     </span>
                                 ))}
@@ -673,7 +652,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                             <button
                                 type="button"
                                 onClick={() => setPickingCommander(true)}
-                                className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-full border border-line-strong py-2 text-sm text-ink-muted transition-colors hover:border-gold hover:text-ink"
+                                className="sx-btn-s sx-block sx-mt"
                             >
                                 <ArrowLeftRight className="h-3.5 w-3.5" />
                                 {commanderItem ? 'Change commander' : 'Choose commander'}
@@ -682,17 +661,12 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                     </section>
 
                     <BracketSummaryCard analytics={analytics} format={deck.format} />
-                    <section className="rounded-lg border border-line bg-surface-1 p-5">
-                        <div className="flex items-baseline justify-between">
-                            <p className="font-display text-2xl text-ink tabular-nums">
-                                {totalCards}
-                                <span className="ml-1 font-sans text-sm text-ink-faint">/ {targetSize}</span>
-                            </p>
-                            <span
-                                className={`text-sm font-medium ${
-                                    totalCards === targetSize ? 'text-ready' : 'text-gold-soft'
-                                }`}
-                            >
+                    <section className="sx-panel sx-col">
+                        <div className="sx-row sx-between">
+                            <b className="sx-count-n">
+                                {totalCards} <small>/ {targetSize}</small>
+                            </b>
+                            <span className={`sx-pill ${totalCards === targetSize ? 'ok' : 'warn'}`}>
                                 {totalCards === targetSize
                                     ? 'Complete'
                                     : totalCards < targetSize
@@ -700,14 +674,16 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                       : `${totalCards - targetSize} over`}
                             </span>
                         </div>
-                        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-3">
-                            <div
-                                className={`h-full rounded-full ${totalCards === targetSize ? 'bg-ready' : 'bg-gold'}`}
-                                style={{ width: `${Math.min(100, (totalCards / targetSize) * 100)}%` }}
+                        <div className="sx-progress">
+                            <i
+                                style={{
+                                    background: totalCards === targetSize ? '#4ade80' : '#f2c46d',
+                                    width: `${Math.min(100, (totalCards / targetSize) * 100)}%`,
+                                }}
                             />
                         </div>
 
-                        <ul className="mt-3 grid grid-cols-2 gap-1.5">
+                        <ul className="sx-tlist">
                             {TYPE_ROWS.map(({ name, icon: Icon }) => {
                                 const count = typeCounts[name] ?? 0;
                                 const active = typeFilter === name;
@@ -717,17 +693,16 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                             type="button"
                                             disabled={count === 0}
                                             onClick={() => setTypeFilter(active ? 'all' : name)}
-                                            className={`flex w-full items-center gap-2 rounded border border-line bg-surface-2 px-2.5 py-1.5 text-left text-xs transition-colors disabled:cursor-default ${
-                                                active ? 'text-gold-soft' : 'text-ink-muted enabled:hover:text-ink'
-                                            }`}
+                                            className={`sx-trow${count ? '' : ' faint'}`}
+                                            style={{
+                                                width: '100%',
+                                                border: 0,
+                                                cursor: count ? 'pointer' : 'default',
+                                                color: active ? '#ffe2a3' : undefined,
+                                            }}
                                         >
-                                            <Icon className="h-4 w-4 shrink-0 text-ink-faint" strokeWidth={1.75} />
-                                            <span className="min-w-0 flex-1 truncate">{name}</span>
-                                            <span
-                                                className={`font-display text-base tabular-nums ${count ? 'text-ink' : 'text-ink-faint'}`}
-                                            >
-                                                {count}
-                                            </span>
+                                            <span className="clip">{name}</span>
+                                            <b>{count}</b>
                                         </button>
                                     </li>
                                 );
@@ -756,14 +731,12 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                         )}
                     </div>
 
-                    <section className="rounded-lg border border-line bg-surface-1 p-5">
-                        <div className="mb-3 flex items-center justify-between">
-                            <h2 className="section-title">Mana curve</h2>
-                            <span className="text-xs text-ink-faint tabular-nums">
-                                avg {analytics.averageCmc.toFixed(2)}
-                            </span>
+                    <section className="sx-panel sx-col">
+                        <div className="sx-row sx-between">
+                            <h3 className="sx-sectitle">Mana curve</h3>
+                            <span className="sx-small sx-faint">avg {analytics.averageCmc.toFixed(2)}</span>
                         </div>
-                        <div className="grid grid-cols-8 gap-1.5">
+                        <div className="sx-bars">
                             {manaCurve.map((count, cmc) => {
                                 const active = cmcFilter === cmc;
                                 return (
@@ -771,36 +744,19 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                         key={cmc}
                                         type="button"
                                         onClick={() => setCmcFilter(active ? null : cmc)}
-                                        className="group flex flex-col items-center"
+                                        className="sx-bar"
+                                        style={{
+                                            border: 0,
+                                            background: 'none',
+                                            padding: 0,
+                                            cursor: 'pointer',
+                                            opacity: cmcFilter === null || active ? 1 : 0.45,
+                                        }}
                                         title={`Mana value ${cmc === 7 ? '7+' : cmc}: ${count}`}
                                     >
-                                        <div className="flex h-20 w-full flex-col items-center justify-end gap-1">
-                                            <span
-                                                className={`text-xs tabular-nums ${active ? 'text-gold' : count ? 'text-ink-muted' : 'text-ink-faint'}`}
-                                            >
-                                                {count}
-                                            </span>
-                                            <div
-                                                style={{
-                                                    height:
-                                                        count === 0
-                                                            ? 3
-                                                            : Math.max(6, Math.round((count / maxCurve) * 60)),
-                                                }}
-                                                className={`w-full rounded-t-sm ${
-                                                    active
-                                                        ? 'bg-gold'
-                                                        : count
-                                                          ? 'bg-line-strong group-hover:bg-ink-faint'
-                                                          : 'bg-line'
-                                                }`}
-                                            />
-                                        </div>
-                                        <span
-                                            className={`mt-1.5 text-xs tabular-nums ${active ? 'text-gold-soft' : 'text-ink-faint'}`}
-                                        >
-                                            {cmc === 7 ? '7+' : cmc}
-                                        </span>
+                                        <em>{count}</em>
+                                        <i style={{ height: Math.max(4, Math.round((count / maxCurve) * 100)) }} />
+                                        <small>{cmc === 7 ? '7+' : cmc}</small>
                                     </button>
                                 );
                             })}
@@ -840,7 +796,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                     />
                 </aside>
 
-                <section className="min-w-0 space-y-5">
+                <section className="sx-dright">
                     {canEdit && (
                         <div className="relative">
                             <form onSubmit={handleSearchCards} className="flex flex-wrap items-center gap-2">
@@ -966,7 +922,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                             </select>
                         </label>
 
-                        <div className="flex items-center rounded-full border border-line bg-surface-1/90 p-1">
+                        <div className="sx-seg">
                             {(
                                 [
                                     ['grid', 'Cards', LayoutGrid],
@@ -978,9 +934,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                     key={mode}
                                     type="button"
                                     onClick={() => setViewMode(mode)}
-                                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
-                                        viewMode === mode ? 'bg-surface-3 text-ink' : 'text-ink-muted hover:text-ink'
-                                    }`}
+                                    className={viewMode === mode ? 'on' : undefined}
                                 >
                                     <Icon className="h-3.5 w-3.5" />
                                     {label}
@@ -1097,21 +1051,29 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                     <button
                                         type="button"
                                         onClick={() => toggleGroup(group.name)}
-                                        className="mb-3 flex w-full items-center gap-2.5 text-left"
+                                        className="sx-ghead"
+                                        style={{
+                                            width: '100%',
+                                            border: 0,
+                                            background: 'none',
+                                            padding: 0,
+                                            marginBottom: 12,
+                                            cursor: 'pointer',
+                                        }}
                                     >
                                         <ChevronDown
                                             className={`h-4 w-4 text-ink-faint transition-transform ${open ? '' : '-rotate-90'}`}
                                         />
                                         <Icon className="h-4 w-4 text-gold" strokeWidth={1.75} />
-                                        <span className="text-base font-semibold text-ink">{group.name}</span>
-                                        <span className="text-sm text-ink-faint tabular-nums">
+                                        <b>{group.name}</b>
+                                        <span className="sx-small sx-faint">
                                             {group.qty} · avg MV {group.avgMv.toFixed(1)}
                                         </span>
                                     </button>
 
                                     {open &&
                                         (viewMode === 'grid' ? (
-                                            <div className="flex flex-wrap gap-x-3 gap-y-5">
+                                            <div className="sx-dgrid">
                                                 {group.items.map((item) => (
                                                     <button
                                                         key={item.id}
@@ -1130,10 +1092,8 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                                             />
                                                         </TiltCard>
                                                         <span className="mt-2 block w-[154px]">
-                                                            <span className="block text-[13px] font-medium leading-snug text-ink group-hover:text-gold-soft">
-                                                                {item.card.name}
-                                                            </span>
-                                                            <span className="block text-xs text-ink-faint tabular-nums">
+                                                            <span className="sx-dname">{item.card.name}</span>
+                                                            <span className="sx-dmv">
                                                                 {isLand(item) ? 'Land' : `Mana value ${item.card.cmc}`}
                                                             </span>
                                                         </span>

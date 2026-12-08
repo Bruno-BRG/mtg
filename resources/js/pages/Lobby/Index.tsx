@@ -2,10 +2,10 @@ import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { Archive, Bot, Play, Plus, Search, X, Scale } from 'lucide-react';
 import { AppLayout } from '../../layouts/AppLayout';
+import { SxPips } from '../../components/SxPips';
 import { ColorIdentityPips } from '../../components/ManaSymbols';
 import { api, errorMessage } from '../../lib/api';
 import { deckLimits, hasLimits, limitsLine } from '../../lib/tableRules';
-import { AvatarMark } from '../../components/AvatarMark';
 import { SleeveBack } from '../../components/SleeveBack';
 import { cardArtUrl } from '../../lib/cardArt';
 import { useSession } from '../../lib/session';
@@ -148,165 +148,155 @@ export default function LobbyIndex() {
     });
 
     const featuredDeck = myDecks.find((d) => d.commander_name) ?? myDecks[0];
-    const backdrop = featuredDeck?.commander_name ? cardArtUrl(featuredDeck.commander_name) : null;
 
     return (
-        <AppLayout backdropArt={backdrop}>
+        <AppLayout>
             {/* Title row */}
-            <div className="mb-5 flex flex-wrap items-center gap-x-6 gap-y-3">
-                <div className="flex items-baseline gap-3">
-                    <h1 className="page-title">Find a table</h1>
-                    <span className="text-sm text-ink-faint">{tableList.length} open</span>
+            <div className="sx-row sx-between">
+                <div className="sx-row">
+                    <h1 className="sx-h1">Find a table</h1>
+                    <span className="sx-muted">{tableList.length} open</span>
                 </div>
-                <div className="ml-auto flex gap-2">
-                    <button
-                        type="button"
-                        onClick={() => setShowPlayBlade(true)}
-                        className="btn-primary inline-flex items-center gap-2 rounded px-5 py-2 text-sm font-bold shadow-[0_0_20px_rgba(217,178,106,0.3)]"
-                    >
-                        <Play className="h-4 w-4 fill-current" />
-                        Play
+                <div className="sx-row">
+                    <button type="button" onClick={openHostModal} className="sx-btn-s" style={{ width: 150 }}>
+                        <Plus className="h-3.5 w-3.5" strokeWidth={2} />
+                        Host a table
                     </button>
                     <button
                         type="button"
-                        onClick={openHostModal}
-                        className="btn-secondary inline-flex items-center gap-2 rounded px-4 py-2 text-sm font-medium"
+                        onClick={() => setShowPlayBlade(true)}
+                        className="sx-btn-p"
+                        style={{ width: 110 }}
                     >
-                        <Plus className="h-4 w-4" strokeWidth={2} />
-                        Host a table
+                        <Play className="h-3.5 w-3.5 fill-current" />
+                        Play
                     </button>
                 </div>
             </div>
 
             {/* Filter toolbar */}
-            <div className="mb-8 flex flex-wrap items-center gap-2">
-                <div className="flex rounded-full border border-line bg-surface-1/80 p-0.5">
+            <div className="sx-row">
+                <div className="sx-seg">
                     {FORMATS.map((f) => (
                         <button
                             key={f}
                             type="button"
                             onClick={() => setFormat(f)}
-                            className={`rounded-full px-3 py-1 text-[13px] capitalize transition-colors ${
-                                format === f ? 'bg-surface-3 text-ink' : 'text-ink-muted hover:text-ink'
-                            }`}
+                            className={format === f ? 'on' : undefined}
                         >
-                            {f}
+                            {f === 'any' ? 'Any' : f.charAt(0).toUpperCase() + f.slice(1)}
                         </button>
                     ))}
                 </div>
 
-                <div className="relative">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-faint" />
+                <label className="sx-search" style={{ width: 220 }}>
+                    <Search className="h-[13px] w-[13px] shrink-0" />
                     <input
                         type="text"
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
                         placeholder="Name or code"
-                        className="w-48 rounded-full border border-line bg-surface-1/80 py-1.5 pl-8 pr-3 text-[13px] text-ink placeholder:text-ink-faint focus:border-gold focus:outline-none"
+                        aria-label="Name or code"
                     />
-                </div>
+                </label>
+
+                <span className="sx-grow" />
 
                 {user && (
-                    <label className="ml-auto flex cursor-pointer items-center gap-2 text-[13px] text-ink-muted">
+                    <label className="sx-row sx-toggle-row">
                         Only my tables
                         <button
                             type="button"
                             role="switch"
                             aria-checked={onlyMine}
                             onClick={() => setOnlyMine(!onlyMine)}
-                            className={`relative h-5 w-9 rounded-full transition-colors ${onlyMine ? 'bg-gold' : 'bg-surface-3'}`}
+                            className={`sx-switch${onlyMine ? ' on' : ''}`}
                         >
-                            <span
-                                className={`absolute top-0.5 h-4 w-4 rounded-full bg-ink transition-transform ${
-                                    onlyMine ? 'translate-x-4' : 'translate-x-0.5'
-                                }`}
-                            />
+                            <i />
                         </button>
                     </label>
                 )}
             </div>
 
             {/* Quick start banners */}
-            <div className="mb-10 grid gap-4 lg:grid-cols-[3fr_2fr]">
+            <div className="sx-banners">
                 {featuredDeck ? (
-                    <div className="relative overflow-hidden rounded-xl border border-line bg-surface-1/90">
+                    <div className="sx-panel sx-feature">
                         {featuredDeck.commander_name && (
-                            <img
-                                src={cardArtUrl(featuredDeck.commander_name)}
-                                alt=""
-                                className="absolute inset-y-0 right-0 h-full w-3/5 object-cover"
-                            />
+                            <img className="sx-feature-art" src={cardArtUrl(featuredDeck.commander_name)} alt="" />
                         )}
-                        <div className="absolute inset-0 bg-gradient-to-r from-surface-1 from-40% to-transparent" />
-                        <div className="relative flex h-full min-h-40 flex-col justify-center gap-3 p-6">
-                            <p className="section-title text-[11px] text-gold">Continue with</p>
+                        <div className="sx-feature-fade" />
+                        <div className="sx-feature-body">
+                            <span className="sx-kick">Continue with</span>
                             <div>
-                                <h2 className="text-2xl text-ink">{featuredDeck.name}</h2>
-                                <div className="mt-1 flex items-center gap-2 text-sm text-ink-muted">
-                                    <ColorIdentityPips identity={featuredDeck.color_identity} size="sm" />
-                                    <span>{featuredDeck.commander_name ?? featuredDeck.format}</span>
+                                <h2 className="sx-h2">{featuredDeck.name}</h2>
+                                <div className="sx-row">
+                                    <SxPips identity={featuredDeck.color_identity} />
+                                    <span className="sx-muted">
+                                        {featuredDeck.commander_name ?? featuredDeck.format}
+                                    </span>
                                 </div>
                             </div>
-                            <div className="flex gap-2">
+                            <div className="sx-row">
                                 <button
                                     type="button"
                                     onClick={() => launchQuickPlaytest(featuredDeck)}
-                                    className="btn-primary rounded px-4 py-1.5 text-sm font-semibold"
+                                    className="sx-btn-p"
+                                    style={{ width: 128 }}
                                 >
+                                    <Play className="h-3.5 w-3.5 fill-current" />
                                     Playtest
                                 </button>
-                                <Link
-                                    to={`/decks/${featuredDeck.id}`}
-                                    className="rounded-full px-3 py-1.5 text-sm font-medium text-ink-muted hover:text-ink"
-                                >
+                                <Link to={`/decks/${featuredDeck.id}`} className="sx-link">
                                     Edit deck
                                 </Link>
                             </div>
                         </div>
                     </div>
                 ) : (
-                    <div className="rune-frame group relative flex min-h-40 items-center justify-between overflow-hidden rounded-xl border border-line bg-surface-1/80 p-6 transition-colors hover:border-gold/60">
-                        <div className="relative z-10 flex flex-col items-start gap-4">
-                            <h2 className="font-display text-2xl tracking-wide text-ink">Bring your deck</h2>
-                            <Link to="/decks" className="btn-primary rounded px-5 py-2 text-sm font-semibold">
-                                Import a deck
-                            </Link>
+                    <div className="sx-panel sx-feature group">
+                        <div className="sx-feature-body">
+                            <span className="sx-kick">Bring your deck</span>
+                            <h2 className="sx-h2">Import a deck to start</h2>
+                            <div className="sx-row">
+                                <Link to="/decks" className="sx-btn-p" style={{ width: 128 }}>
+                                    Import a deck
+                                </Link>
+                            </div>
                         </div>
-                        {/* Fanned 3-card sleeve stack that spreads open on hover */}
+                        {/* Fanned 3-card sleeve stack on the right */}
                         <div
                             aria-hidden="true"
-                            className="pointer-events-none relative mr-4 hidden h-28 w-36 shrink-0 sm:block"
+                            className="pointer-events-none absolute bottom-4 right-6 hidden h-28 w-36 sm:block"
                         >
-                            <div className="absolute right-10 bottom-0 w-16 -rotate-12 transition-transform duration-300 group-hover:-translate-x-2 group-hover:-rotate-[18deg]">
+                            <div className="absolute right-10 bottom-0 w-16 -rotate-12">
                                 <SleeveBack sleeveId="izzet-foundry" compact />
                             </div>
-                            <div className="absolute right-5 bottom-1 w-16 rotate-0 transition-transform duration-300 group-hover:-translate-y-1.5">
+                            <div className="absolute right-5 bottom-1 w-16">
                                 <SleeveBack sleeveId="mana-halo" compact />
                             </div>
-                            <div className="absolute right-0 bottom-0 w-16 rotate-12 transition-transform duration-300 group-hover:translate-x-2 group-hover:rotate-[18deg]">
+                            <div className="absolute right-0 bottom-0 w-16 rotate-12">
                                 <SleeveBack sleeveId="arcane-gold" compact />
                             </div>
                         </div>
                     </div>
                 )}
 
-                <div className="rune-frame group relative flex min-h-40 items-center justify-between overflow-hidden rounded-xl border border-line bg-surface-1/80 p-6 transition-colors hover:border-gold/60">
-                    <div className="relative z-10 flex flex-col items-start gap-4">
-                        <h2 className="font-display text-xl tracking-wide text-ink">Solo Playtest</h2>
-                        <button
-                            type="button"
-                            onClick={() => launchQuickPlaytest()}
-                            className="btn-secondary rounded px-5 py-2 text-sm font-medium group-hover:border-gold/70 group-hover:text-gold-soft"
-                        >
-                            Start solo
-                        </button>
+                <div className="sx-panel sx-solo">
+                    <div className="sx-col">
+                        <h2 className="sx-h2">Solo Playtest</h2>
+                        <div>
+                            <button
+                                type="button"
+                                onClick={() => launchQuickPlaytest()}
+                                className="sx-btn-s"
+                                style={{ width: 140 }}
+                            >
+                                Start solo
+                            </button>
+                        </div>
                     </div>
-                    {/* Rotating arcane duel seal on the right */}
-                    <svg
-                        viewBox="0 0 120 120"
-                        aria-hidden="true"
-                        className="pointer-events-none mr-2 hidden h-28 w-28 shrink-0 text-gold opacity-45 transition-all duration-500 group-hover:rotate-45 group-hover:opacity-80 sm:block"
-                    >
+                    <svg viewBox="0 0 120 120" aria-hidden="true" className="sx-seal">
                         <circle
                             cx="60"
                             cy="60"
@@ -330,76 +320,69 @@ export default function LobbyIndex() {
             </div>
 
             {/* Tables */}
-            <h2 className="section-title mb-4">Open tables</h2>
+            <span className="sx-section">Open tables</span>
 
             {tables.error ? (
-                <p role="alert" className="py-14 text-center text-sm text-danger">
+                <p role="alert" className="sx-muted">
                     {errorMessage(tables.error, 'The tables could not be loaded.')}
                 </p>
             ) : tables.loading && visible.length === 0 ? (
-                <p className="py-14 text-center text-sm text-ink-muted">Loading tables…</p>
+                <p className="sx-muted">Loading tables…</p>
             ) : visible.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-line px-6 py-14 text-center">
-                    <p className="text-sm font-medium text-ink">No tables match.</p>
-                    <p className="mt-1 text-sm text-ink-muted">Clear the filters or host one yourself.</p>
+                <div className="sx-panel">
+                    <p className="sx-h4">No tables match.</p>
+                    <p className="sx-muted">Clear the filters or host one yourself.</p>
                 </div>
             ) : (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                <div className="sx-tables">
                     {visible.map(({ table, seats }) => {
                         const openSeats = Math.max(0, table.max_players - seats.length);
                         const botSeats = seats.filter((s) => s.isBot).length;
                         return (
-                            <div
-                                key={table.id}
-                                className="rune-frame group flex flex-col justify-between gap-4 rounded-md border border-line bg-surface-1 p-5 transition-colors hover:bg-surface-2/80"
-                            >
-                                <div className="flex flex-col gap-3">
-                                    <div className="flex items-center justify-between gap-2 text-[11px] uppercase tracking-[0.14em] text-ink-faint">
-                                        <span className="font-semibold text-gold-soft">
-                                            {table.format} · {table.starting_life} life
+                            <div key={table.id} className="sx-panel sx-tcard">
+                                <div className="sx-row sx-between">
+                                    <span className="sx-kick capitalize">
+                                        {table.format} · {table.starting_life} life
+                                    </span>
+                                    <span className="sx-status capitalize">
+                                        <i className="sx-dot" />
+                                        {table.status}
+                                    </span>
+                                </div>
+
+                                <h3 className="sx-h3 clip">{table.name}</h3>
+
+                                <div className="sx-row wrap">
+                                    {seats.map((seat, idx) => (
+                                        <span key={idx} className="sx-seatchip">
+                                            {seat.isBot ? (
+                                                <Bot className="h-[13px] w-[13px]" />
+                                            ) : (
+                                                <span className="sx-av sm">{seat.name.charAt(0)}</span>
+                                            )}
+                                            {seat.name}
                                         </span>
-                                        <span className="flex items-center gap-1.5 normal-case tracking-normal text-ink-muted">
-                                            <span className="h-1.5 w-1.5 rounded-full bg-ready" />
-                                            {table.status}
+                                    ))}
+                                    {openSeats > 0 && (
+                                        <span className="sx-muted sx-small">
+                                            +{openSeats} open {openSeats === 1 ? 'seat' : 'seats'}
                                         </span>
-                                    </div>
-
-                                    <h3 className="truncate font-display text-lg font-semibold tracking-wide text-ink">
-                                        {table.name}
-                                    </h3>
-
-                                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
-                                        {seats.map((seat, idx) => (
-                                            <span key={idx} className="inline-flex items-center gap-1.5 text-ink">
-                                                {seat.isBot ? (
-                                                    <Bot className="h-3.5 w-3.5 text-ink-faint" />
-                                                ) : (
-                                                    <AvatarMark className="h-3.5 w-3.5 text-gold" />
-                                                )}
-                                                <span className="max-w-[110px] truncate">{seat.name}</span>
-                                            </span>
-                                        ))}
-                                        {openSeats > 0 && (
-                                            <span className="text-ink-faint">
-                                                +{openSeats} open {openSeats === 1 ? 'seat' : 'seats'}
-                                            </span>
-                                        )}
-                                    </div>
-
-                                    {hasLimits(deckLimits(table)) && (
-                                        <p className="flex items-center gap-1.5 text-xs text-ink-faint">
-                                            <Scale className="h-3.5 w-3.5" strokeWidth={1.75} />
-                                            {limitsLine(deckLimits(table))}
-                                        </p>
                                     )}
                                 </div>
 
-                                <div className="flex items-center justify-between border-t border-line pt-3.5">
-                                    <span className="font-mono text-xs text-ink-faint">
+                                {hasLimits(deckLimits(table)) && (
+                                    <p className="sx-muted sx-small sx-row">
+                                        <Scale className="h-[13px] w-[13px]" strokeWidth={1.75} />
+                                        {limitsLine(deckLimits(table))}
+                                    </p>
+                                )}
+
+                                <div className="sx-tfoot">
+                                    <span className="sx-mono">
                                         {table.code}
                                         {botSeats > 0 ? ` · ${botSeats} ${botSeats === 1 ? 'bot' : 'bots'}` : ''}
                                     </span>
-                                    <div className="flex items-center gap-2">
+                                    <span className="sx-row">
                                         {table.host_user_id === user?.id && (
                                             <button
                                                 type="button"
@@ -419,18 +402,16 @@ export default function LobbyIndex() {
                                                             ),
                                                         );
                                                 }}
-                                                className="inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-xs text-ink-muted transition-colors hover:text-danger"
+                                                className="sx-btn-s"
                                             >
-                                                <Archive size={13} /> Close
+                                                <Archive className="h-[13px] w-[13px]" />
+                                                Close
                                             </button>
                                         )}
-                                        <Link
-                                            to={`/tables/${table.code}`}
-                                            className="btn-secondary rounded px-4 py-1.5 text-xs font-semibold uppercase tracking-wider group-hover:border-gold/70 group-hover:text-gold-soft"
-                                        >
+                                        <Link to={`/tables/${table.code}`} className="sx-btn-s">
                                             Open table
                                         </Link>
-                                    </div>
+                                    </span>
                                 </div>
                             </div>
                         );

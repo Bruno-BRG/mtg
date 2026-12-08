@@ -229,6 +229,8 @@ class TableApiTest extends ApiTest {
         setSeatDeck(host, code, 0, deck, 200);
         fillWithBot(host, code, 1, 200);
         setSeatDeck(host, code, 1, deck, 200);
+        // A table that is still waiting has no match: the seated host gets an empty match, not an error.
+        assertThat(call(get("/api/tables/{code}/match", code), host, 200).at("/match").isNull()).isTrue();
 
         JsonNode started = startMatch(host, code, 201);
 

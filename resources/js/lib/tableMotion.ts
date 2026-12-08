@@ -170,9 +170,15 @@ function pileRect(root: HTMLElement, seat: number): DOMRect | null {
     return root.querySelector<HTMLElement>(`[data-library-seat="${seat}"]`)?.getBoundingClientRect() ?? null;
 }
 
+/** Screen pixels per pixel of the element's own: the stage table is drawn scaled to the window. */
+function screenScale(el: HTMLElement, rect: DOMRect): number {
+    return el.offsetWidth > 0 && rect.width > 0 ? rect.width / el.offsetWidth : 1;
+}
+
 function flight(el: HTMLElement, from: DOMRect, to: DOMRect): void {
-    const dx = from.left - to.left;
-    const dy = from.top - to.top;
+    const k = screenScale(el, to);
+    const dx = (from.left - to.left) / k;
+    const dy = (from.top - to.top) / k;
     if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
     el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0px, 0px)' }], {
         duration: FLIGHT_MS,
@@ -185,8 +191,9 @@ function flight(el: HTMLElement, from: DOMRect, to: DOMRect): void {
  * Lands and spells alike, so a played card is always seen to travel rather than just appear.
  */
 function played(el: HTMLElement, from: DOMRect, to: DOMRect): void {
-    const dx = from.left - to.left;
-    const dy = from.top - to.top;
+    const k = screenScale(el, to);
+    const dx = (from.left - to.left) / k;
+    const dy = (from.top - to.top) / k;
     if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
     el.animate(
         [
@@ -213,7 +220,7 @@ function played(el: HTMLElement, from: DOMRect, to: DOMRect): void {
 
 /** Sideways only: the hand fans out and in, and hover lifts a card vertically. */
 function slide(el: HTMLElement, from: DOMRect, to: DOMRect): void {
-    const dx = from.left - to.left;
+    const dx = (from.left - to.left) / screenScale(el, to);
     if (Math.abs(dx) < 1) return;
     el.animate([{ transform: `translateX(${dx}px)` }, { transform: 'translateX(0px)' }], {
         duration: SLIDE_MS,
@@ -222,8 +229,9 @@ function slide(el: HTMLElement, from: DOMRect, to: DOMRect): void {
 }
 
 function draw(el: HTMLElement, from: DOMRect, to: DOMRect, delay: number): void {
-    const dx = from.left + from.width / 2 - (to.left + to.width / 2);
-    const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+    const k = screenScale(el, to);
+    const dx = (from.left + from.width / 2 - (to.left + to.width / 2)) / k;
+    const dy = (from.top + from.height / 2 - (to.top + to.height / 2)) / k;
     el.animate(
         [
             { opacity: 0, transform: `translate(${dx}px, ${dy}px) scale(0.5)` },

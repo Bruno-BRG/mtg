@@ -9,7 +9,7 @@ export type CombatRole = 'attacking' | 'blocking';
  * One spot in a row: a single permanent, or identical lands stacked on each other. attachments are the Auras and
  * Equipment on a single permanent, tucked under it as on a real table.
  */
-interface Pile {
+export interface Pile {
     key: string;
     cards: CardView[];
     attachments: CardView[];
@@ -234,7 +234,7 @@ function Slot({
  * attachment goes under the permanent at the bottom of the chain. One on a permanent of another seat stays in its own
  * row, since that permanent is drawn elsewhere.
  */
-function attachmentsByHost(cards: CardView[]): Map<number, CardView[]> {
+export function attachmentsByHost(cards: CardView[]): Map<number, CardView[]> {
     const byId = new Map(cards.map((card) => [card.id, card]));
     const result = new Map<number, CardView[]>();
     for (const card of cards) {
@@ -254,7 +254,7 @@ function attachmentsByHost(cards: CardView[]): Map<number, CardView[]> {
  * counters, one that is face down, one in combat, one with something to do, and one with cards attached stay on their
  * own, so each stays tappable and its combat role and attachments stay visible.
  */
-function piles(
+export function piles(
     cards: CardView[],
     actionable: (card: CardView) => boolean,
     combat: Map<number, CombatRole>,

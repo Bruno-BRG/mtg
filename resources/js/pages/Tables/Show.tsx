@@ -14,25 +14,38 @@ import {
     X,
 } from 'lucide-react';
 import { ProxyCard } from '../../components/ProxyCard';
-import { SleeveStack } from '../../components/SleeveBack';
-import { ActionDock, type DockHeading } from '../../components/tabletop/ActionDock';
-import { Battlefield, type CombatRole } from '../../components/tabletop/Battlefield';
+import { SleeveBack } from '../../components/SleeveBack';
+import type { CombatRole } from '../../components/tabletop/Battlefield';
 import { CardChoice, needsCardChoice } from '../../components/tabletop/CardChoice';
 import { NameSearch } from '../../components/tabletop/NameSearch';
-import { KeywordBadges } from '../../components/tabletop/KeywordBadges';
-import { LandTally } from '../../components/tabletop/LandTally';
-import { FloatingMana, ManaPoolBar } from '../../components/tabletop/ManaPoolBar';
-import { GameLog } from '../../components/tabletop/GameLog';
+import { FloatingMana } from '../../components/tabletop/ManaPoolBar';
 import { MatchResult } from '../../components/tabletop/MatchResult';
 import { OpeningRoll } from '../../components/tabletop/OpeningRoll';
 import { OptionButton } from '../../components/tabletop/OptionButton';
 import { OptionLabel } from '../../components/tabletop/OptionLabel';
-import { OpponentSeat } from '../../components/tabletop/OpponentSeat';
-import { parseStopOption, PhaseBar, phaseStopId } from '../../components/tabletop/PhaseBar';
-import { StackOverlay } from '../../components/tabletop/StackOverlay';
-import { TableArrows, type AimingArrow } from '../../components/tabletop/TableArrows';
+import { parseStopOption, phaseStopId } from '../../components/tabletop/PhaseBar';
+import { fightColors, TableArrows, type AimingArrow } from '../../components/tabletop/TableArrows';
 import { TableCard } from '../../components/tabletop/TableCard';
-import { CombatBanner, LifeChange, LifeFlash, TableNotices, TurnBanner } from '../../components/tabletop/TableCues';
+import { CombatBanner, LifeFlash, TableNotices, TurnBanner } from '../../components/tabletop/TableCues';
+import { frameColors, frameVars } from '../../components/tabletop/stage/cardColors';
+import { tableLayout, type StageMode } from '../../components/tabletop/stage/geometry';
+import {
+    CardPreview,
+    CommandZone,
+    LogChip,
+    MY_TINT,
+    OpponentHand,
+    Portrait,
+    SEAT_TINTS,
+    SeatLabel,
+    Zones,
+} from '../../components/tabletop/stage/Hud';
+import { SeatField, type FieldCardArgs } from '../../components/tabletop/stage/SeatField';
+import { StageDock } from '../../components/tabletop/stage/StageDock';
+import { StageFace } from '../../components/tabletop/stage/StageFace';
+import { StageMenu } from '../../components/tabletop/stage/StageMenu';
+import { StageStack } from '../../components/tabletop/stage/StageStack';
+import { useStage } from '../../components/tabletop/stage/useStage';
 import { TableFlourishes } from '../../components/tabletop/TableFlourishes';
 import { TableReadyRoom } from '../../components/tabletop/TableReadyRoom';
 import { api, ApiError, errorMessage } from '../../lib/api';
@@ -302,6 +315,10 @@ function MatchTable({
     const short = useShortTable();
     const coarse = useCoarsePointer();
     const phone = usePhoneTable();
+    const stage = useStage();
+    /** The preview keeps the last card the pointer rested on, as the prototype's preview panel does. */
+    const lastHovered = useRef<CardView | null>(null);
+    if (hoveredCard) lastHovered.current = hoveredCard;
 
     const mySeat = view.seat;
     const me = view.players.find((player) => player.seat === mySeat);
@@ -666,7 +683,7 @@ function MatchTable({
             attackDragRef.current = null;
             setAiming(null);
             const target = document.elementFromPoint(e.clientX, e.clientY);
-            if (target?.closest('.arena-seat') || target?.closest('[data-seat-target]')) {
+            if (target?.closest('.arena-seat, [data-seat-target], [data-attack-drop]')) {
                 void choose(drag.option);
             }
         };
@@ -1000,633 +1017,605 @@ function MatchTable({
 
     const zoneCards = zone ? (view.players.find((player) => player.seat === zone.seat)?.[zone.zone] ?? []) : [];
 
-    // The bottom-right action dock. On a phone it takes its own column, and the hand keeps to the left of it.
-    const dockShown =
-        !!prompt &&
-        !choosingCards &&
-        !respondingToStack &&
-        !choosingOpening &&
-        (prompt.kind === 'attackers' || prompt.kind === 'blockers' || prompt.kind === 'priority') &&
-        (dockOptions.length > 0 || prompt.kind === 'blockers');
-    // A short banner over the dock when blocking: who the fight is with, and what to click. Attacking needs none: the
-    // dock's own buttons ("Do not attack", "Attack with all (n)") already say it.
-    const dockHeading: DockHeading | null =
+    const real = cardStyle !== 'art';
+    const mode: StageMode = real ? 'realistic' : 'compact';
+    const L = tableLayout(mode, stage.width, stage.height, opponents.length);
+    const W = stage.width;
+    const fights = fightColors(view.combat);
+    const attackedSeats = new Set(view.combat.map((line) => line.defender_seat));
+    const seatSleeve = (seat: number) =>
+        seat === mySeat ? sleeveId : (seats.find((s) => s.seat === seat)?.sleeve ?? null);
+    const seatBot = (seat: number) => seats.find((s) => s.seat === seat)?.is_bot ?? false;
+    const tintOf = (seat: number) =>
+        seat === mySeat
+            ? MY_TINT
+            : SEAT_TINTS[
+                  Math.max(
+                      0,
+                      opponents.findIndex((player) => player.seat === seat),
+                  ) % SEAT_TINTS.length
+              ];
+    const actionable = (card: CardView) => (optionsByCard.get(card.id)?.length ?? 0) > 0;
+
+    // A short heading over the dock when blocking: who the fight is with, and what to click.
+    const dockHeading =
         prompt?.kind === 'blockers'
             ? blockFollowUp
-                ? {
-                      title: `Block with ${blockerName ?? 'your creature'}`,
-                      detail: 'Click an attacking creature',
-                      tone: 'block',
-                  }
+                ? { title: `Block with ${blockerName ?? 'your creature'}`, detail: 'Click an attacking creature' }
                 : {
                       title: 'Choose blockers',
-                      detail: `${attackersFacingMe.length} attacker${
-                          attackersFacingMe.length === 1 ? '' : 's'
-                      } · ${blockedCount} assigned · click a creature, then an attacker`,
-                      tone: 'block',
+                      detail: `${attackersFacingMe.length} attacker${attackersFacingMe.length === 1 ? '' : 's'} · ${blockedCount} assigned · click a creature, then an attacker`,
                   }
             : null;
+    const dockHint =
+        dockHeading?.detail ??
+        (prompt?.kind === 'pay_mana'
+            ? 'Tap highlighted lands to pay, or press Space to auto pay.'
+            : prompt && plainOptions.length === 0 && optionsByCard.size > 0
+              ? selectedId === null
+                  ? 'Tap a highlighted card to select it. Hold it for details.'
+                  : prompt.kind === 'choose_card'
+                    ? 'Tap the selected card again to choose it.'
+                    : 'Tap the selected card again to play it.'
+              : null);
+    const dockShown = !finished && !choosingCards && !(prompt?.searchable ?? false) && !choosingOpening;
+
+    /** A permanent on the stage: the prototype's face on a TableCard, which keeps every action of the old table. */
+    function fieldCard({ card, w, h, row, role, under }: FieldCardArgs, seat: number) {
+        const mine = seat === mySeat;
+        const options = optionsByCard.get(card.id) ?? [];
+        const canAttack = mine && prompt?.kind === 'attackers' && options.some((o) => o.kind === 'attack');
+        const canBlock = mine && potentialBlockerIds.has(card.id);
+        const blockOpt = canBlock ? options.find((o) => o.kind === 'block') : undefined;
+        const isTarget = targetableCardIds.has(card.id);
+        const aim = pickedTargetIds.includes(card.id) ? 'targeted' : isTarget ? 'targetable' : undefined;
+        const fight = fights.get(card.id);
+        const onTap = mine
+            ? canBlock
+                ? () => blockWith(card)
+                : () => tapCard(card)
+            : isTarget
+              ? () => targetCard(card)
+              : () => opponentCardAction(card);
+        return (
+            <div
+                onPointerDown={
+                    canAttack
+                        ? (e) => startAttackDrag(card, e)
+                        : blockOpt
+                          ? (e) => startBlockDrag(blockOpt, e)
+                          : undefined
+                }
+                onMouseEnter={() => setHoveredCard(card)}
+                onMouseLeave={() => setHoveredCard((c) => (c?.id === card.id ? null : c))}
+            >
+                <TableCard
+                    look="stage"
+                    card={cardFromView(card)}
+                    width={w}
+                    height={h}
+                    cardId={card.id}
+                    zone={zoneOf(seat, row === 'creature' ? 'creatures' : isLandView(card) ? 'lands' : 'other')}
+                    tapped={card.tapped}
+                    summoningSick={card.summoning_sick}
+                    faceDown={hiddenFace(card)}
+                    counters={card.counters.length}
+                    playable={options.length > 0 && !isTarget && !canBlock && under === null}
+                    selected={selectedId === card.id}
+                    title={card.name}
+                    onClick={onTap}
+                    onHold={() => setPeek(card)}
+                    onHoldEnd={() => setPeek(null)}
+                    onDetails={() => setInspected(card)}
+                    combat={role}
+                    frame={{ ...frameVars(frameColors(card)), ...(fight ? { '--fight': fight, '--pc': fight } : {}) }}
+                    attrs={{
+                        'data-fight': fight ? '' : undefined,
+                        'data-side': mine ? 'near' : 'far',
+                        'data-can-block': canBlock ? '' : undefined,
+                        'data-aim': aim,
+                    }}
+                    face={
+                        <StageFace
+                            card={card}
+                            mode={mode}
+                            land={row === 'land'}
+                            small={!mine && L.multi}
+                            combat={role}
+                            aim={aim}
+                            sleeveId={seatSleeve(seat)}
+                        />
+                    }
+                />
+            </div>
+        );
+    }
+
+    /** A commander in its zone: the card with a foil sweep. It can still be cast from there. */
+    function commanderCard(card: CardView, seat: number, w: number, h: number) {
+        const options = optionsByCard.get(card.id) ?? [];
+        return (
+            <div
+                onMouseEnter={() => setHoveredCard(card)}
+                onMouseLeave={() => setHoveredCard((c) => (c?.id === card.id ? null : c))}
+            >
+                <TableCard
+                    look="stage"
+                    card={cardFromView(card)}
+                    width={w}
+                    height={h}
+                    cardId={card.id}
+                    zone={zoneOf(seat, 'command')}
+                    playable={options.length > 0}
+                    selected={selectedId === card.id}
+                    title={`Commander: ${card.name}`}
+                    onClick={() => (seat === mySeat ? tapCard(card) : opponentCardAction(card))}
+                    onHold={() => setPeek(card)}
+                    onHoldEnd={() => setPeek(null)}
+                    onDetails={() => setInspected(card)}
+                    frame={frameVars(frameColors(card))}
+                    face={
+                        <>
+                            <StageFace card={card} mode={mode} sleeveId={seatSleeve(seat)} />
+                            <span className="stage-foil" aria-hidden="true" />
+                        </>
+                    }
+                />
+            </div>
+        );
+    }
+
+    const fieldProps = (seat: number) => ({
+        combat,
+        actionable,
+        real,
+        renderCard: (args: FieldCardArgs) => fieldCard(args, seat),
+    });
+
+    // The hand fans out over the bottom edge; with many cards the step shrinks so it keeps clear of the dock.
+    const hand = me.hand;
+    const handRoom = W - 2 * 262;
+    const handStep =
+        hand.length > 1 ? Math.min(L.hand.step, (handRoom - L.hand.width) / (hand.length - 1)) : L.hand.step;
+    const handLeft = L.cx - (L.hand.width + handStep * (hand.length - 1)) / 2;
+    const previewCard = hoveredCard ?? lastHovered.current;
+
+    const stageBackground = L.multi
+        ? [
+              ...L.opponent.panels.map(
+                  (panel, i) =>
+                      `radial-gradient(40% 50% at ${((panel.cx / W) * 100).toFixed(1)}% -6%, ${tintOf(opponents[i].seat)}66, transparent 70%)`,
+              ),
+              'radial-gradient(110% 60% at 50% 106%, rgb(255 90 61 / 0.42), rgb(255 90 61 / 0) 62%)',
+              'radial-gradient(ellipse at 50% 50%, #1b1f33 0%, #0d0f1a 70%, #07080d 100%)',
+          ].join(', ')
+        : undefined;
 
     return (
         <div
-            ref={fieldRef}
-            className="arena flex min-h-screen w-full flex-col text-ink md:h-dvh md:min-h-0 md:overflow-hidden"
+            className="stage-viewport"
             onPointerDown={(event) => {
                 // A press on open table (not on a card or a panel) drops the current pick.
-                if (selection && !(event.target as Element).closest('.table-card, .fixed')) setSelection(null);
-            }}
-            style={{
-                ['--mat-base' as string]: playmat.base,
-                ['--mat-ink' as string]: playmat.ink,
-                ['--mat-art' as string]: playmatArtUrl(playmat.id),
+                if (selection && !(event.target as Element).closest('.table-card, .fixed, .stage-dock, .stage-menu')) {
+                    setSelection(null);
+                }
             }}
         >
-            <header className="arena-hud sticky top-0 z-40 flex items-center justify-between gap-2 px-3 py-2 sm:gap-3 sm:px-4">
-                <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
-                    <Link
-                        to="/"
-                        className="flex shrink-0 items-center gap-1.5 rounded border border-line-strong bg-surface-2 px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-surface-3"
-                    >
-                        Lobby
-                    </Link>
-                    {viewerIsHost && (
-                        <button
-                            type="button"
-                            onClick={() => void closeTable()}
-                            disabled={!canCloseTable || busy}
-                            title={canCloseTable ? 'Close this table' : 'Finish the match before you close this table'}
-                            aria-label="Close table"
-                            className="flex shrink-0 items-center gap-1.5 rounded border border-line-strong bg-surface-2 px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-surface-3 disabled:opacity-40"
-                        >
-                            <Archive className="h-3.5 w-3.5" />
-                            <span className="hidden sm:inline">Close table</span>
-                        </button>
-                    )}
-                    <div className="min-w-0">
-                        <div className="flex min-w-0 items-center gap-2">
-                            <h1 className="min-w-0 truncate font-display text-base leading-tight text-ink sm:text-lg">
-                                {table.name}
-                            </h1>
-                            <span className="hidden shrink-0 rounded border border-line bg-surface-2 px-2 py-0.5 text-[10px] font-semibold capitalize text-gold sm:inline">
-                                {table.format}
-                            </span>
-                        </div>
-                        <p className="font-mono text-[10px] text-ink-muted max-sm:hidden">Code: {table.code}</p>
-                    </div>
-                </div>
-
-                <div className="flex shrink-0 items-center gap-1.5 rounded-md border border-line bg-surface-1 px-2.5 py-1.5 text-xs sm:gap-2 sm:px-3">
-                    {!finished && (
-                        <button
-                            type="button"
-                            onClick={() => void concede()}
-                            disabled={busy || conceded}
-                            title={conceded ? 'You conceded this match' : 'Give up this match'}
-                            aria-label="Concede match"
-                            className="flex shrink-0 items-center gap-1.5 rounded border border-danger-deep/60 bg-surface-2 px-2 py-1 text-[11px] font-medium text-ink hover:bg-surface-3 disabled:opacity-40"
-                        >
-                            <Flag className="h-3.5 w-3.5 text-danger" />
-                            <span className="hidden sm:inline">{conceded ? 'Conceded' : 'Concede'}</span>
-                        </button>
-                    )}
-                    <span className="font-bold whitespace-nowrap text-gold">Turn {view.turn}</span>
-                    <span className="text-ink-muted max-sm:hidden">{phaseLabel(view.phase)}</span>
-                    <button
-                        type="button"
-                        onClick={cycleCardScale}
-                        title="Change card size (Normal / Large / XL)"
-                        className="rounded border border-line bg-surface-2 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-ink-muted hover:border-gold/60 hover:bg-surface-3 hover:text-ink"
-                    >
-                        <span className="max-sm:hidden">Cards: </span>
-                        {cardScale === 'xl' ? 'XL' : cardScale === 'large' ? 'Large' : 'Normal'}
-                    </button>
-                    <button
-                        type="button"
-                        onClick={toggleCardStyle}
-                        aria-pressed={cardStyle === 'art'}
-                        title={
-                            cardStyle === 'art'
-                                ? 'Realistic: show the whole card on the battlefield'
-                                : 'Compact: show the art only, as in Arena'
-                        }
-                        className="rounded border border-line bg-surface-2 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-ink-muted hover:border-gold/60 hover:bg-surface-3 hover:text-ink"
-                    >
-                        <span className="max-sm:hidden">Mode: </span>
-                        {cardStyle === 'art' ? 'Compact' : 'Realistic'}
-                    </button>
-                    <button
-                        type="button"
-                        onClick={toggleMute}
-                        title={muted ? 'Unmute sound effects' : 'Mute sound effects'}
-                        aria-label={muted ? 'Unmute sound effects' : 'Mute sound effects'}
-                        className="rounded border border-line bg-surface-2 p-1.5 text-ink-muted hover:bg-surface-3 hover:text-ink"
-                    >
-                        {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5 text-gold" />}
-                    </button>
-                    {!finished && (
-                        <span className="flex items-center gap-1.5 text-[10px] text-ink-faint">
-                            <span
-                                className={`h-1.5 w-1.5 rounded-full ${live ? 'bg-gold' : 'animate-pulse bg-ink-faint'}`}
-                            />
-                            <span className="max-sm:sr-only">{live ? 'Live' : 'Reconnecting…'}</span>
-                        </span>
-                    )}
-                </div>
-            </header>
-
-            {notice && (
-                <div role="status" className="fixed top-16 left-1/2 z-50 -translate-x-1/2 px-4">
-                    <div className="flex items-center gap-2.5 rounded-md border border-gold-deep bg-surface-1 px-4 py-2.5 text-xs font-medium text-ink shadow-2xl">
-                        <AlertTriangle className="h-4 w-4 shrink-0 text-gold" />
-                        <span>{notice}</span>
-                        <button
-                            type="button"
-                            onClick={() => setNotice(null)}
-                            aria-label="Dismiss"
-                            className="rounded p-1 text-ink-muted hover:bg-surface-3 hover:text-ink"
-                        >
-                            <X className="h-3.5 w-3.5" />
-                        </button>
-                    </div>
-                </div>
-            )}
-
-            <div className="table-content flex flex-1 flex-col gap-3 px-4 py-3 pb-44 max-sm:px-2 max-sm:pb-60 sm:px-6 md:min-h-0 md:gap-2 md:overflow-y-auto md:py-2 md:pb-28">
-                {conceded && !finished && (
-                    <p
-                        role="status"
-                        className="rounded-md border border-danger-deep/60 bg-[#1f1014] px-4 py-2.5 text-xs text-ink"
-                    >
-                        You conceded. The rest of the table plays on without you.
-                    </p>
-                )}
-
-                {view.status === 'error' && (
-                    <p
-                        role="alert"
-                        className="rounded-md border border-danger-deep/60 bg-[#1f1014] px-4 py-2.5 text-xs text-ink"
-                    >
-                        The engine stopped this match. Reload the page to restore it from the journal.
-                    </p>
-                )}
-
-                {prompt &&
-                    !choosingCards &&
-                    !prompt.searchable &&
-                    !respondingToStack &&
-                    !choosingOpening &&
-                    prompt.kind !== 'priority' &&
-                    prompt.kind !== 'attackers' &&
-                    prompt.kind !== 'blockers' && (
-                        <div className="prompt-bar relative z-50 flex flex-wrap items-center justify-between gap-3 rounded-md border border-gold-deep/60 bg-gold-dim px-4 py-2.5">
-                            <div className="text-xs text-gold-soft">
-                                <span className="font-semibold">{prompt.title}</span>
-                                {prompt.kind === 'pay_mana' && (
-                                    <span className="ml-2 text-ink-muted">
-                                        Tap highlighted lands to pay, or press Space to auto pay.
-                                    </span>
-                                )}
-                                {plainOptions.length === 0 && optionsByCard.size > 0 && (
-                                    <span className="ml-2 text-ink-muted">
-                                        {selectedId === null
-                                            ? 'Tap a highlighted card to select it. Hold it for details.'
-                                            : prompt?.kind === 'choose_card'
-                                              ? 'Tap the selected card again to choose it. Hold it for details.'
-                                              : 'Tap the selected card again to play it. Hold it for details.'}
-                                    </span>
-                                )}
-                            </div>
-                            <div className="flex flex-wrap items-center gap-2">
-                                {selectedId !== null && (
-                                    <button
-                                        type="button"
-                                        onClick={() => setSelection(null)}
-                                        className="rounded border border-line-strong bg-surface-2 px-3 py-1.5 text-xs font-semibold text-ink hover:bg-surface-3"
-                                    >
-                                        Clear selection
-                                    </button>
-                                )}
-                                {plainOptions.map((option) => (
-                                    <OptionButton
-                                        key={option.id}
-                                        option={option}
-                                        emphasis={option === topBarPrimary ? 'primary' : 'secondary'}
-                                        busy={busy}
-                                        onClick={() => void choose(option)}
-                                    />
-                                ))}
-                            </div>
-                        </div>
-                    )}
-
-                {opponents.length > 0 && (
+            <div
+                ref={fieldRef}
+                className={`stage${real ? ' stage-real' : ''}`}
+                style={{
+                    width: W,
+                    height: stage.height,
+                    transform: `scale(${stage.scale})`,
+                    ['--opp-tint' as string]: opponents[0] ? tintOf(opponents[0].seat) : SEAT_TINTS[0],
+                    ...(stageBackground ? { background: stageBackground } : {}),
+                }}
+            >
+                {/* The opponents' half: dropping a dragged attacker anywhere here attacks. */}
+                {!L.multi && (
                     <div
-                        className={`arena-pod md:min-h-0 md:flex-[4] md:grid-rows-[minmax(0,1fr)] ${
-                            opponents.length > 1 ? 'arena-pod-multi' : ''
-                        }`}
-                    >
-                        {opponents.map((opponent) => (
-                            <OpponentSeat
-                                key={opponent.seat}
-                                player={opponent}
-                                bot={seats.find((seat) => seat.seat === opponent.seat)?.is_bot ?? false}
-                                sleeveId={seats.find((seat) => seat.seat === opponent.seat)?.sleeve ?? null}
-                                active={view.active_seat === opponent.seat}
-                                phaseLabel={phaseLabel(view.phase)}
-                                onInspect={opponentCardAction}
-                                onDetails={(card) => setInspected(card)}
-                                onHover={setHoveredCard}
-                                onHold={(card) => setPeek(card)}
-                                onHoldEnd={() => setPeek(null)}
-                                onOpenZone={(seat, zoneName) => setZone({ seat, zone: zoneName })}
-                                combat={combat}
-                                targetableSeat={targetOptionBySeat.has(opponent.seat)}
-                                onTargetSeat={targetSeat}
-                                targetableCardIds={targetableCardIds}
-                                selectedTargetCardIds={new Set(pickedTargetIds)}
-                                onTargetCard={targetCard}
-                                optionCardIds={blockTargetIds}
-                                onOptionCard={opponentCardAction}
-                                cardStyle={cardStyle}
-                            />
-                        ))}
-                    </div>
+                        className="stage-drop"
+                        data-attack-drop
+                        style={{ left: 0, top: 0, width: W, height: L.seam }}
+                    />
+                )}
+                {L.multi ? (
+                    <div className="stage-seam" style={{ top: L.seam }} />
+                ) : (
+                    <>
+                        <div className="stage-seam-glow" style={{ top: L.seam - 80 }} />
+                        <div className="stage-seam" style={{ top: L.seam }} />
+                    </>
                 )}
 
-                <div className="arena-turn flex flex-wrap items-center justify-between gap-2 px-3 py-1.5">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                        {view.players.map((player) => {
-                            const isActive = view.active_seat === player.seat;
-                            const isMe = player.seat === mySeat;
-                            return (
-                                <span
-                                    key={player.seat}
-                                    className={`flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] transition ${
-                                        isActive
-                                            ? isMe
-                                                ? 'border-gold bg-gold-dim font-semibold text-gold-soft shadow-[0_0_12px_rgba(217,178,106,0.35)]'
-                                                : 'border-danger-deep bg-[#261217] font-semibold text-danger shadow-[0_0_12px_rgba(239,123,134,0.3)]'
-                                            : 'border-line text-ink-muted'
-                                    }`}
-                                >
-                                    {isActive && (
-                                        <span
-                                            className={`h-1.5 w-1.5 animate-pulse rounded-full ${
-                                                isMe ? 'bg-gold' : 'bg-danger'
-                                            }`}
-                                        />
-                                    )}
-                                    {isMe ? 'You' : player.name}
-                                </span>
-                            );
-                        })}
-                    </div>
-                    <PhaseBar
-                        phase={view.phase}
-                        myTurn={view.active_seat === mySeat}
-                        stops={phaseStops}
-                        onToggleStop={togglePhaseStop}
-                    />
-                    <span className="text-xs text-ink-muted">{statusLine(view, mySeat, seatName)}</span>
-                </div>
-
-                <div
-                    className={`arena-player grid gap-4 p-1 transition md:min-h-0 md:flex-[7] md:grid-cols-[150px_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)_auto] lg:flex-[5] lg:grid-cols-[180px_minmax(0,1fr)_188px] lg:grid-rows-[minmax(0,1fr)] ${
-                        view.active_seat === mySeat ? 'arena-player-active' : ''
-                    }`}
-                >
-                    <aside className="flex flex-col gap-2.5">
-                        <div
-                            data-seat-target={mySeat}
-                            onClick={
-                                targetOptionBySeat.has(mySeat)
-                                    ? () => targetSeat(mySeat)
-                                    : () => setEmoteOpen((o) => !o)
-                            }
-                            role="button"
-                            tabIndex={0}
-                            title={targetOptionBySeat.has(mySeat) ? `Target ${playerName}` : 'Click for quick emotes'}
-                            className={`relative flex cursor-pointer items-center gap-2.5 rounded p-1 transition hover:bg-surface-2/60 ${
-                                targetOptionBySeat.has(mySeat) ? 'targetable-ring bg-surface-2/80' : ''
-                            }`}
-                        >
-                            {activeEmote && (
-                                <div className="pointer-events-none absolute -top-9 left-0 z-40 rounded-full border border-gold/70 bg-surface-1 px-3 py-1 text-xs font-semibold text-gold-soft shadow-xl">
-                                    {activeEmote}
-                                </div>
-                            )}
-                            {emoteOpen && !targetOptionBySeat.has(mySeat) && (
+                {opponents.map((opponent, i) => {
+                    const panel = L.opponent.panels[L.multi ? i : 0];
+                    const pcx = panel.cx;
+                    const bot = seatBot(opponent.seat);
+                    const tint = tintOf(opponent.seat);
+                    const commander = opponent.command[0];
+                    const under = attackedSeats.has(opponent.seat);
+                    if (!L.multi && i > 0) return null;
+                    return (
+                        <div key={opponent.seat} className="contents">
+                            {L.multi && (
                                 <div
-                                    onClick={(e) => e.stopPropagation()}
-                                    className="absolute top-12 left-0 z-50 flex flex-wrap gap-1 rounded-lg border border-line-strong bg-surface-1 p-2 shadow-2xl w-[176px]"
-                                >
-                                    {['Hello!', 'Nice!', 'Thinking…', 'Oops', 'Good Game'].map((em) => (
-                                        <button
-                                            key={em}
-                                            type="button"
-                                            onClick={() => sendEmote(em)}
-                                            className="rounded-full border border-line bg-surface-2 px-2.5 py-1 text-[11px] font-medium text-ink hover:border-gold hover:text-gold-soft"
-                                        >
-                                            {em}
-                                        </button>
-                                    ))}
-                                </div>
+                                    className="stage-panel"
+                                    data-attack-drop
+                                    style={{
+                                        left: panel.x,
+                                        top: 8,
+                                        width: panel.width,
+                                        height: L.seam - 18,
+                                        pointerEvents: 'auto',
+                                        background: `linear-gradient(180deg, ${tint}26, rgb(9 10 16 / 0) 70%)`,
+                                        boxShadow: under
+                                            ? '0 0 0 2px rgb(255 77 106 / 0.85), 0 0 40px rgb(255 77 106 / 0.35), inset 0 0 60px rgb(255 77 106 / 0.12)'
+                                            : '0 0 0 1px rgb(255 255 255 / 0.08)',
+                                    }}
+                                />
                             )}
-                            <div
-                                className="flex h-10 w-10 items-center justify-center rounded border border-line bg-void text-lg"
-                                style={{ boxShadow: 'inset 0 0 0 1px #52525b88' }}
-                            >
-                                <AvatarMark id={avatarIcon} className="h-5 w-5" />
-                            </div>
-                            <div className="min-w-0">
-                                <div className="flex items-center gap-1.5">
-                                    <p className="truncate text-sm font-semibold text-ink">{playerName}</p>
-                                    {view.active_seat === mySeat && (
-                                        <span className="turn-badge-mine shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider">
-                                            Your Turn
+                            <SeatField
+                                cards={opponent.battlefield}
+                                creature={L.opponent.creature}
+                                land={L.opponent.land}
+                                creatureY={L.opponent.creatureY}
+                                landY={L.opponent.landY}
+                                cx={pcx}
+                                rowWidth={L.opponent.rowWidth}
+                                side="far"
+                                {...fieldProps(opponent.seat)}
+                            />
+                            <Portrait
+                                cx={pcx}
+                                top={L.opponent.portraitTop}
+                                size={L.opponent.portraitSize}
+                                seat={opponent.seat}
+                                name={opponent.name}
+                                life={opponent.life}
+                                tint={tint}
+                                active={view.active_seat === opponent.seat}
+                                art={commander ?? null}
+                                bot={bot}
+                                targetable={targetOptionBySeat.has(opponent.seat)}
+                                onTarget={() => targetSeat(opponent.seat)}
+                            />
+                            {L.multi ? (
+                                <>
+                                    <SeatLabel
+                                        x={panel.x + 16}
+                                        y={16}
+                                        name={opponent.name}
+                                        lines={[bot ? 'Bot' : 'Player', `${opponent.hand_size} in hand`]}
+                                        handSeat={opponent.seat}
+                                    />
+                                    <div className="stage-chips" style={{ left: panel.x + 16, top: 76 }}>
+                                        <button
+                                            type="button"
+                                            className="stage-chip"
+                                            onClick={() => setZone({ seat: opponent.seat, zone: 'graveyard' })}
+                                        >
+                                            Graveyard {opponent.graveyard.length}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className="stage-chip"
+                                            onClick={() => setZone({ seat: opponent.seat, zone: 'exile' })}
+                                        >
+                                            Exile {opponent.exile.length}
+                                        </button>
+                                    </div>
+                                    <div
+                                        className="stage-hud stage-zones stage-zones-sm"
+                                        style={{ left: pcx - 96, top: 14 }}
+                                    >
+                                        <div
+                                            className="stage-zone"
+                                            title={`Library: ${opponent.library_size}`}
+                                            data-library-seat={opponent.seat}
+                                        >
+                                            <div className="stage-pile">
+                                                <SleeveBack sleeveId={seatSleeve(opponent.seat)} compact />
+                                            </div>
+                                            <span className="stage-zc">{opponent.library_size}</span>
+                                        </div>
+                                    </div>
+                                    {commander && (
+                                        <CommandZone x={pcx + 50} y={real ? 4 : 6}>
+                                            {real
+                                                ? commanderCard(commander, opponent.seat, 52, 73)
+                                                : commanderCard(commander, opponent.seat, 92, 66)}
+                                        </CommandZone>
+                                    )}
+                                    {under && (
+                                        <span
+                                            className="stage-chip stage-chip-alert"
+                                            style={{ left: panel.x + panel.width - 150, top: real ? 310 : 300 }}
+                                        >
+                                            Under attack
                                         </span>
                                     )}
-                                </div>
-                                <p className="text-[10px] text-ink-faint">
-                                    Hand {me.hand_size} · Library {me.library_size}
-                                </p>
-                            </div>
-                        </div>
-                        <LandTally cards={me.battlefield} />
-                        {/* The full pool bar is for wide desktops; everywhere else the floating mana shows here. */}
-                        <FloatingMana manaPool={toManaPool(me.mana_pool)} className={short ? '' : 'lg:hidden'} />
-                        <div
-                            className={`relative rounded border border-line bg-void p-2 transition ${
-                                lifeShaking ? 'life-hit-shake' : ''
-                            }`}
-                        >
-                            <LifeChange life={me.life} />
-                            <div className="flex items-center justify-between">
-                                <span className="text-[10px] uppercase tracking-[0.12em] text-ink-faint">Life</span>
-                                <span className="flex items-center gap-1.5 font-display text-2xl text-ink tabular-nums">
-                                    <Heart className="h-4 w-4 fill-danger text-danger" />
-                                    {me.life}
-                                </span>
-                            </div>
-                            {incomingPower > 0 && (
-                                <p className="mt-1 text-right text-[10px] font-bold text-danger tabular-nums">
-                                    {incomingPower} incoming
-                                </p>
-                            )}
-                        </div>
-                        {/* Tall on purpose: on a tablet in portrait it would push the whole table below the fold. */}
-                        {!short && (
-                            <div className="hidden lg:block">
-                                <ManaPoolBar manaPool={toManaPool(me.mana_pool)} />
-                            </div>
-                        )}
-                    </aside>
-
-                    <section
-                        className="arena-field arena-lane flex min-h-[220px] min-w-0 flex-col p-2 md:min-h-0"
-                        data-drop-zone="battlefield"
-                    >
-                        <div className="flex items-center justify-between gap-2 px-1">
-                            <ZoneTitle label="Your battlefield" count={me.battlefield.length} />
-                        </div>
-                        <Battlefield
-                            cards={me.battlefield}
-                            side="near"
-                            front={
-                                short
-                                    ? [Math.round(56 * scaleFactor), Math.round(132 * scaleFactor)]
-                                    : [Math.round(64 * scaleFactor), Math.round(160 * scaleFactor)]
-                            }
-                            back={
-                                short
-                                    ? [Math.round(40 * scaleFactor), Math.round(92 * scaleFactor)]
-                                    : [Math.round(48 * scaleFactor), Math.round(108 * scaleFactor)]
-                            }
-                            combat={combat}
-                            art={cardStyle === 'art'}
-                            actionable={(card) => (optionsByCard.get(card.id)?.length ?? 0) > 0}
-                            empty="Nothing on your battlefield yet. Drag a card here to play it."
-                            className="flex-1 pt-1 pb-7"
-                            renderCard={(card, width, row, role) => {
-                                const canAttack =
-                                    prompt?.kind === 'attackers' &&
-                                    (optionsByCard.get(card.id)?.some((o) => o.kind === 'attack') ?? false);
-                                const canBlock = potentialBlockerIds.has(card.id);
-                                const isTarget = targetableCardIds.has(card.id);
-                                const isPickedTarget = pickedTargetIds.includes(card.id);
-                                const blockOpt = canBlock
-                                    ? (optionsByCard.get(card.id) ?? []).find((o) => o.kind === 'block')
-                                    : undefined;
-                                const cardProps = boardProps(card);
-                                return (
-                                    <div
-                                        onPointerDown={
-                                            canAttack
-                                                ? (e) => startAttackDrag(card, e)
-                                                : blockOpt
-                                                  ? (e) => startBlockDrag(blockOpt, e)
-                                                  : undefined
-                                        }
-                                        onMouseEnter={() => setHoveredCard(card)}
-                                        onMouseLeave={() => setHoveredCard((c) => (c?.id === card.id ? null : c))}
-                                        className={
-                                            isPickedTarget
-                                                ? 'targeted-reticle relative rounded'
-                                                : isTarget
-                                                  ? 'targetable-ring relative rounded'
-                                                  : canAttack
-                                                    ? 'attacker-ready-ring relative rounded'
-                                                    : canBlock
-                                                      ? 'blocker-ready-ring relative rounded'
-                                                      : 'relative'
-                                        }
-                                    >
-                                        <BoardCard
-                                            card={card}
-                                            width={width}
-                                            zone={zoneOf(
-                                                mySeat,
-                                                row === 'front' ? 'creatures' : isLandView(card) ? 'lands' : 'other',
-                                            )}
-                                            combat={role}
-                                            {...cardProps}
-                                            onTap={canBlock ? () => blockWith(card) : cardProps.onTap}
-                                            sleeveId={sleeveId}
-                                            styleMode={cardStyle}
-                                        />
-                                        {canBlock && (
-                                            <span className="blocker-ready-badge" title="Can block" aria-hidden="true">
-                                                <Shield className="h-3 w-3" />
-                                            </span>
-                                        )}
-                                        <KeywordBadges card={card} stats={cardStyle !== 'art'} />
-                                    </div>
-                                );
-                            }}
-                        />
-                    </section>
-
-                    <aside className="grid grid-cols-2 content-start gap-2.5 text-[10px] text-ink-muted md:col-span-2 md:grid-cols-4 lg:col-span-1 lg:grid-cols-2">
-                        <div className="flex flex-col items-center gap-1.5">
-                            <span className="zone-title">Library</span>
-                            {me.library_top ? (
-                                // An effect lets you look at the top card (Muad'Dib, Courser of Kruphix): it lies face up.
-                                <div data-library-seat={mySeat} title="Top card of your library">
-                                    <BoardCard
-                                        card={me.library_top}
-                                        zone={zoneOf(mySeat, 'library')}
-                                        width={short ? 60 : 74}
-                                        {...boardProps(me.library_top)}
-                                        sleeveId={sleeveId}
-                                    />
-                                </div>
+                                </>
                             ) : (
-                                <div className="zone-card w-[74px]" data-library-seat={mySeat}>
-                                    <SleeveStack sleeveId={sleeveId} count={me.library_size} />
-                                </div>
+                                <>
+                                    <Zones
+                                        x={L.cx - 234}
+                                        y={12}
+                                        seat={opponent.seat}
+                                        library={opponent.library_size}
+                                        graveyard={opponent.graveyard}
+                                        exile={opponent.exile.length}
+                                        sleeveId={seatSleeve(opponent.seat)}
+                                        onOpen={(zoneName) => setZone({ seat: opponent.seat, zone: zoneName })}
+                                    />
+                                    {commander && (
+                                        <CommandZone x={real ? L.cx + 210 : L.cx + 64} y={4}>
+                                            {real
+                                                ? commanderCard(commander, opponent.seat, 60, 84)
+                                                : commanderCard(commander, opponent.seat, 112, 82)}
+                                        </CommandZone>
+                                    )}
+                                    <OpponentHand
+                                        cx={real ? L.cx + 340 : L.cx + 270}
+                                        top={-26}
+                                        count={opponent.hand_size}
+                                        sleeveId={seatSleeve(opponent.seat)}
+                                        seat={opponent.seat}
+                                    />
+                                    <SeatLabel
+                                        x={real ? L.cx + 410 : L.cx + 336}
+                                        y={18}
+                                        name={opponent.name}
+                                        lines={[`${bot ? 'Bot' : 'Player'} · ${opponent.hand_size} in hand`]}
+                                    />
+                                </>
                             )}
-                            <span className="zone-count">
-                                {me.library_size}
-                                {me.library_top && ' · top shown'}
-                            </span>
                         </div>
+                    );
+                })}
 
-                        <div className="flex flex-col items-center gap-1.5">
-                            <span className="zone-title">Command</span>
-                            {me.command[0] ? (
+                {/* The viewer's half. A hand card dropped anywhere on it is played. */}
+                <div className="stage-drop-zone" data-drop-zone="battlefield">
+                    <div
+                        className="stage-drop"
+                        style={{
+                            left: 262,
+                            top: L.seam + 10,
+                            width: W - 524,
+                            height: Math.max(0, L.me.portraitTop - L.seam - 20),
+                        }}
+                    />
+                    <SeatField
+                        cards={me.battlefield}
+                        creature={L.me.creature}
+                        land={L.me.land}
+                        creatureY={L.me.creatureY}
+                        landY={L.me.landY}
+                        cx={L.cx}
+                        rowWidth={L.me.rowWidth}
+                        side="near"
+                        {...fieldProps(mySeat)}
+                    />
+                </div>
+
+                <Portrait
+                    cx={L.cx}
+                    top={L.me.portraitTop}
+                    size={80}
+                    seat={mySeat}
+                    name={playerName}
+                    life={me.life}
+                    tint={MY_TINT}
+                    active={view.active_seat === mySeat}
+                    art={me.command[0] ?? null}
+                    bot={false}
+                    icon={<AvatarMark id={avatarIcon} className="h-1/2 w-1/2" />}
+                    targetable={targetOptionBySeat.has(mySeat)}
+                    onTarget={() => targetSeat(mySeat)}
+                    shaking={lifeShaking}
+                />
+                {activeEmote && (
+                    <div className="stage-emote" style={{ left: L.cx, top: L.me.portraitTop - 44 }}>
+                        {activeEmote}
+                    </div>
+                )}
+                {incomingPower > 0 && (
+                    <span
+                        className="stage-chip stage-chip-alert"
+                        style={{ left: L.cx + 44, top: L.me.portraitTop + 56 }}
+                    >
+                        {incomingPower} incoming
+                    </span>
+                )}
+                <Zones
+                    x={L.me.zonesX}
+                    y={L.me.zonesY}
+                    seat={mySeat}
+                    library={me.library_size}
+                    graveyard={me.graveyard}
+                    exile={me.exile.length}
+                    sleeveId={sleeveId}
+                    libraryTop={
+                        me.library_top ? (
+                            <div title="Top card of your library">
                                 <BoardCard
-                                    card={me.command[0]}
-                                    zone={zoneOf(mySeat, 'command')}
-                                    width={short ? 60 : 74}
-                                    {...boardProps(me.command[0])}
+                                    card={me.library_top}
+                                    zone={zoneOf(mySeat, 'library')}
+                                    width={52}
+                                    {...boardProps(me.library_top)}
                                     sleeveId={sleeveId}
                                 />
-                            ) : (
-                                <div className="zone-card flex aspect-[5/7] w-[74px]items-center justify-center rounded border border-dashed border-line bg-void text-center text-ink-faint">
-                                    None
-                                </div>
-                            )}
-                        </div>
-
-                        <button
-                            type="button"
-                            onClick={() => setZone({ seat: mySeat, zone: 'graveyard' })}
-                            className="flex flex-col items-center gap-1.5 rounded p-0.5 hover:text-ink"
-                        >
-                            <span className="zone-title">Graveyard</span>
-                            {me.graveyard[0] ? (
-                                <TableCard
-                                    card={cardFromView(me.graveyard[0])}
-                                    width={short ? 60 : 74}
-                                    cardId={me.graveyard[0].id}
-                                    zone={zoneOf(mySeat, 'graveyard')}
-                                />
-                            ) : (
-                                <div className="zone-card flex aspect-[5/7] w-[74px]items-center justify-center rounded border border-dashed border-line bg-void">
-                                    <Skull className="h-4 w-4 text-ink-faint" />
-                                </div>
-                            )}
-                            <span className="zone-count">{me.graveyard.length}</span>
-                        </button>
-
-                        <button
-                            type="button"
-                            onClick={() => setZone({ seat: mySeat, zone: 'exile' })}
-                            className="flex flex-col items-center gap-1.5 rounded p-0.5 hover:text-ink"
-                        >
-                            <span className="zone-title">Exile</span>
-                            {me.exile[0] ? (
-                                <TableCard
-                                    card={cardFromView(me.exile[0])}
-                                    width={short ? 60 : 74}
-                                    cardId={me.exile[0].id}
-                                    zone={zoneOf(mySeat, 'exile')}
-                                />
-                            ) : (
-                                <div className="zone-card flex aspect-[5/7] w-[74px]items-center justify-center rounded border border-dashed border-line bg-void">
-                                    <Ban className="h-4 w-4 text-ink-faint" />
-                                </div>
-                            )}
-                            <span className="zone-count">{me.exile.length}</span>
-                        </button>
-                    </aside>
+                            </div>
+                        ) : undefined
+                    }
+                    onOpen={(zoneName) => setZone({ seat: mySeat, zone: zoneName })}
+                />
+                <div className="stage-mana" style={{ left: L.me.zonesX, top: L.me.zonesY - 44 }}>
+                    <FloatingMana manaPool={toManaPool(me.mana_pool)} />
                 </div>
-            </div>
+                {me.command[0] && (
+                    <CommandZone x={L.me.commander.x} y={L.me.commander.y}>
+                        {commanderCard(me.command[0], mySeat, L.me.commander.w, L.me.commander.h)}
+                    </CommandZone>
+                )}
 
-            <div
-                className={`arena-hand pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-4 max-sm:px-1 ${
-                    dockShown ? 'max-sm:right-[122px]' : ''
-                }`}
-            >
-                <div
-                    className={`pointer-events-auto max-w-full rounded-t-md px-4 pt-1 transition-transform duration-300 ease-out ${
-                        selectedInHand ? 'translate-y-0' : 'translate-y-[52%] [&:hover]:translate-y-0'
-                    }`}
-                >
-                    <div className="hand-row flex min-h-[168px] items-end justify-start overflow-x-auto px-4 pt-8 pb-4 sm:justify-center">
-                        {me.hand.length === 0 ? (
-                            <p className="my-auto rounded border border-line bg-surface-1 px-4 py-1.5 text-xs text-ink-muted">
-                                Your hand is empty.
-                            </p>
-                        ) : (
-                            me.hand.map((card, idx) => {
-                                const mid = (me.hand.length - 1) / 2;
-                                const angle = (idx - mid) * (me.hand.length > 9 ? 1.6 : 2.4);
-                                const drop = Math.abs(idx - mid) * (me.hand.length > 9 ? 2 : 3.5);
-                                return (
-                                    <div
-                                        key={card.id}
-                                        className={`hand-slot relative shrink-0 ${
-                                            me.hand.length > 8
-                                                ? '-ml-8 first:ml-0'
-                                                : me.hand.length > 5
-                                                  ? '-ml-4 first:ml-0'
-                                                  : 'mx-1'
-                                        }`}
-                                        style={{
-                                            ['--fan' as string]: `rotate(${angle}deg) translateY(${drop}px)`,
-                                        }}
-                                    >
-                                        <BoardCard
-                                            card={card}
-                                            width={handCardWidth}
-                                            zone={zoneOf(mySeat, 'hand')}
-                                            {...boardProps(card)}
-                                            onTap={() => handTap(card)}
-                                            onDrop={(zone) => dropOnTable(card, zone)}
-                                            sleeveId={sleeveId}
-                                        />
-                                    </div>
-                                );
-                            })
+                {hand.map((card, i) => {
+                    const mid = (hand.length - 1) / 2;
+                    const dy = (i - mid) * (i - mid) * 4;
+                    return (
+                        <div
+                            key={card.id}
+                            className="stage-hand-card"
+                            data-raised={selectedId === card.id ? '' : undefined}
+                            style={{
+                                left: handLeft + i * handStep,
+                                top: L.hand.top + dy,
+                                zIndex: 30 + i,
+                                transform: `rotate(${(i - mid) * 4}deg)`,
+                                ['--raise' as string]: `${-(106 + dy)}px`,
+                            }}
+                            onMouseEnter={() => setHoveredCard(card)}
+                            onMouseLeave={() => setHoveredCard((c) => (c?.id === card.id ? null : c))}
+                        >
+                            <BoardCard
+                                card={card}
+                                width={L.hand.width}
+                                zone={zoneOf(mySeat, 'hand')}
+                                {...boardProps(card)}
+                                onTap={() => handTap(card)}
+                                onDrop={(dropZone) => dropOnTable(card, dropZone)}
+                                sleeveId={sleeveId}
+                            />
+                        </div>
+                    );
+                })}
+
+                <LogChip x={L.log.x} y={L.log.y} lines={view.log ?? []} up={L.multi} />
+                <StageMenu
+                    x={L.settings.x}
+                    y={L.settings.y}
+                    live={live}
+                    finished={finished}
+                    busy={busy}
+                    conceded={conceded}
+                    viewerIsHost={viewerIsHost}
+                    canCloseTable={canCloseTable}
+                    realistic={real}
+                    muted={muted}
+                    autoPayMana={autoPayMana}
+                    fullControl={{ on: fullControlOn, available: !!fullControlOption }}
+                    onCloseTable={() => void closeTable()}
+                    onConcede={() => void concede()}
+                    onToggleMode={toggleCardStyle}
+                    onToggleMute={toggleMute}
+                    onToggleAutoPay={toggleAutoPayMana}
+                    onToggleFullControl={() => fullControlOption && void choose(fullControlOption)}
+                    onEmote={sendEmote}
+                />
+                {previewCard && !inspected && !peek && (
+                    <CardPreview
+                        x={L.preview.x}
+                        y={L.preview.y}
+                        w={L.preview.w}
+                        h={L.preview.h}
+                        card={
+                            <ProxyCard
+                                card={cardFromView(previewCard)}
+                                sleeveId={seatSleeve(previewCard.controller_seat)}
+                                size="lg"
+                                interactive={false}
+                                faceDown={hiddenFace(previewCard)}
+                                counters={previewCard.counters.length}
+                                className="!w-full"
+                            />
+                        }
+                    />
+                )}
+
+                <StageStack
+                    x={L.stack.x}
+                    y={L.stack.y}
+                    w={L.stack.w}
+                    h={L.stack.h}
+                    stack={view.stack}
+                    mySeat={mySeat}
+                    seatName={seatName}
+                />
+                {isTargetingPrompt && !choosingCards && targetSource && (
+                    <div
+                        data-floating-source="true"
+                        className="stage-source"
+                        style={{
+                            left: view.stack.length > 0 ? L.stack.x - L.stack.w - 24 : L.stack.x,
+                            top: L.stack.y + 28,
+                            width: L.stack.w,
+                            height: L.stack.h,
+                        }}
+                    >
+                        <ProxyCard
+                            key={targetSource.id}
+                            card={cardFromView(targetSource)}
+                            sleeveId={sleeveId}
+                            size="lg"
+                            interactive={false}
+                            className="!w-full"
+                        />
+                    </div>
+                )}
+
+                {dockShown && (
+                    <StageDock
+                        x={L.dock.x}
+                        bottom={L.dock.bottom}
+                        prompt={prompt}
+                        options={dockOptions}
+                        status={dockHeading?.title ?? statusLine(view, mySeat, seatName)}
+                        hint={dockHint}
+                        turn={view.turn}
+                        phase={view.phase}
+                        myTurn={view.active_seat === mySeat}
+                        stackSize={view.stack.length}
+                        busy={busy}
+                        stops={phaseStops}
+                        onToggleStop={togglePhaseStop}
+                        autoPass={autoPass}
+                        onToggleAutoPass={() => setAutoPass((v) => !v)}
+                        passTurnOption={plainOptions.find((option) => option.kind === 'pass_turn') ?? null}
+                        attackReady={attackOptions.length}
+                        attackAll={attackAll}
+                        onToggleAttackAll={() => setAttackAll((on) => !on)}
+                        onChoose={(option) => void choose(option)}
+                        extra={
+                            selectedId !== null ? (
+                                <button type="button" className="stage-secondary" onClick={() => setSelection(null)}>
+                                    Clear selection
+                                </button>
+                            ) : null
+                        }
+                    />
+                )}
+
+                {(notice || (conceded && !finished) || view.status === 'error') && (
+                    <div
+                        role="status"
+                        className="stage-notice"
+                        style={{ left: L.cx, top: L.multi ? L.seam + 12 : L.seam - 22 }}
+                    >
+                        <span>
+                            {notice ??
+                                (view.status === 'error'
+                                    ? 'The engine stopped this match. Reload the page to restore it from the journal.'
+                                    : 'You conceded. The rest of the table plays on without you.')}
+                        </span>
+                        {notice && (
+                            <button type="button" onClick={() => setNotice(null)} aria-label="Dismiss">
+                                <X className="h-4 w-4" />
+                            </button>
                         )}
                     </div>
-                </div>
+                )}
             </div>
-
-            {/* MTG Arena-style bottom-right action dock: one primary answer, the rest by kind, switches in its gear */}
-            {dockShown && prompt && (
-                <ActionDock
-                    prompt={prompt}
-                    options={dockOptions}
-                    heading={dockHeading}
-                    busy={busy}
-                    autoPass={autoPass}
-                    autoPayMana={autoPayMana}
-                    fullControlOn={fullControlOn}
-                    fullControlOption={fullControlOption ?? null}
-                    passTurnOption={plainOptions.find((option) => option.kind === 'pass_turn') ?? null}
-                    myTurn={view.active_seat === mySeat}
-                    phase={view.phase}
-                    stackSize={view.stack.length}
-                    attackAll={attackAll}
-                    attackReady={attackOptions.length}
-                    onChoose={(option) => void choose(option)}
-                    onToggleAutoPass={() => setAutoPass((v) => !v)}
-                    onToggleAutoPay={toggleAutoPayMana}
-                    onToggleAttackAll={() => setAttackAll((on) => !on)}
-                />
-            )}
 
             {resolveFlash && (
                 <div
@@ -1634,29 +1623,18 @@ function MatchTable({
                     className="spell-resolve-flash pointer-events-none fixed top-1/2 left-1/2 z-40 h-40 w-40 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-gold/70 bg-gold/10"
                 />
             )}
-
+            <TableArrows
+                combat={view.combat}
+                stack={view.stack}
+                players={view.players}
+                aiming={aiming}
+                scale={stage.scale}
+            />
             <TurnBanner turn={view.turn} activeSeat={view.active_seat} mySeat={mySeat} seatName={seatName} />
             <LifeFlash life={me.life} />
             <CombatBanner view={view} mySeat={mySeat} />
             <TableNotices view={view} mySeat={mySeat} />
             <TableFlourishes view={view} mySeat={mySeat} sleeveId={sleeveId} />
-            {isTargetingPrompt && !choosingCards && targetSource && (
-                <div
-                    data-floating-source="true"
-                    className="pointer-events-none fixed bottom-28 left-1/2 z-40 -translate-x-1/2 rounded-lg border border-sky-400/70 bg-surface-1/90 p-1.5 shadow-[0_0_32px_rgba(56,189,248,0.55)] pointer-fine:backdrop-blur-sm"
-                >
-                    <ProxyCard
-                        key={targetSource.id}
-                        card={cardFromView(targetSource)}
-                        sleeveId={sleeveId}
-                        size="sm"
-                        interactive={false}
-                        className="!w-[116px]"
-                    />
-                </div>
-            )}
-            <TableArrows combat={view.combat} stack={view.stack} players={view.players} aiming={aiming} />
-            <GameLog lines={view.log ?? []} />
             {!finished && (
                 <OpeningRoll
                     view={view}
@@ -1667,17 +1645,6 @@ function MatchTable({
                 />
             )}
             {finished && <MatchResult view={view} mySeat={mySeat} conceded={conceded} seatName={seatName} />}
-            <StackOverlay
-                stack={view.stack}
-                sleeveId={sleeveId}
-                seatName={seatName}
-                prompt={respondingToStack ? prompt : null}
-                waitingSeat={view.waiting_seat ?? null}
-                mySeat={mySeat}
-                busy={busy}
-                onChoose={(option) => void choose(option)}
-                autoCollapse={isTargetingPrompt}
-            />
 
             {prompt && choosingCards && (
                 <CardChoice
@@ -1708,24 +1675,6 @@ function MatchTable({
                 />
             )}
 
-            {hoveredCard && !inspected && !peek && (
-                <div className="pointer-events-none fixed top-20 left-4 z-40 hidden lg:block">
-                    <div className="rounded-lg border border-gold/40 bg-surface-1/95 p-1.5 shadow-2xl pointer-fine:backdrop-blur-sm">
-                        <ProxyCard
-                            card={cardFromView(hoveredCard)}
-                            sleeveId={sleeveId}
-                            size="lg"
-                            interactive={false}
-                            faceDown={hiddenFace(hoveredCard)}
-                            counters={hoveredCard.counters.length}
-                            className={
-                                cardScale === 'xl' ? '!w-[300px]' : cardScale === 'large' ? '!w-[264px]' : '!w-[224px]'
-                            }
-                        />
-                    </div>
-                </div>
-            )}
-
             {peek && <CardPeek card={peek} />}
 
             {inspected && (
@@ -1736,6 +1685,17 @@ function MatchTable({
                     onChoose={(option) => void choose(option)}
                     onClose={() => setInspected(null)}
                 />
+            )}
+
+            {stage.portrait && (
+                <div className="stage-rotate" role="alert">
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <rect x="7" y="2" width="10" height="20" rx="2" />
+                        <path d="M11 18h2" strokeLinecap="round" />
+                    </svg>
+                    <b>Turn your device sideways</b>
+                    <span>The table plays in landscape only. Rotate your phone or tablet to keep playing.</span>
+                </div>
             )}
         </div>
     );

@@ -65,36 +65,26 @@ export default function CardsIndex() {
 
     return (
         <AppLayout>
-            <div className="mb-6 flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
-                <div>
-                    <h1 className="page-title">Cards</h1>
-                    <p className="mt-1 text-sm text-ink-muted">
-                        Every Magic card, searchable by name or Scryfall syntax.
-                    </p>
+            <div className="sx-row sx-between sx-mb">
+                <div className="sx-col" style={{ gap: 4 }}>
+                    <h1 className="sx-h1">Cards</h1>
+                    <p className="sx-muted">Every Magic card, searchable by name or Scryfall syntax.</p>
                 </div>
 
                 {/* Preview Controls: Art Mode & Compact Finish Select */}
-                <div className="flex shrink-0 flex-wrap items-center gap-2.5">
-                    <div className="inline-flex items-center gap-1 rounded-md border border-line bg-surface-1 p-1">
+                <div className="sx-row" style={{ gap: 10 }}>
+                    <div className="sx-seg">
                         <button
                             type="button"
                             onClick={() => setArtMode('framed')}
-                            className={`rounded px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
-                                artMode === 'framed'
-                                    ? 'bg-surface-3 text-ink'
-                                    : 'text-ink-muted hover:bg-surface-2 hover:text-ink'
-                            }`}
+                            className={artMode === 'framed' ? 'on' : ''}
                         >
                             Proxy frame
                         </button>
                         <button
                             type="button"
                             onClick={() => setArtMode('full')}
-                            className={`rounded px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
-                                artMode === 'full'
-                                    ? 'bg-surface-3 text-ink'
-                                    : 'text-ink-muted hover:bg-surface-2 hover:text-ink'
-                            }`}
+                            className={artMode === 'full' ? 'on' : ''}
                         >
                             Full card
                         </button>
@@ -112,24 +102,23 @@ export default function CardsIndex() {
             </div>
 
             {/* Search Bar */}
-            <form onSubmit={handleSubmit} className="mb-4 flex flex-col gap-2 sm:flex-row">
-                <div className="relative flex-1">
-                    <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint" />
+            <form onSubmit={handleSubmit} className="sx-row sx-mb" style={{ gap: 10 }}>
+                <label className="sx-search big" style={{ flex: 1 }}>
+                    <Search size={16} />
                     <input
                         type="text"
                         value={searchText}
                         onChange={(e) => setSearchText(e.target.value)}
                         placeholder="Sol Ring, Atraxa, c:ur t:instant…"
-                        className="w-full rounded-md border border-line bg-void py-2.5 pl-10 pr-4 text-sm text-ink placeholder:text-ink-faint focus:border-gold focus:outline-none"
                     />
-                </div>
-                <button type="submit" className="btn-primary rounded-md px-5 py-2.5 text-sm font-semibold">
+                </label>
+                <button type="submit" className="sx-btn-p" style={{ width: 120, height: 48 }}>
                     Search
                 </button>
             </form>
 
             {/* Quick Filter Buttons */}
-            <div className="mb-8 flex flex-wrap gap-2">
+            <div className="sx-row sx-wrap" style={{ gap: 8, marginBottom: 28 }}>
                 {QUICK_FILTERS.map((f) => {
                     const active = searchText.trim().toLowerCase() === f.q.toLowerCase();
                     return (
@@ -140,11 +129,7 @@ export default function CardsIndex() {
                                 setSearchText(f.q);
                                 runSearch(f.q);
                             }}
-                            className={`rounded-full border px-3.5 py-1 text-sm transition-colors ${
-                                active
-                                    ? 'border-gold bg-gold-dim font-semibold text-gold-soft'
-                                    : 'border-line bg-surface-1/60 text-ink-muted hover:border-line-strong hover:bg-surface-2 hover:text-ink'
-                            }`}
+                            className={`sx-chip sx-chipbtn${active ? ' on' : ''}`}
                         >
                             {f.label}
                         </button>
@@ -168,11 +153,11 @@ export default function CardsIndex() {
                     <p className="mt-1 text-xs text-ink-muted">Try a different name or filter.</p>
                 </div>
             ) : (
-                <div className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 justify-items-center">
+                <div className="sx-cardgrid sx-cardgrid-live">
                     {cards.map((card, index) => (
                         <div
                             key={card.id}
-                            className="card-deal-in w-full max-w-[224px]"
+                            className="card-deal-in w-full"
                             style={{ animationDelay: `${Math.min(index, 24) * 35}ms` }}
                         >
                             <ProxyCard
@@ -193,19 +178,15 @@ export default function CardsIndex() {
 
             {/* Card Inspector Modal */}
             {selectedCard && (
-                <div
-                    className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4"
-                    onClick={() => setSelectedCard(null)}
-                >
-                    <div
-                        className="relative grid w-full max-w-4xl grid-cols-1 gap-6 rounded-lg border border-line bg-surface-1 shadow-2xl p-6 md:grid-cols-[310px_1fr] md:gap-8 md:p-8"
-                        onClick={(e) => e.stopPropagation()}
-                    >
+                <>
+                    <div className="sx-scrim" onClick={() => setSelectedCard(null)} />
+                    <div className="sx-modal" role="dialog" aria-modal="true">
                         <button
                             type="button"
                             onClick={() => setSelectedCard(null)}
                             aria-label="Close card inspector"
-                            className="absolute right-4 top-4 rounded-md p-1.5 text-ink-faint hover:bg-surface-2 hover:text-ink"
+                            className="sx-iconbtn"
+                            style={{ position: 'absolute', right: 16, top: 16 }}
                         >
                             <X className="h-4 w-4" />
                         </button>
@@ -214,7 +195,7 @@ export default function CardsIndex() {
                             <ProxyCard card={selectedCard} finish={modalFinish} artMode={artMode} size="xl" />
                         </div>
 
-                        <div className="flex min-w-0 flex-col justify-between gap-5">
+                        <div className="sx-modal-info flex min-w-0 flex-col justify-between gap-5">
                             <div className="space-y-4">
                                 <div className="pr-8">
                                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium uppercase tracking-wide text-gold">
@@ -255,7 +236,7 @@ export default function CardsIndex() {
                                     </div>
                                 </div>
 
-                                <div className="rounded-md border border-line bg-void p-5">
+                                <div className="sx-oracle">
                                     {selectedCard.oracle_text ? (
                                         <p className="font-card text-[15.5px] leading-relaxed text-ink whitespace-pre-line sm:text-base">
                                             {renderOracleText(selectedCard.oracle_text)}
@@ -294,7 +275,7 @@ export default function CardsIndex() {
                             </div>
                         </div>
                     </div>
-                </div>
+                </>
             )}
         </AppLayout>
     );

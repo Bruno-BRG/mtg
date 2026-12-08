@@ -57,143 +57,113 @@ function ProfileForm({ user }: { user: User }) {
 
     return (
         <AppLayout>
-            <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-                <div>
-                    <h1 className="page-title">Profile</h1>
-                    <p className="mt-1 text-sm text-ink-muted">
-                        Your name, avatar, and the sleeves and playmat you play with.
-                    </p>
+            <div className="sx-row sx-between">
+                <div className="sx-col">
+                    <h1 className="sx-h1">Profile</h1>
+                    <span className="sx-muted">Your name, avatar, and the sleeves and playmat you play with.</span>
                 </div>
             </div>
 
-            <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                {/* Left Column: Live Preview Card */}
-                <div className="lg:col-span-4 space-y-5">
-                    <div className="rounded-lg border border-line bg-surface-1 p-6">
-                        <p className="mb-4 text-sm font-medium text-ink-muted">Preview</p>
-
-                        {/* Playmat + Profile + Sleeve Live Showcase */}
-                        <div
-                            className="relative overflow-hidden rounded-md border border-line p-5"
-                            style={playmatStyle(selectedPlaymat.id)}
-                        >
-                            <div className="flex items-center gap-3.5">
-                                <div
-                                    className="flex h-14 w-14 items-center justify-center rounded-md text-2xl"
-                                    style={{
-                                        backgroundColor: '#0e0e10',
-                                        boxShadow: `inset 0 0 0 2px ${form.data.avatar_color}`,
-                                    }}
-                                >
-                                    <AvatarMark id={selectedAvatar.id} className="h-7 w-7" />
-                                </div>
-                                <div>
-                                    <h2 className="text-lg font-semibold text-ink">
-                                        {form.data.name || 'Planeswalker'}
-                                    </h2>
-                                    <span className="inline-block rounded border border-line bg-surface-1 px-2.5 py-0.5 text-xs font-medium text-gold-soft">
-                                        {form.data.title || 'Planeswalker'}
-                                    </span>
-                                </div>
-                            </div>
-
-                            <div className="mt-6 flex items-end justify-between gap-4">
-                                <div className="text-xs text-ink-muted">
-                                    <span className="block text-xs text-ink-faint">Playmat</span>
-                                    <span className="font-semibold text-ink">{selectedPlaymat.name}</span>
-                                </div>
-                                <div className="w-24 shrink-0 rotate-3">
-                                    <SleeveBack sleeveId={form.data.default_sleeve} />
-                                </div>
+            <form onSubmit={handleSubmit} className="sx-prof">
+                {/* Left: live preview */}
+                <section className="sx-panel sx-col">
+                    <span className="sx-label">Preview</span>
+                    <div className="sx-matshow" style={playmatStyle(selectedPlaymat.id)}>
+                        <span className="sx-matring" />
+                        <div className="sx-matrow">
+                            <span
+                                className="sx-bigav"
+                                style={{ boxShadow: `inset 0 0 0 2px ${form.data.avatar_color}` }}
+                            >
+                                <AvatarMark id={selectedAvatar.id} className="h-7 w-7" />
+                            </span>
+                            <div className="sx-col" style={{ gap: 6 }}>
+                                <b className="sx-h4">{form.data.name || 'Planeswalker'}</b>
+                                <span className="sx-pill">{form.data.title || 'Planeswalker'}</span>
                             </div>
                         </div>
-
-                        <button
-                            type="submit"
-                            disabled={form.processing}
-                            className="mt-5 w-full rounded-md bg-gold px-4 py-2.5 text-sm font-semibold text-gold-ink transition hover:bg-gold-soft disabled:opacity-50"
-                        >
-                            {form.processing ? 'Saving…' : 'Save changes'}
-                        </button>
+                        <div className="sx-matfoot">
+                            <div className="sx-col" style={{ gap: 2 }}>
+                                <span className="sx-small" style={{ opacity: 0.8 }}>
+                                    Playmat
+                                </span>
+                                <b>{selectedPlaymat.name}</b>
+                            </div>
+                            <div className="sx-slvsmall" style={{ width: 96 }}>
+                                <SleeveBack sleeveId={form.data.default_sleeve} />
+                            </div>
+                        </div>
                     </div>
-                </div>
+                    <button type="submit" disabled={form.processing} className="sx-btn-p sx-block">
+                        {form.processing ? 'Saving…' : 'Save changes'}
+                    </button>
+                </section>
 
-                {/* Right Column: Controls */}
-                <div className="lg:col-span-8 space-y-6">
-                    {/* Identity & Avatar */}
-                    <div className="rounded-lg border border-line bg-surface-1 p-6">
-                        <h2 className="section-title mb-4">Account</h2>
-
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <div>
-                                <label className="mb-1.5 block text-sm font-medium text-ink-muted">Name</label>
+                {/* Right: the settings, stacked */}
+                <div className="sx-col sx-pcol">
+                    <section className="sx-panel sx-col">
+                        <h2 className="sx-h4">Account</h2>
+                        <div className="sx-fields">
+                            <label className="sx-field">
+                                <span>Name</span>
                                 <input
                                     type="text"
                                     value={form.data.name}
                                     onChange={(e) => form.setData('name', e.target.value)}
-                                    className="w-full rounded-md border border-line bg-void px-4 py-2.5 text-sm text-ink placeholder:text-ink-faint focus:border-gold focus:outline-none"
                                 />
-                            </div>
-                            <div>
-                                <label className="mb-1.5 block text-sm font-medium text-ink-muted">Title</label>
+                            </label>
+                            <label className="sx-field">
+                                <span>Title</span>
                                 <input
                                     type="text"
                                     value={form.data.title}
                                     onChange={(e) => form.setData('title', e.target.value)}
                                     placeholder="e.g. Archmage"
-                                    className="w-full rounded-md border border-line bg-void px-4 py-2.5 text-sm text-ink placeholder:text-ink-faint focus:border-gold focus:outline-none"
                                 />
-                            </div>
+                            </label>
                         </div>
-
-                        <div className="mt-5">
-                            <label className="mb-2 block text-sm font-medium text-ink-muted">Avatar</label>
-                            <div className="grid grid-cols-5 gap-2 sm:grid-cols-10">
+                        <div className="sx-col" style={{ gap: 8 }}>
+                            <span className="sx-small sx-muted">Avatar</span>
+                            <div className="sx-avgrid">
                                 {AVATAR_OPTIONS.map((opt) => (
                                     <button
                                         key={opt.id}
                                         type="button"
                                         onClick={() => form.setData('avatar_icon', opt.id)}
                                         title={opt.label}
-                                        className={`flex h-11 items-center justify-center rounded-md text-xl transition ${
-                                            form.data.avatar_icon === opt.id
-                                                ? 'border-2 border-gold bg-surface-2'
-                                                : 'border border-line bg-void hover:bg-surface-2'
-                                        }`}
+                                        className={`sx-avopt${form.data.avatar_icon === opt.id ? ' on' : ''}`}
                                     >
-                                        <AvatarMark id={opt.id} className="h-5 w-5" />
+                                        <i>
+                                            <AvatarMark id={opt.id} className="h-5 w-5" />
+                                        </i>
+                                        <small>{opt.label}</small>
                                     </button>
                                 ))}
                             </div>
                         </div>
-
-                        <div className="mt-5">
-                            <label className="mb-2 block text-sm font-medium text-ink-muted">Avatar colour</label>
-                            <div className="flex flex-wrap gap-3">
+                        <div className="sx-col" style={{ gap: 8 }}>
+                            <span className="sx-small sx-muted">Avatar colour</span>
+                            <div className="sx-swatches">
                                 {AVATAR_COLORS.map((hex) => (
                                     <button
                                         key={hex}
                                         type="button"
+                                        aria-label={`Avatar colour ${hex}`}
                                         onClick={() => form.setData('avatar_color', hex)}
-                                        className={`h-8 w-8 rounded-full transition ${
-                                            form.data.avatar_color === hex
-                                                ? 'scale-115 ring-2 ring-ink ring-offset-2 ring-offset-surface-1'
-                                                : 'opacity-75 hover:opacity-100'
-                                        }`}
+                                        className={`sx-swatch${form.data.avatar_color === hex ? ' on' : ''}`}
                                         style={{ backgroundColor: hex }}
                                     />
                                 ))}
                             </div>
                         </div>
-                    </div>
+                    </section>
 
-                    {/* Card Art Display Preference */}
-                    <div className="rounded-lg border border-line bg-surface-1 p-6">
-                        <h2 className="section-title mb-1">Card art</h2>
-                        <p className="mb-4 text-sm text-ink-muted">
+                    <section className="sx-panel sx-col">
+                        <h2 className="sx-h4">Card art</h2>
+                        <span className="sx-small sx-muted">
                             How cards look in the catalogue, in decks and on the table.
-                        </p>
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        </span>
+                        <div className="sx-optgrid">
                             {CARD_ART_MODES.map((mode) => {
                                 const active = form.data.card_art_mode === mode.id;
                                 return (
@@ -201,27 +171,23 @@ function ProfileForm({ user }: { user: User }) {
                                         key={mode.id}
                                         type="button"
                                         onClick={() => form.setData('card_art_mode', mode.id)}
-                                        className={`group relative flex items-center gap-4 rounded-md border p-3 text-left transition ${
-                                            active
-                                                ? 'border-gold bg-surface-2'
-                                                : 'border-line bg-void hover:border-line-strong hover:bg-surface-2'
-                                        }`}
+                                        className={`sx-optrow${active ? ' on' : ''}`}
                                     >
-                                        <ProxyCard
-                                            card={STARTER_COMMANDER_DECK[0].card}
-                                            artMode={mode.id}
-                                            size="xs"
-                                            interactive={false}
-                                            className="shrink-0"
-                                        />
-                                        <span>
-                                            <span className="block text-sm font-semibold text-ink">{mode.name}</span>
-                                            <span className="mt-1 block text-xs text-ink-muted">
-                                                {mode.description}
-                                            </span>
+                                        <span className="sx-thumb">
+                                            <ProxyCard
+                                                card={STARTER_COMMANDER_DECK[0].card}
+                                                artMode={mode.id}
+                                                size="xs"
+                                                interactive={false}
+                                                className="shrink-0"
+                                            />
                                         </span>
+                                        <div>
+                                            <b>{mode.name}</b>
+                                            <small>{mode.description}</small>
+                                        </div>
                                         {active && (
-                                            <span className="absolute top-2 right-2 flex h-5 w-5 items-center justify-center rounded bg-gold text-gold-ink">
+                                            <span className="sx-check">
                                                 <Check className="h-3 w-3" />
                                             </span>
                                         )}
@@ -229,14 +195,13 @@ function ProfileForm({ user }: { user: User }) {
                                 );
                             })}
                         </div>
-                        <fieldset className="mt-5 border-t border-line pt-4">
-                            <legend className="sr-only">Card motion</legend>
-                            <label htmlFor="card-motion" className="block text-sm font-semibold">
+                        <div className="sx-motion">
+                            <label htmlFor="card-motion" className="sx-label2">
                                 Card motion
                             </label>
-                            <p id="card-motion-help" className="mb-2 text-xs text-ink-muted">
+                            <span id="card-motion-help" className="sx-small sx-muted">
                                 Saved on this browser. Off keeps drag and tap controls without tilt.
-                            </p>
+                            </span>
                             <select
                                 id="card-motion"
                                 aria-describedby="card-motion-help"
@@ -246,22 +211,20 @@ function ProfileForm({ user }: { user: User }) {
                                     setMotion(value);
                                     setCardMotion(value);
                                 }}
-                                className="rounded border border-line bg-void px-3 py-2 text-sm"
+                                className="sx-select"
+                                style={{ width: 120 }}
                             >
                                 <option value="full">Full</option>
                                 <option value="subtle">Subtle</option>
                                 <option value="off">Off</option>
                             </select>
-                        </fieldset>
-                        {form.errors.card_art_mode && (
-                            <p className="mt-2 text-xs text-danger">{form.errors.card_art_mode}</p>
-                        )}
-                    </div>
+                        </div>
+                        {form.errors.card_art_mode && <p className="sx-danger">{form.errors.card_art_mode}</p>}
+                    </section>
 
-                    {/* Sleeves Selector */}
-                    <div className="rounded-lg border border-line bg-surface-1 p-6">
-                        <h2 className="section-title mb-4">Sleeves</h2>
-                        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                    <section className="sx-panel sx-col">
+                        <h2 className="sx-h4">Sleeves</h2>
+                        <div className="sx-sleeves">
                             {SLEEVE_OPTIONS.map((sleeve) => {
                                 const active = form.data.default_sleeve === sleeve.id;
                                 return (
@@ -269,21 +232,15 @@ function ProfileForm({ user }: { user: User }) {
                                         key={sleeve.id}
                                         type="button"
                                         onClick={() => form.setData('default_sleeve', sleeve.id)}
-                                        className={`group relative flex flex-col items-center rounded-md border p-3 text-left transition ${
-                                            active
-                                                ? 'border-gold bg-surface-2'
-                                                : 'border-line bg-void hover:border-line-strong hover:bg-surface-2'
-                                        }`}
+                                        className={`sx-sleeve${active ? ' on' : ''}`}
                                     >
-                                        <div className="w-24">
+                                        <div style={{ width: 96 }}>
                                             <SleeveBack sleeveId={sleeve.id} compact />
                                         </div>
-                                        <span className="mt-2.5 text-xs font-semibold text-ink">{sleeve.name}</span>
-                                        <span className="text-center text-xs text-ink-muted line-clamp-1">
-                                            {sleeve.subtitle}
-                                        </span>
+                                        <b>{sleeve.name}</b>
+                                        <small>{sleeve.subtitle}</small>
                                         {active && (
-                                            <span className="absolute top-2 right-2 flex h-5 w-5 items-center justify-center rounded bg-gold text-gold-ink">
+                                            <span className="sx-check">
                                                 <Check className="h-3 w-3" />
                                             </span>
                                         )}
@@ -291,12 +248,11 @@ function ProfileForm({ user }: { user: User }) {
                                 );
                             })}
                         </div>
-                    </div>
+                    </section>
 
-                    {/* Playmat Selector */}
-                    <div className="rounded-lg border border-line bg-surface-1 p-6">
-                        <h2 className="section-title mb-4">Playmats</h2>
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <section className="sx-panel sx-col">
+                        <h2 className="sx-h4">Playmats</h2>
+                        <div className="sx-matgrid">
                             {PLAYMAT_OPTIONS.map((mat) => {
                                 const active = form.data.default_playmat === mat.id;
                                 return (
@@ -304,15 +260,13 @@ function ProfileForm({ user }: { user: User }) {
                                         key={mat.id}
                                         type="button"
                                         onClick={() => form.setData('default_playmat', mat.id)}
-                                        className={`relative flex min-h-32 flex-col justify-end overflow-hidden rounded-md border p-4 text-left transition ${
-                                            active ? 'border-gold' : 'border-line hover:border-line-strong'
-                                        }`}
+                                        className={`sx-mat${active ? ' on' : ''}`}
                                         style={playmatStyle(mat.id)}
                                     >
-                                        <p className="mt-3 text-sm font-semibold text-ink">{mat.name}</p>
-                                        <p className="text-xs text-ink-muted">{mat.subtitle}</p>
+                                        <b>{mat.name}</b>
+                                        <small>{mat.subtitle}</small>
                                         {active && (
-                                            <span className="absolute top-2.5 right-2.5 flex h-5 w-5 items-center justify-center rounded bg-gold text-gold-ink">
+                                            <span className="sx-check">
                                                 <Check className="h-3 w-3" />
                                             </span>
                                         )}
@@ -320,7 +274,7 @@ function ProfileForm({ user }: { user: User }) {
                                 );
                             })}
                         </div>
-                    </div>
+                    </section>
                 </div>
             </form>
         </AppLayout>

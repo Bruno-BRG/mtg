@@ -42,6 +42,14 @@ interface TableCardProps {
     summoningSick?: boolean;
     /** How a battlefield permanent is drawn. Hand and zone cards stay "full". */
     styleMode?: TableCardStyle;
+    /** The stage table's look: the body draws `face`, and `frame` holds the colours of its border. */
+    look?: 'stage';
+    face?: React.ReactNode;
+    frame?: Record<string, string>;
+    /** Height of a stage card in pixels. Its width is `width`. */
+    height?: number;
+    /** Extra data-* attributes the table styles the card by. */
+    attrs?: Record<`data-${string}`, string | undefined>;
     children?: React.ReactNode;
 }
 
@@ -91,16 +99,23 @@ export function TableCard({
     combat,
     summoningSick = false,
     styleMode = 'full',
+    look,
+    face,
+    frame,
+    height,
+    attrs,
     children,
 }: TableCardProps) {
     const ref = useRef<HTMLDivElement>(null);
-    const frame = useRef(0);
+    const rafId = useRef(0);
     const drag = useRef<{
         x: number;
         y: number;
         lastX: number;
         active: boolean;
         pointerId: number;
+        /** Screen pixels per pixel of the card's own, so a card on the scaled stage keeps up with the pointer. */
+        k: number;
     } | null>(null);
     const press = useRef<{ x: number; y: number; timer: number } | null>(null);
     const suppressClick = useRef(false);
@@ -140,8 +155,8 @@ export function TableCard({
     }, []);
 
     const write = (fn: (el: HTMLDivElement) => void) => {
-        cancelAnimationFrame(frame.current);
-        frame.current = requestAnimationFrame(() => {
+        cancelAnimationFrame(rafId.current);
+        rafId.current = requestAnimationFrame(() => {
             if (ref.current) fn(ref.current);
         });
     };
@@ -175,12 +190,15 @@ export function TableCard({
             press.current = { x: e.clientX, y: e.clientY, timer };
         }
         if (!onDrop) return;
+        const el = ref.current;
+        const box = el?.getBoundingClientRect();
         drag.current = {
             x: e.clientX,
             y: e.clientY,
             lastX: e.clientX,
             active: false,
             pointerId: e.pointerId,
+            k: el && box && el.offsetWidth > 0 ? box.width / el.offsetWidth : 1,
         };
     };
 
@@ -204,8 +222,8 @@ export function TableCard({
                 write((el) => {
                     el.dataset.dragging = '';
                     delete el.dataset.tilting;
-                    el.style.setProperty('--dx', `${dx}px`);
-                    el.style.setProperty('--dy', `${dy}px`);
+                    el.style.setProperty('--dx', `${dx / d.k}px`);
+                    el.style.setProperty('--dy', `${dy / d.k}px`);
                     el.style.setProperty('--ry', `${sway.toFixed(1)}deg`);
                     el.style.setProperty('--rx', '8deg');
                     const zone = dropZoneAt(e.clientX, e.clientY, el);
@@ -231,7 +249,7 @@ export function TableCard({
     };
 
     const reset = () => {
-        cancelAnimationFrame(frame.current);
+        cancelAnimationFrame(rafId.current);
         const el = ref.current;
         if (!el) return;
         for (const v of ['--dx', '--dy', '--rx', '--ry']) el.style.removeProperty(v);
@@ -289,7 +307,11 @@ export function TableCard({
                 // A draggable card leaves vertical moves to the drag and keeps sideways moves, so the hand still scrolls.
                 touchAction: onDrop ? 'pan-x' : 'manipulation',
                 ['--w' as string]: `${width}px`,
+                ...(height !== undefined ? { height, ['--h' as string]: `${height}px` } : {}),
+                ...frame,
             }}
+            {...attrs}
+            data-look={look}
             data-card-id={cardId}
             data-zone={zone}
             data-tapped={tapped ? '' : undefined}
@@ -318,7 +340,9 @@ export function TableCard({
             onContextMenu={handleContextMenu}
         >
             <div className="table-card-body">
-                {faceDown ? (
+                {look === 'stage' ? (
+                    face
+                ) : faceDown ? (
                     <SleeveBack sleeveId={sleeveId} compact />
                 ) : styleMode === 'art' ? (
                     <ArtPermanent card={card} counters={counters} />
@@ -334,7 +358,7 @@ export function TableCard({
                     />
                 )}
             </div>
-            {tapped && styleMode === 'art' && !faceDown && !combat && (
+            {look !== 'stage' && tapped && styleMode === 'art' && !faceDown && !combat && (
                 <span className="tap-mark" role="img" aria-label="Tapped" title="Tapped">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M6 20V10a6 6 0 0 1 12 0v5" />
@@ -342,7 +366,7 @@ export function TableCard({
                     </svg>
                 </span>
             )}
-            {combat && (
+            {look !== 'stage' && combat && (
                 <span className="combat-badge" aria-label={combat === 'attacking' ? 'Attacking' : 'Blocking'}>
                     {combat === 'attacking' ? <Swords className="h-3 w-3" /> : <Shield className="h-3 w-3" />}
                 </span>

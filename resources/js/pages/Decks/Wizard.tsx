@@ -16,6 +16,7 @@ import {
     X,
 } from 'lucide-react';
 import { AppLayout } from '../../layouts/AppLayout';
+import { SxPips } from '../../components/SxPips';
 import { ColorIdentityPips } from '../../components/ManaSymbols';
 import { WaveformSlider } from '../../components/WaveformSlider';
 import { api, errorMessage } from '../../lib/api';
@@ -384,8 +385,8 @@ export default function DeckWizard() {
     const [deckFormat, setDeckFormat] = useState<'commander' | ConstructedFormat>('commander');
     const isCommander = deckFormat === 'commander';
     const formatTabs = (
-        <div className="wiz-rise mx-auto mb-8 flex max-w-6xl flex-wrap items-center gap-2">
-            <span className="mr-1 text-xs font-semibold tracking-[0.14em] text-ink-faint uppercase">Format</span>
+        <div className="sx-row sx-wfmt-row">
+            <span className="sx-caps">Format</span>
             {FORMAT_TABS.map((f) => (
                 <button
                     key={f.id}
@@ -394,14 +395,10 @@ export default function DeckWizard() {
                         setDeckFormat(f.id);
                         setStep(0);
                     }}
-                    className={`rounded-full border px-4 py-1.5 text-sm transition-all duration-200 ${
-                        deckFormat === f.id
-                            ? 'scale-[1.03] border-[#e8dcb5] bg-[#e8dcb5]/10 font-semibold text-ink shadow-[0_0_20px_-6px_#e8dcb5]'
-                            : 'border-line text-ink-muted hover:text-ink'
-                    }`}
+                    className={`sx-wfmt${deckFormat === f.id ? ' on' : ''}`}
                 >
                     {f.label}
-                    <span className="ml-1.5 text-[10px] text-ink-faint">{f.size}</span>
+                    <small>{f.size}</small>
                 </button>
             ))}
         </div>
@@ -699,40 +696,33 @@ export default function DeckWizard() {
     // ------------------------------------------------------------------ render pieces
 
     const commanderGrid = (list: TrendingCommander[]) => (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+        <div className="sx-tiles">
             {list.map((t) => (
                 <button
                     key={t.card.id}
                     type="button"
                     onClick={() => pickCommander(t.card)}
-                    className="group flex flex-col text-left"
+                    className="sx-tile"
+                    style={{ border: 0, padding: 0, cursor: 'pointer', textAlign: 'left' }}
                 >
-                    <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg border border-line bg-void transition group-hover:border-gold">
-                        <CardImage
-                            card={t.card}
-                            size="art_crop"
-                            alt={t.card.name}
-                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                        />
-                        <span className="absolute top-1.5 right-1.5 rounded-full bg-void/85 px-2 py-0.5 text-[10px] font-bold text-emerald-300 tabular-nums">
-                            #{t.rank}
-                        </span>
-                    </div>
-                    <p className="mt-2 line-clamp-1 text-sm font-semibold text-ink group-hover:text-gold-soft">
-                        {t.card.name}
-                    </p>
-                    <p className="text-xs text-ink-faint">{fmtDecks(t.num_decks)}</p>
+                    <CardImage card={t.card} size="art_crop" alt={t.card.name} className="" />
+                    <span className="sx-tfade" />
+                    <span className="sx-rank">#{t.rank}</span>
+                    <span className="sx-tinfo">
+                        <b className="sx-tname">{t.card.name}</b>
+                        <small>{fmtDecks(t.num_decks)}</small>
+                    </span>
                 </button>
             ))}
         </div>
     );
 
     const trendingBlock = (
-        <section>
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-baseline gap-2">
-                    <h3 className="font-display text-base font-semibold text-ink">Trending commanders</h3>
-                    <span className="text-xs text-ink-faint">on EDHREC</span>
+        <section className="sx-trend">
+            <div className="sx-row sx-between">
+                <div className="sx-row">
+                    <h3 className="sx-h3">Trending commanders</h3>
+                    <span className="sx-small sx-muted">on EDHREC</span>
                     {loadingCommanders && <Loader2 className="h-3.5 w-3.5 animate-spin text-gold" />}
                 </div>
                 <Segmented
@@ -748,18 +738,17 @@ export default function DeckWizard() {
                 />
             </div>
             {!loadingCommanders && trending.length === 0 ? (
-                <p className="rounded-lg border border-line p-6 text-center text-xs text-ink-faint">
-                    EDHREC could not be reached. Search for a commander above.
-                </p>
+                <p className="sx-panel sx-muted">EDHREC could not be reached. Search for a commander above.</p>
             ) : (
                 <>
                     {commanderGrid(showAllTrending ? trending : trending.slice(0, 10))}
                     {trending.length > 10 && (
-                        <div className="mt-4 flex justify-center">
+                        <div className="sx-more-wrap">
                             <button
                                 type="button"
                                 onClick={() => setShowAllTrending((v) => !v)}
-                                className="rounded-full border border-line px-4 py-1.5 text-xs font-medium text-ink-muted hover:text-ink"
+                                className="sx-more-btn"
+                                style={{ border: 0, background: 'none', cursor: 'pointer' }}
                             >
                                 {showAllTrending ? 'Show less' : `+ See more · ${trending.length - 10}`}
                             </button>
@@ -806,12 +795,9 @@ export default function DeckWizard() {
 
     return (
         <AppLayout>
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+            <div className="sx-wtop">
                 {step === 0 ? (
-                    <Link
-                        to="/decks"
-                        className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-1 px-3 py-1.5 text-xs font-medium text-ink-muted hover:text-ink"
-                    >
+                    <Link to="/decks" className="sx-backpill" style={{ textDecoration: 'none' }}>
                         <ArrowLeft className="h-3.5 w-3.5" />
                         My Decks
                     </Link>
@@ -819,14 +805,15 @@ export default function DeckWizard() {
                     <button
                         type="button"
                         onClick={() => setStep(step === 1 ? 0 : step === 2 ? 1 : 2)}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-1 px-3 py-1.5 text-xs font-medium text-ink-muted hover:text-ink"
+                        className="sx-backpill"
+                        style={{ border: 0, cursor: 'pointer' }}
                     >
                         <ArrowLeft className="h-3.5 w-3.5" />
                         {step === 1 ? 'Create a deck' : step === 2 ? 'Commander' : 'Wizard'}
                     </button>
                 )}
                 {isCommander && step > 0 && (
-                    <div className="flex items-center gap-1 rounded-full border border-line bg-surface-1 p-1 text-xs">
+                    <div className="sx-wpills">
                         {(
                             [
                                 [1, 'Commander'],
@@ -841,17 +828,16 @@ export default function DeckWizard() {
                                     type="button"
                                     disabled={!enabled}
                                     onClick={() => setStep(n)}
-                                    className={`flex items-center gap-1.5 rounded-full px-3 py-1 font-medium transition disabled:opacity-40 ${
-                                        step === n ? 'bg-surface-3 text-ink' : 'text-ink-muted hover:text-ink'
-                                    }`}
+                                    className={`${step === n ? 'on' : ''}${enabled ? '' : ' off'}`}
+                                    style={{
+                                        border: 0,
+                                        background: step === n ? undefined : 'none',
+                                        color: 'inherit',
+                                        font: 'inherit',
+                                        cursor: enabled ? 'pointer' : 'default',
+                                    }}
                                 >
-                                    <span
-                                        className={`flex h-4 w-4 items-center justify-center rounded-full border text-[10px] ${
-                                            step === n ? 'border-ink bg-ink text-void' : 'border-line'
-                                        }`}
-                                    >
-                                        {n}
-                                    </span>
+                                    <i>{n}</i>
                                     {label}
                                 </button>
                             );
@@ -864,68 +850,53 @@ export default function DeckWizard() {
             {(!isCommander || step === 0) && formatTabs}
             {!isCommander && <ConstructedWizard format={deckFormat as ConstructedFormat} />}
             {isCommander && step === 0 && (
-                <div className="mx-auto max-w-6xl space-y-10">
-                    <div>
-                        <h1 className="font-display text-4xl font-semibold tracking-wide text-ink">Create a deck</h1>
-                        <p className="mt-1 text-sm text-ink-muted">
+                <div className="sx-col" style={{ gap: 16 }}>
+                    <div className="sx-col sx-head">
+                        <h1 className="sx-h1">Create a deck</h1>
+                        <p className="sx-muted" style={{ margin: 0 }}>
                             Let the Wizard build a full 100 around a commander, or start from a blank list.
                         </p>
                     </div>
-                    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-                        <div className="relative flex min-h-[300px] flex-col justify-end overflow-hidden rounded-2xl border border-line bg-surface-1 p-7">
-                            {trending.length >= 3 && (
+                    <div className="sx-split">
+                        <div className="sx-panel sx-recommend">
+                            {trending.slice(0, 3).map((t, i) => (
                                 <div
+                                    key={t.card.id}
                                     aria-hidden
-                                    className="pointer-events-none absolute inset-x-5 top-4 grid grid-cols-3 gap-3 opacity-70"
+                                    className="sx-fan-card"
+                                    style={{
+                                        left: `calc(50% - 84px + ${(i - 1) * 96}px)`,
+                                        transform: `rotate(${(i - 1) * 4}deg) translateY(${i === 1 ? -6 : 6}px)`,
+                                    }}
                                 >
-                                    {trending.slice(0, 3).map((t, i) => (
-                                        <div
-                                            key={t.card.id}
-                                            className="overflow-hidden rounded-xl border border-white/10 shadow-2xl"
-                                            style={{
-                                                transform: `rotate(${(i - 1) * 4}deg) translateY(${i === 1 ? -6 : 6}px)`,
-                                            }}
-                                        >
-                                            <CardImage
-                                                card={t.card}
-                                                size="normal"
-                                                className="aspect-[63/88] w-full object-cover"
-                                            />
-                                        </div>
-                                    ))}
+                                    <CardImage card={t.card} size="normal" className="" />
                                 </div>
-                            )}
-                            <div
-                                aria-hidden
-                                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-surface-1 via-surface-1/90 to-transparent"
-                            />
-                            <div className="relative z-10">
-                                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-ink-faint">
-                                    Recommended
-                                </p>
-                                <h2 className="mt-1 font-display text-3xl font-semibold text-ink">
-                                    Build with the Wizard
-                                </h2>
-                                <p className="mt-2 max-w-md text-sm text-ink-muted">
+                            ))}
+                            <div aria-hidden className="sx-fade" />
+                            <div className="sx-rec-body">
+                                <span className="sx-kick">Recommended</span>
+                                <h2 className="sx-h2">Build with the Wizard</h2>
+                                <p className="sx-muted sx-wide" style={{ margin: 0 }}>
                                     Pick a commander and set a short brief. You get all 100 cards with the reason each
                                     one is in, a bracket check and a mana base, from what thousands of real decks run.
                                 </p>
                                 <button
                                     type="button"
                                     onClick={() => setStep(1)}
-                                    className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#f3ead3] px-5 py-2.5 text-sm font-semibold text-[#1a1408] hover:bg-white"
+                                    className="sx-btn-p"
+                                    style={{ width: 170 }}
                                 >
                                     <Wand2 className="h-4 w-4" />
                                     Start the Wizard
                                 </button>
                             </div>
                         </div>
-                        <div className="rounded-2xl border border-line bg-surface-1 p-7">
-                            <h2 className="font-display text-xl font-semibold text-ink">Start blank</h2>
-                            <p className="mt-1 text-sm text-ink-muted">
+                        <div className="sx-panel sx-col">
+                            <h2 className="sx-h2">Start blank</h2>
+                            <p className="sx-muted sx-small" style={{ margin: 0 }}>
                                 Build it yourself, with the Wizard alongside to suggest cards.
                             </p>
-                            <div className="mt-4 divide-y divide-line">
+                            <div>
                                 {[
                                     {
                                         icon: Sparkles,
@@ -948,20 +919,17 @@ export default function DeckWizard() {
                                 ].map((row) => {
                                     const inner = (
                                         <>
-                                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line text-ink-muted">
+                                            <span className="sx-ring-i">
                                                 <row.icon className="h-4 w-4" />
                                             </span>
-                                            <span className="min-w-0 flex-1">
-                                                <span className="block text-sm font-semibold text-ink">
-                                                    {row.title}
-                                                </span>
-                                                <span className="block text-xs text-ink-faint">{row.text}</span>
+                                            <span className="sx-col sx-grow" style={{ gap: 2 }}>
+                                                <b>{row.title}</b>
+                                                <small className="sx-muted sx-small">{row.text}</small>
                                             </span>
-                                            <ChevronRight className="h-4 w-4 text-ink-faint" />
+                                            <ChevronRight className="h-3.5 w-3.5" />
                                         </>
                                     );
-                                    const cls =
-                                        'flex w-full items-center gap-3 py-3.5 text-left transition hover:opacity-80';
+                                    const cls = 'sx-listrow sx-listbtn';
                                     return row.to ? (
                                         <Link key={row.title} to={row.to} className={cls}>
                                             {inner}
@@ -986,28 +954,28 @@ export default function DeckWizard() {
 
             {/* STEP 1 — Who leads the deck? */}
             {isCommander && step === 1 && (
-                <div className="mx-auto max-w-5xl space-y-8">
-                    <div>
-                        <h1 className="font-display text-4xl font-semibold tracking-wide text-ink">
-                            Who leads the deck?
-                        </h1>
-                        <p className="mt-1 text-sm text-ink-muted">Search any legendary creature in the catalog.</p>
+                <div className="sx-col" style={{ gap: 16 }}>
+                    <div className="sx-col sx-head">
+                        <h1 className="sx-h1">Who leads the deck?</h1>
+                        <p className="sx-muted" style={{ margin: 0 }}>
+                            Search any legendary creature in the catalog.
+                        </p>
                     </div>
-                    <div className="relative">
-                        <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-ink-faint" />
+                    <label className="sx-bigsearch">
+                        <Search className="h-4 w-4" />
                         <input
                             type="text"
                             autoFocus
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                             placeholder="Commander name…"
-                            className="w-full rounded-xl border-2 border-[#c9b98a]/70 bg-surface-1 py-4 pr-4 pl-11 text-base text-ink placeholder:text-ink-faint focus:border-[#e8dcb5] focus:outline-none"
+                            aria-label="Commander name"
                         />
-                    </div>
+                    </label>
                     {search.trim() ? (
-                        <div className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface-1">
+                        <div className="sx-results">
                             {results.length === 0 ? (
-                                <p className="p-6 text-center text-xs text-ink-faint">
+                                <p className="sx-muted" style={{ padding: 24, margin: 0, textAlign: 'center' }}>
                                     No commanders found for “{search}”.
                                 </p>
                             ) : (
@@ -1016,19 +984,15 @@ export default function DeckWizard() {
                                         key={card.id}
                                         type="button"
                                         onClick={() => pickCommander(card)}
-                                        className="group flex w-full items-center gap-4 px-4 py-2.5 text-left transition hover:bg-surface-2"
+                                        className="sx-result sx-listbtn"
                                     >
-                                        <CardImage
-                                            card={card}
-                                            size="art_crop"
-                                            className="h-12 w-16 shrink-0 rounded object-cover"
-                                        />
-                                        <div className="min-w-0 flex-1">
-                                            <p className="truncate text-sm font-semibold text-ink">{card.name}</p>
-                                            <p className="truncate text-xs text-ink-faint">{card.type_line}</p>
-                                        </div>
-                                        <ColorIdentityPips identity={card.color_identity} size="xs" />
-                                        <ChevronRight className="h-4 w-4 text-ink-faint" />
+                                        <CardImage card={card} size="art_crop" className="" />
+                                        <span className="sx-col sx-grow" style={{ gap: 2 }}>
+                                            <b className="clip">{card.name}</b>
+                                            <small className="clip">{card.type_line}</small>
+                                        </span>
+                                        <SxPips identity={card.color_identity} />
+                                        <ChevronRight className="h-3.5 w-3.5" />
                                     </button>
                                 ))
                             )}

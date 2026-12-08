@@ -1,0 +1,168 @@
+import { useState } from 'react';
+import { catalogImageUrl, fallBackToScryfallImage } from '../../../lib/cardArt';
+import { hiddenFace } from '../../../lib/matchView';
+import type { CardView } from '../../../types/match';
+import { SleeveBack } from '../../SleeveBack';
+import type { StageMode } from './geometry';
+
+/** Keyword icons in the prototype's line style, in the order a card shows them. */
+const KEYWORD_ICONS: { names: string[]; label: string; d: string }[] = [
+    { names: ['flying'], label: 'Flying', d: 'M3 15c5-1 8-5 9-11 1 6 4 10 9 11-4 0-7 2-9 5-2-3-5-5-9-5z' },
+    { names: ['reach'], label: 'Reach', d: 'M12 21V5M6 11l6-6 6 6M5 3h14' },
+    {
+        names: ['vigilance'],
+        label: 'Vigilance',
+        d: 'M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12zM12 9.4a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 0 0 0-5.2z',
+    },
+    { names: ['haste'], label: 'Haste', d: 'M13 2L4 14h7l-1 8 9-12h-7z' },
+    { names: ['trample'], label: 'Trample', d: 'M4 18l5-5 4 3 7-9M15 7h5v5' },
+    {
+        names: ['first_strike', 'double_strike'],
+        label: 'First strike',
+        d: 'M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4',
+    },
+    {
+        names: ['deathtouch'],
+        label: 'Deathtouch',
+        d: 'M12 3a7 7 0 0 0-4 12.7V20h8v-4.3A7 7 0 0 0 12 3zM9.5 9.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8zM14.5 9.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8z',
+    },
+    {
+        names: ['lifelink'],
+        label: 'Lifelink',
+        d: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z',
+    },
+    { names: ['menace'], label: 'Menace', d: 'M4 4l4 6-4 10 8-5 8 5-4-10 4-6-8 4z' },
+    { names: ['hexproof', 'shroud'], label: 'Hexproof', d: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4' },
+    { names: ['indestructible'], label: 'Indestructible', d: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z' },
+];
+
+const KEYWORD_LABEL: Record<string, string> = { double_strike: 'Double strike', shroud: 'Shroud' };
+
+export function KeywordIcon({ d, label, size }: { d: string; label: string; size: number }) {
+    return (
+        <span className="stage-kw" title={label}>
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" role="img" aria-label={label}>
+                <path d={d} />
+            </svg>
+        </span>
+    );
+}
+
+export const SWORD_PATH = 'M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2';
+export const SHIELD_PATH = 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z';
+const AIM_PATH = 'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 2v5M12 17v5M2 12h5M17 12h5';
+const TAP_PATH = 'M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5';
+
+export function FlagIcon({ d, size = 15 }: { d: string; size?: number }) {
+    return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d={d} />
+        </svg>
+    );
+}
+
+interface StageFaceProps {
+    card: CardView;
+    mode: StageMode;
+    /** A land: no name strip, the tap badge sits in the middle. */
+    land?: boolean;
+    /** The opponents' smaller rows use the smaller power/toughness plate. */
+    small?: boolean;
+    combat?: 'attacking' | 'blocking';
+    /** A legal target now, or one already picked. */
+    aim?: 'targetable' | 'targeted';
+    sleeveId?: string | null;
+}
+
+/**
+ * A permanent as the prototype draws it (card() in gen.mjs): the art crop in Compact, the whole card in Realistic, the
+ * name on top, keyword icons, a tap badge and the power/toughness plate. The frame, the tilt and the glow come from
+ * the CSS of .table-card[data-look='stage'].
+ */
+export function StageFace({ card, mode, land = false, small = false, combat, aim, sleeveId }: StageFaceProps) {
+    const [failed, setFailed] = useState(false);
+    if (hiddenFace(card)) return <SleeveBack sleeveId={sleeveId} compact className="stage-sleeve" />;
+    const real = mode === 'realistic';
+    const size = real ? 'normal' : 'art_crop';
+    const held = card.keywords ?? [];
+    const icons = KEYWORD_ICONS.filter((kw) => kw.names.some((name) => held.includes(name))).slice(0, 4);
+    const plusCounters = card.counters.filter((c) => /p1p1|\+1\/\+1/i.test(c)).length;
+    const otherCounters = card.counters.length - plusCounters;
+    const stats = card.stats;
+    const raised = plusCounters > 0;
+
+    return (
+        <>
+            {card.scryfall_id && !failed ? (
+                <img
+                    className="stage-art"
+                    src={catalogImageUrl(card.scryfall_id, size)}
+                    alt=""
+                    draggable={false}
+                    decoding="async"
+                    onError={(event) => {
+                        if (event.currentTarget.dataset.fallback === 'scryfall') {
+                            setFailed(true);
+                            return;
+                        }
+                        fallBackToScryfallImage(event, card.scryfall_id ?? '', size);
+                    }}
+                />
+            ) : (
+                <div className="stage-art stage-art-missing">
+                    <span>{card.name}</span>
+                </div>
+            )}
+            {!real && card.tapped && !combat && <span className="stage-sheen" aria-hidden="true" />}
+            {!real && !land && <span className="stage-name">{card.name}</span>}
+            {icons.length > 0 && (
+                <span className="stage-kws">
+                    {icons.map((kw) => {
+                        const name = kw.names.find((n) => held.includes(n)) ?? kw.names[0];
+                        return (
+                            <KeywordIcon
+                                key={kw.label}
+                                d={kw.d}
+                                label={KEYWORD_LABEL[name] ?? kw.label}
+                                size={small ? 12 : 14}
+                            />
+                        );
+                    })}
+                </span>
+            )}
+            {!real && card.tapped && !combat && (
+                <span className={`stage-tap${land ? ' stage-tap-mid' : ''}`} role="img" aria-label="Tapped">
+                    <FlagIcon d={TAP_PATH} size={land ? 14 : 16} />
+                </span>
+            )}
+            {combat && (
+                <span
+                    className={`stage-flag stage-flag-${combat}`}
+                    role="img"
+                    aria-label={combat === 'attacking' ? 'Attacking' : 'Blocking'}
+                >
+                    <FlagIcon d={combat === 'attacking' ? SWORD_PATH : SHIELD_PATH} />
+                </span>
+            )}
+            {aim && !combat && (
+                <span
+                    className="stage-flag stage-flag-aim"
+                    role="img"
+                    aria-label={aim === 'targeted' ? 'Targeted' : 'Can be targeted'}
+                >
+                    <FlagIcon d={AIM_PATH} />
+                </span>
+            )}
+            {stats && (
+                <span className={`stage-pt${small ? ' stage-pt-sm' : ''}`}>
+                    {raised ? <span className="stage-pt-up">{stats}</span> : stats}
+                </span>
+            )}
+            {otherCounters > 0 && (
+                <span className="stage-counters" title={card.counters.join(', ')}>
+                    {otherCounters}
+                </span>
+            )}
+        </>
+    );
+}

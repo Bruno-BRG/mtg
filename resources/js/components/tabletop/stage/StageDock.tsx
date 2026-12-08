@@ -1,0 +1,198 @@
+import { useState, type ReactNode } from 'react';
+import type { OptionView, PromptView } from '../../../types/match';
+
+/** The nine steps of a turn as the dock's icons, each tied to the phase stop the engine keeps for it. */
+const STEPS: { name: string; d: string; stop: string; matches: (p: string) => boolean }[] = [
+    { name: 'Untap', d: 'M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5', stop: 'begin', matches: (p) => p === 'UNTAP' },
+    { name: 'Upkeep', d: 'M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9', stop: 'begin', matches: (p) => p === 'UPKEEP' },
+    {
+        name: 'Draw',
+        d: 'M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM10 8h4',
+        stop: 'begin',
+        matches: (p) => p === 'DRAW',
+    },
+    { name: 'Main 1', d: 'M12 3l8 9-8 9-8-9z', stop: 'main1', matches: (p) => p === 'MAIN1' },
+    {
+        name: 'Attackers',
+        d: 'M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4',
+        stop: 'attackers',
+        matches: (p) => p === 'COMBAT_BEGIN' || p === 'COMBAT_DECLARE_ATTACKERS',
+    },
+    {
+        name: 'Blockers',
+        d: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z',
+        stop: 'blockers',
+        matches: (p) => p === 'COMBAT_DECLARE_BLOCKERS',
+    },
+    {
+        name: 'Damage',
+        d: 'M12 2l2.2 6.2L20 6l-3.2 5.4L22 14l-6 .6L17 21l-5-4-5 4 1-6.4-6-.6 5.2-2.6L4 6l5.8 2.2z',
+        stop: 'damage',
+        matches: (p) => p === 'COMBAT_FIRST_STRIKE_DAMAGE' || p === 'COMBAT_DAMAGE' || p === 'COMBAT_END',
+    },
+    { name: 'Main 2', d: 'M12 3l8 9-8 9-8-9zM12 9v6', stop: 'main2', matches: (p) => p === 'MAIN2' },
+    {
+        name: 'End',
+        d: 'M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z',
+        stop: 'end',
+        matches: (p) => p === 'END_OF_TURN' || p === 'CLEANUP',
+    },
+];
+
+/** What passing priority does now: resolve a spell, go to combat from the first main phase, or move on. */
+function passWording(pass: OptionView, myTurn: boolean, phase: string, stackSize: number): string {
+    if (stackSize > 0 || /resolve/i.test(pass.label)) return 'Resolve';
+    if (!myTurn) return 'Pass';
+    return phase === 'MAIN1' ? 'Combat' : 'Next';
+}
+
+/** The engine's way of ending a combat step, whichever side of the fight the seat is on. */
+function doneAnswer(options: OptionView[]): OptionView | undefined {
+    return options.find(
+        (option) =>
+            option.kind === 'no_attack' ||
+            option.kind === 'no_block' ||
+            (option.card_id === null && option.kind === 'block' && /^done\b/i.test(option.label)) ||
+            (option.card_id === null && option.kind === 'attack' && /^attack with\b/i.test(option.label)),
+    );
+}
+
+interface StageDockProps {
+    x: number;
+    /** Distance from the bottom of the stage: the dock grows upward when it has more answers. */
+    bottom: number;
+    prompt: PromptView | null;
+    /** The plain answers the dock lists. Card-bound answers stay on their cards. */
+    options: OptionView[];
+    status: string;
+    /** A line under the status: what to click on the table for this prompt. */
+    hint?: string | null;
+    turn: number;
+    phase: string;
+    myTurn: boolean;
+    stackSize: number;
+    busy: boolean;
+    stops: Set<string>;
+    onToggleStop: (stop: string) => void;
+    autoPass: boolean;
+    onToggleAutoPass: () => void;
+    passTurnOption: OptionView | null;
+    attackReady: number;
+    attackAll: boolean;
+    onToggleAttackAll: () => void;
+    onChoose: (option: OptionView) => void;
+    /** Buttons of the table's own, such as clearing a picked card, shown with the answers. */
+    extra?: ReactNode;
+}
+
+/**
+ * The action dock at the bottom right (dock() in the prototype): who must act, the turn and its steps as icons, one
+ * gold answer, the others under it, and Auto-pass. Clicking a step icon sets or clears a stop there.
+ */
+export function StageDock(props: StageDockProps) {
+    const { prompt, options, phase, busy, onChoose } = props;
+    const [hovered, setHovered] = useState<number | null>(null);
+    const normalized = phase.toUpperCase();
+    const now = STEPS.findIndex((step) => step.matches(normalized));
+    const pass = prompt?.kind === 'priority' ? options.find((option) => option.kind === 'pass') : undefined;
+    const primary =
+        pass ??
+        doneAnswer(options) ??
+        options.find((option) => option.kind === 'confirm' || option.kind === 'keep' || option.kind === 'auto_pay') ??
+        null;
+    const secondary = options.filter((option) => option !== primary);
+    const primaryLabel = pass ? passWording(pass, props.myTurn, normalized, props.stackSize) : primary?.label;
+    const shownStep = hovered ?? now;
+
+    return (
+        <div
+            className="stage-hud stage-hud-live stage-dock"
+            style={{ left: props.x, bottom: props.bottom }}
+            data-kind={prompt?.kind}
+        >
+            <div className="stage-dock-status" role="status">
+                <span className={`stage-dot${prompt ? '' : ' stage-dot-wait'}`} />
+                {props.status}
+            </div>
+            {props.hint && <div className="stage-dock-hint">{props.hint}</div>}
+            <div className="stage-dock-turn">
+                <div className="stage-dock-turnline">
+                    <span className="stage-dock-turnno">Turn {props.turn}</span>
+                    <span>{shownStep >= 0 ? STEPS[shownStep].name : phase}</span>
+                </div>
+                <div className="stage-phases" role="group" aria-label="Turn steps. Click one to stop there.">
+                    {STEPS.map((step, i) => {
+                        const stopped = props.stops.has(step.stop);
+                        return (
+                            <button
+                                key={step.name}
+                                type="button"
+                                className={`stage-ph${i === now ? ' stage-ph-now' : i < now ? ' stage-ph-done' : ''}${stopped ? ' stage-ph-stop' : ''}`}
+                                title={`${step.name}${stopped ? ' · stop set' : ''} · click to ${stopped ? 'remove the' : 'set a'} stop`}
+                                aria-pressed={stopped}
+                                onMouseEnter={() => setHovered(i)}
+                                onMouseLeave={() => setHovered(null)}
+                                onClick={() => props.onToggleStop(step.stop)}
+                            >
+                                <svg
+                                    width="13"
+                                    height="13"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    role="img"
+                                    aria-label={step.name}
+                                >
+                                    <path d={step.d} />
+                                </svg>
+                            </button>
+                        );
+                    })}
+                </div>
+            </div>
+            {primary && (
+                <button type="button" className="stage-primary" disabled={busy} onClick={() => onChoose(primary)}>
+                    {primaryLabel}
+                </button>
+            )}
+            {props.extra}
+            {secondary.map((option) => (
+                <button
+                    key={option.id}
+                    type="button"
+                    className="stage-secondary"
+                    disabled={busy}
+                    onClick={() => onChoose(option)}
+                >
+                    {option.label}
+                </button>
+            ))}
+            {prompt?.kind === 'attackers' && props.attackReady > 1 && (
+                <button type="button" className="stage-secondary" onClick={props.onToggleAttackAll}>
+                    {props.attackAll ? 'Stop attacking' : `Attack with all (${props.attackReady})`}
+                </button>
+            )}
+            {props.passTurnOption && (
+                <button
+                    type="button"
+                    className="stage-secondary"
+                    disabled={busy}
+                    onClick={() => props.passTurnOption && onChoose(props.passTurnOption)}
+                >
+                    {props.myTurn ? 'End turn' : 'Pass turn'}
+                </button>
+            )}
+            <button
+                type="button"
+                role="switch"
+                aria-checked={props.autoPass}
+                className="stage-auto"
+                onClick={props.onToggleAutoPass}
+            >
+                Auto-pass
+                <span className={`stage-sw${props.autoPass ? ' stage-sw-on' : ''}`}>
+                    <span />
+                </span>
+            </button>
+        </div>
+    );
+}
