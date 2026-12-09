@@ -315,8 +315,33 @@ class TableMechanicsTest {
         assertThat(human(view).battlefield()).anyMatch(CardView::ringBearer);
         assertThat(seen).anyMatch(prompt -> prompt.title().contains("Ring-bearer"));
         assertThat(names(human(view).command())).contains("The Ring");
+        CardView ring = human(view).command().stream().filter(card -> "The Ring".equals(card.name())).findFirst()
+                .orElseThrow();
+        assertThat(ring.oracleText()).as("The Ring shows the abilities it has given").contains("legendary");
         assertThat(bot(view).ringLevel()).isZero();
         assertThat(bot(view).hand()).isEmpty();
+    }
+
+    @Test
+    void callOfTheRingAsksBeforeTakingLifeEachTime() {
+        DeckSpec mine = deck("Call",
+                List.of(card("Swamp", 16), card("Call of the Ring", 8), card("Grizzly Bears", 8), card("Forest", 8)),
+                "Grizzly Bears");
+        MatchView view = start("call-ring", 41L, mine);
+        List<String> lifeQuestions = new ArrayList<>();
+        Answer answer = state -> {
+            PromptView prompt = state.prompt();
+            if (prompt != null && prompt.title().toLowerCase().contains("2 life")) {
+                lifeQuestions.add(prompt.title() + " " + optionLabels(prompt));
+                return labelContaining(state, "no") != null ? labelContaining(state, "no") : labelContaining(state, "don't");
+            }
+            return playFor(List.of("Call of the Ring", "Grizzly Bears"), List.of()).label(state);
+        };
+        view = drive(view, state -> lifeQuestions.size() >= 2 || human(state).ringLevel() >= 5, answer);
+
+        // Choosing the same Ring-bearer again still triggers it (the card's ruling), so the question comes every time.
+        assertThat(lifeQuestions).as("each Ring-bearer choice asks before paying 2 life").hasSizeGreaterThanOrEqualTo(2);
+        assertThat(view.log()).noneMatch(line -> line.text().contains("You paid 2 life"));
     }
 
     // --- driving the match ------------------------------------------------------------------------------------

@@ -3,13 +3,17 @@ package com.manaforge.tables;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.hamcrest.Matchers.containsString;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.manaforge.engine.api.EngineExceptions.StaleChoice;
 import com.manaforge.engine.api.EngineTypes.BotLevel;
 import com.manaforge.engine.api.EngineTypes.CardRef;
 import com.manaforge.engine.api.EngineTypes.DeckSpec;
+import com.manaforge.engine.api.EngineTypes.LogLine;
 import com.manaforge.engine.api.EngineTypes.OptionView;
 import com.manaforge.engine.api.EngineTypes.SeatSpec;
 import com.manaforge.engine.api.MatchJournal;
@@ -22,6 +26,7 @@ import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -186,6 +191,53 @@ class TableApiTest extends ApiTest {
         assertThat(detail.at("/last_match/status").asText()).isEqualTo("finished");
         assertThat(detail.at("/last_match/winner_seat").asInt()).isEqualTo(1);
         assertThat(detail.at("/last_match/winner_name").asText()).isIn(BotPersonas.NAMES);
+    }
+
+    @Test
+    void aFinishedMatchIsInTheHistoryOfEachPersonWhoSatInIt() throws Exception {
+        MockHttpSession host = register("Host");
+        MockHttpSession guest = register("Guest");
+        MockHttpSession stranger = register("Stranger");
+        String card = unique("Island");
+        insertCard(card);
+        long hostDeck = importDeck(host, "Blue", card);
+        long guestDeck = importDeck(guest, "Green", card);
+        String code = createTable(host, "Duel", 2);
+        setSeatDeck(host, code, 0, hostDeck, 200);
+        String token = call(get("/api/tables/{code}", code), host, 200).get("invite_token").asText();
+        join(guest, code, token, 200);
+        setSeatDeck(guest, code, 1, guestDeck, 200);
+        startMatch(host, code, 201);
+        String matchId = engine.started.get(0).matchId();
+
+        assertThat(call(get("/api/matches"), host, 200).at("/matches/0/result").asText()).isEqualTo("in_progress");
+        call(get("/api/matches/{id}", matchId), host, 409);
+
+        journal.finish(matchId, 0);
+        engine.transcript = List.of(new LogLine("information", "Host wins"), new LogLine("life", "Guest loses 20 life"));
+
+        JsonNode mine = call(get("/api/matches"), host, 200).at("/matches/0");
+        assertThat(mine.get("match_id").asText()).isEqualTo(matchId);
+        assertThat(mine.get("your_seat").asInt()).isZero();
+        assertThat(mine.get("result").asText()).isEqualTo("won");
+        assertThat(mine.at("/seats/1/human").asBoolean()).isTrue();
+        assertThat(call(get("/api/matches"), guest, 200).at("/matches/0/result").asText()).isEqualTo("lost");
+        assertThat(call(get("/api/matches"), stranger, 200).get("matches").isEmpty()).isTrue();
+
+        call(get("/api/matches/{id}", matchId), stranger, 404);
+        JsonNode replay = call(get("/api/matches/{id}", matchId), guest, 200);
+        assertThat(replay.at("/log").size()).isEqualTo(2);
+        assertThat(replay.at("/log/1/text").asText()).isEqualTo("Guest loses 20 life");
+
+        MvcResult text = mvc.perform(get("/api/matches/{id}/export", matchId).param("format", "txt").session(guest))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION,
+                        containsString("manaforge-" + matchId + ".txt")))
+                .andReturn();
+        assertThat(text.getResponse().getContentAsString())
+                .contains("Result: lost", "[information] Host wins", "[life] Guest loses 20 life");
+        mvc.perform(get("/api/matches/{id}/export", matchId).param("format", "pdf").session(guest))
+                .andExpect(status().isUnprocessableEntity());
     }
 
     @Test

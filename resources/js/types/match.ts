@@ -230,6 +230,33 @@ export interface Opening {
     first_seat: number | null;
 }
 
+/** A seat of a match in the caller's history: its number, the name it played under, and whether a person held it. */
+export interface MatchHistorySeat {
+    seat: number;
+    name: string;
+    human: boolean;
+}
+
+/**
+ * One of the caller's matches. result is won, lost or draw once the match is over, in_progress while it runs, and stopped
+ * after an engine error. Only a finished match has a log to replay.
+ */
+export interface MatchHistoryEntry {
+    match_id: string;
+    table_code: string;
+    created_at: string;
+    status: string;
+    your_seat: number;
+    result: 'won' | 'lost' | 'draw' | 'in_progress' | 'stopped';
+    seats: MatchHistorySeat[];
+}
+
+/** A match with the log from the caller's seat, oldest line first. */
+export interface MatchReplay {
+    match: MatchHistoryEntry;
+    log: LogLine[];
+}
+
 export interface LogLine {
     /** Forge's kind of entry: stack_add, stack_resolve, damage, life, land, combat, zone_change, information… */
     type: string;

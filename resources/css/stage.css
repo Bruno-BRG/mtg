@@ -885,6 +885,12 @@
     pointer-events: none;
 }
 .stage-preview-card {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: none;
+    pointer-events: auto;
+    cursor: zoom-in;
     border-radius: 14px;
     overflow: hidden;
     box-shadow:
@@ -1388,6 +1394,25 @@ button.stage-chip {
         500 12px/16px Inter,
         sans-serif;
     color: #b9bccb;
+}
+/* The selected card over its actions in the dock, and what asks, when that is another card (The Ring for its bearer). */
+.stage-dock-card {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding-top: 8px;
+    border-top: 1px solid rgb(255 255 255 / 0.1);
+    font:
+        500 12px/16px Inter,
+        sans-serif;
+    color: #b9bccb;
+}
+.stage-dock-card b {
+    font-weight: 600;
+    color: #f1f1f5;
+}
+.stage-card-action {
+    text-align: left;
 }
 .stage-mana {
     position: absolute;

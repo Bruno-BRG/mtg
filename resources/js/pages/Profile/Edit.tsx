@@ -1,9 +1,13 @@
 import { CustomSelect } from '../../components/CustomSelect';
 import React from 'react';
 import { Check } from 'lucide-react';
+import { Link } from 'react-router';
+import { errorMessage } from '../../lib/api';
+import { RESULT_LABEL, hasLog, opponentsOf } from '../../lib/matchHistory';
 import { useSession } from '../../lib/session';
 import { useForm } from '../../lib/useForm';
-import { usePageTitle } from '../../lib/useApi';
+import { useApi, usePageTitle } from '../../lib/useApi';
+import type { MatchHistoryEntry } from '../../types/match';
 import { AppLayout } from '../../layouts/AppLayout';
 import { SleeveBack } from '../../components/SleeveBack';
 import { AvatarMark } from '../../components/AvatarMark';
@@ -27,9 +31,66 @@ import {
     useShowFps,
 } from '../../lib/performance';
 import { CARD_ART_MODES } from '../../lib/cardArt';
+import { readTableCardStyle, setTableCardStyle, type TableCardStyle } from '../../lib/cardStyle';
+import {
+    HAND_SIZES,
+    readBoardView,
+    readHandSize,
+    setBoardView,
+    setHandSize,
+    type HandSize,
+} from '../../lib/tablePrefs';
+import type { BoardView } from '../../components/tabletop/stage/geometry';
 import { ProxyCard } from '../../components/ProxyCard';
 import { STARTER_COMMANDER_DECK } from '../../lib/starterDeck';
 import type { User } from '../../types/mtg';
+
+const CARD_LOOKS: { id: TableCardStyle; name: string; description: string }[] = [
+    { id: 'full', name: 'Whole cards', description: 'The full card, with its frame and rules text.' },
+    { id: 'art', name: 'Art only', description: 'The picture alone: smaller, and lighter on a slow device.' },
+];
+
+const BOARD_VIEWS: { id: BoardView; name: string; description: string }[] = [
+    { id: 'tilted', name: 'Tilted', description: 'The battlefield leans back, like a real table.' },
+    { id: 'flat', name: 'Top-down', description: 'Seen straight from above, so the whole table fits the screen.' },
+];
+
+/** A list of choices drawn like the Performance list: one row each, the chosen one checked. */
+function OptionRows<T extends string>({
+    options,
+    value,
+    onChange,
+}: {
+    options: { id: T; name: string; description: string }[];
+    value: T;
+    onChange: (id: T) => void;
+}) {
+    return (
+        <div className="sx-optgrid">
+            {options.map((entry) => {
+                const active = value === entry.id;
+                return (
+                    <button
+                        key={entry.id}
+                        type="button"
+                        onClick={() => onChange(entry.id)}
+                        className={`sx-optrow${active ? ' on' : ''}`}
+                    >
+                        <div>
+                            <b>{entry.name}</b>
+                            <small>{entry.description}</small>
+                        </div>
+                        {active && (
+                            <span className="sx-check">
+                                <Check className="h-3 w-3" />
+                            </span>
+                        )}
+                    </button>
+                );
+            })}
+        </div>
+    );
+}
 
 export default function ProfileEdit() {
     const { user } = useSession();
@@ -44,11 +105,28 @@ function ProfileForm({ user }: { user: User }) {
     React.useEffect(() => setMotion(readCardMotion()), []);
     const performanceMode = usePerformanceMode();
     const showFps = useShowFps();
+    const history = useApi<{ matches: MatchHistoryEntry[] }>('/api/matches');
     const device = useDevice();
-    // The header's performance menu links here by anchor, which the router does not scroll to by itself.
+    const [cardStyle, setCardStyleState] = React.useState<TableCardStyle>(() => readTableCardStyle());
+    const [boardView, setBoardViewState] = React.useState<BoardView>(() => readBoardView());
+    const [handSize, setHandSizeState] = React.useState<HandSize>(() => readHandSize());
+    const chooseCardStyle = (value: TableCardStyle) => {
+        setTableCardStyle(value);
+        setCardStyleState(value);
+    };
+    const chooseBoardView = (value: BoardView) => {
+        setBoardView(value);
+        setBoardViewState(value);
+    };
+    const chooseHandSize = (value: HandSize) => {
+        setHandSize(value);
+        setHandSizeState(value);
+    };
+    // The header's performance menu and the table's settings link here by anchor, which the router does not scroll to.
     React.useEffect(() => {
-        if (window.location.hash === '#performance') {
-            document.getElementById('performance')?.scrollIntoView({ block: 'start' });
+        const target = window.location.hash.slice(1);
+        if (target === 'performance' || target === 'table' || target === 'matches') {
+            document.getElementById(target)?.scrollIntoView({ block: 'start' });
         }
     }, []);
     const form = useForm({
@@ -177,6 +255,62 @@ function ProfileForm({ user }: { user: User }) {
                         </div>
                     </section>
 
+                    <section className="sx-panel sx-col" id="matches" style={{ scrollMarginTop: 72 }}>
+                        <h2 className="sx-h4">Matches</h2>
+                        <span className="sx-muted">
+                            Your matches, newest first. Replay a finished one, or download its log.
+                        </span>
+                        {history.error ? (
+                            <p role="alert" className="sx-muted">
+                                {errorMessage(history.error, 'Your matches could not be loaded.')}
+                            </p>
+                        ) : history.loading && !history.data ? (
+                            <p className="sx-muted">Loading matches…</p>
+                        ) : (history.data?.matches.length ?? 0) === 0 ? (
+                            <p className="sx-muted">No matches yet.</p>
+                        ) : (
+                            <ul className="sx-col" style={{ gap: 0 }}>
+                                {history.data?.matches.map((entry) => (
+                                    <li key={entry.match_id} className="sx-listrow">
+                                        <div className="sx-col" style={{ gap: 2, minWidth: 0, flex: 1 }}>
+                                            <b className="truncate">vs {opponentsOf(entry) || 'nobody'}</b>
+                                            <span className="sx-small sx-faint">
+                                                {entry.table_code} · {new Date(entry.created_at).toLocaleString()}
+                                            </span>
+                                        </div>
+                                        <span className={`sx-chip${entry.result === 'won' ? ' gold' : ''}`}>
+                                            {RESULT_LABEL[entry.result]}
+                                        </span>
+                                        {hasLog(entry) && (
+                                            <>
+                                                <Link
+                                                    to={`/matches/${encodeURIComponent(entry.match_id)}`}
+                                                    className="sx-btn-s"
+                                                >
+                                                    Replay
+                                                </Link>
+                                                <a
+                                                    href={`/api/matches/${encodeURIComponent(entry.match_id)}/export?format=txt`}
+                                                    download
+                                                    className="sx-btn-s"
+                                                >
+                                                    TXT
+                                                </a>
+                                                <a
+                                                    href={`/api/matches/${encodeURIComponent(entry.match_id)}/export?format=json`}
+                                                    download
+                                                    className="sx-btn-s"
+                                                >
+                                                    JSON
+                                                </a>
+                                            </>
+                                        )}
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </section>
+
                     <section className="sx-panel sx-col">
                         <h2 className="sx-h4">Card art</h2>
                         <span className="sx-small sx-muted">
@@ -236,6 +370,19 @@ function ProfileForm({ user }: { user: User }) {
                             />
                         </div>
                         {form.errors.card_art_mode && <p className="sx-danger">{form.errors.card_art_mode}</p>}
+                    </section>
+
+                    <section className="sx-panel sx-col" id="table" style={{ scrollMarginTop: 72 }}>
+                        <h2 className="sx-h4">Table</h2>
+                        <span className="sx-small sx-muted">
+                            How the table draws. Saved on this browser, so a phone can differ from your computer.
+                        </span>
+                        <span className="sx-small sx-muted">Cards on the battlefield</span>
+                        <OptionRows options={CARD_LOOKS} value={cardStyle} onChange={chooseCardStyle} />
+                        <span className="sx-small sx-muted">Battlefield</span>
+                        <OptionRows options={BOARD_VIEWS} value={boardView} onChange={chooseBoardView} />
+                        <span className="sx-small sx-muted">Your hand</span>
+                        <OptionRows options={HAND_SIZES} value={handSize} onChange={chooseHandSize} />
                     </section>
 
                     <section className="sx-panel sx-col" id="performance" style={{ scrollMarginTop: 72 }}>

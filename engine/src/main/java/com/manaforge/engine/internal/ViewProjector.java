@@ -12,6 +12,7 @@ import com.manaforge.engine.api.EngineTypes.TableState;
 import com.manaforge.engine.api.PrintingIndex;
 import forge.card.CardStateName;
 import forge.card.ColorSet;
+import forge.card.GamePieceType;
 import forge.card.MagicColor;
 import forge.card.mana.ManaAtom;
 import forge.card.mana.ManaCost;
@@ -109,12 +110,18 @@ final class ViewProjector {
     /** How many lines of the game log a view carries. */
     private static final int LOG_LINES = 80;
 
+    /** The last LOG_LINES lines of the game log, which is what a view carries. */
+    private List<LogLine> log(Game game, int seat) {
+        List<LogLine> lines = fullLog(game, seat);
+        return List.copyOf(lines.subList(Math.max(0, lines.size() - LOG_LINES), lines.size()));
+    }
+
     /**
      * What happened, as Forge's own public game log records it: spells cast and resolved, land plays, combat, damage, life,
      * cards dying. Phase changes and mana are left out as noise. The viewer's own notes (cards revealed to it) are mixed in
-     * where they happened.
+     * where they happened. A finished match keeps this whole list for its replay and export.
      */
-    private List<LogLine> log(Game game, int seat) {
+    List<LogLine> fullLog(Game game, int seat) {
         var notes = seats.get(seat).getController() instanceof HumanController human
                 ? human.notes() : List.<HumanController.Note>of();
         var lines = new ArrayList<LogLine>();
@@ -139,8 +146,7 @@ final class ViewProjector {
                 lines.add(new LogLine("information", note.text()));
             }
         }
-        int from = Math.max(0, lines.size() - LOG_LINES);
-        return List.copyOf(lines.subList(from, lines.size()));
+        return List.copyOf(lines);
     }
 
     /** Card ids in Forge's log lines, such as "(35)": a player cannot use them. */
@@ -438,7 +444,24 @@ final class ViewProjector {
 
     /** The printed rules text with real line breaks, or null when the card has none. */
     private static String oracleText(Card card) {
-        return readableOracle(card.getOracleText());
+        String printed = readableOracle(card.getOracleText());
+        return printed == null && card.getGamePieceType() == GamePieceType.EFFECT ? effectText(card) : printed;
+    }
+
+    /**
+     * An effect has no printed text: Forge builds The Ring and similar effects from static and triggered abilities
+     * alone, so their descriptions are its rules text.
+     */
+    private static String effectText(Card card) {
+        var lines = new ArrayList<String>();
+        for (var ability : card.getStaticAbilities()) {
+            lines.add(ability.toString());
+        }
+        for (var trigger : card.getTriggers()) {
+            lines.add(trigger.toString());
+        }
+        lines.removeIf(line -> line == null || line.isBlank());
+        return lines.isEmpty() ? null : String.join("\n", lines);
     }
 
     private static String oracleText(CardState state) {

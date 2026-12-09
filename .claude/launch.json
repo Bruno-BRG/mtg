@@ -6,6 +6,23 @@
             "runtimeExecutable": "npm",
             "runtimeArgs": ["run", "dev"],
             "port": 5173
+        },
+        {
+            "name": "mtg-backend",
+            "runtimeExecutable": "C:\\Users\\Chari\\.m2\\wrapper\\dists\\apache-maven-3.9.11\\03d7e36a140982eea48e22c1dcac01d8862b2550b2939e09a0809bbc5182a5bc\\bin\\mvn.cmd",
+            "runtimeArgs": [
+                "-f",
+                "backend/pom.xml",
+                "-Dspring-boot.run.profiles=local",
+                "spring-boot:run"
+            ],
+            "port": 8080
+        },
+        {
+            "name": "mtg-dev-alt",
+            "runtimeExecutable": "npx",
+            "runtimeArgs": ["vp", "dev", "--port", "5174", "--strictPort"],
+            "port": 5174
         }
     ]
 }

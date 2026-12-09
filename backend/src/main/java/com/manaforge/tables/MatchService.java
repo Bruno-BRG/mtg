@@ -61,6 +61,7 @@ public class MatchService {
     private final ManaForgeProperties properties;
     private final TableDecks tableDecks;
     private final TableEvents events;
+    private final MatchSeatRepository matchSeats;
 
     public MatchService(
             TableService tableService,
@@ -72,7 +73,9 @@ public class MatchService {
             TransactionTemplate transactions,
             ManaForgeProperties properties,
             TableDecks tableDecks,
-            TableEvents events) {
+            TableEvents events,
+            MatchSeatRepository matchSeats) {
+        this.matchSeats = matchSeats;
         this.events = events;
         this.tableService = tableService;
         this.tables = tables;
@@ -192,6 +195,7 @@ public class MatchService {
                 properties.forge().revision(),
                 null);
         journal.create(record);
+        matchSeats.recordSeats(record.matchId(), rows.stream().map(row -> row.bot() ? null : row.userId()).toList());
         return record;
     }
 

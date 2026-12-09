@@ -39,22 +39,15 @@ import { useStage } from '../../components/tabletop/stage/useStage';
 import { TableFlourishes } from '../../components/tabletop/TableFlourishes';
 import { TableReadyRoom } from '../../components/tabletop/TableReadyRoom';
 import { api, ApiError, errorMessage } from '../../lib/api';
-import { readTableCardStyle, setTableCardStyle, type TableCardStyle } from '../../lib/cardStyle';
-import { getPlaymat, PLAYMAT_OPTIONS } from '../../lib/cosmetics';
+import { readTableCardStyle, type TableCardStyle } from '../../lib/cardStyle';
+import { handScale, readBoardView, readHandSize, type HandSize } from '../../lib/tablePrefs';
+import { getPlaymat } from '../../lib/cosmetics';
 import { AvatarMark } from '../../components/AvatarMark';
 import { cardFromView, hiddenFace, isLandView, optionsForCard, selectionLine, toManaPool } from '../../lib/matchView';
 import { plusCounters } from '../../lib/counters';
 import { useDevice } from '../../lib/device';
 import { createLiveValue } from '../../lib/liveValue';
-import {
-    nextPerformanceMode,
-    performanceLevel,
-    PERFORMANCE_MODES,
-    setPerformanceMode,
-    setShowFps,
-    usePerformanceMode,
-    useShowFps,
-} from '../../lib/performance';
+import { useShowFps } from '../../lib/performance';
 import { isMuted, setMuted, tableSounds } from '../../lib/tableSounds';
 import { useTableMotion, zoneOf } from '../../lib/tableMotion';
 import { useCoarsePointer } from '../../lib/useCoarsePointer';
@@ -244,26 +237,11 @@ function MatchTable({
     useEffect(() => () => hoveredCardValue.set(null), []);
     /** Sound mute state persisted in localStorage. */
     const [muted, setMutedState] = useState<boolean>(() => isMuted());
-    /** Battlefield style preference: the whole card, or art only. Persisted like the card size. */
-    const [cardStyle, setCardStyle] = useState<TableCardStyle>(() => readTableCardStyle());
-    /** The battlefield tilted back, or seen straight from above, kept between visits. Light performance starts it flat. */
-    const [boardView, setBoardView] = useState<BoardView>(() => {
-        const saved = localStorage.getItem('manaforge.view');
-        if (saved === 'flat' || saved === 'tilted') return saved;
-        return performanceLevel() === 'light' ? 'flat' : 'tilted';
-    });
-    const performanceMode = usePerformanceMode();
+    /** How the table draws for this device. The profile chooses these; the table reads them when it opens. */
+    const [cardStyle] = useState<TableCardStyle>(() => readTableCardStyle());
+    const [boardView] = useState<BoardView>(() => readBoardView());
+    const [handSize] = useState<HandSize>(() => readHandSize());
     const showFps = useShowFps();
-    function toggleBoardView() {
-        const next: BoardView = boardView === 'flat' ? 'tilted' : 'flat';
-        localStorage.setItem('manaforge.view', next);
-        setBoardView(next);
-    }
-    function toggleCardStyle() {
-        const next: TableCardStyle = cardStyle === 'art' ? 'full' : 'art';
-        setCardStyle(next);
-        setTableCardStyle(next);
-    }
     /** MTG Arena-style Auto-Pass toggle: automatically passes priority until the turn changes or a Phase Stop is hit. */
     const [autoPass, setAutoPass] = useState(false);
     /** MTG Arena-style mana: on, every cost is paid by the engine's auto-payer; off, the person taps the lands they pick. */
@@ -839,11 +817,6 @@ function MatchTable({
     // The lunge moves the card's object (its spot) and its footprint together, by translation alone, so no shadow is
     // left behind.
     const combatKey = view.combat.map((line) => `${line.attacker_id}>${line.defender_seat}`).join(',');
-    /** The playmat picked in the menu, kept between visits; null shows the one chosen in the profile. */
-    const [matChoice, setMatChoice] = useState<string | null>(() => {
-        const saved = localStorage.getItem('manaforge.playmat');
-        return PLAYMAT_OPTIONS.some((mat) => mat.id === saved) ? saved : null;
-    });
     const lungedFor = useRef('');
     useEffect(() => {
         if (!cardMotionStrength() || combatKey === '') return;
@@ -905,7 +878,7 @@ function MatchTable({
     /** Play or draw is answered on the opening roll screen, not in the prompt bar. */
     const choosingOpening = prompt?.kind === 'play_or_draw' && view.opening !== null;
     const seatName = (seat: number) => view.players.find((player) => player.seat === seat)?.name ?? `Seat ${seat}`;
-    const playmat = getPlaymat(matChoice ?? playmatId);
+    const playmat = getPlaymat(playmatId);
     const finished = view.finished || view.status === 'finished';
     const navigate = useNavigate();
     const viewerIsHost = viewerId !== null && viewerId === hostUserId;
@@ -931,6 +904,12 @@ function MatchTable({
 
     const inspectedOptions = inspected ? (optionsByCard.get(inspected.id) ?? []) : [];
     const selectedId = selection && selection.promptId === (prompt?.prompt_id ?? null) ? selection.cardId : null;
+    /** The selected card's actions, listed in the dock; the same answer offered twice is listed once. */
+    const selectedActions = (selectedId !== null ? (optionsByCard.get(selectedId) ?? []) : []).filter(
+        (option, index, all) => all.findIndex((o) => o.kind === option.kind && o.label === option.label) === index,
+    );
+    const selectedCard =
+        selectedId === null ? null : (findCard(view, selectedId) ?? selectedActions.find((o) => o.card)?.card ?? null);
     // On a touch screen a hand card takes two taps to play while the seat holds priority (see handTap).
     const twoTapHand = coarse && prompt?.kind === 'priority';
 
@@ -1019,7 +998,10 @@ function MatchTable({
         }
     }
 
-    /** Direct MTG Arena-style click: 1 action executes immediately; multiple or none open the card inspector. */
+    /**
+     * Direct MTG Arena-style click: one action runs at once; several select the card and the dock lists them. A card
+     * with none is read in the preview at the left; a touch screen has no hover, so there it opens large instead.
+     */
     function tapCard(card: CardView) {
         if (busy) return;
         const options = optionsByCard.get(card.id) ?? [];
@@ -1030,11 +1012,15 @@ function MatchTable({
             void choose(options[0]);
             return;
         }
-        if (options.length === 0 && prompt?.kind === 'pay_mana') {
+        if (options.length > 1) {
+            setSelection({ cardId: card.id, promptId: prompt?.prompt_id ?? null });
+            return;
+        }
+        if (prompt?.kind === 'pay_mana') {
             setNotice('This card cannot pay for it. Use the option below the table to continue.');
             return;
         }
-        setInspected(card);
+        if (coarse) setInspected(card);
     }
 
     function targetSeat(seat: number) {
@@ -1290,16 +1276,17 @@ function MatchTable({
     // The hand fans out over the bottom edge; with many cards the step shrinks so it keeps clear of the dock.
     const hand = me.hand;
     const handRoom = W - 2 * 262;
-    const handStep =
-        hand.length > 1 ? Math.min(L.hand.step, (handRoom - L.hand.width) / (hand.length - 1)) : L.hand.step;
-    const handLeft = L.cx - (L.hand.width + handStep * (hand.length - 1)) / 2;
-
-    const nextPlaymat = () => {
-        const index = PLAYMAT_OPTIONS.findIndex((mat) => mat.id === playmat.id);
-        const next = PLAYMAT_OPTIONS[(index + 1) % PLAYMAT_OPTIONS.length].id;
-        localStorage.setItem('manaforge.playmat', next);
-        setMatChoice(next);
+    // The hand's size scales the layout's card size. The cards grow or shrink from the bottom edge, which stays put.
+    const handScaleValue = handScale(handSize);
+    const handBox = {
+        top: stage.height - (stage.height - L.hand.top) * handScaleValue,
+        width: L.hand.width * handScaleValue,
+        step: L.hand.step * handScaleValue,
     };
+    const handStep =
+        hand.length > 1 ? Math.min(handBox.step, (handRoom - handBox.width) / (hand.length - 1)) : handBox.step;
+    const handLeft = L.cx - (handBox.width + handStep * (hand.length - 1)) / 2;
+
     // The opponent's side is laid out from the top of the stage, then pushed up the tilted plane by this much.
     const shift = L.opponent.shift;
     // Library, graveyard and exile are the size of a card on the battlefield, as on a real table.
@@ -1694,17 +1681,17 @@ function MatchTable({
                             data-raised={selectedId === card.id ? '' : undefined}
                             style={{
                                 left: handLeft + i * handStep,
-                                top: L.hand.top + dy,
+                                top: handBox.top + dy,
                                 zIndex: 30 + i,
                                 transform: `rotate(${(i - mid) * 4}deg)`,
-                                ['--raise' as string]: `${-(106 + dy)}px`,
+                                ['--raise' as string]: `${-(106 * handScaleValue + dy)}px`,
                             }}
                             onMouseEnter={() => setHoveredCard(card)}
                             onMouseLeave={() => setHoveredCard((c) => (c?.id === card.id ? null : c))}
                         >
                             <BoardCard
                                 card={card}
-                                width={L.hand.width}
+                                width={handBox.width}
                                 zone={zoneOf(mySeat, 'hand')}
                                 {...boardProps(card)}
                                 onTap={() => handTap(card)}
@@ -1725,27 +1712,23 @@ function MatchTable({
                     conceded={conceded}
                     viewerIsHost={viewerIsHost}
                     canCloseTable={canCloseTable}
-                    realistic={wholeCards}
                     muted={muted}
                     autoPayMana={autoPayMana}
                     fullControl={{ on: fullControlOn, available: !!fullControlOption }}
                     onCloseTable={() => void closeTable()}
                     onConcede={() => void concede()}
-                    onToggleMode={toggleCardStyle}
-                    playmatLabel={playmat.name}
-                    onNextPlaymat={nextPlaymat}
-                    flatView={boardView === 'flat'}
-                    onToggleView={toggleBoardView}
-                    performanceLabel={PERFORMANCE_MODES.find((mode) => mode.id === performanceMode)?.name ?? 'Auto'}
-                    onNextPerformance={() => setPerformanceMode(nextPerformanceMode(performanceMode))}
-                    showFps={showFps}
-                    onToggleFps={() => setShowFps(!showFps)}
                     onToggleMute={toggleMute}
                     onToggleAutoPay={toggleAutoPayMana}
                     onToggleFullControl={() => fullControlOption && void choose(fullControlOption)}
                     onEmote={sendEmote}
                 />
-                <HoverPreview box={L.preview} hidden={inspected !== null || peek !== null} sleeveOf={seatSleeve} />
+                <HoverPreview
+                    box={L.preview}
+                    hidden={inspected !== null || peek !== null}
+                    pinned={selectedCard}
+                    sleeveOf={seatSleeve}
+                    onEnlarge={setInspected}
+                />
 
                 <StageStack
                     x={L.stack.x}
@@ -1802,9 +1785,34 @@ function MatchTable({
                         onChoose={(option) => void choose(option)}
                         extra={
                             selectedId !== null ? (
-                                <button type="button" className="stage-secondary" onClick={() => setSelection(null)}>
-                                    Clear selection
-                                </button>
+                                <>
+                                    {selectedCard && (
+                                        <div className="stage-dock-card">
+                                            <b>{selectedCard.name}</b>
+                                            {prompt?.source_card && prompt.source_card.id !== selectedCard.id && (
+                                                <span>For {prompt.source_card.name}</span>
+                                            )}
+                                        </div>
+                                    )}
+                                    {selectedActions.map((option) => (
+                                        <button
+                                            key={option.id}
+                                            type="button"
+                                            className="stage-secondary stage-card-action"
+                                            disabled={busy}
+                                            onClick={() => void choose(option)}
+                                        >
+                                            <OptionLabel label={option.label} />
+                                        </button>
+                                    ))}
+                                    <button
+                                        type="button"
+                                        className="stage-secondary"
+                                        onClick={() => setSelection(null)}
+                                    >
+                                        {selectedActions.length > 0 ? 'Cancel' : 'Clear selection'}
+                                    </button>
+                                </>
                             ) : null
                         }
                     />
@@ -1993,16 +2001,22 @@ function combatRoles(view: MatchView): Map<number, CombatRole> {
 function HoverPreview({
     box,
     hidden,
+    pinned,
     sleeveOf,
+    onEnlarge,
 }: {
     box: { x: number; y: number; w: number; h: number };
     hidden: boolean;
+    /** The card whose actions the dock lists: shown whenever the pointer is over no other card. */
+    pinned: CardView | null;
     sleeveOf: (seat: number) => string | null;
+    onEnlarge: (card: CardView) => void;
 }) {
     const hovered = hoveredCardValue.use();
     const last = useRef<CardView | null>(null);
-    if (hovered) last.current = hovered;
-    const card = hovered ?? last.current;
+    const shown = hovered ?? pinned;
+    if (shown) last.current = shown;
+    const card = shown ?? last.current;
     if (!card || hidden) return null;
     return (
         <CardPreview
@@ -2010,6 +2024,8 @@ function HoverPreview({
             y={box.y}
             w={box.w}
             h={box.h}
+            name={card.name}
+            onEnlarge={() => onEnlarge(card)}
             card={
                 <ProxyCard
                     card={cardFromView(card)}

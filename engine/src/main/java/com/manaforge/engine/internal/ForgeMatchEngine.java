@@ -5,6 +5,7 @@ import com.manaforge.engine.api.EngineExceptions.IllegalChoice;
 import com.manaforge.engine.api.EngineExceptions.MatchNotFound;
 import com.manaforge.engine.api.EngineExceptions.UnsupportedDeck;
 import com.manaforge.engine.api.EngineTypes.JournalEntry;
+import com.manaforge.engine.api.EngineTypes.LogLine;
 import com.manaforge.engine.api.EngineTypes.MatchRecord;
 import com.manaforge.engine.api.EngineTypes.MatchSpec;
 import com.manaforge.engine.api.EngineTypes.MatchView;
@@ -149,6 +150,18 @@ final class ForgeMatchEngine implements MatchEngine {
         match.concede(seat);
         match.awaitSettled(WAIT);
         return viewOf(match, seat);
+    }
+
+    @Override
+    public List<LogLine> transcript(String matchId, int seat) {
+        requireSeatNumber(matchId, seat);
+        MatchRuntime match = open(matchId);
+        requireSeat(match, matchId, seat);
+        List<LogLine> lines = match.transcript(seat);
+        if (lines == null) {
+            throw new EngineUnavailable("The log is kept once the match is over.");
+        }
+        return lines;
     }
 
     @Override

@@ -143,6 +143,25 @@ public class CardRepository {
                 .optional();
     }
 
+    /**
+     * Every playable printing of one card name, the oldest first, so a deck can show the arts a player may pick
+     * between. A name with " // " or "/" also matches printings of its front face.
+     */
+    public List<CardRecord> printingsOf(String name) {
+        String lowerName = name.toLowerCase(Locale.ROOT);
+        int split = lowerName.indexOf('/');
+        if (split > 0) lowerName = lowerName.substring(0, split).trim();
+        return jdbc.sql("SELECT " + SELECT + " FROM cards "
+                        + "WHERE (LOWER(name) = :name OR LOWER(name) LIKE :front ESCAPE '!') "
+                        + "AND LOWER(type_line) NOT IN (" + NOT_GAME_TYPES + ") "
+                        + "AND LOWER(type_line) NOT LIKE '%token%' "
+                        + "ORDER BY CASE WHEN image_normal IS NOT NULL AND image_normal <> '' THEN 0 ELSE 1 END, id")
+                .param("name", lowerName)
+                .param("front", likeEscape(lowerName) + " // %")
+                .query((rs, row) -> read(rs, ""))
+                .list();
+    }
+
     /** Name search: case-insensitive contains. An empty query lists the newest printings first. */
     public List<CardRecord> search(String lowerQuery, int limit, int offset) {
         if (lowerQuery.isEmpty()) {

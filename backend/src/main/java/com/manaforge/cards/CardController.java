@@ -47,6 +47,15 @@ class CardController {
                 .orElseThrow(() -> ApiException.notFound("Card not found."));
     }
 
+    /** Every playable printing of the card: the arts a deck line may switch to. */
+    @GetMapping("/{scryfallId}/printings")
+    PrintingsResponse printings(@PathVariable("scryfallId") String scryfallId) {
+        CardRecord card = cards.findByScryfallId(scryfallId)
+                .orElseThrow(() -> ApiException.notFound("Card not found."));
+        List<CardView> data = cards.printingsOf(card.name()).stream().map(CardView::of).toList();
+        return new PrintingsResponse(data);
+    }
+
     @GetMapping("/{scryfallId}/image")
     ResponseEntity<byte[]> image(
             @PathVariable("scryfallId") String scryfallId,
@@ -59,6 +68,8 @@ class CardController {
     }
 
     record SearchResponse(List<CardView> data, Meta meta) {}
+
+    record PrintingsResponse(List<CardView> data) {}
 
     record Meta(int page, int perPage, long total) {}
 }

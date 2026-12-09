@@ -313,14 +313,39 @@ export function LogChip({ x, y, lines, up = false }: { x: number; y: number; lin
     );
 }
 
-/** The card under the pointer, whole, at the left of the table (preview() in the prototype). */
-export function CardPreview({ x, y, w, h, card }: { x: number; y: number; w: number; h: number; card: ReactNode }) {
+/**
+ * The card under the pointer, whole, at the left of the table (preview() in the prototype). This is where a card is
+ * read; clicking it opens the card large.
+ */
+export function CardPreview({
+    x,
+    y,
+    w,
+    h,
+    card,
+    name,
+    onEnlarge,
+}: {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    card: ReactNode;
+    name: string;
+    onEnlarge: () => void;
+}) {
     return (
         <div className="stage-preview" style={{ left: x, top: y, width: w }}>
-            <div className="stage-preview-card" style={{ width: w, height: h }}>
+            <button
+                type="button"
+                className="stage-preview-card"
+                style={{ width: w, height: h }}
+                aria-label={`Enlarge ${name}`}
+                onClick={onEnlarge}
+            >
                 {card}
-            </div>
-            <div className="stage-preview-hint">Hover a card to inspect it</div>
+            </button>
+            <div className="stage-preview-hint">Click to enlarge</div>
         </div>
     );
 }

@@ -1,5 +1,5 @@
 import { CustomSelect } from '../../components/CustomSelect';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import {
     ArrowLeftRight,
@@ -195,6 +195,28 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
     const [showCosmetics, setShowCosmetics] = useState(false);
     const [pickingCommander, setPickingCommander] = useState(false);
 
+    // The printings of the inspected card, so its owner can pick the art. Loaded once per card name: switching to
+    // another art of the same card keeps the list it has.
+    const [printings, setPrintings] = useState<{ name: string; cards: Card[] } | null>(null);
+    const inspectedName = selectedItem?.card.name ?? null;
+    const inspectedId = selectedItem?.card.scryfall_id ?? null;
+    useEffect(() => {
+        if (!inspectedName || !inspectedId) return;
+        let live = true;
+        api.get<{ data: Card[] }>(`/api/cards/${encodeURIComponent(inspectedId)}/printings`)
+            .then((body) => {
+                if (live) setPrintings({ name: inspectedName, cards: body.data });
+            })
+            .catch(() => {
+                if (live) setPrintings({ name: inspectedName, cards: [] });
+            });
+        return () => {
+            live = false;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [inspectedName]);
+    const inspectedPrintings = printings && printings.name === inspectedName ? printings.cards : [];
+
     const analytics = useMemo(() => analyzeDeck(cards, deck.format), [cards, deck.format]);
 
     // Quick Scryfall Search to Add Cards
@@ -382,6 +404,20 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
             () => {
                 if (selectedItem?.id === item.id) setSelectedItem({ ...item, quantity: nextQty });
             },
+        );
+    };
+
+    /** Switches the line to another printing of the same card: only the art changes, never the card. */
+    const updateCardPrinting = (item: DeckCardWithCard, printing: Card) => {
+        if (printing.scryfall_id === item.card.scryfall_id) return;
+        mutate(
+            api.patch(`/api/decks/${deck.id}/cards/${item.id}`, {
+                quantity: item.quantity,
+                zone: item.zone,
+                finish: item.finish,
+                scryfall_id: printing.scryfall_id,
+            }),
+            () => setSelectedItem({ ...item, card_id: printing.id, card: printing }),
         );
     };
 
@@ -1369,6 +1405,62 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                 {selectedItem.card.artist && (
                                     <p className="text-xs text-ink-faint">Illustrated by {selectedItem.card.artist}</p>
                                 )}
+
+                                {inspectedPrintings.length > 1 && (
+                                    <div>
+                                        <div className="mb-2 flex items-center justify-between gap-2">
+                                            <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-ink-faint">
+                                                Art · {inspectedPrintings.length} printings
+                                            </span>
+                                            {!canEdit && (
+                                                <span className="text-[11px] text-ink-faint">
+                                                    Only the owner can change it
+                                                </span>
+                                            )}
+                                        </div>
+                                        <div className="grid max-h-56 grid-cols-3 gap-2 overflow-y-auto pr-1 sm:grid-cols-4">
+                                            {inspectedPrintings.map((printing) => {
+                                                const current = printing.scryfall_id === selectedItem.card.scryfall_id;
+                                                const label = `${printing.set_code.toUpperCase()} #${printing.collector_number}`;
+                                                return (
+                                                    <button
+                                                        key={printing.scryfall_id}
+                                                        type="button"
+                                                        disabled={!canEdit || current}
+                                                        aria-pressed={current}
+                                                        aria-label={`Use the ${printing.set_name || label} art`}
+                                                        title={`${printing.set_name} (${label})${printing.artist ? ` · ${printing.artist}` : ''}`}
+                                                        onClick={() => updateCardPrinting(selectedItem, printing)}
+                                                        className={`rounded-md border p-1 text-left transition ${
+                                                            current
+                                                                ? 'border-gold ring-1 ring-gold'
+                                                                : canEdit
+                                                                  ? 'border-line hover:border-line-strong'
+                                                                  : 'border-line'
+                                                        }`}
+                                                    >
+                                                        <img
+                                                            src={catalogImageUrl(printing.scryfall_id, 'art_crop')}
+                                                            onError={(event) =>
+                                                                fallBackToScryfallImage(
+                                                                    event,
+                                                                    printing.scryfall_id,
+                                                                    'art_crop',
+                                                                )
+                                                            }
+                                                            alt=""
+                                                            loading="lazy"
+                                                            className="aspect-[4/3] w-full rounded-[3px] object-cover"
+                                                        />
+                                                        <span className="mt-1 block truncate text-[10px] text-ink-muted">
+                                                            {label}
+                                                        </span>
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                )}
                             </div>
 
                             <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-line pt-4">
@@ -1379,9 +1471,9 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                             value={String(selectedItem.finish)}
                                             onChange={(v) => updateCardFinish(selectedItem, v as CardFinish)}
                                             options={FINISH_OPTIONS.map((f) => ({
-                                                    value: String(f.id),
-                                                    label: String(f.name),
-                                                }))}
+                                                value: String(f.id),
+                                                label: String(f.name),
+                                            }))}
                                             label={'Card Finish'}
                                             disabled={!canEdit}
                                         />

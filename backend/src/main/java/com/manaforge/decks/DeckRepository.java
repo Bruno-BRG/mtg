@@ -181,10 +181,11 @@ public class DeckRepository {
         return keys.getKey().longValue();
     }
 
-    public void updateCard(long deckCardId, int quantity, String zone, String finish, String customArtSeed) {
-        jdbc.sql("UPDATE deck_cards SET quantity = :quantity, zone = :zone, finish = :finish, "
+    public void updateCard(long deckCardId, long cardId, int quantity, String zone, String finish, String customArtSeed) {
+        jdbc.sql("UPDATE deck_cards SET card_id = :cardId, quantity = :quantity, zone = :zone, finish = :finish, "
                         + "custom_art_seed = :customArtSeed, updated_at = :now WHERE id = :id")
                 .param("id", deckCardId)
+                .param("cardId", cardId)
                 .param("quantity", quantity)
                 .param("zone", zone)
                 .param("finish", finish)

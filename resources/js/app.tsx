@@ -22,6 +22,7 @@ const CardsIndex = lazy(() => import('./pages/Cards/Index'));
 const DecksIndex = lazy(() => import('./pages/Decks/Index'));
 const DeckShow = lazy(() => import('./pages/Decks/Show'));
 const DeckWizard = lazy(() => import('./pages/Decks/Wizard'));
+const MatchReplayPage = lazy(() => import('./pages/Matches/Replay'));
 const ProfileEdit = lazy(() => import('./pages/Profile/Edit'));
 const TablesShow = lazy(() => import('./pages/Tables/Show'));
 
@@ -53,6 +54,14 @@ createRoot(root).render(
                             element={
                                 <RequireUser>
                                     <ProfileEdit />
+                                </RequireUser>
+                            }
+                        />
+                        <Route
+                            path="matches/:matchId"
+                            element={
+                                <RequireUser>
+                                    <MatchReplayPage />
                                 </RequireUser>
                             }
                         />

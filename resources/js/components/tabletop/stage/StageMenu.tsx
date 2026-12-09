@@ -12,25 +12,11 @@ interface StageMenuProps {
     conceded: boolean;
     viewerIsHost: boolean;
     canCloseTable: boolean;
-    realistic: boolean;
     muted: boolean;
     autoPayMana: boolean;
     fullControl: { on: boolean; available: boolean };
     onCloseTable: () => void;
     onConcede: () => void;
-    onToggleMode: () => void;
-    /** The playmat under the field; choosing moves to the next one. */
-    playmatLabel: string;
-    onNextPlaymat: () => void;
-    /** The battlefield seen straight from above instead of tilted back. */
-    flatView: boolean;
-    onToggleView: () => void;
-    /** How much the table draws; choosing moves to the next mode. The same setting is in the profile. */
-    performanceLabel: string;
-    onNextPerformance: () => void;
-    /** The frame-rate counter over the table. */
-    showFps: boolean;
-    onToggleFps: () => void;
     onToggleMute: () => void;
     onToggleAutoPay: () => void;
     onToggleFullControl: () => void;
@@ -92,6 +78,9 @@ export function StageMenu(props: StageMenuProps) {
                     <Link to="/" role="menuitem">
                         Lobby
                     </Link>
+                    <Link to="/profile#table" role="menuitem">
+                        Display settings
+                    </Link>
                     {props.viewerIsHost && (
                         <button
                             type="button"
@@ -119,36 +108,6 @@ export function StageMenu(props: StageMenuProps) {
                         </button>
                     )}
                     <hr />
-                    <button
-                        type="button"
-                        role="menuitemradio"
-                        aria-checked={props.realistic}
-                        onClick={props.onToggleMode}
-                    >
-                        Mode <span className="stage-menu-value">{props.realistic ? 'Realistic' : 'Compact'}</span>
-                    </button>
-                    <button
-                        type="button"
-                        role="menuitemradio"
-                        aria-checked={props.flatView}
-                        onClick={props.onToggleView}
-                    >
-                        View <span className="stage-menu-value">{props.flatView ? 'Top-down' : 'Tilted'}</span>
-                    </button>
-                    <button type="button" role="menuitem" onClick={props.onNextPlaymat}>
-                        Playmat <span className="stage-menu-value">{props.playmatLabel}</span>
-                    </button>
-                    <button type="button" role="menuitem" onClick={props.onNextPerformance}>
-                        Performance <span className="stage-menu-value">{props.performanceLabel}</span>
-                    </button>
-                    <button
-                        type="button"
-                        role="menuitemcheckbox"
-                        aria-checked={props.showFps}
-                        onClick={props.onToggleFps}
-                    >
-                        FPS counter <span className="stage-menu-value">{props.showFps ? 'On' : 'Off'}</span>
-                    </button>
                     <button
                         type="button"
                         role="menuitemcheckbox"

@@ -5,6 +5,7 @@ import com.manaforge.engine.api.EngineExceptions.IllegalChoice;
 import com.manaforge.engine.api.EngineExceptions.StaleChoice;
 import com.manaforge.engine.api.EngineTypes.CardView;
 import com.manaforge.engine.api.EngineTypes.JournalEntry;
+import com.manaforge.engine.api.EngineTypes.LogLine;
 import com.manaforge.engine.api.EngineTypes.SeatSpec;
 import com.manaforge.engine.api.EngineTypes.MatchView;
 import com.manaforge.engine.api.EngineTypes.OptionView;
@@ -132,6 +133,8 @@ final class MatchRuntime {
     // Monitor: seats that asked to concede, and those whose request the match thread has not applied yet.
     private final Set<Integer> requested = new HashSet<>();
     private final ArrayDeque<Integer> conceding = new ArrayDeque<>();
+    // Monitor: each seat's full public log, kept when the match finishes. Null while the match is still going.
+    private List<List<LogLine>> transcripts;
 
     // Match thread only, under EngineLock: the engine time this match has used, and the reason a budget stopped it.
     private long engineNanos;
@@ -666,6 +669,16 @@ final class MatchRuntime {
         }
     }
 
+    /** A seat's full public log once the match is over; null while it is still going. */
+    List<LogLine> transcript(int seat) {
+        monitor.lock();
+        try {
+            return transcripts == null ? null : transcripts.get(seat);
+        } finally {
+            monitor.unlock();
+        }
+    }
+
     /** Waits until the engine settles (waiting, finished or error). False on timeout. */
     boolean awaitSettled(Duration timeout) {
         long nanos = timeout.toNanos();
@@ -825,8 +838,23 @@ final class MatchRuntime {
             return;
         }
         MatchView[] views = projectAll(FINISHED, null);
+        keepTranscripts();
         journal.finish(matchId, views[0].winnerSeat());
         publish(FINISHED, views, acceptedNow());
+    }
+
+    /** Runs on the match thread at game over, while Forge is still held, so the full logs are read in one place. */
+    private void keepTranscripts() {
+        var lines = new ArrayList<List<LogLine>>();
+        for (int seat = 0; seat < seats.size(); seat++) {
+            lines.add(projector.fullLog(game, seat));
+        }
+        monitor.lock();
+        try {
+            transcripts = List.copyOf(lines);
+        } finally {
+            monitor.unlock();
+        }
     }
 
     private void publishWaiting(PendingPrompt prompt) {

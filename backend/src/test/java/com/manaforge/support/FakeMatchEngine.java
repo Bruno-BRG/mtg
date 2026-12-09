@@ -1,6 +1,7 @@
 package com.manaforge.support;
 
 import com.manaforge.engine.api.EngineExceptions.MatchNotFound;
+import com.manaforge.engine.api.EngineTypes.LogLine;
 import com.manaforge.engine.api.EngineTypes.MatchSpec;
 import com.manaforge.engine.api.EngineTypes.MatchView;
 import com.manaforge.engine.api.EngineTypes.OptionView;
@@ -28,6 +29,7 @@ public class FakeMatchEngine implements MatchEngine {
     /** One search the web layer asked the engine for, for the endpoint tests. */
     public record Search(String matchId, int seat, long promptId, String query, int limit) {}
     public Optional<MatchView> changeOnWait = Optional.empty();
+    public List<LogLine> transcript = List.of();
     private final Map<String, MatchView> views = new HashMap<>();
 
     public static MatchView sample(String matchId, long revision, String status, boolean finished) {
@@ -101,6 +103,15 @@ public class FakeMatchEngine implements MatchEngine {
         return withSeat(next, seat);
     }
 
+    /** The log every finished match answers with, whichever seat asks. */
+    @Override
+    public List<LogLine> transcript(String matchId, int seat) {
+        if (!views.containsKey(matchId)) {
+            throw new MatchNotFound(matchId);
+        }
+        return transcript;
+    }
+
     @Override
     public Optional<MatchView> awaitChange(String matchId, int seat, long sinceRevision, Duration timeout) {
         return changeOnWait.map(view -> withSeat(view, seat));
@@ -116,6 +127,7 @@ public class FakeMatchEngine implements MatchEngine {
         searchResults = List.of();
         searchFailure = null;
         changeOnWait = Optional.empty();
+        transcript = List.of();
         views.clear();
     }
 

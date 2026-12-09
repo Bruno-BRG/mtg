@@ -209,6 +209,46 @@ class DeckApiTest extends ApiTest {
         assertThat(detail.at("/legality/problems/0").asText()).contains("'constructed'");
     }
 
+    @Test
+    void printingsListEveryPrintingOfACardAndTheDeckLineCanSwitchArt() throws Exception {
+        MockHttpSession owner = register("Owner");
+        String card = unique("Lightning Bolt");
+        String first = insertCard(card);
+        String second = insertCard(card);
+        long deck = importDeck(owner, "Bolts", card);
+
+        JsonNode printings = call(get("/api/cards/{scryfallId}/printings", first), owner, 200).get("data");
+        assertThat(printings).hasSize(2);
+
+        JsonNode detail = call(get("/api/decks/{id}", deck), owner, 200);
+        long line = detail.at("/cards/0/id").asLong();
+        assertThat(detail.at("/cards/0/card/scryfall_id").asText()).isEqualTo(first);
+
+        JsonNode swapped = call(
+                send(patch("/api/decks/{id}/cards/{deckCardId}", deck, line), Map.of("scryfall_id", second)),
+                owner,
+                200);
+        assertThat(swapped.at("/card/card/scryfall_id").asText()).isEqualTo(second);
+        assertThat(swapped.at("/card/card/name").asText()).isEqualTo(card);
+        assertThat(swapped.at("/card/quantity").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void aDeckLineCannotSwitchToADifferentCard() throws Exception {
+        MockHttpSession owner = register("Owner");
+        String card = unique("Shock");
+        insertCard(card);
+        String other = insertCard(unique("Bolt"));
+        long deck = importDeck(owner, "Shocks", card);
+        long line = call(get("/api/decks/{id}", deck), owner, 200).at("/cards/0/id").asLong();
+
+        JsonNode refused = call(
+                send(patch("/api/decks/{id}/cards/{deckCardId}", deck, line), Map.of("scryfall_id", other)),
+                owner,
+                422);
+        assertThat(refused.at("/errors/scryfall_id/0").asText()).isNotBlank();
+    }
+
     private static List<Long> ids(JsonNode decks) {
         List<Long> ids = new ArrayList<>();
         decks.forEach(summary -> ids.add(summary.at("/deck/id").asLong()));

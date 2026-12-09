@@ -45,4 +45,7 @@ public final class TableViews {
 
     /** The matching options of a searchable prompt, for a card-name search box. */
     public record OptionsEnvelope(List<OptionView> options) {}
+
+    /** The caller's finished and running matches, newest first. */
+    public record MatchHistoryEnvelope(List<MatchHistoryService.MatchSummary> matches) {}
 }

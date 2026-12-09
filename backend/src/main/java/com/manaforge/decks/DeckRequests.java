@@ -50,5 +50,7 @@ public final class DeckRequests {
             @Min(1) @Max(99) Integer quantity,
             @Pattern(regexp = ZONES) String zone,
             @Pattern(regexp = FINISHES) String finish,
-            @Size(max = 64) String customArtSeed) {}
+            @Size(max = 64) String customArtSeed,
+            /** Another printing of this same card to show for the line: the player's chosen art. */
+            @Size(max = 64) String scryfallId) {}
 }

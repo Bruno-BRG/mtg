@@ -8,6 +8,7 @@ import forge.game.card.CardLists;
 import forge.game.card.CardPredicates;
 import forge.game.cost.CostDiscard;
 import forge.game.cost.CostExile;
+import forge.game.cost.CostPayLife;
 import forge.game.cost.CostReturn;
 import forge.game.cost.CostSacrifice;
 import forge.game.cost.CostTapType;
@@ -116,6 +117,23 @@ final class PromptedCosts extends AiCostDecision {
             return super.visit(cost);
         }
         return choose("Return " + describe(cost.getDescriptiveType(), amount) + " to hand", list, amount, "Return ");
+    }
+
+    /**
+     * A triggered ability with a life cost says "you may pay" (Call of the Ring): the person decides each time. The trigger
+     * itself is not confirmed separately because of this cost, so this is the only question. A life cost the person
+     * chose by activating or casting is paid as is.
+     */
+    @Override
+    public PaymentDecision visit(CostPayLife cost) {
+        if (ability.isTrigger() && cancellable()) {
+            int amount = cost.getAbilityAmount(ability);
+            if (!player.canPayLife(amount, isEffect(), ability)
+                    || !controller.confirmPayment(cost, "Pay " + amount + " life?", ability)) {
+                return null;
+            }
+        }
+        return super.visit(cost);
     }
 
     /** Exile as a cost from a zone with a plain type: the pitch spells, a graveyard spent for an ability. */

@@ -7,7 +7,7 @@ interface GameLogProps {
 }
 
 /** Kinds of entry worth a colour, so a long log can be scanned: what was cast, what it did, and what it cost. */
-const TONE: Record<string, string> = {
+export const TONE: Record<string, string> = {
     stack_add: 'text-gold-soft',
     stack_resolve: 'text-ink',
     damage: 'text-danger',

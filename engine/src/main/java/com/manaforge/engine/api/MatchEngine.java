@@ -1,6 +1,7 @@
 package com.manaforge.engine.api;
 
 import com.manaforge.engine.api.EngineTypes.MatchSpec;
+import com.manaforge.engine.api.EngineTypes.LogLine;
 import com.manaforge.engine.api.EngineTypes.MatchView;
 import com.manaforge.engine.api.EngineTypes.OptionView;
 
@@ -53,6 +54,12 @@ public interface MatchEngine {
      * Only a person's seat may concede, and a seat that already conceded changes nothing.
      */
     MatchView concede(String matchId, int seat);
+
+    /**
+     * The full public log of a finished match as the seat sees it, oldest first: the lines of the view's log without its
+     * last-lines limit. A match that is still going, or stopped by an error, has none and answers EngineUnavailable.
+     */
+    List<LogLine> transcript(String matchId, int seat);
 
     /**
      * Waits for the seat's first view published after the frame sinceFrame (a settled view or a step of the engine's

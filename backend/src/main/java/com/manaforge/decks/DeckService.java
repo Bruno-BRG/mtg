@@ -257,8 +257,19 @@ public class DeckService {
     public DeckCardView updateCard(AuthPrincipal principal, long deckId, long deckCardId, UpdateCardRequest in) {
         DeckRecord deck = owned(principal, deckId);
         DeckCardRow row = cardInDeck(deckId, deckCardId);
+        long cardId = row.cardId();
+        if (in.scryfallId() != null && !in.scryfallId().isBlank()) {
+            CardRecord printing = cards.findByScryfallId(in.scryfallId())
+                    .orElseThrow(() -> ApiException.notFound("No card with that id."));
+            if (!sameCard(row.card(), printing)) {
+                throw ApiException.invalid(
+                        "scryfall_id", "Choose another printing of " + row.card().name() + ".");
+            }
+            cardId = printing.id();
+        }
         decks.updateCard(
                 row.id(),
+                cardId,
                 in.quantity() == null ? row.quantity() : in.quantity(),
                 in.zone() == null ? row.zone() : in.zone(),
                 in.finish() == null ? row.finish() : in.finish(),
@@ -415,6 +426,22 @@ public class DeckService {
 
     private static String orderColors(Set<String> colors) {
         return COLOR_ORDER.stream().filter(colors::contains).reduce((a, b) -> a + "," + b).orElse("");
+    }
+
+    /**
+     * Whether two printings are the same card for a deck line: the same name, or printings of its front face for a
+     * double-faced card. The effect is the same either way; only the art the player picked changes.
+     */
+    private static boolean sameCard(CardRecord current, CardRecord printing) {
+        String name = current.name().toLowerCase(Locale.ROOT);
+        String other = printing.name().toLowerCase(Locale.ROOT);
+        if (name.equals(other)) {
+            return true;
+        }
+        String front = name;
+        int split = front.indexOf('/');
+        if (split > 0) front = front.substring(0, split).trim();
+        return front.equals(other) || other.startsWith(front + " // ");
     }
 
     private static String lower(String name) {

@@ -210,6 +210,23 @@ named by searching the whole card database, not only the names the seat can see.
 Because a prompt's `option` key is its kind, label and card, a match in progress from before these prompts existed
 may fail to replay.
 
+## Match history
+
+A person's matches, from the seat they played, newest first. The list holds the newest 50. A match is recorded with its
+seats when it starts, so matches played before that record existed are not listed. A match is shown only to the people
+who sat in it.
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| GET | `/api/matches` | — | `200 { matches: [MatchSummary] }`. |
+| GET | `/api/matches/{matchId}` | — | `200 { match: MatchSummary, log: [LogLine] }`. The log is the one the caller's seat saw, oldest first. `404` when the caller did not sit in the match, `409` until the match is over. |
+| GET | `/api/matches/{matchId}/export?format=txt` or `?format=json` | — | `200`, sent as an attachment. `txt` is plain text: the match and its seats, then one line per entry. `json` has the same body as the replay. `422` for any other format. Same access as the replay. |
+
+`MatchSummary`: `match_id`, `table_code`, `created_at`, `status` (`running`, `waiting`, `finished` or `error`), `your_seat`,
+`result` (`won`, `lost`, `draw`, `in_progress` or `stopped`), and `seats: [{ seat, name, human }]`.
+
+`LogLine`: `type` and `text`. Public information only, as the view's log is.
+
 ## Health
 
 | Method | Path | Response |
