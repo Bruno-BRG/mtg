@@ -35,6 +35,22 @@ class DeckApiTest extends ApiTest {
     }
 
     @Test
+    void importRefusesAListFormatItDoesNotRead() throws Exception {
+        MockHttpSession owner = register("Owner");
+
+        JsonNode refused = call(
+                send(post("/api/decks/import"), Map.of(
+                        "name", "Blue",
+                        "format", "commander",
+                        "list_format", "spreadsheet",
+                        "text", "1 Counterspell")),
+                owner,
+                422);
+
+        assertThat(refused.at("/errors/list_format/0").asText()).isNotBlank();
+    }
+
+    @Test
     void onlyTheOwnerMayEditADeck() throws Exception {
         MockHttpSession owner = register("Owner");
         MockHttpSession other = register("Other");

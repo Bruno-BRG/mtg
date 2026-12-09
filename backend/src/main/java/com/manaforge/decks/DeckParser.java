@@ -18,18 +18,39 @@ final class DeckParser {
             "deck", "mainboard", "main", "maindeck", "creatures", "lands", "instants", "sorceries", "artifacts",
             "enchantments", "planeswalkers");
 
+    /** The list formats the import form offers. All read `1 Name` lines; MTGGoldfish also marks its sideboard with a blank line. */
+    static final Set<String> LIST_FORMATS = Set.of("text", "moxfield", "archidekt", "mtggoldfish", "arena");
+
     private DeckParser() {}
 
     static List<Line> parse(String raw) {
+        return parse(raw, "text");
+    }
+
+    static List<Line> parse(String raw, String listFormat) {
+        boolean blankStartsSideboard = "mtggoldfish".equals(listFormat);
         List<Line> lines = new ArrayList<>();
         String zone = "mainboard";
+        boolean sawHeader = false;
+        boolean sawCard = false;
         for (String rawLine : raw.lines().toList()) {
             String line = rawLine.strip();
-            if (line.isEmpty() || line.startsWith("//") || line.startsWith("#")) {
+            if (line.isEmpty()) {
+                // MTGGoldfish exports the main deck, a blank line, then the sideboard, with no heading.
+                if (blankStartsSideboard && !sawHeader && sawCard && zone.equals("mainboard")) {
+                    zone = "sideboard";
+                }
+                continue;
+            }
+            if (line.startsWith("//") || line.startsWith("#")) {
                 continue;
             }
             String lower = line.toLowerCase(Locale.ROOT);
             String header = trimColons(lower);
+            sawHeader |= COMMANDER_HEADERS.contains(header)
+                    || SIDEBOARD_HEADERS.contains(header)
+                    || MAYBEBOARD_HEADERS.contains(header)
+                    || MAINBOARD_HEADERS.contains(header);
             if (COMMANDER_HEADERS.contains(header)) {
                 zone = "commander";
                 continue;
@@ -54,6 +75,7 @@ final class DeckParser {
             if (qty.name().isEmpty()) {
                 continue;
             }
+            sawCard = true;
             lines.add(new Line(
                     Math.clamp(qty.quantity(), 1, 99),
                     qty.name(),

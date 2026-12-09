@@ -111,6 +111,7 @@ export default function DecksIndex() {
     const importForm = useForm({
         name: '',
         format: 'commander',
+        list_format: 'text',
         raw_list: '',
     });
 
@@ -123,10 +124,15 @@ export default function DecksIndex() {
     const handleImport = (e: React.FormEvent) => {
         e.preventDefault();
         void importForm.post<{ deck: Deck; imported: number; unresolved: string[] }>('/api/decks/import', {
-            body: { name: importForm.data.name, format: importForm.data.format, text: importForm.data.raw_list },
+            body: {
+                name: importForm.data.name,
+                format: importForm.data.format,
+                list_format: importForm.data.list_format,
+                text: importForm.data.raw_list,
+            },
             onSuccess: (body) => {
                 setShowImport(false);
-                importForm.setData({ name: '', format: 'commander', raw_list: '' });
+                importForm.setData({ name: '', format: 'commander', list_format: 'text', raw_list: '' });
                 mine.reload();
                 showToast(
                     body.unresolved.length > 0
@@ -406,8 +412,7 @@ export default function DecksIndex() {
 
                         <h2 className="text-lg font-semibold text-ink">Import a deck</h2>
                         <p className="mt-1 text-xs text-ink-muted">
-                            Paste decklists in Moxfield, Archidekt, MTGGoldfish, or Arena format (`1 Sol Ring`, `4x
-                            Lightning Bolt`).
+                            Paste a decklist (`1 Sol Ring`, `4x Lightning Bolt`) and pick the site or app it came from.
                         </p>
 
                         <form onSubmit={handleImport} className="mt-5 space-y-4">
@@ -441,6 +446,21 @@ export default function DecksIndex() {
                             </div>
 
                             <div>
+                                <label className="mb-1.5 block text-sm font-medium text-ink-muted">List format</label>
+                                <CustomSelect
+                                    value={String(importForm.data.list_format)}
+                                    onChange={(v) => importForm.setData('list_format', v)}
+                                    options={[
+                                        { value: 'text', label: 'Plain text' },
+                                        { value: 'moxfield', label: 'Moxfield' },
+                                        { value: 'archidekt', label: 'Archidekt' },
+                                        { value: 'mtggoldfish', label: 'MTGGoldfish' },
+                                        { value: 'arena', label: 'MTG Arena' },
+                                    ]}
+                                />
+                            </div>
+
+                            <div>
                                 <div className="mb-1.5 flex items-center justify-between">
                                     <label className="text-sm font-medium text-ink-muted">Card List</label>
                                     <button
@@ -449,6 +469,7 @@ export default function DecksIndex() {
                                             importForm.setData({
                                                 name: importForm.data.name || 'Atraxa Proliferate Proxy',
                                                 format: 'commander',
+                                                list_format: 'text',
                                                 raw_list: SAMPLE_COMMANDER_LIST,
                                             });
                                         }}

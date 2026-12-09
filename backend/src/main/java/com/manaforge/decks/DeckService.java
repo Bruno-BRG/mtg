@@ -154,7 +154,14 @@ public class DeckService {
     @Transactional
     public ImportResult importDeck(AuthPrincipal principal, ImportDeckRequest in) {
         String format = validFormat(in.format());
-        List<DeckParser.Line> lines = DeckParser.parse(in.text());
+        String listFormat = in.listFormat() == null ? "text" : in.listFormat().strip().toLowerCase(Locale.ROOT);
+        if (!DeckParser.LIST_FORMATS.contains(listFormat)) {
+            throw ApiException.invalid("list_format", "Choose a list format ManaForge reads.");
+        }
+        List<DeckParser.Line> lines = DeckParser.parse(in.text(), listFormat);
+        if (lines.isEmpty()) {
+            throw ApiException.invalid("text", "No cards found. Check that the list matches the chosen list format.");
+        }
         Map<String, Optional<CardRecord>> resolved = new HashMap<>();
         for (DeckParser.Line line : lines) {
             resolved.computeIfAbsent(lower(line.name()), cards::findByNameOrFrontFace);

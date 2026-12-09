@@ -41,7 +41,7 @@ The React app is the one in `resources/js`; the shapes below match `resources/js
 | GET | `/api/decks` | — | `200 { decks: DeckSummary[] }`: the caller's own decks |
 | GET | `/api/decks?scope=public` | — | `200 { decks: DeckSummary[] }`: public decks of all users (`is_public = true`) |
 | POST | `/api/decks` | `{ name, format, description? }` | `201 { deck: Deck }`. The deck starts private (`is_public: false`). `422` for a format ManaForge does not offer. |
-| POST | `/api/decks/import` | `{ name, format, text }` | `201 { deck, imported: number, unresolved: string[] }`. The deck starts private (`is_public: false`). `422` with `errors.cards` when a card breaks the format; nothing is saved. |
+| POST | `/api/decks/import` | `{ name, format, text, list_format? }` (`list_format`: `text` (default), `moxfield`, `archidekt`, `mtggoldfish`, `arena`; MTGGoldfish reads a blank line as the start of the sideboard) | `201 { deck, imported: number, unresolved: string[] }`. The deck starts private (`is_public: false`). `422` with `errors.cards` when a card breaks the format; nothing is saved. |
 | GET | `/api/decks/{id}` | — | `200 { deck, cards: DeckCardWithCard[], power: DeckPower, owner_name, can_edit, legality, value, cover }` |
 | GET | `/api/decks/{id}/profile` | — | `200 DeckProfile`: the deck read the way a player reads one. Same access as `GET /api/decks/{id}`. See below. |
 | PATCH | `/api/decks/{id}` | `{ name?, format?, description?, is_public?, sleeve_style?, playmat_style? }` | `200 { deck }`. A format change answers `422` with `errors.cards` when the cards break the new format. `sleeve_style` and `playmat_style` must be ids the app offers, or `422` with `errors`. |

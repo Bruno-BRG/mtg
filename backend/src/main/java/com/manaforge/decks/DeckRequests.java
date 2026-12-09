@@ -21,7 +21,15 @@ public final class DeckRequests {
     public record ImportDeckRequest(
             @NotBlank @Size(max = 100) String name,
             @NotBlank @Size(max = 32) String format,
-            @NotBlank String text) {}
+            @NotBlank String text,
+            /** Where the list was exported from. Missing means plain text. See DeckParser.LIST_FORMATS. */
+            @Size(max = 32) String listFormat) {
+
+        /** An import from inside the app, where the text is always plain. */
+        public ImportDeckRequest(String name, String format, String text) {
+            this(name, format, text, null);
+        }
+    }
 
     /** Every field is optional; a missing field keeps its current value. */
     public record UpdateDeckRequest(
