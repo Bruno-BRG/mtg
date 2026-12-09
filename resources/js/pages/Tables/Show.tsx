@@ -44,6 +44,7 @@ import { getPlaymat, PLAYMAT_OPTIONS } from '../../lib/cosmetics';
 import { AvatarMark } from '../../components/AvatarMark';
 import { cardFromView, hiddenFace, isLandView, optionsForCard, selectionLine, toManaPool } from '../../lib/matchView';
 import { plusCounters } from '../../lib/counters';
+import { useDevice } from '../../lib/device';
 import { createLiveValue } from '../../lib/liveValue';
 import {
     nextPerformanceMode,
@@ -1426,6 +1427,7 @@ function MatchTable({
                     width: W,
                     height: stage.height,
                     transform: `scale(${stage.scale})`,
+                    ['--stage-scale' as string]: String(stage.scale),
                     ['--opp-tint' as string]: opponents[0] ? tintOf(opponents[0].seat) : SEAT_TINTS[0],
                     ...(stageBackground ? { background: stageBackground } : {}),
                 }}
@@ -2025,6 +2027,7 @@ function HoverPreview({
 
 /** The card, large, while a finger holds it. It takes no pointer events, so a drag passes straight through it. */
 function CardPeek({ card }: { card: CardView }) {
+    const { isMobile } = useDevice();
     return (
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center">
             <ProxyCard
@@ -2033,7 +2036,7 @@ function CardPeek({ card }: { card: CardView }) {
                 interactive={false}
                 faceDown={hiddenFace(card)}
                 counters={plusCounters(card.counters)}
-                className="!w-[min(280px,64vw)]"
+                className={isMobile ? 'card-peek-card' : '!w-[min(280px,64vw)]'}
             />
         </div>
     );
@@ -2119,12 +2122,13 @@ function CardInspector({
     onChoose: (option: OptionView) => void;
     onClose: () => void;
 }) {
+    const { isMobile } = useDevice();
     const uniqueOptions = options.filter(
         (opt, idx, arr) => arr.findIndex((o) => o.kind === opt.kind && o.label === opt.label) === idx,
     );
     return (
         <div
-            className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-4"
+            className="card-inspector-overlay fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-4"
             onClick={onClose}
         >
             <div
@@ -2132,7 +2136,7 @@ function CardInspector({
                 aria-modal="true"
                 aria-label={card.name}
                 onClick={(event) => event.stopPropagation()}
-                className="relative flex max-h-[calc(100dvh-2rem)] flex-col items-center gap-5"
+                className="card-inspector relative flex max-h-[calc(100dvh-2rem)] flex-col items-center gap-5"
             >
                 <button
                     type="button"
@@ -2150,11 +2154,11 @@ function CardInspector({
                     interactive={false}
                     faceDown={hiddenFace(card)}
                     counters={plusCounters(card.counters)}
-                    className="!w-[min(340px,80vw)]"
+                    className={isMobile ? 'card-inspector-card' : '!w-[min(340px,80vw)]'}
                 />
 
                 {uniqueOptions.length > 0 && (
-                    <div className="flex flex-wrap justify-center gap-2">
+                    <div className="card-inspector-actions flex flex-wrap justify-center gap-2">
                         {uniqueOptions.map((option) => (
                             <button
                                 key={option.id}

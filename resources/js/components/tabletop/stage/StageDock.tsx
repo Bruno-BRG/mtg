@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useDevice } from '../../../lib/device';
 import type { OptionView, PromptView } from '../../../types/match';
 
 /** The nine steps of a turn as the dock's icons, each tied to the phase stop the engine keeps for it. */
@@ -142,6 +143,27 @@ interface StageDockProps {
 export function StageDock(props: StageDockProps) {
     const { prompt, options, phase, busy, onChoose } = props;
     const [hovered, setHovered] = useState<number | null>(null);
+    // On a phone or tablet in landscape the nine step icons (about 16 CSS px once the dock is scaled) are replaced
+    // by one Stops button and a popover of labelled rows; the desktop markup below is unchanged.
+    const { isMobile, orientation } = useDevice();
+    const mobileLandscape = isMobile && orientation === 'landscape';
+    const [stopsOpen, setStopsOpen] = useState(false);
+    const dockRef = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (!mobileLandscape || !stopsOpen) return;
+        const close = (event: PointerEvent) => {
+            if (!dockRef.current?.contains(event.target as Node)) setStopsOpen(false);
+        };
+        const onKey = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') setStopsOpen(false);
+        };
+        window.addEventListener('pointerdown', close);
+        window.addEventListener('keydown', onKey);
+        return () => {
+            window.removeEventListener('pointerdown', close);
+            window.removeEventListener('keydown', onKey);
+        };
+    }, [mobileLandscape, stopsOpen]);
     const normalized = phase.toUpperCase();
     const now = STEPS.findIndex((step) => step.matches(normalized));
     const pass = prompt?.kind === 'priority' ? options.find((option) => option.kind === 'pass') : undefined;
@@ -156,6 +178,7 @@ export function StageDock(props: StageDockProps) {
 
     return (
         <div
+            ref={dockRef}
             className="stage-hud stage-hud-live stage-dock"
             style={{ left: props.x, bottom: props.bottom }}
             data-kind={prompt?.kind}
@@ -168,21 +191,57 @@ export function StageDock(props: StageDockProps) {
             <div className="stage-dock-turn">
                 <div className="stage-dock-turnline">
                     <span className="stage-dock-turnno">Turn {props.turn}</span>
-                    <span>{shownStep >= 0 ? STEPS[shownStep].name : phase}</span>
+                    {mobileLandscape ? (
+                        <button
+                            type="button"
+                            className="stage-stops-btn"
+                            aria-haspopup="menu"
+                            aria-expanded={stopsOpen}
+                            onClick={() => setStopsOpen((o) => !o)}
+                        >
+                            Stops
+                        </button>
+                    ) : (
+                        <span>{shownStep >= 0 ? STEPS[shownStep].name : phase}</span>
+                    )}
                 </div>
-                <div className="stage-phases" role="group" aria-label="Turn steps. Click one to stop there.">
-                    {STEPS.map((step, i) => {
-                        const stopped = props.stops.has(step.stop);
-                        return (
+                {mobileLandscape ? (
+                    stopsOpen && (
+                        <div className="stage-stops-pop" role="menu" aria-label="Turn stops">
+                            {STEPS.map((step, i) => {
+                                const stopped = props.stops.has(step.stop);
+                                return (
+                                    <button
+                                        key={step.name}
+                                        type="button"
+                                        role="menuitemcheckbox"
+                                        aria-checked={stopped}
+                                        className={`stage-stops-row${i === now ? ' stage-stops-now' : ''}`}
+                                        onClick={() => props.onToggleStop(step.stop)}
+                                    >
+                                        <svg
+                                            width="13"
+                                            height="13"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            role="img"
+                                            aria-label={step.name}
+                                        >
+                                            <path d={step.d} />
+                                        </svg>
+                                        <span className="stage-stops-name">{step.name}</span>
+                                        <span className="stage-stops-state" aria-hidden="true">
+                                            {stopped ? 'Stop' : ''}
+                                        </span>
+                                    </button>
+                                );
+                            })}
                             <button
-                                key={step.name}
                                 type="button"
-                                className={`stage-ph${i === now ? ' stage-ph-now' : i < now ? ' stage-ph-done' : ''}${stopped ? ' stage-ph-stop' : ''}`}
-                                title={`${step.name}${stopped ? ' · stop set' : ''} · click to ${stopped ? 'remove the' : 'set a'} stop`}
-                                aria-pressed={stopped}
-                                onMouseEnter={() => setHovered(i)}
-                                onMouseLeave={() => setHovered(null)}
-                                onClick={() => props.onToggleStop(step.stop)}
+                                role="switch"
+                                aria-checked={props.autoPass}
+                                className="stage-stops-row stage-stops-auto"
+                                onClick={props.onToggleAutoPass}
                             >
                                 <svg
                                     width="13"
@@ -190,14 +249,47 @@ export function StageDock(props: StageDockProps) {
                                     viewBox="0 0 24 24"
                                     fill="none"
                                     role="img"
-                                    aria-label={step.name}
+                                    aria-label="Auto-pass"
                                 >
-                                    <path d={step.d} />
+                                    <path d="M5 12h14M13 6l6 6-6 6" />
                                 </svg>
+                                <span className="stage-stops-name">Auto-pass</span>
+                                <span className="stage-stops-state" aria-hidden="true">
+                                    {props.autoPass ? 'On' : 'Off'}
+                                </span>
                             </button>
-                        );
-                    })}
-                </div>
+                        </div>
+                    )
+                ) : (
+                    <div className="stage-phases" role="group" aria-label="Turn steps. Click one to stop there.">
+                        {STEPS.map((step, i) => {
+                            const stopped = props.stops.has(step.stop);
+                            return (
+                                <button
+                                    key={step.name}
+                                    type="button"
+                                    className={`stage-ph${i === now ? ' stage-ph-now' : i < now ? ' stage-ph-done' : ''}${stopped ? ' stage-ph-stop' : ''}`}
+                                    title={`${step.name}${stopped ? ' · stop set' : ''} · click to ${stopped ? 'remove the' : 'set a'} stop`}
+                                    aria-pressed={stopped}
+                                    onMouseEnter={() => setHovered(i)}
+                                    onMouseLeave={() => setHovered(null)}
+                                    onClick={() => props.onToggleStop(step.stop)}
+                                >
+                                    <svg
+                                        width="13"
+                                        height="13"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        role="img"
+                                        aria-label={step.name}
+                                    >
+                                        <path d={step.d} />
+                                    </svg>
+                                </button>
+                            );
+                        })}
+                    </div>
+                )}
             </div>
             {primary && (
                 <button type="button" className="stage-primary" disabled={busy} onClick={() => onChoose(primary)}>
@@ -235,18 +327,20 @@ export function StageDock(props: StageDockProps) {
                     {props.myTurn ? 'End turn' : 'Pass turn'}
                 </button>
             )}
-            <button
-                type="button"
-                role="switch"
-                aria-checked={props.autoPass}
-                className="stage-auto"
-                onClick={props.onToggleAutoPass}
-            >
-                Auto-pass
-                <span className={`stage-sw${props.autoPass ? ' stage-sw-on' : ''}`}>
-                    <span />
-                </span>
-            </button>
+            {!mobileLandscape && (
+                <button
+                    type="button"
+                    role="switch"
+                    aria-checked={props.autoPass}
+                    className="stage-auto"
+                    onClick={props.onToggleAutoPass}
+                >
+                    Auto-pass
+                    <span className={`stage-sw${props.autoPass ? ' stage-sw-on' : ''}`}>
+                        <span />
+                    </span>
+                </button>
+            )}
         </div>
     );
 }

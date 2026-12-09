@@ -17,6 +17,7 @@ import {
     getPlaymat,
 } from '../../lib/cosmetics';
 import { readCardMotion, setCardMotion, type CardMotion } from '../../lib/cardMotion';
+import { DEVICE_OPTIONS, setDeviceSetting, useDevice } from '../../lib/device';
 import {
     levelOf,
     PERFORMANCE_MODES,
@@ -43,6 +44,7 @@ function ProfileForm({ user }: { user: User }) {
     React.useEffect(() => setMotion(readCardMotion()), []);
     const performanceMode = usePerformanceMode();
     const showFps = useShowFps();
+    const device = useDevice();
     // The header's performance menu links here by anchor, which the router does not scroll to by itself.
     React.useEffect(() => {
         if (window.location.hash === '#performance') {
@@ -284,6 +286,36 @@ function ProfileForm({ user }: { user: User }) {
                             <span className="sx-small sx-muted">
                                 A counter in the corner of the table, to compare the modes on your device.
                             </span>
+                        </div>
+                    </section>
+
+                    <section className="sx-panel sx-col">
+                        <h2 className="sx-h4">Interface</h2>
+                        <span className="sx-small sx-muted">
+                            Auto picks the layout from the screen and touch input.
+                        </span>
+                        <div className="sx-optgrid">
+                            {DEVICE_OPTIONS.map((entry) => {
+                                const active = device.setting === entry.id;
+                                return (
+                                    <button
+                                        key={entry.id}
+                                        type="button"
+                                        onClick={() => setDeviceSetting(entry.id)}
+                                        className={`sx-optrow${active ? ' on' : ''}`}
+                                    >
+                                        <div>
+                                            <b>{entry.name}</b>
+                                            <small>{entry.description}</small>
+                                        </div>
+                                        {active && (
+                                            <span className="sx-check">
+                                                <Check className="h-3 w-3" />
+                                            </span>
+                                        )}
+                                    </button>
+                                );
+                            })}
                         </div>
                     </section>
 

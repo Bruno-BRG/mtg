@@ -1,0 +1,277 @@
+/*
+ * Phone and tablet layer. device.ts sets data-device (phone | tablet | desktop) and data-orientation on <html>.
+ * Every rule here is scoped under html[data-device='phone'] or html[data-device='tablet'], so the desktop
+ * layout never changes. On mobile the layout stays the desktop one: rules here only enlarge controls and
+ * fit content to the screen, they never move or restructure anything.
+ */
+
+html[data-device='tablet'] {
+    --tap-min: 44px;
+}
+
+html[data-device='phone'] {
+    --tap-min: 48px;
+}
+
+/*
+ * The table is the desktop table, drawn on the scaled stage. At phone sizes the stage scale is well below 1, so
+ * the dock, the log chip and the settings button (the whole .stage-hud chrome) render tiny. Enlarging them with a
+ * transform anchored at their own corner keeps every board element exactly where it was and only grows the
+ * chrome into the empty screen edges, where no card stands.
+ *
+ * --stage-scale is screen px per design px. The dock's primary button is 56 design px tall, so on screen it is
+ * 56 * s CSS px; to reach 40 CSS px needs k = 40 / (56 * s) = 0.714 / s (k = 1.65 at 844x390, s = 0.433). The
+ * same k now sizes the Stops button, the settings menu rows and the counters on the inspector in the dock's turn
+ * line, so they land at the same tap size as the primary button.
+ *
+ * The caps keep the grown dock out of its board neighbours. The dock is anchored bottom right and so grows up
+ * and left:
+ *  - Upward it meets no pile: the viewer's library stands 132 design px from the dock's right edge and its
+ *    bottom edge is 20 design px above the dock's bottom inset, but at the grown size the dock's top stays
+ *    below the library's bottom (176 CSS px of dock against a library bottom 222 CSS px up at 844x390), and
+ *    the empty band to the right of the centred narrow board is (W - 1440) / 2 design px, about 254 design px
+ *    at 844x390, wider than the dock itself. So leftward growth is bounded by that band, not by the hand: the
+ *    hand's rightmost card ends 113 CSS px left of the grown dock's (measured hand right edge 629, dock left
+ *    edge 680), and the library's corner stays clear because the dock's top edge is below its bottom edge.
+ *  - The screen-height term caps a tall dock (many answers) so it grows up rather than into the piles; 100dvh
+ *    is the window height, so 0.5 * 900 / (s * 100dvh) is the factor at which a 900 design px stage fills half
+ *    the screen.
+ * The band term 1 + band / 200px keeps the dock's own 220 design px width from growing past the empty band by
+ * more than the pile column it already overlaps in the unscaled layout.
+ *
+ * The Stops popover sits just again to the left of the dock and is bottom-aligned with it, so it grows up from
+ * the dock's bottom edge, over the empty band and the board edge. Its rows are 62 design px tall, which at the
+ * dock's k are at least 44 CSS px on phone and tablet landscape; the popover's height is capped so its top stays
+ * on screen, and it scrolls internally if needed.
+ *
+ * The settings menu takes the same k from its top-right corner, so its rows reach the same tap size as the dock's
+ * primary button. At that size the menu is taller than the screen, so its max-height is capped to the screen and
+ * it scrolls internally.
+ */
+html[data-device='phone'][data-orientation='landscape'] .stage,
+html[data-device='tablet'][data-orientation='landscape'] .stage {
+    --hud-band: max(0px, calc((100dvw / var(--stage-scale, 1) - 1440px) / 2));
+    --hud-k: min(
+        max(0.714 / var(--stage-scale, 1), 1),
+        calc(1 + var(--hud-band) / 200px),
+        calc(0.5 * 900px / (var(--stage-scale, 1) * 100dvh)),
+        2.6
+    );
+}
+
+html[data-device='phone'][data-orientation='landscape'] .stage-dock,
+html[data-device='tablet'][data-orientation='landscape'] .stage-dock {
+    transform: scale(var(--hud-k, 1));
+    transform-origin: 100% 100%;
+}
+
+html[data-device='phone'][data-orientation='landscape'] .stage-logchip,
+html[data-device='tablet'][data-orientation='landscape'] .stage-logchip {
+    transform: scale(var(--hud-k, 1));
+    transform-origin: 0 0;
+}
+
+html[data-device='phone'][data-orientation='landscape'] .stage-icon,
+html[data-device='tablet'][data-orientation='landscape'] .stage-icon {
+    transform: scale(var(--hud-k, 1));
+    transform-origin: 100% 0;
+}
+
+/* The Stops button in the dock's turn line, and the popover it opens to the left of the dock. */
+html[data-device='phone'][data-orientation='landscape'] .stage-dock-turnline,
+html[data-device='tablet'][data-orientation='landscape'] .stage-dock-turnline {
+    align-items: center;
+}
+
+html[data-device='phone'][data-orientation='landscape'] .stage-stops-btn,
+html[data-device='tablet'][data-orientation='landscape'] .stage-stops-btn {
+    /* 56 design px: at the dock's k this is the same height as the primary button, at least 40 CSS px at 844x390. */
+    min-height: 56px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 20px;
+    background: rgb(9 10 16 / 0.85);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
+    color: #ffffff;
+    font:
+        600 13px/1 Inter,
+        sans-serif;
+    cursor: pointer;
+}
+
+/* The dock's transform makes it a stacking context, so while the popover is open the whole dock must sit above
+   the hand, or the hand's cards cover the popover's lower rows. */
+html[data-device='phone'][data-orientation='landscape'] .stage-dock:has(.stage-stops-pop),
+html[data-device='tablet'][data-orientation='landscape'] .stage-dock:has(.stage-stops-pop) {
+    z-index: 90;
+}
+
+html[data-device='phone'][data-orientation='landscape'] .stage-stops-pop,
+html[data-device='tablet'][data-orientation='landscape'] .stage-stops-pop {
+    position: absolute;
+    right: calc(100% + 8px);
+    bottom: 0;
+    /* Two columns: the nine stops and auto-pass fit in five rows, so nothing hides behind a scroll. */
+    width: 360px;
+    max-height: calc(100dvh / (var(--hud-k, 1) * var(--stage-scale, 1)) - 16px);
+    overflow-y: auto;
+    padding: 8px;
+    border-radius: 14px;
+    background: rgb(9 10 16 / 0.96);
+    box-shadow:
+        0 0 0 1px rgb(255 255 255 / 0.12),
+        0 18px 40px rgb(0 0 0 / 0.65);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+    z-index: 70;
+}
+
+html[data-device='phone'][data-orientation='landscape'] .stage-stops-row,
+html[data-device='tablet'][data-orientation='landscape'] .stage-stops-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    /* 62 design px so the grown row is at least 44 CSS px at any landscape phone size (62 * 0.4333 * 1.65 = 44.3). */
+    min-height: 62px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: #e6e8f0;
+    font:
+        500 14px/18px Inter,
+        sans-serif;
+    text-align: left;
+    cursor: pointer;
+    flex: none;
+}
+
+html[data-device='phone'][data-orientation='landscape'] .stage-stops-row svg,
+html[data-device='tablet'][data-orientation='landscape'] .stage-stops-row svg {
+    flex: none;
+    stroke: #d6d8e3;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+html[data-device='phone'][data-orientation='landscape'] .stage-stops-row.stage-stops-now,
+html[data-device='tablet'][data-orientation='landscape'] .stage-stops-row.stage-stops-now {
+    background: #f2c46d;
+    color: #1f1505;
+}
+
+html[data-device='phone'][data-orientation='landscape'] .stage-stops-row.stage-stops-now svg,
+html[data-device='tablet'][data-orientation='landscape'] .stage-stops-row.stage-stops-now svg {
+    stroke: #1f1505;
+}
+
+html[data-device='phone'][data-orientation='landscape'] .stage-stops-name,
+html[data-device='tablet'][data-orientation='landscape'] .stage-stops-name {
+    flex: 1;
+    min-width: 0;
+}
+
+html[data-device='phone'][data-orientation='landscape'] .stage-stops-state,
+html[data-device='tablet'][data-orientation='landscape'] .stage-stops-state {
+    color: #f2c46d;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+html[data-device='phone'][data-orientation='landscape'] .stage-stops-row.stage-stops-now .stage-stops-state,
+html[data-device='tablet'][data-orientation='landscape'] .stage-stops-row.stage-stops-now .stage-stops-state {
+    color: #1f1505;
+}
+
+/* The settings dropdown takes the dock's factor from its top-right corner, capped to the screen so it scrolls
+   internally rather than running off the bottom. The inline transform for the up-opening case is overridden here
+   by the stronger rule; the menu then opens downward from the button on mobile. */
+html[data-device='phone'][data-orientation='landscape'] .stage-menu,
+html[data-device='tablet'][data-orientation='landscape'] .stage-menu {
+    transform: scale(var(--hud-k, 1));
+    transform-origin: 100% 0;
+    max-height: calc(100dvh / (var(--hud-k, 1) * var(--stage-scale, 1)) - 80px);
+    overflow-y: auto;
+}
+
+html[data-device='phone'][data-orientation='landscape'] .stage-menu button,
+html[data-device='phone'][data-orientation='landscape'] .stage-menu a,
+html[data-device='tablet'][data-orientation='landscape'] .stage-menu button,
+html[data-device='tablet'][data-orientation='landscape'] .stage-menu a {
+    /* 56 design px rows: at the dock's k these are at least 40 CSS px at 844x390, the same as the primary button. */
+    min-height: 56px;
+}
+
+/* The stack panel sits in the same right column as the dock, under the settings button. It is chrome, not board,
+   so it takes the same factor from its top-right corner; the settings button above it is already in that corner. */
+
+/* Enlarged tap targets in the top nav and in page action rows, without changing their layout. */
+html[data-device='phone'] .sx-nav a,
+html[data-device='tablet'] .sx-nav a {
+    min-height: var(--tap-min);
+}
+
+html[data-device='phone'] .sx-top .sx-iconbtn,
+html[data-device='tablet'] .sx-top .sx-iconbtn {
+    min-height: var(--tap-min);
+    min-width: var(--tap-min);
+}
+
+html[data-device='phone'] .sx-top .sx-btn-p,
+html[data-device='phone'] .sx-top .sx-btn-s,
+html[data-device='tablet'] .sx-top .sx-btn-p,
+html[data-device='tablet'] .sx-top .sx-btn-s {
+    min-height: var(--tap-min);
+}
+
+html[data-device='phone'] .sx-main .sx-btn-p,
+html[data-device='phone'] .sx-main .sx-btn-s,
+html[data-device='tablet'] .sx-main .sx-btn-p,
+html[data-device='tablet'] .sx-main .sx-btn-s {
+    min-height: var(--tap-min);
+}
+
+/*
+ * The card inspector on a phone in landscape: the card takes (almost) the full height of the screen and its
+ * actions stand in a column to its right, each a full tap target. The overlay has no scrolling. The portrait
+ * class names are the ones Show.tsx renders; on desktop this block never applies.
+ */
+html[data-device='phone'][data-orientation='landscape'] .card-inspector-overlay {
+    overflow: hidden;
+    padding: 0;
+}
+
+html[data-device='phone'][data-orientation='landscape'] .card-inspector {
+    flex-direction: row;
+    align-items: stretch;
+    gap: 12px;
+    max-height: none;
+    height: calc(100dvh - 24px);
+}
+
+html[data-device='phone'][data-orientation='landscape'] .card-inspector .card-inspector-card {
+    height: 100%;
+    width: auto;
+    aspect-ratio: 63 / 88;
+    flex: none;
+}
+
+html[data-device='phone'][data-orientation='landscape'] .card-inspector .card-inspector-actions {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    justify-content: center;
+    min-width: 132px;
+}
+
+html[data-device='phone'][data-orientation='landscape'] .card-inspector .card-inspector-actions button {
+    min-height: 44px;
+}
+
+/* The finger-held card peek: sized by height as well, so it never runs past the screen. */
+html[data-device='phone'][data-orientation='landscape'] .card-peek-card {
+    height: calc(100dvh - 48px);
+    width: auto;
+    aspect-ratio: 63 / 88;
+}

@@ -1,11 +1,13 @@
 import '../css/app.css';
 import '../css/screens.css';
 import '../css/performance.css';
+import '../css/mobile.css';
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Route, Routes } from 'react-router';
 
 import { readCardMotion, setCardMotion } from './lib/cardMotion';
+import { applyDevice } from './lib/device';
 import { applyPerformance } from './lib/performance';
 import { registerServiceWorker } from './lib/pwa';
 import { RequireUser, SessionProvider } from './lib/session';
@@ -25,6 +27,7 @@ const TablesShow = lazy(() => import('./pages/Tables/Show'));
 
 setCardMotion(readCardMotion());
 applyPerformance();
+applyDevice();
 registerServiceWorker();
 
 const root = document.getElementById('root');
