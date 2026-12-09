@@ -50,6 +50,15 @@ export function KeywordIcon({ d, label, size }: { d: string; label: string; size
     );
 }
 
+/** The One Ring, for the Ring-bearer: a band seen at an angle. */
+const RING_PATH =
+    'M12 5c-5 0-8.5 3.1-8.5 7s3.5 7 8.5 7 8.5-3.1 8.5-7-3.5-7-8.5-7zM12 8.6c-3.2 0-5.3 1.6-5.3 3.4s2.1 3.4 5.3 3.4 5.3-1.6 5.3-3.4-2.1-3.4-5.3-3.4z';
+/** Goaded: a target with an arrow, it must attack someone else. */
+const GOAD_PATH = 'M12 4a8 8 0 1 0 8 8M12 8a4 4 0 1 0 4 4M12 12l9-9M16 3h5v5';
+
+/** How many keyword icons fit down the side of a card; the rest are named in the last icon's place. */
+const MAX_KEYWORDS = 3;
+
 export const SWORD_PATH = 'M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2';
 export const SHIELD_PATH = 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z';
 const AIM_PATH = 'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM12 2v5M12 17v5M2 12h5M17 12h5';
@@ -86,7 +95,13 @@ export function StageFace({ card, mode, land = false, small = false, combat, aim
     const real = mode === 'realistic';
     const size = real ? 'normal' : 'art_crop';
     const held = card.keywords ?? [];
-    const icons = KEYWORD_ICONS.filter((kw) => kw.names.some((name) => held.includes(name))).slice(0, 4);
+    const allIcons = KEYWORD_ICONS.filter((kw) => kw.names.some((name) => held.includes(name)));
+    const overflow = allIcons.length > MAX_KEYWORDS ? allIcons.slice(MAX_KEYWORDS - 1) : [];
+    const icons = overflow.length > 0 ? allIcons.slice(0, MAX_KEYWORDS - 1) : allIcons;
+    const labelOf = (kw: (typeof KEYWORD_ICONS)[number]) => {
+        const name = kw.names.find((n) => held.includes(n)) ?? kw.names[0];
+        return KEYWORD_LABEL[name] ?? kw.label;
+    };
     const net = plusCounters(card.counters);
     const loyalty = loyaltyCounters(card.counters);
     const others = otherCounters(card.counters);
@@ -114,19 +129,31 @@ export function StageFace({ card, mode, land = false, small = false, combat, aim
                 <TokenArt card={card} className="stage-art" />
             )}
             {!real && !land && <span className="stage-name">{card.name}</span>}
+            {/* Keywords run down the left edge, under the name, so a card with many never covers its stats. */}
             {icons.length > 0 && (
                 <span className="stage-kws">
-                    {icons.map((kw) => {
-                        const name = kw.names.find((n) => held.includes(n)) ?? kw.names[0];
-                        return (
-                            <KeywordIcon
-                                key={kw.label}
-                                d={kw.d}
-                                label={KEYWORD_LABEL[name] ?? kw.label}
-                                size={small ? 12 : 14}
-                            />
-                        );
-                    })}
+                    {icons.map((kw) => (
+                        <KeywordIcon key={kw.label} d={kw.d} label={labelOf(kw)} size={small ? 11 : 13} />
+                    ))}
+                    {overflow.length > 0 && (
+                        <span className="stage-kw stage-kw-more" title={overflow.map(labelOf).join(', ')}>
+                            +{overflow.length}
+                        </span>
+                    )}
+                </span>
+            )}
+            {(card.ring_bearer || card.goaded) && (
+                <span className="stage-status">
+                    {card.ring_bearer && (
+                        <span className="stage-status-ring" role="img" aria-label="Ring-bearer" title="Ring-bearer">
+                            <FlagIcon d={RING_PATH} size={small ? 15 : 18} />
+                        </span>
+                    )}
+                    {card.goaded && (
+                        <span className="stage-status-goad" role="img" aria-label="Goaded" title="Goaded">
+                            <FlagIcon d={GOAD_PATH} size={small ? 12 : 14} />
+                        </span>
+                    )}
                 </span>
             )}
             {combat && (

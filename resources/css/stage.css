@@ -242,24 +242,32 @@
 .stage-pt-up {
     color: #0f8a45;
 }
-/* Every kind of counter on the card, side by side along its bottom-left edge, each with its value. */
+/* Each corner of a card says one thing: top left the keywords (down the side), top right the counters (down the side),
+   bottom left the Ring-bearer and goad marks, bottom right the power/toughness plate. Nothing shares a corner, so the
+   +1/+1 counters never crowd the stats they already count in. */
 .stage-counters {
     position: absolute;
-    left: -8px;
-    bottom: -10px;
+    right: 5px;
+    top: 27px;
     z-index: 6;
     display: flex;
-    max-width: 100%;
-    gap: 4px;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 3px;
+    max-width: calc(100% - 34px);
 }
 .stage-counter {
-    height: 24px;
-    padding: 0 8px;
-    border-radius: 12px;
+    max-width: 100%;
+    height: 20px;
+    padding: 0 6px;
+    box-sizing: border-box;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    border-radius: 10px;
     background: linear-gradient(#ffe2a3, #f2c46d);
     color: #2a1d05;
     font:
-        800 13px/24px Inter,
+        800 11.5px/20px Inter,
         sans-serif;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
@@ -283,21 +291,69 @@
 }
 .stage-kws {
     position: absolute;
-    left: 6px;
+    left: 5px;
     top: 27px;
     z-index: 4;
     display: flex;
-    gap: 4px;
+    flex-direction: column;
+    gap: 3px;
 }
 .stage-kw {
-    width: 24px;
-    height: 24px;
-    border-radius: 12px;
+    width: 21px;
+    height: 21px;
+    border-radius: 11px;
     background: rgb(7 8 13 / 0.85);
     box-shadow: 0 0 0 1px rgb(255 255 255 / 0.25);
     display: flex;
     align-items: center;
     justify-content: center;
+}
+.stage-kw-more {
+    color: #ffffff;
+    font:
+        800 10px/21px Inter,
+        sans-serif;
+}
+/* The Ring-bearer and goad marks, in the bottom-left corner the stats plate leaves free. */
+.stage-status {
+    position: absolute;
+    left: -8px;
+    bottom: -10px;
+    z-index: 6;
+    display: flex;
+    gap: 4px;
+}
+.stage-status > span {
+    width: 26px;
+    height: 26px;
+    border-radius: 13px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.stage-status svg {
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.stage-status-ring {
+    background: radial-gradient(circle at 35% 30%, #fff1c4, #e0a93b 60%, #9a6a16);
+    box-shadow:
+        0 0 0 2px #07080d,
+        0 0 14px rgb(242 196 109 / 0.85);
+}
+.stage-status-ring svg {
+    stroke: #2a1d05;
+    stroke-width: 2.8;
+}
+.stage-status-goad {
+    background: #ff8a3d;
+    box-shadow:
+        0 0 0 2px #07080d,
+        0 0 12px rgb(255 138 61 / 0.7);
+}
+.stage-status-goad svg {
+    stroke: #2a1205;
 }
 .stage-kw svg {
     stroke: #ffffff;
@@ -352,9 +408,12 @@
 .stage-real .table-card[data-look='stage'] {
     --stage-radius: 7px;
 }
+/* A whole card has no name strip: the side columns start near its top edge, clear of the mana cost on the right. */
 .stage-real .stage-kws {
-    top: auto;
-    bottom: 10px;
+    top: 8px;
+}
+.stage-real .stage-counters {
+    top: 26px;
 }
 .stage-real .table-card[data-look='stage'][data-card-style='full'][data-tapped] .table-card-body {
     transform: rotate(90deg);
