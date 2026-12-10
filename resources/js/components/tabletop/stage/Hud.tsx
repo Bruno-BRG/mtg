@@ -250,6 +250,92 @@ export function OpponentHand({
     );
 }
 
+/**
+ * An opponent's nameplate on the far edge of its playmat: portrait, name, life and cards in hand in one plate. It is the
+ * seat's target and where a card it draws flies to. On the tilted board it stands up off the mat to face the player.
+ */
+export function SeatPlate({
+    cx,
+    top,
+    height,
+    seat,
+    name,
+    life,
+    hand,
+    tint,
+    active,
+    art,
+    bot,
+    sleeveId,
+    targetable,
+    onTarget,
+}: {
+    cx: number;
+    top: number;
+    height: number;
+    seat: number;
+    name: string;
+    life: number;
+    hand: number;
+    tint: string;
+    active: boolean;
+    art: CardView | null;
+    bot: boolean;
+    sleeveId: string | null;
+    targetable: boolean;
+    onTarget: () => void;
+}) {
+    const ring = active ? GOLD : tint;
+    return (
+        <div
+            className={`stage-plate${active ? ' stage-plate-active' : ''}${targetable ? ' stage-plate-target' : ''}`}
+            data-seat-target={seat}
+            data-hand-seat={seat}
+            role={targetable ? 'button' : 'group'}
+            tabIndex={targetable ? 0 : undefined}
+            aria-label={targetable ? `Target ${name}` : `${name}, ${life} life, ${hand} cards in hand`}
+            onClick={targetable ? onTarget : undefined}
+            onKeyDown={(e) => {
+                if (targetable && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    onTarget();
+                }
+            }}
+            style={{
+                top,
+                height,
+                left: cx,
+                ['--ring' as string]: ring,
+                ['--tint' as string]: tint,
+            }}
+        >
+            <span className="stage-plate-avatar">
+                {art?.scryfall_id ? (
+                    <img src={catalogImageUrl(art.scryfall_id, 'art_crop')} alt="" draggable={false} />
+                ) : bot ? (
+                    <Bot className="h-1/2 w-1/2" />
+                ) : (
+                    <UserRound className="h-1/2 w-1/2" />
+                )}
+            </span>
+            <span className="stage-plate-who">
+                <b>{name}</b>
+                <span>{bot ? 'Bot' : 'Player'}</span>
+            </span>
+            <span className="stage-plate-life" title="Life">
+                {life}
+                <LifeChange life={life} />
+            </span>
+            <span className="stage-plate-hand" title={`Hand: ${hand} cards`}>
+                <span className="stage-plate-sleeve">
+                    <SleeveBack sleeveId={sleeveId} compact />
+                </span>
+                {hand}
+            </span>
+        </div>
+    );
+}
+
 /** Name and a line or two about a seat (the .who block in the prototype). */
 export function SeatLabel({
     x,

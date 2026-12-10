@@ -25,10 +25,10 @@ import {
     CommandZone,
     LogChip,
     MY_TINT,
-    OpponentHand,
     Portrait,
     SEAT_TINTS,
     SeatLabel,
+    SeatPlate,
     Zones,
 } from '../../components/tabletop/stage/Hud';
 import {
@@ -47,6 +47,7 @@ import { useStage } from '../../components/tabletop/stage/useStage';
 import { TableFlourishes } from '../../components/tabletop/TableFlourishes';
 import { TableReadyRoom } from '../../components/tabletop/TableReadyRoom';
 import { api, ApiError, errorMessage } from '../../lib/api';
+import { preloadLargeImages, useCardArtMode } from '../../lib/cardArt';
 import { readTableCardStyle, type TableCardStyle } from '../../lib/cardStyle';
 import { handScale, readBoardView, readHandSize, type HandSize } from '../../lib/tablePrefs';
 import { getPlaymat } from '../../lib/cosmetics';
@@ -257,6 +258,16 @@ function MatchTable({
     /** Desktop hover card preview on the side of the screen (MTG Arena style). Not state here: see hoveredCardValue. */
     const setHoveredCard = hoveredCardValue.set;
     useEffect(() => () => hoveredCardValue.set(null), []);
+    // The zoom of any card the player can see is fetched ahead, so hovering one shows it at once.
+    const artMode = useCardArtMode();
+    useEffect(() => {
+        if (artMode !== 'full') return;
+        preloadLargeImages(
+            view.players.flatMap((player) =>
+                [...player.hand, ...player.battlefield, ...player.command].map((card) => card.scryfall_id),
+            ),
+        );
+    }, [view.players, artMode]);
     /** Sound mute state persisted in localStorage. */
     const [muted, setMutedState] = useState<boolean>(() => isMuted());
     /** How the table draws for this device. The profile chooses these; the table reads them when it opens. */
@@ -1149,7 +1160,13 @@ function MatchTable({
     const L = tableLayout(stage.width, stage.height, opponents.length, boardView, faceMode);
     /** An opponent's commander: a whole card standing up, or landscape in compact like the permanents. */
     const opponentCommander = (multi: boolean): [number, number] =>
-        faceMode === 'compact' ? (multi ? [70, 50] : [84, 60]) : multi ? [52, 73] : [60, 84];
+        faceMode === 'compact'
+            ? multi
+                ? [70, 50]
+                : [L.pile[0], Math.round(L.pile[0] * 0.72)]
+            : multi
+              ? [52, 73]
+              : L.pile;
     const W = stage.width;
     const fights = fightColors(view.combat);
     const attackedSeats = new Set(
@@ -1339,6 +1356,8 @@ function MatchTable({
     const pileCard: [number, number] = L.pile;
     const [pileW, pileH] = pileCard;
     const PILE_GAP = 20;
+    /** The least open ground between the two sides' mats. */
+    const FRAME_GAP = 24;
     // Each field frame is a playmat and holds only its cards. Toward the seam it takes at most half the open ground
     // between the two sides' rows, so the frames never meet. Its outer edge is fixed by the layout: the viewer's mat
     // ends above the viewer's portrait, commander and hand, and the opponent's begins below the opponent's portrait,
@@ -1348,7 +1367,7 @@ function MatchTable({
         L.opponent.creatureY + L.opponent.creature[1],
     );
     const rowsGap = Math.min(L.me.landY, L.me.creatureY) - (opponentRowsBottom - shift);
-    const seamPad = Math.max(14, Math.min(40, Math.floor((rowsGap - 24) / 2)));
+    const seamPad = Math.max(10, Math.min(30, Math.floor((rowsGap - 2 * FRAME_GAP) / 2)));
     const rowsOf = (side: typeof L.me | typeof L.opponent, x: number, w: number, toSeam: 'up' | 'down', lift = 0) => {
         const rowsBottom = Math.max(side.landY + side.land[1], side.creatureY + side.creature[1]);
         const top =
@@ -1360,16 +1379,30 @@ function MatchTable({
     };
     // With one opponent each side's mat is as wide as the table's width allows while a pile still fits on each side.
     const widest = W - 2 * (24 + pileW + PILE_GAP);
-    const fieldW = L.multi ? W - 400 : Math.min(widest, 1024);
+    const fieldW = L.multi ? W - 400 : Math.min(widest, 1240);
     const fieldX = Math.round((W - fieldW) / 2);
     // The hologram's frames sit exactly where each side's cards are played.
     const myField = { x: fieldX, y: L.seam + 10, w: fieldW, h: Math.max(0, L.me.portraitTop - L.seam - 20) };
-    const myFrame = rowsOf(L.me, fieldX, fieldW, 'up');
-    const opponentFrames = L.multi
+    const nearFrame = rowsOf(L.me, fieldX, fieldW, 'up');
+    const farFrames = L.multi
         ? L.opponent.panels
               .slice(0, opponents.length)
               .map((panel) => rowsOf(L.opponent, panel.x + 12, panel.width - 24, 'down'))
         : [rowsOf(L.opponent, fieldX, fieldW, 'down', shift)];
+    // The two sides' mats never meet: where their pads would cross, both stop short of the line halfway between them.
+    const farBottom = Math.max(...farFrames.map((f) => f.y + f.h));
+    const framesMeet = farBottom + FRAME_GAP > nearFrame.y;
+    const between = (farBottom + nearFrame.y) / 2;
+    const myFrame = framesMeet
+        ? {
+              ...nearFrame,
+              y: Math.round(between + FRAME_GAP / 2),
+              h: nearFrame.y + nearFrame.h - Math.round(between + FRAME_GAP / 2),
+          }
+        : nearFrame;
+    const opponentFrames = framesMeet
+        ? farFrames.map((f) => ({ ...f, h: Math.min(f.h, Math.round(between - FRAME_GAP / 2) - f.y) }))
+        : farFrames;
     // The rows fill their frame, short of its rounded corners.
     const myRowWidth = L.multi ? L.me.rowWidth : fieldW - 40;
     const opponentRowWidth = L.multi ? L.opponent.rowWidth : fieldW - 40;
@@ -1419,6 +1452,14 @@ function MatchTable({
         : pilePlaces(myFrame, L.me, 'right');
     // The opponent's are placed in its own coordinates, before the shift up the plane.
     const opponentPiles = pilePlaces(opponentFrames[0], L.opponent, 'left');
+    // With one opponent its commander lies in the library's column, by the land row, under the "Commander" label.
+    const opponentCommanderAt: [number, number] = (() => {
+        const [cw, ch] = opponentCommander(false);
+        return [
+            Math.round(opponentPiles.library[0] + (pileW - cw) / 2),
+            Math.round(L.opponent.landY + (L.opponent.land[1] - ch) / 2 - 19),
+        ];
+    })();
     // On the four-player table the viewer's rows make room for the piles in the corner.
     const myRowCx = L.cx;
     const opponentRowShift = 0;
@@ -1520,22 +1561,22 @@ function MatchTable({
                                     side="far"
                                     {...fieldProps(opponent.seat)}
                                 />
-                                <Portrait
-                                    cx={pcx}
-                                    top={L.opponent.portraitTop}
-                                    size={L.opponent.portraitSize}
-                                    seat={opponent.seat}
-                                    name={opponent.name}
-                                    life={opponent.life}
-                                    tint={tint}
-                                    active={view.active_seat === opponent.seat}
-                                    art={commanderArt}
-                                    bot={bot}
-                                    targetable={targetOptionBySeat.has(opponent.seat)}
-                                    onTarget={() => targetSeat(opponent.seat)}
-                                />
                                 {L.multi ? (
                                     <>
+                                        <Portrait
+                                            cx={pcx}
+                                            top={L.opponent.portraitTop}
+                                            size={L.opponent.portraitSize}
+                                            seat={opponent.seat}
+                                            name={opponent.name}
+                                            life={opponent.life}
+                                            tint={tint}
+                                            active={view.active_seat === opponent.seat}
+                                            art={commanderArt}
+                                            bot={bot}
+                                            targetable={targetOptionBySeat.has(opponent.seat)}
+                                            onTarget={() => targetSeat(opponent.seat)}
+                                        />
                                         <SeatLabel
                                             x={panel.x + 16}
                                             y={16}
@@ -1609,22 +1650,25 @@ function MatchTable({
                                             onOpen={(zoneName) => setZone({ seat: opponent.seat, zone: zoneName })}
                                         />
                                         {commander && (
-                                            <CommandZone x={L.cx + 210} y={4 + L.opponent.portraitTop - 8}>
+                                            <CommandZone x={opponentCommanderAt[0]} y={opponentCommanderAt[1]}>
                                                 {commanderCard(commander, opponent.seat, ...opponentCommander(false))}
                                             </CommandZone>
                                         )}
-                                        <OpponentHand
-                                            cx={L.cx + 340}
-                                            top={-26 + L.opponent.portraitTop - 8}
-                                            count={opponent.hand_size}
-                                            sleeveId={seatSleeve(opponent.seat)}
+                                        <SeatPlate
+                                            cx={pcx}
+                                            top={L.opponent.portraitTop}
+                                            height={L.opponent.portraitSize}
                                             seat={opponent.seat}
-                                        />
-                                        <SeatLabel
-                                            x={L.cx + 410}
-                                            y={18 + L.opponent.portraitTop - 8}
                                             name={opponent.name}
-                                            lines={[`${bot ? 'Bot' : 'Player'} · ${opponent.hand_size} in hand`]}
+                                            life={opponent.life}
+                                            hand={opponent.hand_size}
+                                            tint={tint}
+                                            active={view.active_seat === opponent.seat}
+                                            art={commanderArt}
+                                            bot={bot}
+                                            sleeveId={seatSleeve(opponent.seat)}
+                                            targetable={targetOptionBySeat.has(opponent.seat)}
+                                            onTarget={() => targetSeat(opponent.seat)}
                                         />
                                     </>
                                 )}
@@ -1731,6 +1775,7 @@ function MatchTable({
                         <div
                             key={card.id}
                             className="stage-hand-card"
+                            data-hand-card={card.id}
                             data-raised={selectedId === card.id ? '' : undefined}
                             style={{
                                 left: handLeft + i * handStep,
@@ -1741,7 +1786,14 @@ function MatchTable({
                             }}
                             onMouseEnter={(e) => {
                                 const rect = rectOf(e.currentTarget);
-                                if (rect) setHoveredCard({ card, rect, source: 'hand' });
+                                if (rect) {
+                                    setHoveredCard({
+                                        card,
+                                        rect,
+                                        source: 'hand',
+                                        from: { rotate: (i - mid) * 4, width: handBox.width * stage.scale },
+                                    });
+                                }
                             }}
                             onMouseLeave={() => setHoveredCard((c) => (c?.card.id === card.id ? null : c))}
                         >
@@ -2080,13 +2132,7 @@ function combatRoles(view: MatchView): Map<number, CombatRole> {
  * Subscribes to hoveredCardValue so pointer movement over cards only re-renders the crisp native-resolution
  * FloatingCardHover overlay outside `.stage`.
  */
-function HoverPreview({
-    hidden,
-    sleeveOf,
-}: {
-    hidden: boolean;
-    sleeveOf: (seat: number) => string | null;
-}) {
+function HoverPreview({ hidden, sleeveOf }: { hidden: boolean; sleeveOf: (seat: number) => string | null }) {
     const hovered = hoveredCardValue.use();
     return <FloatingCardHover hovered={hovered} hidden={hidden} sleeveOf={sleeveOf} />;
 }

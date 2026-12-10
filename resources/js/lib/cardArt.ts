@@ -46,6 +46,39 @@ export function scryfallLargeImageUrl(scryfallId: string): string | null {
     return `https://cards.scryfall.io/large/front/${id[0]}/${id[1]}/${id}.jpg`;
 }
 
+const preloaded = new Set<string>();
+const preloadQueue: string[] = [];
+let preloading = 0;
+const PRELOAD_AT_ONCE = 4;
+
+function preloadNext(): void {
+    while (preloading < PRELOAD_AT_ONCE && preloadQueue.length > 0) {
+        const url = preloadQueue.shift()!;
+        preloading++;
+        const image = new Image();
+        image.decoding = 'async';
+        image.onload = image.onerror = () => {
+            preloading--;
+            preloadNext();
+        };
+        image.src = url;
+    }
+}
+
+/**
+ * Fetches the large image of each card into the browser's cache, a few at a time, so a hover zoom shows it at once.
+ * Each file is asked for once per page load.
+ */
+export function preloadLargeImages(scryfallIds: Iterable<string | null | undefined>): void {
+    for (const id of scryfallIds) {
+        const url = id ? scryfallLargeImageUrl(id) : null;
+        if (!url || preloaded.has(url)) continue;
+        preloaded.add(url);
+        preloadQueue.push(url);
+    }
+    preloadNext();
+}
+
 /** Points a failed backend image at Scryfall's file, once. A second failure leaves the placeholder. */
 export function fallBackToScryfallImage(
     event: SyntheticEvent<HTMLImageElement>,

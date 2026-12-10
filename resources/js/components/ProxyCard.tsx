@@ -254,6 +254,12 @@ const ProxyCardBase: React.FC<ProxyCardProps> = ({
         if (url) setFailedUrls((previous) => new Set(previous).add(url));
     };
     const imgLoaded = loadedUrl === artUrl;
+    // While the large file loads, the catalog's normal image stands in: the table already shows it, so it is usually
+    // in the browser's cache and appears at once.
+    const standInUrl =
+        wantLarge && hasValidScryfallId && artUrl !== catalogImageUrl(card.scryfall_id, 'normal')
+            ? catalogImageUrl(card.scryfall_id, 'normal')
+            : null;
     const showRealArt = Boolean(artUrl);
     const fullImageShown = artMode === 'full' && showRealArt && imgLoaded;
     const frameless = artMode === 'framed';
@@ -687,11 +693,23 @@ const ProxyCardBase: React.FC<ProxyCardProps> = ({
                 )}
 
                 {/* Full Proxy Card Image Overlay */}
+                {artMode === 'full' && showRealArt && standInUrl && (
+                    <img
+                        src={standInUrl}
+                        alt=""
+                        decoding="async"
+                        draggable={false}
+                        onError={(event) => {
+                            event.currentTarget.style.display = 'none';
+                        }}
+                        className="absolute inset-0 z-[14] h-full w-full object-cover"
+                    />
+                )}
                 {artMode === 'full' && showRealArt && (
                     <img
                         src={artUrl!}
                         alt={card.name}
-                        loading="lazy"
+                        loading={wantLarge ? 'eager' : 'lazy'}
                         decoding="async"
                         draggable={false}
                         onLoad={() => setLoadedUrl(artUrl)}

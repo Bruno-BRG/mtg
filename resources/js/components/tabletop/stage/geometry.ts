@@ -19,9 +19,14 @@ export const PILE_PEEK = 14;
 export const EQUIP_PEEK = 36;
 /** How far an attacking creature steps toward the middle of the table. */
 export const ATTACK_STEP = 36;
-/** A portrait with its ring and the life badge hanging under it, and the space left between that and a playmat. */
-const PORTRAIT_REACH = 30;
+/** The space left between the viewer's portrait and its playmat. */
 const MAT_GAP = 14;
+/**
+ * With one opponent, its nameplate (portrait, name, life and hand) stands on the far edge of its playmat, its foot
+ * this far in from the edge, so the mat reaches nearly to the top of the screen.
+ */
+export const PLATE_HEIGHT = 64;
+const PLATE_FOOT = 14;
 /** Room inside a playmat between its outer edge and the nearest row of cards. */
 const MAT_PAD = 24;
 
@@ -59,9 +64,10 @@ export interface TableLayout {
         landY: number;
         creatureY: number;
         rowWidth: number;
+        /** With one opponent, the top of its nameplate; with several, the top of each portrait. */
         portraitTop: number;
         portraitSize: number;
-        /** Where the opponent's playmat begins: just past its portrait and life, which stand outside the mat. */
+        /** Where the opponent's playmat begins: under its nameplate's foot, or past its portrait with several. */
         matTop: number;
         panels: OpponentPanel[];
         /**
@@ -107,16 +113,15 @@ export function tableLayout(
         // Seen from above, nothing recedes, so the whole table must fit on the screen at smaller cards.
         const flat = view === 'flat';
         // Creatures sit large on the frontline; lands and artifacts/enchantments sit compact on the backline.
-        const creature: RowSize = flat ? [88, 123, 14] : [126, 176, 16];
-        const land: RowSize = flat ? [64, 89, 10] : [88, 123, 12];
+        const creature: RowSize = flat ? [100, 140, 14] : [140, 196, 18];
+        const land: RowSize = flat ? [72, 100, 10] : [98, 137, 12];
         const compact = mode === 'compact';
         const rowGap = 16;
-        // Each playmat holds only its cards: the opponent's portrait stands past the far edge of its mat and the
-        // viewer's, with the commander and the hand, past the near edge of the viewer's.
-        // Seen from above the far side does not recede off the top, so its portrait needs room to stand on the screen.
-        const oppPortraitTop = flat ? 24 : 8;
-        const oppPortraitSize = 80;
-        const oppMatTop = oppPortraitTop + oppPortraitSize + PORTRAIT_REACH + MAT_GAP;
+        // The opponent's mat begins under the foot of its nameplate, near the top of the screen. The viewer's portrait,
+        // commander and hand stand past the near edge of the viewer's mat.
+        const oppPortraitTop = flat ? 8 : 4;
+        const oppPortraitSize = PLATE_HEIGHT;
+        const oppMatTop = oppPortraitTop + PLATE_HEIGHT - PLATE_FOOT;
         const myPortraitTop = height - 224;
         const myMatBottom = myPortraitTop - MAT_GAP - 6;
         const landY = oppMatTop + MAT_PAD;
@@ -342,8 +347,12 @@ export function layoutSeat(
         if (rows.lands.length === 0) return { landMax: 0, artMax: maxWidth };
         if (artifacts.length === 0) return { landMax: maxWidth, artMax: 0 };
         const avail = Math.max(120, maxWidth - groupGap);
-        const lw = itemWidths(rows.lands, landSize, k).reduce((t, v) => t + v, 0) + landSize[2] * k * Math.max(0, rows.lands.length - 1);
-        const aw = itemWidths(artifacts, landSize, k).reduce((t, v) => t + v, 0) + landSize[2] * k * Math.max(0, artifacts.length - 1);
+        const lw =
+            itemWidths(rows.lands, landSize, k).reduce((t, v) => t + v, 0) +
+            landSize[2] * k * Math.max(0, rows.lands.length - 1);
+        const aw =
+            itemWidths(artifacts, landSize, k).reduce((t, v) => t + v, 0) +
+            landSize[2] * k * Math.max(0, artifacts.length - 1);
         if (lw + aw <= avail) return { landMax: lw + 1, artMax: aw + 1 };
         const ratio = Math.min(0.72, Math.max(0.28, lw / Math.max(1, lw + aw)));
         return { landMax: avail * ratio, artMax: avail * (1 - ratio) };
@@ -367,12 +376,8 @@ export function layoutSeat(
     // Where each group's top edge falls: centred on its row's place, then pushed into the block and apart.
     const creatureFirst = creatureCentre <= landCentre;
     const bh = backHeight();
-    const first = creatureFirst
-        ? { height: c.height, centre: creatureCentre }
-        : { height: bh, centre: landCentre };
-    const second = creatureFirst
-        ? { height: bh, centre: landCentre }
-        : { height: c.height, centre: creatureCentre };
+    const first = creatureFirst ? { height: c.height, centre: creatureCentre } : { height: bh, centre: landCentre };
+    const second = creatureFirst ? { height: bh, centre: landCentre } : { height: c.height, centre: creatureCentre };
     const gap = first.height > 0 && second.height > 0 ? rowGap(k) : 0;
     let firstTop = Math.max(top, first.centre - first.height / 2);
     let secondTop = Math.min(bottom - second.height, second.centre - second.height / 2);
@@ -400,12 +405,7 @@ export function layoutSeat(
             const count = to - from;
             if (count > 1 && body + gapX * (count - 1) > widthLimit) gapX = (widthLimit - body) / (count - 1);
             const totalW = body + gapX * Math.max(0, count - 1);
-            let x =
-                align === 'left'
-                    ? leftEdge
-                    : align === 'right'
-                      ? rightEdge - totalW
-                      : cx - totalW / 2;
+            let x = align === 'left' ? leftEdge : align === 'right' ? rightEdge - totalW : cx - totalW / 2;
             const y = groupTop + line * (h + LINE_GAP);
             return items.slice(from, to).map((it) => {
                 const lead = (it.attachments * EQUIP_PEEK + (it.copies - 1) * PILE_PEEK) * k;
