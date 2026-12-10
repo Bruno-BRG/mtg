@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { cardMotionStrength } from '../../lib/cardMotion';
-import { stackCard } from '../../lib/matchView';
+import { FACE_DOWN_NAME, stackCard } from '../../lib/matchView';
 import { plusCounters } from '../../lib/counters';
 import type { MatchView, StackItem } from '../../types/match';
 import { ProxyCard } from '../ProxyCard';
@@ -10,6 +10,7 @@ const SOURCE_PULSE_MS = 900;
 const SHIMMER_MS = 1200;
 const HURL_MS = 620;
 const HURL_MAX = 12;
+const FLIP_MS = 720;
 
 interface FloatNumber {
     key: number;
@@ -123,6 +124,28 @@ export function TableFlourishes({
             .filter((card) => !known.has(card.id) && card.set_code === null && !card.face_down);
         if (cardMotionStrength() !== 0) {
             freshTokens.forEach((card, index) => shimmerPermanent(card.id, index));
+            // Manifest, cloak, morph: a card that comes onto the battlefield face down. From the library it flies from that
+            // pile; from anywhere else (a morph cast from hand) it flips where it lands.
+            const wasFaceDown = new Map(
+                before.players.flatMap((player) => player.battlefield).map((card) => [card.id, card.face_down]),
+            );
+            let flips = 0;
+            for (const player of view.players) {
+                for (const card of player.battlefield) {
+                    const was = wasFaceDown.get(card.id);
+                    if (card.face_down && was === undefined) {
+                        const castFaceDown = before.stack.some(
+                            (item) =>
+                                item.kind === 'spell' &&
+                                item.name === FACE_DOWN_NAME &&
+                                item.controller_seat === player.seat,
+                        );
+                        flipDown(card.id, known.has(card.id) || castFaceDown ? null : player.seat, flips++);
+                    } else if (!card.face_down && was === true) {
+                        flipUp(card.id, flips++);
+                    }
+                }
+            }
         }
 
         const stack = previousStack.current;
@@ -247,6 +270,55 @@ function shimmerPermanent(cardId: number, index: number): void {
     document.body.append(shimmer);
     shimmer.addEventListener('animationend', () => shimmer.remove(), { once: true });
     window.setTimeout(() => shimmer.remove(), SHIMMER_MS + index * 70);
+}
+
+/**
+ * A card put onto the battlefield face down: it rises from its owner's library pile (when `fromSeat` is given), turning
+ * over on the way, and settles face down. Added on top of the card's own transform, so a tapped card stays tapped.
+ */
+function flipDown(cardId: number, fromSeat: number | null, index: number): void {
+    const element = document.querySelector<HTMLElement>(`[data-card-id="${cardId}"]`);
+    if (!element) return;
+    const rect = element.getBoundingClientRect();
+    const pile = fromSeat === null ? null : document.querySelector<HTMLElement>(`[data-library-seat="${fromSeat}"]`);
+    const from = pile?.getBoundingClientRect();
+    const dx = from ? from.left + from.width / 2 - (rect.left + rect.width / 2) : 0;
+    const dy = from ? from.top + from.height / 2 - (rect.top + rect.height / 2) : 0;
+    element.animate(
+        [
+            { transform: `translate(${dx}px, ${dy}px) perspective(700px) rotateY(180deg) scale(0.6)`, opacity: 0.3 },
+            { transform: 'translate(0, 0) perspective(700px) rotateY(80deg) scale(1.08)', opacity: 1, offset: 0.62 },
+            { transform: 'translate(0, 0) perspective(700px) rotateY(0deg) scale(1)', opacity: 1 },
+        ],
+        {
+            duration: FLIP_MS,
+            delay: index * 90,
+            easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)',
+            composite: 'add',
+            fill: 'backwards',
+        },
+    );
+}
+
+/** A face-down permanent turned face up: it spins over in place and its new face catches a glint. */
+function flipUp(cardId: number, index: number): void {
+    const element = document.querySelector<HTMLElement>(`[data-card-id="${cardId}"]`);
+    if (!element) return;
+    element.animate(
+        [
+            { transform: 'perspective(700px) rotateY(-90deg) scale(1.12)', filter: 'brightness(1.8)' },
+            { transform: 'perspective(700px) rotateY(0deg) scale(1.06)', filter: 'brightness(1.3)', offset: 0.55 },
+            { transform: 'perspective(700px) rotateY(0deg) scale(1)', filter: 'brightness(1)' },
+        ],
+        {
+            duration: FLIP_MS,
+            delay: index * 90,
+            easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)',
+            composite: 'add',
+            fill: 'backwards',
+        },
+    );
+    shimmerPermanent(cardId, index);
 }
 
 /**
