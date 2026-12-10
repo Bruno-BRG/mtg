@@ -48,6 +48,7 @@ import { TableFlourishes } from '../../components/tabletop/TableFlourishes';
 import { TableReadyRoom } from '../../components/tabletop/TableReadyRoom';
 import { api, ApiError, errorMessage } from '../../lib/api';
 import { preloadLargeImages, useCardArtMode } from '../../lib/cardArt';
+import { emoteText, readHideOpponentEmotes, setHideOpponentEmotes, type EmoteId } from '../../lib/emotes';
 import { readTableCardStyle, type TableCardStyle } from '../../lib/cardStyle';
 import { handScale, readBoardView, readHandSize, type HandSize } from '../../lib/tablePrefs';
 import { getPlaymat } from '../../lib/cosmetics';
@@ -157,6 +158,7 @@ export default function TablesShow() {
             live={match.live}
             apply={match.apply}
             refetch={match.refetch}
+            emote={match.emote}
             sleeveId={user?.default_sleeve ?? null}
             playmatId={user?.default_playmat ?? null}
             avatarIcon={user?.avatar_icon ?? null}
@@ -191,6 +193,7 @@ interface MatchTableProps {
     live: boolean;
     apply: MatchState['apply'];
     refetch: MatchState['refetch'];
+    emote: MatchState['emote'];
     sleeveId: string | null;
     playmatId: string | null;
     avatarIcon: string | null;
@@ -215,6 +218,8 @@ function rectOf(el: Element | null): AnchorRect | null {
 const REFUSED_HOLD_MS = 1500;
 /** How long a choice may wait for the engine's answer before the page follows the stream instead. */
 const CHOICE_PATIENCE_MS = 4000;
+/** How long an emote stays over a portrait or nameplate. */
+const EMOTE_MS = 2800;
 
 /** The seat's view of a running match. Every action is a choice the engine offered; nothing is decided here. */
 function MatchTable({
@@ -226,6 +231,7 @@ function MatchTable({
     live,
     apply,
     refetch,
+    emote,
     sleeveId,
     playmatId,
     avatarIcon,
@@ -314,6 +320,9 @@ function MatchTable({
     const [resolveFlash, setResolveFlash] = useState(false);
     /** The emote floating over the table right now, if any. */
     const [activeEmote, setActiveEmote] = useState<string | null>(null);
+    /** Each opponent's emote showing right now, by seat. */
+    const [opponentEmotes, setOpponentEmotes] = useState<Record<number, { text: string; key: number }>>({});
+    const [hideOpponentEmotes, setHideOpponentEmotesState] = useState(() => readHideOpponentEmotes());
     const prevSoundState = useRef<{
         turn: number;
         activeSeat: number;
@@ -662,10 +671,50 @@ function MatchTable({
         setMuted(next);
     }
 
-    function sendEmote(text: string) {
+    /** Sends an emote to the table. It shows over the viewer's portrait once the server has passed it on. */
+    async function sendEmote(id: EmoteId) {
+        const text = emoteText(id);
+        if (!text) return;
+        try {
+            await api.post(`/api/tables/${encodeURIComponent(table.code)}/match/emotes`, { emote: id });
+        } catch (failure) {
+            // Too soon after the last one (429), or the match ended: the emote is simply not sent.
+            if (!(failure instanceof ApiError && failure.status === 429)) {
+                setNotice(errorMessage(failure, 'The emote could not be sent.'));
+            }
+            return;
+        }
         setActiveEmote(text);
-        window.setTimeout(() => setActiveEmote((curr) => (curr === text ? null : curr)), 2800);
+        window.setTimeout(() => setActiveEmote((curr) => (curr === text ? null : curr)), EMOTE_MS);
     }
+
+    function toggleOpponentEmotes() {
+        const next = !hideOpponentEmotes;
+        setHideOpponentEmotesState(next);
+        setHideOpponentEmotes(next);
+        if (next) setOpponentEmotes({});
+    }
+
+    // An opponent's emote shows by their nameplate for a moment, unless the viewer hides them.
+    useEffect(() => {
+        if (!emote || emote.seat === view.seat || hideOpponentEmotes) return;
+        const text = emoteText(emote.emote);
+        if (!text) return;
+        const { seat, key } = emote;
+        setOpponentEmotes((shown) => ({ ...shown, [seat]: { text, key } }));
+        // Not cleared when the next emote comes: each bubble ends on its own, and only if it is still the one shown.
+        window.setTimeout(
+            () =>
+                setOpponentEmotes((shown) => {
+                    if (shown[seat]?.key !== key) return shown;
+                    const rest = { ...shown };
+                    delete rest[seat];
+                    return rest;
+                }),
+            EMOTE_MS,
+        );
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per emote received
+    }, [emote?.key]);
 
     // Clear floating cast card and picked target highlights once targeting finishes.
     useEffect(() => {
@@ -1577,6 +1626,19 @@ function MatchTable({
                                             targetable={targetOptionBySeat.has(opponent.seat)}
                                             onTarget={() => targetSeat(opponent.seat)}
                                         />
+                                        {opponentEmotes[opponent.seat] && (
+                                            <div
+                                                key={opponentEmotes[opponent.seat].key}
+                                                className="stage-emote"
+                                                role="status"
+                                                style={{
+                                                    left: pcx,
+                                                    top: L.opponent.portraitTop + L.opponent.portraitSize + 34,
+                                                }}
+                                            >
+                                                {opponentEmotes[opponent.seat].text}
+                                            </div>
+                                        )}
                                         <SeatLabel
                                             x={panel.x + 16}
                                             y={16}
@@ -1669,6 +1731,7 @@ function MatchTable({
                                             sleeveId={seatSleeve(opponent.seat)}
                                             targetable={targetOptionBySeat.has(opponent.seat)}
                                             onTarget={() => targetSeat(opponent.seat)}
+                                            emote={opponentEmotes[opponent.seat]}
                                         />
                                     </>
                                 )}
@@ -1828,7 +1891,9 @@ function MatchTable({
                     onToggleMute={toggleMute}
                     onToggleAutoPay={toggleAutoPayMana}
                     onToggleFullControl={() => fullControlOption && void choose(fullControlOption)}
-                    onEmote={sendEmote}
+                    hideOpponentEmotes={hideOpponentEmotes}
+                    onToggleOpponentEmotes={toggleOpponentEmotes}
+                    onEmote={(id) => void sendEmote(id)}
                 />
                 {isTargetingPrompt && !choosingCards && targetSource && (
                     <div

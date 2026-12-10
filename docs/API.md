@@ -9,7 +9,7 @@ The React app is the one in `resources/js`; the shapes below match `resources/js
 - Session auth: an HttpOnly `JSESSIONID` cookie. Unsafe methods (POST, PUT, PATCH, DELETE) need the
   `X-XSRF-TOKEN` header, copied from the readable `XSRF-TOKEN` cookie (the same convention the app used before).
 - Errors: `{ "message": "…", "errors"?: { "field": ["…"] }, "unresolved"?: ["Card name", …] }`
-  - 401 not signed in · 403 not yours · 404 unknown · 409 stale · 422 invalid or unsupported · 503 engine loading
+  - 401 not signed in · 403 not yours · 404 unknown · 409 stale · 422 invalid or unsupported · 429 too soon (emotes) · 503 engine loading
 - Times are ISO-8601 UTC strings.
 
 ## Auth and profile
@@ -90,7 +90,8 @@ A table has two to four seats; seat 0 is the host's. `Seat` is `{ seat, user_id,
 | POST | `/api/tables/{code}/match/choices` | `{ revision, prompt_id, option_id }` | `200 { match: MatchView }`. `409` stale, `422` illegal. |
 | GET | `/api/tables/{code}/match/options?prompt_id=<id>&q=<text>&limit=<n>` | — | `200 { options: OptionView[] }`. The pending prompt's options whose label matches `q`, case-insensitively, names that start with `q` first. For a searchable name prompt only. `limit` defaults to 50 and is capped at 100; an empty `q` returns the first options of the prompt. `403` for anyone not seated, `404` with no open match, `409` when `prompt_id` is stale. Every returned option id may be submitted through `/choices`. |
 | POST | `/api/tables/{code}/match/concede` | — | `200 { match: MatchView }`. Any person seated at the table gives up the open match: their seat loses through Forge, and the other seats play on (two seats: the other seat wins at once). It takes effect at the match's next decision, or at once while a decision waits. Asking again changes nothing. `403` for anyone not seated, `404` with no open match, `409` once the match is over. |
-| GET | `/api/tables/{code}/match/stream?since=<revision>` | — | `text/event-stream`. Event `match` carries a `MatchView` on every change. A `: connected` comment is sent as the stream opens, and a `: keepalive` comment every 15 s. |
+| POST | `/api/tables/{code}/match/emotes` | `{ emote }` | `204`. A quick emote from the caller's seat: one of `hello`, `nice`, `thinking`, `oops`, `good_game`, never free text. It reaches every open match stream of the match as an `emote` event and is not stored. `422` for another value, `403` for anyone not seated, `404` with no open match, `429` when the same seat sent one less than 1.5 s before. |
+| GET | `/api/tables/{code}/match/stream?since=<revision>` | — | `text/event-stream`. Event `match` carries a `MatchView` on every change. Event `emote` carries `{ seat, emote }` when a player sends one, the sender's own stream included. A `: connected` comment is sent as the stream opens, and a `: keepalive` comment every 15 s. |
 
 Only the viewer's own seat view is ever sent, and `seat` names that seat. Every other seat is an opponent in `players`. An opponent's hand is never present; only its size is.
 Clients must echo `revision` and `prompt_id` from the latest `prompt`. A `409` response means: refetch, then show the new prompt.

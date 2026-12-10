@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, errorMessage } from './api';
 import type { MatchView } from '../types/match';
+import { emoteText, type SeatEmote } from './emotes';
 
 const MAX_BACKOFF_MS = 10_000;
 /**
@@ -25,6 +26,8 @@ export interface MatchState {
     apply: (view: MatchView) => void;
     /** Fetches the seat view again, e.g. after a 409. */
     refetch: () => Promise<void>;
+    /** The latest emote a seat sent, with a key that changes on every one, even the same emote twice. */
+    emote: (SeatEmote & { key: number }) | null;
 }
 
 /**
@@ -36,6 +39,7 @@ export function useMatch(code: string, enabled = true): MatchState {
     const [loaded, setLoaded] = useState(false);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [live, setLive] = useState(false);
+    const [emote, setEmote] = useState<(SeatEmote & { key: number }) | null>(null);
     const seen = useRef<{ matchId: string; revision: number; frame: number; finished: boolean } | null>(null);
 
     const queue = useRef<MatchView[]>([]);
@@ -167,6 +171,15 @@ export function useMatch(code: string, enabled = true): MatchState {
                     // A malformed frame is skipped; the next frame or a reconnect brings the view back.
                 }
             });
+            source.addEventListener('emote', (event) => {
+                try {
+                    const sent = JSON.parse((event as MessageEvent<string>).data) as SeatEmote;
+                    if (emoteText(sent.emote) === null) return;
+                    setEmote((last) => ({ seat: sent.seat, emote: sent.emote, key: (last?.key ?? 0) + 1 }));
+                } catch {
+                    // A malformed emote is dropped; nothing depends on it.
+                }
+            });
             source.onerror = () => {
                 setLive(false);
                 source?.close();
@@ -187,5 +200,5 @@ export function useMatch(code: string, enabled = true): MatchState {
         };
     }, [code, streaming, enqueue]);
 
-    return { match, loaded, loadError, live, apply, refetch };
+    return { match, loaded, loadError, live, apply, refetch, emote };
 }

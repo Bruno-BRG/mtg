@@ -269,7 +269,10 @@ export function SeatPlate({
     sleeveId,
     targetable,
     onTarget,
+    emote,
 }: {
+    /** The emote the seat just sent, if it is still showing, keyed so the same one twice plays again. */
+    emote?: { text: string; key: number };
     cx: number;
     top: number;
     height: number;
@@ -332,6 +335,11 @@ export function SeatPlate({
                 </span>
                 {hand}
             </span>
+            {emote && (
+                <span key={emote.key} className="stage-plate-emote" role="status">
+                    {emote.text}
+                </span>
+            )}
         </div>
     );
 }

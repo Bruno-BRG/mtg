@@ -1516,6 +1516,46 @@
     transform: translateX(-50%);
     pointer-events: none;
 }
+/* An opponent's emote: beside its nameplate, so it covers neither the plate nor the cards on the mat. */
+.stage-plate-emote {
+    position: absolute;
+    top: 50%;
+    left: calc(100% + 14px);
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: rgb(9 10 16 / 0.92);
+    box-shadow:
+        0 0 0 1px var(--ring),
+        0 8px 20px rgb(0 0 0 / 0.5);
+    font:
+        600 15px/20px Inter,
+        sans-serif;
+    color: #ffffff;
+    white-space: nowrap;
+    pointer-events: none;
+    transform: translateY(-50%);
+    animation: stagePlateEmote 2.8s ease both;
+}
+@keyframes stagePlateEmote {
+    0% {
+        opacity: 0;
+        transform: translate(-8px, -50%) scale(0.9);
+    }
+    8%,
+    85% {
+        opacity: 1;
+        transform: translate(0, -50%) scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: translate(0, -50%) scale(1);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .stage-plate-emote {
+        animation: none;
+    }
+}
 .stage-chip {
     position: absolute;
     z-index: 9;

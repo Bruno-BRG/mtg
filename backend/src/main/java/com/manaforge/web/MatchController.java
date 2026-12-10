@@ -3,7 +3,9 @@ package com.manaforge.web;
 import com.manaforge.auth.AuthPrincipal;
 import com.manaforge.engine.api.EngineTypes.MatchView;
 import com.manaforge.engine.api.MatchEngine;
+import com.manaforge.tables.MatchEmotes;
 import com.manaforge.tables.MatchRequests.ChoiceRequest;
+import com.manaforge.tables.MatchRequests.EmoteRequest;
 import com.manaforge.tables.MatchService;
 import com.manaforge.tables.TableViews.MatchEnvelope;
 import com.manaforge.tables.TableViews.OptionsEnvelope;
@@ -11,6 +13,7 @@ import jakarta.validation.Valid;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.Optional;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,6 +22,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -30,10 +34,12 @@ class MatchController {
 
     private final MatchService matches;
     private final MatchEngine engine;
+    private final MatchEmotes emotes;
 
-    MatchController(MatchService matches, MatchEngine engine) {
+    MatchController(MatchService matches, MatchEngine engine, MatchEmotes emotes) {
         this.matches = matches;
         this.engine = engine;
+        this.emotes = emotes;
     }
 
     @GetMapping
@@ -54,6 +60,16 @@ class MatchController {
         return new MatchEnvelope(matches.concede(principal, code));
     }
 
+    /** A quick emote from the caller's seat to the other players. It reaches them on the match stream. */
+    @PostMapping("/emotes")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void emote(
+            @AuthenticationPrincipal AuthPrincipal principal,
+            @PathVariable("code") String code,
+            @Valid @RequestBody EmoteRequest in) {
+        emotes.send(principal, code, in.emote());
+    }
+
     /**
      * The pending prompt's options matching a card-name search. Only the seated caller may search, and the prompt id
      * must be the current one. An empty query returns the first options of the prompt.
@@ -69,8 +85,9 @@ class MatchController {
     }
 
     /**
-     * Server-sent events: one "match" event per change in the host's view, and a keepalive comment every
-     * 15 seconds. The request never blocks the servlet thread; a virtual thread does the waiting.
+     * Server-sent events: one "match" event per change in the host's view, an "emote" event for each emote a player
+     * sends, and a keepalive comment every 15 seconds. The request never blocks the servlet thread; a virtual thread
+     * does the waiting.
      */
     @GetMapping("/stream")
     SseEmitter stream(
@@ -82,6 +99,7 @@ class MatchController {
         if (match.isEmpty()) {
             emitter.complete();
         } else {
+            emotes.listen(match.get().matchId(), emitter);
             Thread.ofVirtual().start(() -> push(emitter, match.get(), since));
         }
         return emitter;
@@ -109,6 +127,8 @@ class MatchController {
             emitter.complete();
         } catch (IOException | RuntimeException ex) {
             emitter.completeWithError(ex);
+        } finally {
+            emotes.forget(match.matchId(), emitter);
         }
     }
 

@@ -114,6 +114,14 @@ public class FakeMatchEngine implements MatchEngine {
 
     @Override
     public Optional<MatchView> awaitChange(String matchId, int seat, long sinceRevision, Duration timeout) {
+        if (changeOnWait.isEmpty()) {
+            // Waits a little, as the real engine waits for a change, so an open stream in a test does not spin.
+            try {
+                Thread.sleep(Math.min(20, timeout.toMillis()));
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+            }
+        }
         return changeOnWait.map(view -> withSeat(view, seat));
     }
 

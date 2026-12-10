@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import { EMOTES, type EmoteId } from '../../../lib/emotes';
 
 interface StageMenuProps {
     x: number;
@@ -20,10 +21,10 @@ interface StageMenuProps {
     onToggleMute: () => void;
     onToggleAutoPay: () => void;
     onToggleFullControl: () => void;
-    onEmote: (text: string) => void;
+    hideOpponentEmotes: boolean;
+    onToggleOpponentEmotes: () => void;
+    onEmote: (emote: EmoteId) => void;
 }
-
-const EMOTES = ['Hello!', 'Nice!', 'Thinking…', 'Oops', 'Good game'];
 
 /** The table settings button (settings() in the prototype) and what it opens: the table's switches and exits. */
 export function StageMenu(props: StageMenuProps) {
@@ -136,12 +137,21 @@ export function StageMenu(props: StageMenuProps) {
                     </button>
                     <hr />
                     <div className="stage-menu-emotes" role="group" aria-label="Quick emotes">
-                        {EMOTES.map((text) => (
-                            <button key={text} type="button" onClick={run(() => props.onEmote(text))}>
-                                {text}
+                        {EMOTES.map((emote) => (
+                            <button key={emote.id} type="button" onClick={run(() => props.onEmote(emote.id))}>
+                                {emote.text}
                             </button>
                         ))}
                     </div>
+                    <button
+                        type="button"
+                        role="menuitemcheckbox"
+                        aria-checked={!props.hideOpponentEmotes}
+                        onClick={props.onToggleOpponentEmotes}
+                    >
+                        Opponents' emotes{' '}
+                        <span className="stage-menu-value">{props.hideOpponentEmotes ? 'Hidden' : 'Shown'}</span>
+                    </button>
                     <p className="stage-menu-status">
                         {props.finished ? 'Match over' : props.live ? 'Live' : 'Reconnecting…'}
                     </p>

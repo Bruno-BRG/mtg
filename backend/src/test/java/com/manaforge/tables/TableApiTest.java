@@ -561,6 +561,37 @@ class TableApiTest extends ApiTest {
     }
 
     @Test
+    void aSeatedPlayersEmoteReachesTheOtherSeatsMatchStream() throws Exception {
+        MockHttpSession host = register("Host");
+        MockHttpSession guest = register("Guest");
+        MockHttpSession stranger = register("Stranger");
+        String card = unique("Island");
+        insertCard(card);
+        long deck = importDeck(host, "Blue", card);
+        setDeckPublic(host, deck, true);
+        String code = createTable(host, "Emotes");
+        setSeatDeck(host, code, 0, deck, 200);
+        join(guest, code, token(host, code), 200);
+        setSeatDeck(guest, code, 1, deck, 200);
+        String matchId = startMatch(host, code, 201).at("/match/match_id").asText();
+        MvcResult stream = mvc.perform(get("/api/tables/{code}/match/stream", code).session(guest))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+
+        call(send(post("/api/tables/{code}/match/emotes", code), Map.of("emote", "good_game")), host, 204);
+        // One seat cannot flood the table, nor send anything but the table's emotes, nor can a stranger send any.
+        call(send(post("/api/tables/{code}/match/emotes", code), Map.of("emote", "hello")), host, 429);
+        call(send(post("/api/tables/{code}/match/emotes", code), Map.of("emote", "free text")), guest, 422);
+        call(send(post("/api/tables/{code}/match/emotes", code), Map.of("emote", "hello")), stranger, 403);
+        engine.changeOnWait = Optional.of(FakeMatchEngine.sample(matchId, 2, "finished", true));
+        stream.getAsyncResult(5_000L);
+        String body = stream.getResponse().getContentAsString();
+
+        assertThat(body).contains("event:emote").contains("\"emote\":\"good_game\"").contains("\"seat\":0");
+        assertThat(body).doesNotContain("hello").doesNotContain("free text");
+    }
+
+    @Test
     void theHostClosesATableAndItLeavesTheLobbyButKeepsItsPage() throws Exception {
         MockHttpSession host = register("Host");
         MockHttpSession guest = register("Guest");
