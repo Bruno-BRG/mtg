@@ -176,6 +176,10 @@ Option `kind` values: `pass`, `pass_turn` (pass every step until this seat's nex
 Priority stops: with an empty stack a seat is only asked in its own main phases, in declare blockers when it is in the
 combat, and in other seats' end steps; every other step passes for it. A stop the person set (`set_stop`, one of Beginning, Main 1, Attackers, Blockers, Combat Damage, Main 2, End Step) asks the seat at every step of that kind, even with nothing to play and while `pass_turn` is in force. While anything is on the stack every seat with
 priority is asked, its first option being `pass` labelled `Resolve`, so each player can read the spell and respond.
+A player about to lose to an empty library is a stop too: in the upkeep of a player whose library is empty, every seat
+that can play something is asked, even while `pass_turn` is in force, with the title `<name>'s library is empty: they
+lose when they draw` (or `Your library is empty: you lose when you draw`). It is the last moment to answer before that
+draw, for Elixir of Immortality or Laboratory Maniac.
 
 `table` carries the public table-wide states: `monarch_seat` and `initiative_seat` are null when nobody holds them,
 and `day_time` is `"day"`, `"night"` or null. Each player also reports the `dungeon` they are exploring and its current

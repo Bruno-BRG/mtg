@@ -249,7 +249,9 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
                                 <SleeveStack sleeveId={sleeveId} count={player.library_size} />
                                 <Layers className="absolute inset-0 m-auto h-3 w-3 text-ink drop-shadow" />
                             </div>
-                            <span>Lib {player.library_size}</span>
+                            <span className={player.library_size === 0 ? 'font-semibold text-danger' : undefined}>
+                                {player.library_size === 0 ? 'Lib empty' : `Lib ${player.library_size}`}
+                            </span>
                         </div>
                         <button
                             type="button"

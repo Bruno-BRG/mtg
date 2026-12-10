@@ -1528,8 +1528,13 @@ function MatchTable({
                                         >
                                             <div
                                                 className="stage-zone"
-                                                title={`Library: ${opponent.library_size}`}
+                                                title={
+                                                    opponent.library_size === 0
+                                                        ? 'Library: empty. Drawing from it loses the game.'
+                                                        : `Library: ${opponent.library_size}`
+                                                }
                                                 data-library-seat={opponent.seat}
+                                                data-empty={opponent.library_size === 0 ? '' : undefined}
                                             >
                                                 <div className="stage-pile">
                                                     <SleeveBack sleeveId={seatSleeve(opponent.seat)} compact />

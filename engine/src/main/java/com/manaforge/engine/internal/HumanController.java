@@ -277,6 +277,20 @@ final class HumanController extends PlayerControllerAi {
         return myTurn ? phase.isMain() : phase == PhaseType.END_OF_TURN;
     }
 
+    /**
+     * The player whose upkeep it is, when their library is empty and nothing waits on the stack: unless something changes,
+     * they lose when they draw (CR 704.5b). The last moment to act before that draw, as for Elixir of Immortality or
+     * Laboratory Maniac.
+     */
+    private static Player deckingOut(Game game) {
+        var phases = game.getPhaseHandler();
+        if (phases.getPhase() != PhaseType.UPKEEP || !game.getStack().isEmpty()) {
+            return null;
+        }
+        Player active = phases.getPlayerTurn();
+        return active != null && !active.hasLost() && active.getCardsIn(ZoneType.Library).isEmpty() ? active : null;
+    }
+
     /** Whether the person set a stop on the step the game is at now. */
     private boolean stopHere(Game game) {
         PhaseType phase = game.getPhaseHandler().getPhase();
@@ -294,7 +308,9 @@ final class HumanController extends PlayerControllerAi {
     private List<SpellAbility> deckPriority() {
         var game = player.getGame();
         boolean atStop = stopHere(game);
-        if (skipsPriority(game) && !atStop) {
+        boolean skipping = skipsPriority(game) && !atStop;
+        Player decking = deckingOut(game);
+        if (skipping && decking == null) {
             return null;
         }
         // Something waits on the stack: every seat is asked before it resolves, even with no answer to give, so each
@@ -342,7 +358,12 @@ final class HumanController extends PlayerControllerAi {
         boolean myMain = game.getPhaseHandler().getPlayerTurn() == player && game.getStack().isEmpty()
                 && game.getPhaseHandler().getPhase() != null && game.getPhaseHandler().getPhase().isMain();
         boolean hasPlay = offers.size() > 1 || (myMain && !manaOffers.isEmpty());
-        if (!stackWaits && !fullControl && !atStop && (!hasPlay || !stopsHere(game))) {
+        // A player about to draw from an empty library: a seat that can still act is asked, even while passing the turn.
+        boolean deckOutStop = decking != null && offers.size() > 1;
+        if (skipping && !deckOutStop) {
+            return null;
+        }
+        if (!stackWaits && !fullControl && !atStop && !deckOutStop && (!hasPlay || !stopsHere(game))) {
             // Nothing to play here, or a step the seat does not stop at: it moves on without asking the person.
             return null;
         }
@@ -358,7 +379,10 @@ final class HumanController extends PlayerControllerAi {
                         null, stop));
             }
         }
-        String title = stackWaits ? topOfStack(game) + " is on the stack" : "You have priority";
+        String title = stackWaits ? topOfStack(game) + " is on the stack"
+                : decking == player ? "Your library is empty: you lose when you draw"
+                : decking != null ? decking.getName() + "'s library is empty: they lose when they draw"
+                : "You have priority";
         int choice = pick("priority", title, offers);
         Object payload = offers.get(choice).payload();
         if (payload == FULL_CONTROL) {

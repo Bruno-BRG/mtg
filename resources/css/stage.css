@@ -704,6 +704,17 @@
     text-align: center;
     font-variant-numeric: tabular-nums;
 }
+/* An empty library: the seat loses when it next draws. */
+.stage-zone[data-empty] .stage-zc {
+    background: var(--color-danger-deep);
+    color: #fff;
+    box-shadow: 0 0 0 1px var(--color-danger);
+}
+.stage-zone[data-empty] .stage-pile {
+    box-shadow:
+        0 0 0 2px var(--color-danger),
+        0 0 14px rgb(239 123 134 / 0.5);
+}
 .stage-portrait {
     position: absolute;
     z-index: 8;

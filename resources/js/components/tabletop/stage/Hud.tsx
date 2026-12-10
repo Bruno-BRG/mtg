@@ -144,7 +144,13 @@ export function Zones({
                 ...(size ? { ['--pile-w' as string]: `${size[0]}px`, ['--pile-h' as string]: `${size[1]}px` } : {}),
             }}
         >
-            <div className="stage-zone" style={at('library')} title={`Library: ${library}`} data-library-seat={seat}>
+            <div
+                className="stage-zone"
+                style={at('library')}
+                title={library === 0 ? 'Library: empty. Drawing from it loses the game.' : `Library: ${library}`}
+                data-library-seat={seat}
+                data-empty={library === 0 ? '' : undefined}
+            >
                 <PileStack count={library}>
                     {libraryTop ?? (
                         <div className="stage-pile">
