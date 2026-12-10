@@ -186,7 +186,15 @@ turn began and that lacks haste, false in every other zone and for every non-cre
 permanent an Aura, Equipment or Fortification is attached to; `null` when it is attached to nothing or to a player, and
 for every card off the battlefield. The table draws such a card tucked under that permanent.
 Prompt `kind` values: `priority`, `target`, `mode`, `choose_card`, `choose_player`, `mulligan`, `play_or_draw`,
-`attackers`, `blockers`, `confirm`, `pay_mana`, `other`.
+`attackers`, `blockers`, `confirm`, `pay_mana`, `arrange`, `other`.
+
+Arranging cards in a library (`arrange`): a scry or surveil first asks `Scry 3: choose the cards for the bottom` (or
+`… for the graveyard`). Every card looked at is an option, top card first: `bottom` or `graveyard` (`Put on the bottom:
+<name>`) while it stays on top, `top` (`Keep on top: <name>`) once sent away, so each answer moves one card and the
+prompt is asked again. The first option, `confirm` (`Done: 2 on top, 1 to the bottom`), ends it. Then, when two or more
+cards stay on top, and whenever cards are put on a library in an order of the person's choosing, `arrange` prompts
+offer every card left, one pick each: `Choose the card for the top of the library`, then `Choose the next card from the
+top` (or the same from the bottom). The table draws all of it as one spread and sends these answers in turn.
 
 Paying mana: each mana cost a person pays opens a `pay_mana` prompt, asked again until the cost is paid. Its first option
 is `auto_pay` (Forge's auto-payer pays the rest) whenever the rest can be paid that way. Then come `pay_pool` for each

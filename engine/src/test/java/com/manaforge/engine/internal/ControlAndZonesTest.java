@@ -265,7 +265,7 @@ class ControlAndZonesTest {
 
         // The two exiled cards wait face down while the dig is done, then the person orders them back on top. At the
         // ordering prompt their identities are the taker's alone: the opponent's view shows card backs.
-        while (view.prompt() != null && !"choose_card".equals(view.prompt().kind())) {
+        while (view.prompt() != null && !"arrange".equals(view.prompt().kind())) {
             view = submit(view, view.prompt().options().get(0));
         }
         assertThat(view.prompt().title()).contains("top of the library");

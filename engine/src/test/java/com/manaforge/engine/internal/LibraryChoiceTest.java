@@ -65,19 +65,69 @@ class LibraryChoiceTest {
         // Opt: scry 1, then draw a card.
         DeckSpec deck = new DeckSpec("Opts", List.of(card("Island", 20), card("Opt", 20)), List.of());
         MatchView view = castThenAnswer(engine.start(match("scry", 9, deck, basicDeck("Bot"))), "Cast Opt",
-                state -> state.prompt() != null && "choose_card".equals(state.prompt().kind()));
+                state -> state.prompt() != null && "arrange".equals(state.prompt().kind()));
 
-        assertThat(view.prompt().title()).startsWith("Scry 1");
-        assertThat(view.prompt().options()).extracting(OptionView::kind).containsExactly("top", "bottom");
+        assertThat(view.prompt().title()).isEqualTo("Scry 1: choose the cards for the bottom");
+        assertThat(view.prompt().options()).extracting(OptionView::kind).containsExactly("confirm", "bottom");
+        assertThat(view.prompt().options().get(0).label()).isEqualTo("Done: 1 on top, 0 to the bottom");
         OptionView bottom = view.prompt().options().get(1);
         assertThat(bottom.card()).isNotNull();
         int library = view.players().get(0).librarySize();
 
         view = engine.submit("scry", 0, view.revision(), view.prompt().promptId(), bottom.id());
+        assertThat(view.prompt().kind()).as("the card can still come back before Done").isEqualTo("arrange");
+        assertThat(view.prompt().options()).extracting(OptionView::kind).containsExactly("confirm", "top");
+        assertThat(view.prompt().options().get(0).label()).isEqualTo("Done: 0 on top, 1 to the bottom");
+        view = engine.submit("scry", 0, view.revision(), view.prompt().promptId(), view.prompt().options().get(0).id());
 
         // Opt then draws the card that is now on top, which is not the one sent to the bottom.
         assertThat(view.players().get(0).librarySize()).isEqualTo(library - 1);
         assertThat(view.players().get(0).hand()).noneSatisfy(card -> assertThat(card.id()).isEqualTo(bottom.cardId()));
+    }
+
+    @Test
+    void aScryShowsEveryCardAtOnceThenOrdersTheOnesKeptOnTop() {
+        // Preordain: scry 2, then draw a card.
+        DeckSpec deck = new DeckSpec("Preordains", List.of(card("Island", 20), card("Preordain", 20)), List.of());
+        MatchView view = castThenAnswer(engine.start(match("scry-two", 9, deck, basicDeck("Bot"))), "Cast Preordain",
+                state -> state.prompt() != null && "arrange".equals(state.prompt().kind()));
+
+        assertThat(view.prompt().title()).isEqualTo("Scry 2: choose the cards for the bottom");
+        List<OptionView> looked = view.prompt().options().stream().filter(o -> o.card() != null).toList();
+        assertThat(looked).as("both cards are shown from the first answer").hasSize(2)
+                .allSatisfy(option -> assertThat(option.kind()).isEqualTo("bottom"));
+        assertThat(engine.view("scry-two", 1).prompt()).as("the opponent owes nothing").isNull();
+        assertThat(engine.view("scry-two", 1).players().get(0).hand()).as("and sees no card").isEmpty();
+
+        view = engine.submit("scry-two", 0, view.revision(), view.prompt().promptId(), view.prompt().options().get(0).id());
+        assertThat(view.prompt().kind()).isEqualTo("arrange");
+        assertThat(view.prompt().title()).isEqualTo("Choose the card for the top of the library");
+        OptionView second = view.prompt().options().stream()
+                .filter(o -> o.cardId().equals(looked.get(1).cardId())).findFirst().orElseThrow();
+        assertThat(second.kind()).isEqualTo("top");
+
+        view = engine.submit("scry-two", 0, view.revision(), view.prompt().promptId(), second.id());
+        view = EngineTestKit.untilPrompt(engine, view);
+        assertThat(view.players().get(0).hand()).as("Preordain draws the card put on top")
+                .anySatisfy(card -> assertThat(card.id()).isEqualTo(second.cardId()));
+        assertThat(engine(journal).view("scry-two", 0)).usingRecursiveComparison().ignoringFields("frame").isEqualTo(view);
+    }
+
+    @Test
+    void aSurveilSendsTheChosenCardsToTheGraveyard() {
+        // Consider: surveil 1, then draw a card.
+        DeckSpec deck = new DeckSpec("Considers", List.of(card("Island", 20), card("Consider", 20)), List.of());
+        MatchView view = castThenAnswer(engine.start(match("surveil", 9, deck, basicDeck("Bot"))), "Cast Consider",
+                state -> state.prompt() != null && "arrange".equals(state.prompt().kind()));
+
+        assertThat(view.prompt().title()).isEqualTo("Surveil 1: choose the cards for the graveyard");
+        OptionView graveyard = view.prompt().options().get(1);
+        assertThat(graveyard.kind()).isEqualTo("graveyard");
+        view = engine.submit("surveil", 0, view.revision(), view.prompt().promptId(), graveyard.id());
+        assertThat(view.prompt().options().get(0).label()).isEqualTo("Done: 0 on top, 1 to the graveyard");
+        view = engine.submit("surveil", 0, view.revision(), view.prompt().promptId(), view.prompt().options().get(0).id());
+
+        assertThat(view.players().get(0).graveyard()).anySatisfy(card -> assertThat(card.id()).isEqualTo(graveyard.cardId()));
     }
 
     @Test

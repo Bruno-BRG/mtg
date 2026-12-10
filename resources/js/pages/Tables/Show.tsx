@@ -7,6 +7,7 @@ import { ProxyCard } from '../../components/ProxyCard';
 import { SleeveBack } from '../../components/SleeveBack';
 import type { CombatRole } from '../../components/tabletop/Battlefield';
 import { CardChoice, needsCardChoice } from '../../components/tabletop/CardChoice';
+import { LibraryArrange, type ArrangePlan } from '../../components/tabletop/LibraryArrange';
 import { NameSearch } from '../../components/tabletop/NameSearch';
 import { FloatingMana } from '../../components/tabletop/ManaPoolBar';
 import { MatchResult } from '../../components/tabletop/MatchResult';
@@ -298,6 +299,9 @@ function MatchTable({
     const attackDragRef = useRef<{ cardId: number; option: OptionView; fromX: number; fromY: number } | null>(null);
     /** Whom the creature just dropped to attack was dropped on: a player's seat, or a planeswalker's card id. */
     const attackIntentRef = useRef<{ seat?: number; card?: number } | null>(null);
+    // A library arrangement being placed: its answers carry on across prompts, until a prompt of another kind comes.
+    const arrangePlan = useRef<ArrangePlan | null>(null);
+    if (view.prompt && view.prompt.kind !== 'arrange') arrangePlan.current = null;
     /** A blocker dragged onto an attacker: the attacker it is dropped on, answered in the next prompt. */
     const blockDragRef = useRef<{
         option: OptionView;
@@ -1870,7 +1874,17 @@ function MatchTable({
             )}
             {finished && <MatchResult view={view} mySeat={mySeat} conceded={conceded} seatName={seatName} />}
 
-            {prompt && choosingCards && (
+            {prompt && choosingCards && prompt.kind === 'arrange' && (
+                <LibraryArrange
+                    key={prompt.prompt_id}
+                    prompt={prompt}
+                    busy={busy}
+                    plan={arrangePlan}
+                    onChoose={(option) => void choose(option)}
+                    onInspect={setInspected}
+                />
+            )}
+            {prompt && choosingCards && prompt.kind !== 'arrange' && (
                 <CardChoice
                     key={prompt.prompt_id}
                     prompt={prompt}

@@ -16,6 +16,8 @@ export type PromptKind =
     | 'blockers'
     | 'confirm'
     | 'pay_mana'
+    /** Cards looked at in a library: sent elsewhere one answer at a time, then put in order. See docs/API.md. */
+    | 'arrange'
     | 'other';
 
 export type OptionKind =

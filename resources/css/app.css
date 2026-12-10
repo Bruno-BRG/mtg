@@ -3046,7 +3046,79 @@
     will-change: transform, opacity;
 }
 
-/* A ring of warm sparks where a token appeared. */
+/* Cards looked at in a library, laid out to be dragged into order (LibraryArrange). */
+.library-arrange-zone {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px;
+    border: 1px solid var(--color-line);
+    border-radius: 6px;
+    background: var(--color-surface-2);
+}
+.library-arrange-zone[data-away] {
+    border-style: dashed;
+}
+.library-arrange-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-ink-muted);
+}
+.library-arrange-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    min-height: 60px;
+}
+.library-arrange-card {
+    position: relative;
+    touch-action: none;
+    cursor: grab;
+    border-radius: 4.8% / 3.4%;
+    transition: transform 0.15s ease;
+}
+/* The card's picture must not start the browser's own image drag, which would cancel the pointer drag. */
+.library-arrange-card img {
+    pointer-events: none;
+    -webkit-user-drag: none;
+    user-select: none;
+}
+.library-arrange-card:hover:not(:disabled) {
+    transform: translateY(-4px);
+}
+.library-arrange-card[data-dragging] {
+    cursor: grabbing;
+    transform: translateY(-8px) scale(1.04);
+    box-shadow: 0 0 0 2px var(--color-gold);
+    z-index: 2;
+}
+.library-arrange-place {
+    position: absolute;
+    top: -8px;
+    left: -8px;
+    z-index: 1;
+    width: 22px;
+    height: 22px;
+    border-radius: 11px;
+    background: var(--color-gold);
+    color: var(--color-gold-ink);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 22px;
+    text-align: center;
+}
+.library-arrange-empty {
+    align-self: center;
+    font-size: 12px;
+    color: var(--color-ink-faint);
+}
+
 /* A piece of a pile hurled at a seat (TableFlourishes hurlPile): the card's art, flying. */
 .token-hurl {
     position: fixed;
@@ -3086,6 +3158,7 @@
         transform: scale(1.4);
     }
 }
+/* A ring of warm sparks where a token appeared. */
 .token-shimmer {
     position: fixed;
     z-index: 45;

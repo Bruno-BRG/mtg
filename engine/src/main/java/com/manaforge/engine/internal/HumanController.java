@@ -971,7 +971,7 @@ final class HumanController extends PlayerControllerAi {
             String title = ordered.isEmpty()
                     ? (top ? "Choose the card for the top of the library" : "Choose the card for the very bottom")
                     : (top ? "Choose the next card from the top" : "Choose the next card from the bottom");
-            ordered.add(remaining.remove(pick("choose_card", title, offers,
+            ordered.add(remaining.remove(pick("arrange", title, offers,
                     selection(ordered.size(), placed, placed, remaining.size() - 1))));
         }
         ordered.addAll(remaining);
@@ -998,21 +998,40 @@ final class HumanController extends PlayerControllerAi {
         return ImmutablePair.of(split.getLeft(), split.getRight());
     }
 
-    /** Asks, card by card, whether it stays on top. The cards kept come back in order, the top card first. */
+    /**
+     * One "arrange" prompt shows every card looked at, top card first. Each answer moves one card between the top and
+     * elsewhere (the bottom, the graveyard) until the person is done; then the cards kept on top are put in order. The
+     * table draws this as one spread: cards dragged into order and tapped to send elsewhere, its answers sent in turn.
+     */
     private ImmutablePair<CardCollection, CardCollection> topOrElsewhere(CardCollection cards, String title,
             String elsewhereKind, String elsewhereLabel) {
-        var top = new CardCollection();
-        var elsewhere = new CardCollection();
-        int index = 0;
-        for (Card card : cards) {
-            index++;
-            var offers = List.of(
-                    cardOffer("top", "Keep on top", card, null),
-                    cardOffer(elsewhereKind, elsewhereLabel, card, null));
-            String step = cards.size() > 1 ? title + " · card " + index + " of " + cards.size() : title;
-            (pick("choose_card", step + ": " + card.getName(), offers) == 0 ? top : elsewhere).add(card);
+        var elsewhere = new java.util.HashSet<Card>();
+        String where = "bottom".equals(elsewhereKind) ? "the bottom" : "the graveyard";
+        while (true) {
+            int kept = cards.size() - elsewhere.size();
+            var offers = new ArrayList<Offer>();
+            offers.add(new Offer("confirm", "Done: " + kept + " on top, " + elsewhere.size() + " to " + where, null, DONE));
+            for (Card card : cards) {
+                String name = ViewProjector.nameFor(card, player);
+                offers.add(elsewhere.contains(card)
+                        ? cardOffer("top", "Keep on top: " + name, card, card)
+                        : cardOffer(elsewhereKind, elsewhereLabel + ": " + name, card, card));
+            }
+            Object payload = offers.get(pick("arrange", title + ": choose the cards for " + where, offers)).payload();
+            if (payload == DONE) {
+                break;
+            }
+            Card card = (Card) payload;
+            if (!elsewhere.remove(card)) {
+                elsewhere.add(card);
+            }
         }
-        return ImmutablePair.of(top.size() > 1 ? orderForLibrary(top, true) : top, elsewhere);
+        var top = new CardCollection();
+        var gone = new CardCollection();
+        for (Card card : cards) {
+            (elsewhere.contains(card) ? gone : top).add(card);
+        }
+        return ImmutablePair.of(top.size() > 1 ? orderForLibrary(top, true) : top, gone);
     }
 
     /** Clash and similar effects: the revealed card goes back on top or on the bottom. */

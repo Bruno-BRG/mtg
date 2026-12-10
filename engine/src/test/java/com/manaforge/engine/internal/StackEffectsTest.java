@@ -267,10 +267,10 @@ class StackEffectsTest {
         view = submit(view, optionKind(view, "confirm"));
 
         // Opt was cast for free: its scry is still asked of the person.
-        for (int step = 0; step < 20 && !"choose_card".equals(kind(view)) && view.prompt() != null; step++) {
+        for (int step = 0; step < 20 && !"arrange".equals(kind(view)) && view.prompt() != null; step++) {
             view = submit(view, answerDefault(view));
         }
-        assertThat(kind(view)).isEqualTo("choose_card");
+        assertThat(kind(view)).isEqualTo("arrange");
         assertThat(view.prompt().title()).startsWith("Scry 1");
     }
 
