@@ -527,7 +527,7 @@ class RandomPlayFuzzTest {
 
     private static DeckSpec chance() {
         return deck("Chance", List.of(
-                card("Mountain", 10), card("Island", 6), card("Swamp", 4), card("Plains", 4),
+                card("Mountain", 9), card("Island", 5), card("Swamp", 4), card("Plains", 4), card("Stuffy Doll", 2),
                 card("Mana Crypt", 1), card("Goblin Bomb", 1), card("Chance Encounter", 1),
                 card("Mana Clash", 2), card("Lash Out", 2), card("Broken Ambitions", 2),
                 card("Council's Judgment", 2), card("Tyrant's Choice", 2), card("Expropriate", 1),

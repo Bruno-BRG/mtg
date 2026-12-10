@@ -392,7 +392,16 @@ function MatchTable({
     const blockedCount = attackersFacingMe.reduce((sum, line) => sum + line.blocker_ids.length, 0);
     // Plain answers only: a card's actions sit on the card and a stop on the phase bar. pass_turn gets the dock's own
     // End Turn button, and full control lives in the dock's gear menu.
-    const dockOptions = plainOptions.filter((option) => option.kind !== 'pass_turn' && option.kind !== 'full_control');
+    // A pile answer names its front card but moves the whole pile, so it sits in the dock beside the plain answers.
+    const pileOptions =
+        prompt?.options.filter((option) => option.kind === 'attack_pile' || option.kind === 'block_pile') ?? [];
+    const dockOptions = [
+        ...plainOptions.filter((option) => option.kind !== 'pass_turn' && option.kind !== 'full_control'),
+        ...pileOptions,
+    ];
+    // The engine's prediction of this seat's life after the combat, with the blocks declared so far.
+    const incomingDamage = me?.combat_life != null ? Math.max(0, me.life - me.combat_life) : 0;
+    const blockerDamageById = new Map(view.combat.map((line) => [line.attacker_id, line.blocker_damage]));
     // Synthesized MTG Arena sound cues on key match state transitions.
     useEffect(() => {
         const myLife = me?.life ?? null;
@@ -592,15 +601,6 @@ function MatchTable({
             window.removeEventListener('blur', release);
         };
     }, []);
-
-    // Total incoming unblocked/attacking power aimed at the viewer during combat.
-    const incomingPower = view.combat
-        .filter((line) => line.defender_seat === mySeat && line.defender_card_id === null)
-        .reduce((sum, line) => {
-            const card = findCard(view, line.attacker_id);
-            const pow = card?.stats ? parseInt(card.stats.split('/')[0], 10) : 0;
-            return sum + (Number.isFinite(pow) ? pow : 0);
-        }, 0);
 
     // Eligible attack options during Declare Attackers (for the "Attack with All" button).
     // The creatures that can still be declared, one option each. The dock's "attack with all" loops over these.
@@ -1141,7 +1141,11 @@ function MatchTable({
                 ? { title: `Block with ${blockerName ?? 'your creature'}`, detail: 'Click an attacking creature' }
                 : {
                       title: 'Choose blockers',
-                      detail: `${attackersFacingMe.length} attacker${attackersFacingMe.length === 1 ? '' : 's'} · ${blockedCount} assigned · click a creature, then an attacker`,
+                      // The engine says what is wrong with the declaration, or that Auto-block found nothing worth it,
+                      // after the " · " of its title.
+                      detail:
+                          blockProblem(prompt.title) ??
+                          `${attackersFacingMe.length} attacker${attackersFacingMe.length === 1 ? '' : 's'} · ${blockedCount} assigned · click a creature, then an attacker`,
                   }
             : null;
     const actionHint =
@@ -1224,6 +1228,7 @@ function MatchTable({
                             small={!mine && L.multi}
                             combat={role}
                             aim={aim}
+                            hit={blockerDamageById.get(card.id) || undefined}
                             sleeveId={seatSleeve(seat)}
                         />
                     }
@@ -1654,12 +1659,14 @@ function MatchTable({
                         {activeEmote}
                     </div>
                 )}
-                {incomingPower > 0 && (
+                {me.combat_life !== null && (
                     <span
-                        className="stage-chip stage-chip-alert"
+                        className={`stage-chip${incomingDamage > 0 ? ' stage-chip-alert' : ''}`}
                         style={{ left: L.cx + 44, top: L.me.portraitTop + 56 }}
+                        title="Your life after this combat, with the blocks declared so far"
                     >
-                        {incomingPower} incoming
+                        {incomingDamage > 0 ? `${incomingDamage} incoming · ` : 'No damage · '}
+                        {me.life} → {me.combat_life}
                     </span>
                 )}
                 <div className="stage-mana" style={{ left: L.me.zonesX, top: L.me.zonesY - 44 }}>
@@ -2070,8 +2077,14 @@ function findCard(view: MatchView, id: number): CardView | null {
 }
 
 /** The blocker of "Block with X: which attacker?", as the engine words the follow-up prompt. */
+/** What the engine adds to "Declare blockers · …": a rule the blocks break, or "no block worth making". */
+function blockProblem(title: string): string | null {
+    const match = /^Declare blockers · (.+)$/.exec(title.trim());
+    return match ? `${match[1][0].toUpperCase()}${match[1].slice(1)}.` : null;
+}
+
 function blockerNameFromTitle(title: string): string | null {
-    const match = /^Block with (.+?): which attacker\?$/i.exec(title.trim());
+    const match = /^Block with (?:\d+ × )?(.+?): which attacker\?$/i.exec(title.trim());
     return match ? match[1] : null;
 }
 

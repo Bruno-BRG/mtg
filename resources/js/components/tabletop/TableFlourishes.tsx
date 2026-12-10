@@ -8,6 +8,8 @@ import { ProxyCard } from '../ProxyCard';
 const REVEAL_MS = 1700;
 const SOURCE_PULSE_MS = 900;
 const SHIMMER_MS = 1200;
+const HURL_MS = 620;
+const HURL_MAX = 12;
 
 interface FloatNumber {
     key: number;
@@ -141,6 +143,24 @@ export function TableFlourishes({
         }
     }, [view, mySeat]);
 
+    // A pile sent at a player in one answer (three or more identical attackers at once) is hurled at that seat.
+    const attackersRef = useRef<Set<number>>(new Set());
+    useLayoutEffect(() => {
+        const before = attackersRef.current;
+        attackersRef.current = new Set(view.combat.map((line) => line.attacker_id));
+        if (cardMotionStrength() === 0) return;
+        const volleys = new Map<string, number[]>();
+        for (const line of view.combat) {
+            if (before.has(line.attacker_id) || line.defender_card_id !== null) continue;
+            const name = view.players.flatMap((p) => p.battlefield).find((c) => c.id === line.attacker_id)?.name;
+            const key = `${line.defender_seat}|${name ?? line.attacker_id}`;
+            volleys.set(key, [...(volleys.get(key) ?? []), line.attacker_id]);
+        }
+        for (const [key, ids] of volleys) {
+            if (ids.length >= 3) hurlPile(ids, Number(key.split('|')[0]));
+        }
+    }, [view]);
+
     // The reveal holds in the middle, then shrinks and flies to the stack window.
     useLayoutEffect(() => {
         if (!reveal) return;
@@ -227,6 +247,65 @@ function shimmerPermanent(cardId: number, index: number): void {
     document.body.append(shimmer);
     shimmer.addEventListener('animationend', () => shimmer.remove(), { once: true });
     window.setTimeout(() => shimmer.remove(), SHIMMER_MS + index * 70);
+}
+
+/**
+ * Copies of a pile's art arc from the attackers to the seat they attack, one after another, and burst on its portrait.
+ * At most a dozen fly, however big the pile.
+ */
+function hurlPile(attackerIds: number[], seat: number): void {
+    const target = document.querySelector<HTMLElement>(`[data-seat-target="${seat}"]`)?.getBoundingClientRect();
+    if (!target) return;
+    const toX = target.left + target.width / 2;
+    const toY = target.top + target.height / 2;
+    const flying = attackerIds.slice(0, HURL_MAX);
+    flying.forEach((id, index) => {
+        const source = document.querySelector<HTMLElement>(`[data-card-id="${id}"]`);
+        const rect = source?.getBoundingClientRect();
+        if (!source || !rect) return;
+        const art = source.querySelector('img, svg')?.cloneNode(true) as HTMLElement | undefined;
+        const piece = document.createElement('div');
+        piece.className = 'token-hurl';
+        const size = Math.min(rect.width, rect.height, 72);
+        Object.assign(piece.style, {
+            left: `${rect.left + rect.width / 2 - size / 2}px`,
+            top: `${rect.top + rect.height / 2 - size / 2}px`,
+            width: `${size}px`,
+            height: `${size}px`,
+        });
+        if (art) piece.append(art);
+        document.body.append(piece);
+        const dx = toX - (rect.left + rect.width / 2);
+        const dy = toY - (rect.top + rect.height / 2);
+        const lift = -Math.max(80, Math.abs(dx) * 0.35);
+        const spin = (index % 2 === 0 ? 1 : -1) * (360 + index * 40);
+        const animation = piece.animate(
+            [
+                { transform: 'translate(0, 0) rotate(0deg) scale(1)', opacity: 1 },
+                {
+                    transform: `translate(${dx / 2}px, ${dy / 2 + lift}px) rotate(${spin / 2}deg) scale(1.1)`,
+                    offset: 0.5,
+                },
+                { transform: `translate(${dx}px, ${dy}px) rotate(${spin}deg) scale(0.5)`, opacity: 0.9 },
+            ],
+            { duration: HURL_MS, delay: index * 70, easing: 'cubic-bezier(0.3, 0.1, 0.5, 1)', fill: 'both' },
+        );
+        animation.onfinish = () => {
+            piece.remove();
+            if (index === flying.length - 1) burst(toX, toY);
+        };
+        window.setTimeout(() => piece.remove(), HURL_MS + index * 70 + 500);
+    });
+}
+
+/** The impact of a hurled pile on a seat's portrait. */
+function burst(x: number, y: number): void {
+    const ring = document.createElement('div');
+    ring.className = 'token-hurl-burst';
+    Object.assign(ring.style, { left: `${x}px`, top: `${y}px` });
+    document.body.append(ring);
+    ring.addEventListener('animationend', () => ring.remove(), { once: true });
+    window.setTimeout(() => ring.remove(), 900);
 }
 
 /** A short ring over the permanent that activated an ability, so the table can follow the source. */

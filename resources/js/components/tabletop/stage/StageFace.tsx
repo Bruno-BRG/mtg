@@ -81,6 +81,8 @@ interface StageFaceProps {
     combat?: 'attacking' | 'blocking';
     /** A legal target now, or one already picked. */
     aim?: 'targetable' | 'targeted';
+    /** The damage its blockers will deal this attacker, as the engine predicts it. */
+    hit?: number;
     sleeveId?: string | null;
 }
 
@@ -89,7 +91,7 @@ interface StageFaceProps {
  * card in Realistic, keyword icons and the power/toughness plate. Only the picture differs between the two. The frame, the tilt and the glow come from
  * the CSS of .table-card[data-look='stage'].
  */
-export function StageFace({ card, mode, land = false, small = false, combat, aim, sleeveId }: StageFaceProps) {
+export function StageFace({ card, mode, land = false, small = false, combat, aim, hit, sleeveId }: StageFaceProps) {
     const [failed, setFailed] = useState(false);
     if (hiddenFace(card)) return <SleeveBack sleeveId={sleeveId} compact className="stage-sleeve" />;
     const real = mode === 'realistic';
@@ -163,6 +165,11 @@ export function StageFace({ card, mode, land = false, small = false, combat, aim
                     aria-label={combat === 'attacking' ? 'Attacking' : 'Blocking'}
                 >
                     <FlagIcon d={combat === 'attacking' ? SWORD_PATH : SHIELD_PATH} />
+                </span>
+            )}
+            {hit !== undefined && hit > 0 && (
+                <span className="stage-hit" role="img" aria-label={`Takes ${hit} from its blockers`}>
+                    −{hit}
                 </span>
             )}
             {aim && !combat && (

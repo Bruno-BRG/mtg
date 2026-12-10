@@ -118,11 +118,11 @@ Clients must echo `revision` and `prompt_id` from the latest `prompt`. A `409` r
                  "attached_to": null, "controller_seat": 0 }],
       "battlefield": [], "graveyard": [], "exile": [], "command": [],
       "mana_pool": { "R": 2 }, "library_top": null,
-      "dungeon": null, "dungeon_room": null, "ring_level": 0
+      "dungeon": null, "dungeon_room": null, "ring_level": 0, "combat_life": null
     },
     { "seat": 1, "name": "Forge bot", "life": 40, "hand_size": 7, "library_size": 50,
       "hand": [], "battlefield": [], "graveyard": [], "exile": [], "command": [], "mana_pool": {}, "library_top": null,
-      "dungeon": null, "dungeon_room": null, "ring_level": 0 }
+      "dungeon": null, "dungeon_room": null, "ring_level": 0, "combat_life": 33 }
   ],
   "stack": [{ "name": "Lightning Bolt", "scryfall_id": "…", "description": "Lightning Bolt → Grizzly Bears", "controller_seat": 0 }],
   "table": { "monarch_seat": null, "initiative_seat": null, "day_time": null },
@@ -136,7 +136,7 @@ Clients must echo `revision` and `prompt_id` from the latest `prompt`. A `409` r
     ]
   },
   "waiting_seat": 0,
-  "combat": [{ "attacker_id": 204, "defender_seat": 0, "defender_card_id": null, "blocker_ids": [] }],
+  "combat": [{ "attacker_id": 204, "defender_seat": 0, "defender_card_id": null, "blocker_ids": [], "damage": 4, "blocker_damage": 0 }],
   "opening": { "rolls": [16, 3], "winner_seat": 0, "first_seat": 0 },
   "frame": 17
 }
@@ -162,11 +162,15 @@ decision is a single pick. It is for display only: the options are still the onl
 `waiting_seat` is the seat whose decision the match waits on (any viewer sees it, the prompt itself only goes to that seat), or `null`.
 `opening` is how the first player was decided: every seat rolls a d20 (ties are rolled again), `rolls` is indexed by seat, and `winner_seat` chooses to play or draw. A person is asked (prompt kind `play_or_draw`, options `play_first` and `draw_first`) and `first_seat` is `null` until they answer; a bot always plays first. The rolls come from the match's seeded random stream, so a replay from the journal rolls the same. `null` for a fixture match.
 A player's `library_top` is the top card of that library when an effect lets the viewer look at it (Muad'Dib, Prophet Foretold; Lens of Clarity; Courser of Kruphix), and `null` otherwise. Forge decides who may look, so an opponent never gets your top card unless an effect reveals it to them.
-`combat` lists each attacker with the seat it attacks (for a planeswalker or battle, that permanent's controller; `-1` if unknown), the `defender_card_id` of that planeswalker or battle (`null` when it attacks the player) and its blockers; it is empty outside combat.
+`combat` lists each attacker with the seat it attacks (for a planeswalker or battle, that permanent's controller; `-1` if unknown), the `defender_card_id` of that planeswalker or battle (`null` when it attacks the player) and its blockers; it is empty outside combat. `damage` is what the attacker deals
+to what it attacks if it stays unblocked, and `blocker_damage` what its blockers deal to it (0 while unblocked). A
+player's `combat_life` is the life they would have after this combat with the blocks declared so far (unblocked
+damage plus trample over blockers), and `null` while nothing attacks them. All three are Forge's prediction from the
+public board, without pumps nobody has played yet; the table shows them, the damage step decides.
 An option's `card` is the card it is about, as the viewer may see it, even when that card is in a library (a dig or scry
 shows the cards looked at); it is `null` for an option about no card or a card hidden from the viewer.
 Option `kind` values: `pass`, `pass_turn` (pass every step until this seat's next main phase; offered only with an empty stack), `play_land`, `cast`, `activate`, `target`, `mode`, `choose_card`, `choose_player`,
-`decline`, `confirm`, `keep`, `mulligan`, `play_first`, `draw_first`, `attack`, `no_attack`, `block`, `no_block`,
+`decline`, `confirm`, `keep`, `mulligan`, `play_first`, `draw_first`, `attack`, `no_attack`, `attack_pile`, `block`, `no_block`, `block_pile`, `auto_block`,
 `top`, `bottom`, `graveyard` (where a card looked at in a library goes), `auto_pay`, `pay_pool`, `tap_mana`, `full_control` (toggles whether the seat is asked at every step; the prompt is asked again), `set_stop` (labelled `Stop at <step>: on` or `off`; toggles a stop at that step and the prompt is asked again), `other`.
 
 Priority stops: with an empty stack a seat is only asked in its own main phases, in declare blockers when it is in the
@@ -195,7 +199,12 @@ modes, X, optional costs (kicker and the like), the cards paid as a cost (sacrif
 tap, return, exile), the cards exiled for delve and the permanents tapped for convoke, improvise and waterbend,
 searches and digs, "you may" confirmations, colours and numbers, ordering, the London mulligan
 tuck, damage assignment, and attackers (one creature per answer, then a defender when there is a choice) and blockers
-(one creature per answer, then the attacker it blocks). A cost or choice with no real alternative (the card itself,
+(one creature per answer, then the attacker it blocks). Two or more identical creatures (same name, power and
+toughness, token or not, no counters, nothing attached, face up) also get one `attack_pile` or `block_pile` option
+(`Attack with 12 × Squirrel`): the defender or the attacker is asked as for one creature, then how many of the pile go
+(an `other` prompt of counts, the last `All <n>`). The rest of the pile stays ready for another answer. `auto_block` is
+the person asking Forge's blocking AI to declare their blocks: it replaces the blocks declared so far, and the person
+may change them before `Done blocking`; when it finds no block worth making, the prompt title says so. A cost or choice with no real alternative (the card itself,
 the only legal card, "all of them") is not asked. Splitting a prevention shield, choosing who helps pay an assist
 cost and that helper's share, life bids, picking a rolled die to ignore or to exchange with a creature's power
 or toughness, the dice a "you may reroll" effect rerolls (Monitor Monitor), which die a result-changing effect

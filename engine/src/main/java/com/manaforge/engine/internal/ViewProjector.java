@@ -10,6 +10,7 @@ import com.manaforge.engine.api.EngineTypes.PromptView;
 import com.manaforge.engine.api.EngineTypes.StackItem;
 import com.manaforge.engine.api.EngineTypes.TableState;
 import com.manaforge.engine.api.PrintingIndex;
+import forge.ai.ComputerUtilCombat;
 import forge.card.CardStateName;
 import forge.card.ColorSet;
 import forge.card.GamePieceType;
@@ -197,8 +198,11 @@ final class ViewProjector {
                 blockers.add(blocker.getId());
             }
             Integer defenderCard = defender instanceof Card card ? card.getId() : null;
+            int damage = defender == null ? 0 : ComputerUtilCombat.damageIfUnblocked(attacker, defender, combat, true);
+            // A copy: Forge's helper drops a blocker from the list it is given for Godsend.
+            int blockerDamage = ComputerUtilCombat.totalDamageOfBlockers(attacker, new ArrayList<>(combat.getBlockers(attacker)));
             lines.add(new CombatLine(attacker.getId(), defending == null ? -1 : seatOf(defending), defenderCard,
-                    List.copyOf(blockers)));
+                    List.copyOf(blockers), damage, blockerDamage));
         }
         return List.copyOf(lines);
     }
@@ -307,7 +311,35 @@ final class ViewProjector {
                 libraryTop(player, viewerPlayer),
                 dungeon == null ? null : dungeon.getName(),
                 dungeon == null ? null : dungeon.getCurrentRoom(),
-                player.getNumRingTemptedYou());
+                player.getNumRingTemptedYou(),
+                combatLife(player));
+    }
+
+    /**
+     * The life the player would have after the combat under way, with the blocks declared so far: the damage of each
+     * unblocked attacker on them, and what a trampler has left over its blockers. Null while nothing attacks them.
+     */
+    private static Integer combatLife(Player player) {
+        Combat combat = player.getGame().getCombat();
+        if (combat == null) {
+            return null;
+        }
+        boolean attacked = false;
+        int damage = 0;
+        for (Card attacker : combat.getAttackers()) {
+            if (combat.getDefenderByAttacker(attacker) != player) {
+                continue;
+            }
+            attacked = true;
+            var blockers = new ArrayList<>(combat.getBlockers(attacker));
+            if (blockers.isEmpty() && !combat.isBlocked(attacker)) {
+                damage += ComputerUtilCombat.damageIfUnblocked(attacker, player, combat, true);
+            } else if (attacker.hasKeyword(Keyword.TRAMPLE) && !attacker.hasKeyword(Keyword.INFECT)) {
+                damage += Math.max(0, ComputerUtilCombat.getAttack(attacker)
+                        - ComputerUtilCombat.totalShieldDamage(attacker, blockers));
+            }
+        }
+        return attacked ? player.getLife() - damage : null;
     }
 
     /**

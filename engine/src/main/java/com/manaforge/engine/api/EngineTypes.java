@@ -114,6 +114,8 @@ public final class EngineTypes {
      * One player's public board plus, for the viewing seat only, its own hand. An opponent hand is an empty list unless
      * an effect lets the viewing seat look at it (Telepathy); handSize still reports its size. libraryTop is the top card
      * of the library when the viewing seat may look at it (Muad'Dib, Courser of Kruphix, Future Sight), and null otherwise.
+     * combatLife is the life the player would have after the combat under way, with the blocks declared so far, while a
+     * creature attacks them; null otherwise. It is Forge's prediction from the public board.
      */
     public record PlayerView(
             int seat,
@@ -130,7 +132,8 @@ public final class EngineTypes {
             CardView libraryTop,
             String dungeon,
             String dungeonRoom,
-            int ringLevel) {}
+            int ringLevel,
+            Integer combatLife) {}
 
     /** kind is spell, ability (activated) or trigger; targets are the names of what it was aimed at, empty when it has none. */
     public record StackItem(String name, String scryfallId, String description, int controllerSeat, String kind,
@@ -145,14 +148,18 @@ public final class EngineTypes {
     /**
      * One attacking creature in the combat now under way. defenderSeat is the seat it attacks, or the seat that controls
      * the planeswalker or battle it attacks. defenderCardId is that planeswalker or battle, and null when the creature
-     * attacks the player. blockerIds lists the creatures blocking it, empty while unblocked.
+     * attacks the player. blockerIds lists the creatures blocking it, empty while unblocked. damage is the combat damage
+     * it deals to what it attacks if it stays unblocked; blockerDamage is the damage its blockers deal to it, 0 while
+     * unblocked. Both are Forge's prediction from the public board, leaving out pumps nobody has played yet.
      */
-    public record CombatLine(int attackerId, int defenderSeat, Integer defenderCardId, List<Integer> blockerIds) {}
+    public record CombatLine(int attackerId, int defenderSeat, Integer defenderCardId, List<Integer> blockerIds, int damage,
+            int blockerDamage) {}
 
     /**
      * One answer the seat may give. kind is one of: pass, pass_turn, play_land, cast, activate, target, mode,
      * choose_card, choose_player, decline, confirm, keep, mulligan, play_first, draw_first,
-     * attack, no_attack, block, no_block, top, bottom, graveyard, auto_pay, pay_pool, tap_mana, full_control,
+     * attack, no_attack, attack_pile, block, no_block, block_pile, auto_block, top, bottom, graveyard, auto_pay, pay_pool,
+     * tap_mana, full_control,
      * set_stop, other.
      * cardId, when present, refers to CardView.id and lets the UI highlight the object.
      * card is the card itself, for a card the seat may see only because the choice shows it to them: a card looked at

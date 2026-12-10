@@ -3047,6 +3047,45 @@
 }
 
 /* A ring of warm sparks where a token appeared. */
+/* A piece of a pile hurled at a seat (TableFlourishes hurlPile): the card's art, flying. */
+.token-hurl {
+    position: fixed;
+    z-index: 46;
+    pointer-events: none;
+    overflow: hidden;
+    border-radius: 10px;
+    box-shadow:
+        0 0 0 2px #07080d,
+        0 0 16px rgb(255 77 106 / 0.75);
+}
+.token-hurl > img,
+.token-hurl > svg {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.token-hurl-burst {
+    position: fixed;
+    z-index: 46;
+    width: 140px;
+    height: 140px;
+    margin: -70px 0 0 -70px;
+    pointer-events: none;
+    border-radius: 50%;
+    border: 3px solid #ff4d6a;
+    box-shadow: 0 0 30px #ff4d6a;
+    animation: token-hurl-burst 0.6s ease-out both;
+}
+@keyframes token-hurl-burst {
+    0% {
+        opacity: 1;
+        transform: scale(0.3);
+    }
+    100% {
+        opacity: 0;
+        transform: scale(1.4);
+    }
+}
 .token-shimmer {
     position: fixed;
     z-index: 45;

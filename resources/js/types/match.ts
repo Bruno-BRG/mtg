@@ -36,8 +36,14 @@ export type OptionKind =
     | 'draw_first'
     | 'attack'
     | 'no_attack'
+    /** Several identical creatures at once; a defender and then a count follow. */
+    | 'attack_pile'
     | 'block'
     | 'no_block'
+    /** Several identical creatures block one attacker; the attacker and then a count follow. */
+    | 'block_pile'
+    /** Forge's blocking AI declares this seat's blocks; the person can still change them. */
+    | 'auto_block'
     | 'top'
     | 'bottom'
     | 'graveyard'
@@ -108,6 +114,11 @@ export interface PlayerView {
     dungeon_room: string | null;
     /** How many times the Ring has tempted this player. */
     ring_level: number;
+    /**
+     * The life this player would have after the combat under way, with the blocks declared so far. Null while nothing
+     * attacks them. The engine's prediction: show it, never compute it here.
+     */
+    combat_life: number | null;
 }
 
 /** Table-wide states every seat can see. */
@@ -151,6 +162,10 @@ export interface CombatLine {
     /** The planeswalker or battle it attacks; null when it attacks the player. */
     defender_card_id: number | null;
     blocker_ids: number[];
+    /** The damage it deals to what it attacks if it stays unblocked, as the engine predicts it. */
+    damage: number;
+    /** The damage its blockers deal to it; 0 while unblocked. */
+    blocker_damage: number;
 }
 
 /** A card, a seat or a stack item the table can point at. */

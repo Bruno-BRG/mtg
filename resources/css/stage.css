@@ -396,6 +396,28 @@
     stroke: #07080d;
     stroke-width: 2.6;
 }
+/* The damage the blockers will deal an attacker, over the middle of its art. */
+.stage-hit {
+    position: absolute;
+    left: 50%;
+    top: 42%;
+    z-index: 6;
+    transform: translate(-50%, -50%);
+    min-width: 34px;
+    height: 26px;
+    padding: 0 8px;
+    border-radius: 13px;
+    background: #ff4d6a;
+    box-shadow:
+        0 0 0 2px #07080d,
+        0 0 14px #ff4d6a;
+    font:
+        800 14px/26px Inter,
+        sans-serif;
+    color: #ffffff;
+    text-align: center;
+    pointer-events: none;
+}
 .stage-flag-aim {
     background: #8b6cff;
     box-shadow:

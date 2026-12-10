@@ -4,6 +4,7 @@ import com.google.common.collect.ListMultimap;
 import com.manaforge.engine.api.EngineTypes.Selection;
 import com.manaforge.engine.internal.MatchRuntime.Offer;
 import forge.StaticData;
+import forge.ai.AiBlockController;
 import forge.ai.ComputerUtil;
 import forge.ai.ComputerUtilAbility;
 import forge.ai.ComputerUtilCombat;
@@ -116,7 +117,14 @@ final class HumanController extends PlayerControllerAi {
         }
     }
 
+    /** Payload of the option that lets Forge's blocking AI declare this seat's blocks. */
+    private static final Object AUTO_BLOCK = new Object();
+
     private record Remove(Card card) {
+    }
+
+    /** Payload of an option that declares several identical creatures at once: a pile of tokens, say. */
+    private record Pile(List<Card> cards) {
     }
 
     private final MatchRuntime match;
@@ -1181,13 +1189,20 @@ final class HumanController extends PlayerControllerAi {
             if (!valid) {
                 offers.add(new Offer("attack", "Attack as the rules require", null, AS_REQUIRED));
             }
+            var ready = new ArrayList<Card>();
             for (Card creature : attacker.getCreaturesInPlay()) {
                 if (combat.isAttacking(creature)) {
                     offers.add(cardOffer("no_attack", "Do not attack with " + creature.getName(), creature, new Remove(creature)));
                 } else if (CombatUtil.canAttack(creature)
                         && defenders.stream().anyMatch(defender -> CombatUtil.canAttack(creature, defender))) {
                     offers.add(cardOffer("attack", "Attack with " + creature.getName(), creature, creature));
+                    ready.add(creature);
                 }
+            }
+            for (List<Card> pile : piles(ready)) {
+                Card front = pile.get(0);
+                offers.add(cardOffer("attack_pile", "Attack with " + pile.size() + " × " + front.getName(), front,
+                        new Pile(pile)));
             }
             String title = problem == null ? "Declare attackers" : "Declare attackers · " + problem;
             Object payload = offers.get(pick("attackers", title, offers)).payload();
@@ -1205,14 +1220,16 @@ final class HumanController extends PlayerControllerAi {
                 problem = null;
             } else if (payload instanceof Remove remove) {
                 combat.removeFromCombat(remove.card());
+            } else if (payload instanceof Pile pile) {
+                // A pile attacks one defender at a time; the rest stays ready, to be sent elsewhere or kept home.
+                Card front = pile.cards().get(0);
+                GameEntity chosen = attackTarget(front, defenders, pile.cards().size() + " × " + front.getName());
+                var able = pile.cards().stream().filter(creature -> CombatUtil.canAttack(creature, chosen)).toList();
+                int count = chooseCount("How many " + front.getName() + " attack " + entityName(chosen) + "?", able.size());
+                able.stream().limit(count).forEach(creature -> combat.addAttacker(creature, chosen));
+                problem = null;
             } else if (payload instanceof Card creature) {
-                var targets = defenders.stream().filter(defender -> CombatUtil.canAttack(creature, defender)).toList();
-                GameEntity chosen = targets.size() == 1
-                        ? targets.get(0)
-                        : chooseOne("target", "target", "Attack with " + creature.getName() + ": whom?", targets,
-                                defender -> defender instanceof Card card ? card.getName() + " #" + card.getId() : defender.getName(),
-                                defender -> defender instanceof Card card ? card : null, false);
-                combat.addAttacker(creature, chosen);
+                combat.addAttacker(creature, attackTarget(creature, defenders, creature.getName()));
                 problem = null;
             }
         }
@@ -1242,13 +1259,27 @@ final class HumanController extends PlayerControllerAi {
             offers.add(blocks == 0
                     ? new Offer("no_block", "Do not block", null, DONE)
                     : new Offer("block", "Done blocking (" + blocks + (blocks == 1 ? " block)" : " blocks)"), null, DONE));
+            var free = new ArrayList<Card>();
+            boolean anyBlocker = false;
             for (Card creature : defender.getCreaturesInPlay()) {
                 if (combat.isBlocking(creature)) {
                     offers.add(cardOffer("no_block", "Do not block with " + creature.getName(), creature, new Remove(creature)));
                 }
                 if (!blockableBy(creature, defender, combat).isEmpty()) {
                     offers.add(cardOffer("block", "Block with " + creature.getName(), creature, creature));
+                    anyBlocker = true;
+                    if (!combat.isBlocking(creature)) {
+                        free.add(creature);
+                    }
                 }
+            }
+            for (List<Card> pile : piles(free)) {
+                Card front = pile.get(0);
+                offers.add(cardOffer("block_pile", "Block with " + pile.size() + " × " + front.getName(), front,
+                        new Pile(pile)));
+            }
+            if (anyBlocker || blocks > 0) {
+                offers.add(new Offer("auto_block", "Auto-block", null, AUTO_BLOCK));
             }
             String title = problem == null ? "Declare blockers" : "Declare blockers · " + problem;
             Object payload = offers.get(pick("blockers", title, offers)).payload();
@@ -1260,6 +1291,25 @@ final class HumanController extends PlayerControllerAi {
             } else if (payload instanceof Remove remove) {
                 combat.removeFromCombat(remove.card());
                 problem = null;
+            } else if (payload == AUTO_BLOCK) {
+                // Forge's own blocking AI, on this seat's side: it clears this seat's blocks and declares its own. It
+                // chumps with the least valuable creatures when the life is in danger, and trades or gangs up otherwise.
+                // The person can still change any of it before they are done.
+                new AiBlockController(defender, false).assignBlockersForCombat(combat);
+                problem = combat.getAllBlockers().stream().anyMatch(blocker -> blocker.getController() == defender)
+                        ? null : "no block worth making";
+            } else if (payload instanceof Pile pile) {
+                Card front = pile.cards().get(0);
+                String what = pile.cards().size() + " × " + front.getName();
+                var attackers = blockableBy(front, defender, combat);
+                Card chosen = attackers.size() == 1
+                        ? attackers.get(0)
+                        : chooseOne("blockers", "block", "Block with " + what + ": which attacker?", attackers,
+                                attacker -> "Block " + attacker.getName(), attacker -> attacker, false);
+                var able = pile.cards().stream().filter(creature -> CombatUtil.canBlock(chosen, creature, combat)).toList();
+                int count = chooseCount("How many " + front.getName() + " block " + chosen.getName() + "?", able.size());
+                able.stream().limit(count).forEach(creature -> combat.addBlocker(chosen, creature));
+                problem = null;
             } else if (payload instanceof Card creature) {
                 var attackers = blockableBy(creature, defender, combat);
                 Card chosen = attackers.size() == 1
@@ -1270,6 +1320,68 @@ final class HumanController extends PlayerControllerAi {
                 problem = null;
             }
         }
+    }
+
+    /** Whom a creature attacks: the only defender it may attack, or the person's answer, the player listed first. */
+    private GameEntity attackTarget(Card creature, List<GameEntity> defenders, String what) {
+        var targets = defenders.stream().filter(defender -> CombatUtil.canAttack(creature, defender)).toList();
+        return targets.size() == 1
+                ? targets.get(0)
+                : chooseOne("target", "target", "Attack with " + what + ": whom?", targets, HumanController::entityName,
+                        defender -> defender instanceof Card card ? card : null, false);
+    }
+
+    private static String entityName(GameEntity entity) {
+        return entity instanceof Card card ? card.getName() + " #" + card.getId() : entity.getName();
+    }
+
+    /**
+     * Identical creatures, two or more, in Forge's order: same name, power and toughness, token or card, no counters
+     * and nothing attached. A face-down creature is never grouped, since its group would name it.
+     */
+    static List<List<Card>> piles(List<Card> creatures) {
+        var byKey = new LinkedHashMap<String, List<Card>>();
+        for (Card creature : creatures) {
+            if (creature.isFaceDown() || creature.hasCounters() || creature.isEnchanted() || creature.isEquipped()) {
+                continue;
+            }
+            String key = creature.getName() + "|" + creature.getNetPower() + "/" + creature.getNetToughness() + "|"
+                    + creature.isToken() + "|" + creature.isTapped();
+            byKey.computeIfAbsent(key, k -> new ArrayList<>()).add(creature);
+        }
+        return byKey.values().stream().filter(pile -> pile.size() > 1).toList();
+    }
+
+    /**
+     * How many of a pile, from 1 to max. Every count up to ten is offered, then round steps, then the whole pile, so a
+     * pile of hundreds is still a short list: the person sends some, and is asked again for the rest.
+     */
+    private int chooseCount(String title, int max) {
+        if (max <= 1) {
+            return max;
+        }
+        var counts = new TreeSet<Integer>();
+        for (int count = 1; count <= Math.min(max, 10); count++) {
+            counts.add(count);
+        }
+        for (int step : new int[] {5, 10, 50, 100, 500, 1000}) {
+            for (int count = step; count < max && counts.size() < 40; count += step) {
+                if (count > step * 10) {
+                    break;
+                }
+                counts.add(count);
+            }
+        }
+        for (int part = 2; part <= 4; part++) {
+            counts.add(Math.max(1, max / part));
+        }
+        counts.add(max);
+        var values = new ArrayList<>(counts);
+        var offers = new ArrayList<Offer>();
+        for (int value : values) {
+            offers.add(new Offer("other", value == max ? "All " + max : String.valueOf(value), null, value));
+        }
+        return values.get(pick("other", title, offers));
     }
 
     /** The attackers this creature may block now: it is untapped and able to, and does not already block that attacker. */
