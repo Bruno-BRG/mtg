@@ -609,7 +609,7 @@ final class HumanController extends PlayerControllerAi {
             // alternative cost in Forge, but it is a cast the player recognises by its cost and the "(mutate)" marker.
             if (!spell.isMutate() && (spell.getAlternativeCost() != null
                     || spell.isOptionalCostPaid(OptionalCost.AltCost))) {
-                return "Cast " + face + zone + " · " + spell.getDescription();
+                return "Cast " + face + zone + " · " + rulesText(face, spell.getDescription());
             }
             // Cost.toString drops the mana part for a spell, toSimpleString keeps it, so the label shows what the cast
             // really costs (a flashback or escape cost differs from the card's own).
@@ -618,8 +618,13 @@ final class HumanController extends PlayerControllerAi {
             return "Cast " + face + zone + (spell.isCastFaceDown() ? " face down" : "") + " · " + shownCost(card, spell)
                     + (spell.isMutate() ? " (mutate)" : "");
         }
-        String description = spell.getDescription();
+        String description = rulesText(face, spell.getDescription());
         return "Activate " + face + zone + (description == null || description.isBlank() ? "" : " · " + description);
+    }
+
+    /** Forge's ability text writes the source card as CARDNAME; a seat should read the card's own name there. */
+    private static String rulesText(String cardName, String description) {
+        return description == null ? null : description.replace("CARDNAME", cardName);
     }
 
     /**
