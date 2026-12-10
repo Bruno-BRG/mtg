@@ -48,6 +48,7 @@ import { TableFlourishes } from '../../components/tabletop/TableFlourishes';
 import { TableReadyRoom } from '../../components/tabletop/TableReadyRoom';
 import { api, ApiError, errorMessage } from '../../lib/api';
 import { preloadLargeImages, useCardArtMode } from '../../lib/cardArt';
+import { readSavedStops, saveStops, stackYieldKey } from '../../lib/tableAutomation';
 import { emoteText, readHideOpponentEmotes, setHideOpponentEmotes, type EmoteId } from '../../lib/emotes';
 import { readTableCardStyle, type TableCardStyle } from '../../lib/cardStyle';
 import { handScale, readBoardView, readHandSize, type HandSize } from '../../lib/tablePrefs';
@@ -305,8 +306,19 @@ function MatchTable({
     const [attackAll, setAttackAll] = useState(false);
     /** The phase stops the engine holds for this seat, as its last priority prompt states them. Auto-Pass pauses at them too. */
     const [phaseStops, setPhaseStops] = useState<Set<string>>(() => new Set());
-    /** Stops clicked while no priority prompt offered them. Each one goes out at the seat's next decision. */
-    const [pendingStops, setPendingStops] = useState<string[]>([]);
+    /**
+     * The stops this person chose, kept on this device for every match. Whenever a priority prompt offers the stop
+     * toggles, the page flips the ones the engine holds differently. Null until the person sets one.
+     */
+    const [savedStops, setSavedStops] = useState<Set<string> | null>(() => readSavedStops(viewerId));
+    /** The stops as the person sees them: their own choice, or the engine's until they make one. */
+    const shownStops = savedStops ?? phaseStops;
+    /** Abilities and triggers this person always lets resolve in this match (stackYieldKey), as MTGO's yields. */
+    const [yields, setYields] = useState<Set<string>>(() => new Set());
+    useEffect(() => setYields(new Set()), [view.match_id]);
+    const stackTop = view.stack.length > 0 ? view.stack[view.stack.length - 1] : null;
+    const topYieldKey = stackTop ? stackYieldKey(stackTop) : null;
+    const topYielded = topYieldKey !== null && yields.has(topYieldKey);
     /** Desktop Full Control by holding Ctrl: held down now, and locked on by Ctrl+Shift. */
     const [ctrlHeld, setCtrlHeld] = useState(false);
     const ctrlDown = useRef(false);
@@ -500,7 +512,7 @@ function MatchTable({
 
     // Auto-Pass: automatically pass priority at a readable pace, pausing on Phase Stops, spells on the stack, or combat.
     useEffect(() => {
-        if (!autoPass || busy || !prompt || prompt.kind !== 'priority') return;
+        if (!autoPass || busy || !prompt || prompt.kind !== 'priority' || topYielded) return;
         // Stop only when there is an answer to give: a spell to respond to, or a combat with options. A bare Resolve passes.
         const canAnswer = prompt.options.some(
             (o) => o.kind !== 'pass' && o.kind !== 'full_control' && o.kind !== 'set_stop',
@@ -510,7 +522,7 @@ function MatchTable({
             return;
         }
         const stopId = phaseStopId(view.phase);
-        if (stopId && phaseStops.has(stopId)) {
+        if (stopId && shownStops.has(stopId)) {
             setAutoPass(false);
             return;
         }
@@ -518,7 +530,16 @@ function MatchTable({
         if (!passOpt) return;
         const timer = window.setTimeout(() => void choose(passOpt), 750);
         return () => window.clearTimeout(timer);
-    }, [autoPass, busy, prompt?.prompt_id, view.phase, view.stack.length, view.combat.length, phaseStops]);
+    }, [autoPass, busy, prompt?.prompt_id, view.phase, view.stack.length, view.combat.length, shownStops, topYielded]);
+
+    // An ability or trigger the person always lets resolve passes by itself, with a moment to see what it was.
+    useEffect(() => {
+        if (!topYielded || busy || prompt?.kind !== 'priority') return;
+        const pass = prompt.options.find((o) => o.kind === 'pass');
+        if (!pass) return;
+        const timer = window.setTimeout(() => void choose(pass), 400);
+        return () => window.clearTimeout(timer);
+    }, [topYielded, busy, prompt?.prompt_id]);
 
     // Auto-pay mana: answer the engine's pay_mana prompt with its auto_pay option, as Arena taps for you.
     useEffect(() => {
@@ -582,15 +603,22 @@ function MatchTable({
         return prompt?.options.find((o) => o.kind === 'set_stop' && parseStopOption(o.label)?.id === stopId);
     }
 
-    /** A click on the phase bar asks the engine to flip that stop. With no prompt offering it, the change waits. */
+    /**
+     * A click on the phase bar changes the person's saved stops. The engine is asked to match them at once when this
+     * prompt offers the toggle, or at the seat's next priority otherwise.
+     */
     function togglePhaseStop(id: string) {
-        const option = stopOptionFor(id);
-        if (option) {
-            void choose(option);
-            return;
-        }
-        setPendingStops((prev) => (prev.includes(id) ? prev.filter((s) => s !== id) : [...prev, id]));
-        setNotice('Stop saved. It takes effect at your next decision.');
+        const next = new Set(shownStops);
+        if (!next.delete(id)) next.add(id);
+        setSavedStops(next);
+        saveStops(viewerId, next);
+        if (!stopOptionFor(id)) setNotice('Stop saved. It takes effect at your next decision.');
+    }
+
+    /** Lets the top ability or trigger resolve now and every time it comes back this match. */
+    function alwaysResolveTop() {
+        if (!topYieldKey) return;
+        setYields((prev) => new Set(prev).add(topYieldKey));
     }
 
     // The stops the engine holds, as its latest priority prompt states them.
@@ -607,15 +635,16 @@ function MatchTable({
         );
     }, [prompt]);
 
-    // A stop clicked while no prompt offered it goes out at the first priority prompt that does.
+    // The engine holds a stop differently from the saved ones (a new match, or a click made between prompts): flip it.
+    // The engine asks again after each flip, so the rest follow one prompt at a time.
     useEffect(() => {
-        if (busy || pendingStops.length === 0) return;
-        const [next, ...rest] = pendingStops;
-        const option = stopOptionFor(next);
-        if (!option) return;
-        setPendingStops(rest);
-        void choose(option);
-    }, [busy, pendingStops, prompt]);
+        if (busy || !savedStops || prompt?.kind !== 'priority') return;
+        const differs = prompt.options.find((o) => {
+            const parsed = o.kind === 'set_stop' ? parseStopOption(o.label) : null;
+            return parsed !== null && parsed.on !== savedStops.has(parsed.id);
+        });
+        if (differs) void choose(differs);
+    }, [busy, savedStops, prompt]);
 
     // Desktop: Full Control is on while Ctrl is held, and Ctrl+Shift keeps it on until Ctrl is pressed again.
     const fullControlOption =
@@ -631,6 +660,21 @@ function MatchTable({
             if (fullControlOn) void choose(fullControlOption);
         }
     }, [ctrlHeld, busy, fullControlOn, prompt]);
+
+    /** Full control off, including a Ctrl+Shift lock, so letting go of Ctrl does not turn it back. */
+    function turnFullControlOff() {
+        ctrlLocked.current = false;
+        ctrlTurnedOn.current = false;
+        if (fullControlOn && fullControlOption) void choose(fullControlOption);
+    }
+
+    /** Everything that answers for the person: auto-pass, attack with all, always-resolves and full control. */
+    function clearAutomations() {
+        setAutoPass(false);
+        setAttackAll(false);
+        setYields(new Set());
+        turnFullControlOff();
+    }
 
     useEffect(() => {
         const release = () => {
@@ -1930,7 +1974,7 @@ function MatchTable({
                         myTurn={view.active_seat === mySeat}
                         stackSize={view.stack.length}
                         busy={busy}
-                        stops={phaseStops}
+                        stops={shownStops}
                         onToggleStop={togglePhaseStop}
                         autoPass={autoPass}
                         onToggleAutoPass={() => setAutoPass((v) => !v)}
@@ -1938,6 +1982,10 @@ function MatchTable({
                         attackReady={attackOptions.length}
                         attackAll={attackAll}
                         onToggleAttackAll={() => setAttackAll((on) => !on)}
+                        fullControl={fullControlOn}
+                        onFullControlOff={turnFullControlOff}
+                        yieldCount={yields.size}
+                        onClearAutomations={clearAutomations}
                         onChoose={(option) => void choose(option)}
                         extra={
                             selectedId !== null ? (
@@ -2080,6 +2128,7 @@ function MatchTable({
                     onToggleMinimize={() => setStackMinimized((m) => !m)}
                     onChoose={(option) => void choose(option)}
                     seatName={seatName}
+                    onAlwaysResolve={topYieldKey && !topYielded ? alwaysResolveTop : undefined}
                 />
             )}
 

@@ -132,6 +132,13 @@ interface StageDockProps {
     attackAll: boolean;
     onToggleAttackAll: () => void;
     onChoose: (option: OptionView) => void;
+    /** Full control is on: the seat is asked at every step. A click on the badge turns it off. */
+    fullControl: boolean;
+    onFullControlOff: () => void;
+    /** How many abilities and triggers the seat always lets resolve this match. */
+    yieldCount: number;
+    /** Turns off auto-pass, full control and every always-resolve. Stops stay: they are settings, not automations. */
+    onClearAutomations: () => void;
     /** Buttons of the table's own, such as clearing a picked card, shown with the answers. */
     extra?: ReactNode;
 }
@@ -326,6 +333,35 @@ export function StageDock(props: StageDockProps) {
                 >
                     {props.myTurn ? 'End turn' : 'Pass turn'}
                 </button>
+            )}
+            {(props.fullControl || props.yieldCount > 0 || props.autoPass) && (
+                <div className="stage-dock-automation">
+                    {props.fullControl && (
+                        <button
+                            type="button"
+                            className="stage-fc-badge"
+                            disabled={busy}
+                            title="You are asked at every step. Click to turn it off."
+                            onClick={props.onFullControlOff}
+                        >
+                            Full control
+                        </button>
+                    )}
+                    {props.yieldCount > 0 && (
+                        <span className="stage-dock-yields">
+                            {props.yieldCount} always resolve{props.yieldCount === 1 ? 's' : ''}
+                        </span>
+                    )}
+                    <button
+                        type="button"
+                        className="stage-dock-clear"
+                        disabled={busy}
+                        title="Turn off auto-pass, full control and every always-resolve. Your stops stay."
+                        onClick={props.onClearAutomations}
+                    >
+                        Clear automations
+                    </button>
+                </div>
             )}
             {!mobileLandscape && (
                 <button

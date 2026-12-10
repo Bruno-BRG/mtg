@@ -249,7 +249,9 @@ export const CenterStackOverlay: React.FC<{
     onToggleMinimize: () => void;
     onChoose: (option: OptionView) => void;
     seatName: (seat: number) => string;
-}> = ({ stack, players, mySeat, prompt, busy, minimized, onToggleMinimize, onChoose, seatName }) => {
+    /** Lets the top ability or trigger resolve now and every time it comes back this match. Absent for a spell. */
+    onAlwaysResolve?: () => void;
+}> = ({ stack, players, mySeat, prompt, busy, minimized, onToggleMinimize, onChoose, seatName, onAlwaysResolve }) => {
     const preferredWidth = useHoverCardWidth();
     if (stack.length === 0) return null;
 
@@ -416,6 +418,17 @@ export const CenterStackOverlay: React.FC<{
                             </button>
                         )}
                     </div>
+                    {resolveOption && onAlwaysResolve && (
+                        <button
+                            type="button"
+                            disabled={busy}
+                            onClick={onAlwaysResolve}
+                            title="Pass for it by itself whenever it is on the stack, until the match ends or you clear automations"
+                            className="-mt-1.5 self-center text-[11px] font-semibold text-white/60 underline-offset-2 transition hover:text-white hover:underline disabled:opacity-40"
+                        >
+                            Always resolve {top.name}'s {top.kind === 'trigger' ? 'trigger' : 'ability'}
+                        </button>
+                    )}
 
                     {below.length > 0 && (
                         <div className="flex flex-col gap-1 border-t border-white/10 pt-2">
