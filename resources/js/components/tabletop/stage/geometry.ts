@@ -92,19 +92,24 @@ export function tableLayout(
     const multi = opponents > 1;
     const hand = { top: height - 104, width: 168, height: 234, step: 116 };
     const dock = { x: width - 236, bottom: 18 };
-    const stack = { x: width - 234, y: 96, w: 196, h: 273 };
+    const stackW = 224;
+    const stackH = 312;
+    const stack = {
+        x: Math.round(cx - stackW / 2),
+        y: Math.round(height / 2 - stackH / 2 - 24),
+        w: stackW,
+        h: stackH,
+    };
 
     if (!multi) {
         // Every permanent on the battlefield is one size, lands and creatures alike, and the piles match it, as real
         // cards on a real mat would.
         // Seen from above, nothing recedes, so the whole table must fit on the screen at smaller cards.
         const flat = view === 'flat';
-        // Every place on the table is sized for a whole card, whichever way the cards are drawn: the rows, the mat, the
-        // piles and the camera do not change with the card style. Compact draws a landscape crop inside the same slot.
-        const card: RowSize = flat ? [72, 100, 12] : [112, 156, 16];
+        // Creatures sit large on the frontline; lands and artifacts/enchantments sit compact on the backline.
+        const creature: RowSize = flat ? [88, 123, 14] : [126, 176, 16];
+        const land: RowSize = flat ? [64, 89, 10] : [88, 123, 12];
         const compact = mode === 'compact';
-        const land: RowSize = card;
-        const creature: RowSize = card;
         const rowGap = 16;
         // Each playmat holds only its cards: the opponent's portrait stands past the far edge of its mat and the
         // viewer's, with the commander and the hand, past the near edge of the viewer's.
@@ -125,7 +130,7 @@ export function tableLayout(
             width,
             height,
             cx,
-            pile: [card[0], card[1]],
+            pile: [land[0], land[1]],
             seam: Math.round((creatureY + creature[1] - shift + myCreatureY) / 2),
             multi,
             me: {
@@ -158,7 +163,7 @@ export function tableLayout(
             hand,
             log: { x: 20, y: 18 },
             settings: { x: width - 64, y: 16 },
-            preview: { x: 20, y: height - 460, w: 228, h: 318 },
+            preview: { x: 20, y: height - 486, w: 264, h: 368 },
             dock,
             stack,
         };
@@ -174,10 +179,10 @@ export function tableLayout(
     const portraitTop = height - 252;
     // The slots are whole cards in both styles, as with one opponent: compact only draws a landscape crop inside them.
     const compact = mode === 'compact';
-    const myLand: RowSize = [70, 98, 12];
-    const myCreature: RowSize = [104, 145, 22];
-    const oppLand: RowSize = [52, 73, 8];
-    const oppCreature: RowSize = [84, 117, 18];
+    const myLand: RowSize = [74, 103, 10];
+    const myCreature: RowSize = [114, 159, 18];
+    const oppLand: RowSize = [58, 81, 8];
+    const oppCreature: RowSize = [90, 126, 16];
     // As with one opponent, no portrait, commander or hand stands on a playmat: the opponents' portraits end where
     // their mats begin, and the viewer's mat ends above the viewer's portrait.
     const oppMatTop = 16 + 66 + 26 + 8;
@@ -220,9 +225,9 @@ export function tableLayout(
         hand,
         log: { x: 20, y: height - 54 },
         settings: { x: width - 56, y: 352 },
-        preview: { x: 20, y: height - 448, w: 200, h: 279 },
+        preview: { x: 20, y: height - 472, w: 252, h: 351 },
         dock,
-        stack: { ...stack, y: 372 },
+        stack,
     };
 }
 
@@ -306,18 +311,13 @@ function splitRow(widths: number[], gap: number, maxWidth: number): number[] {
 export interface SeatRows {
     creatures: RowItem[];
     lands: RowItem[];
+    artifacts?: RowItem[];
 }
 
 /**
- * Lays out one seat's two rows, creatures and lands, in the block of the table between `top` and `bottom`. All the
- * seat's cards share one scale: the largest, up to full size, at which the lines they need fit the block's height, and
- * each line fits `maxWidth`. A crowded row becomes two or three lines of smaller cards rather than one line of tiny
- * ones, and the lands shrink with the creatures, a little at a time. A seat so crowded that even the smallest scale
- * does not fit lets its cards overlap.
- *
- * Each group of lines stays centred on the place its row has at full size, so a seat with few cards puts them exactly
- * where the table's rows are, and the piles beside them line up. Groups move only as far as they must to stay in the
- * block and apart.
+ * Lays out one seat's rows in the block of the table between `top` and `bottom`. Creatures sit large on the frontline;
+ * lands sit on the left of the backline and artifacts/enchantments sit on the right, with no visible divider. All the
+ * seat's cards share one scale `k`, shrinking together when crowded.
  */
 export function layoutSeat(
     rows: SeatRows,
@@ -330,30 +330,48 @@ export function layoutSeat(
     cx: number,
     maxWidth: number,
     attackDirection: 1 | -1,
-): { creatures: RowSpot[]; lands: RowSpot[] } {
-    const plan = (items: RowItem[], size: RowSize, k: number) => {
+): { creatures: RowSpot[]; lands: RowSpot[]; artifacts: RowSpot[] } {
+    const artifacts = rows.artifacts ?? [];
+    const planLine = (items: RowItem[], size: RowSize, k: number, widthLimit: number) => {
         if (items.length === 0) return { splits: [] as number[], height: 0 };
-        const splits = splitRow(itemWidths(items, size, k), size[2] * k, maxWidth);
+        const splits = splitRow(itemWidths(items, size, k), size[2] * k, widthLimit);
         return { splits, height: splits.length * size[1] * k + (splits.length - 1) * LINE_GAP };
+    };
+    const backWidths = (k: number) => {
+        const groupGap = Math.max(16, 28 * k);
+        if (rows.lands.length === 0) return { landMax: 0, artMax: maxWidth };
+        if (artifacts.length === 0) return { landMax: maxWidth, artMax: 0 };
+        const avail = Math.max(120, maxWidth - groupGap);
+        const lw = itemWidths(rows.lands, landSize, k).reduce((t, v) => t + v, 0) + landSize[2] * k * Math.max(0, rows.lands.length - 1);
+        const aw = itemWidths(artifacts, landSize, k).reduce((t, v) => t + v, 0) + landSize[2] * k * Math.max(0, artifacts.length - 1);
+        if (lw + aw <= avail) return { landMax: lw + 1, artMax: aw + 1 };
+        const ratio = Math.min(0.72, Math.max(0.28, lw / Math.max(1, lw + aw)));
+        return { landMax: avail * ratio, artMax: avail * (1 - ratio) };
     };
     const rowGap = (k: number) => Math.max(MIN_ROW_GAP, 16 * k);
     const room = bottom - top;
     let k = 1;
-    let c = plan(rows.creatures, creatureSize, k);
-    let l = plan(rows.lands, landSize, k);
-    const needed = () => c.height + l.height + (c.height > 0 && l.height > 0 ? rowGap(k) : 0);
+    let c = planLine(rows.creatures, creatureSize, k, maxWidth);
+    let bw = backWidths(k);
+    let l = planLine(rows.lands, landSize, k, bw.landMax);
+    let a = planLine(artifacts, landSize, k, bw.artMax);
+    const backHeight = () => Math.max(l.height, a.height);
+    const needed = () => c.height + backHeight() + (c.height > 0 && backHeight() > 0 ? rowGap(k) : 0);
     while (needed() > room && k > MIN_SCALE) {
         k = Math.max(MIN_SCALE, Math.round((k - 0.02) * 100) / 100);
-        c = plan(rows.creatures, creatureSize, k);
-        l = plan(rows.lands, landSize, k);
+        c = planLine(rows.creatures, creatureSize, k, maxWidth);
+        bw = backWidths(k);
+        l = planLine(rows.lands, landSize, k, bw.landMax);
+        a = planLine(artifacts, landSize, k, bw.artMax);
     }
     // Where each group's top edge falls: centred on its row's place, then pushed into the block and apart.
     const creatureFirst = creatureCentre <= landCentre;
+    const bh = backHeight();
     const first = creatureFirst
         ? { height: c.height, centre: creatureCentre }
-        : { height: l.height, centre: landCentre };
+        : { height: bh, centre: landCentre };
     const second = creatureFirst
-        ? { height: l.height, centre: landCentre }
+        ? { height: bh, centre: landCentre }
         : { height: c.height, centre: creatureCentre };
     const gap = first.height > 0 && second.height > 0 ? rowGap(k) : 0;
     let firstTop = Math.max(top, first.centre - first.height / 2);
@@ -362,18 +380,32 @@ export function layoutSeat(
         secondTop = Math.min(bottom - second.height, firstTop + first.height + gap);
         firstTop = Math.max(top, Math.min(firstTop, secondTop - gap - first.height));
     }
-    const place = (items: RowItem[], size: RowSize, p: { splits: number[] }, groupTop: number): RowSpot[] => {
+    const place = (
+        items: RowItem[],
+        size: RowSize,
+        p: { splits: number[] },
+        groupTop: number,
+        align: 'center' | 'left' | 'right',
+        widthLimit: number,
+    ): RowSpot[] => {
         const w = size[0] * k;
         const h = size[1] * k;
         const widths = itemWidths(items, size, k);
+        const leftEdge = cx - maxWidth / 2;
+        const rightEdge = cx + maxWidth / 2;
         return p.splits.flatMap((from, line) => {
             const to = p.splits[line + 1] ?? items.length;
             let gapX = size[2] * k;
             const body = widths.slice(from, to).reduce((t, v) => t + v, 0);
             const count = to - from;
-            // Too crowded even at the smallest scale: the cards overlap instead of leaving the mat.
-            if (count > 1 && body + gapX * (count - 1) > maxWidth) gapX = (maxWidth - body) / (count - 1);
-            let x = cx - (body + gapX * (count - 1)) / 2;
+            if (count > 1 && body + gapX * (count - 1) > widthLimit) gapX = (widthLimit - body) / (count - 1);
+            const totalW = body + gapX * Math.max(0, count - 1);
+            let x =
+                align === 'left'
+                    ? leftEdge
+                    : align === 'right'
+                      ? rightEdge - totalW
+                      : cx - totalW / 2;
             const y = groupTop + line * (h + LINE_GAP);
             return items.slice(from, to).map((it) => {
                 const lead = (it.attachments * EQUIP_PEEK + (it.copies - 1) * PILE_PEEK) * k;
@@ -396,7 +428,8 @@ export function layoutSeat(
     const creatureTop = creatureFirst ? firstTop : secondTop;
     const landTop = creatureFirst ? secondTop : firstTop;
     return {
-        creatures: place(rows.creatures, creatureSize, c, creatureTop),
-        lands: place(rows.lands, landSize, l, landTop),
+        creatures: place(rows.creatures, creatureSize, c, creatureTop, 'center', maxWidth),
+        lands: place(rows.lands, landSize, l, landTop, 'left', bw.landMax || maxWidth),
+        artifacts: place(artifacts, landSize, a, landTop, 'right', bw.artMax || maxWidth),
     };
 }

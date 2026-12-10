@@ -42,8 +42,15 @@ export function SeatField(props: SeatFieldProps) {
     const tuckedIds = new Set([...tucked.values()].flat().map((card) => card.id));
     const loose = cards.filter((card) => !tuckedIds.has(card.id));
     const creatures = piles(loose.filter(isCreatureLaneView), actionable, combat, tucked);
-    const others = piles(
-        loose.filter((card) => !isCreatureLaneView(card)),
+    const nonCreatures = loose.filter((card) => !isCreatureLaneView(card));
+    const lands = piles(
+        nonCreatures.filter((card) => /\bland\b/i.test(card.type_line ?? '')),
+        actionable,
+        combat,
+        tucked,
+    );
+    const artifacts = piles(
+        nonCreatures.filter((card) => !/\bland\b/i.test(card.type_line ?? '')),
         actionable,
         combat,
         tucked,
@@ -51,7 +58,11 @@ export function SeatField(props: SeatFieldProps) {
     // The whole seat is laid out at once: its cards share one scale, the largest at which the lines they need fit the
     // seat's block of the table, so a crowded seat shrinks all its cards together instead of one row alone.
     const laid = layoutSeat(
-        { creatures: rowItems(props, creatures), lands: rowItems(props, others) },
+        {
+            creatures: rowItems(props, creatures),
+            lands: rowItems(props, lands),
+            artifacts: rowItems(props, artifacts),
+        },
         cardSize(props.creature, props.mode),
         cardSize(props.land, props.mode),
         props.creatureY + props.creature[1] / 2,
@@ -64,7 +75,8 @@ export function SeatField(props: SeatFieldProps) {
     );
     return (
         <>
-            {others.flatMap((pile, i) => placePile(props, pile, laid.lands[i], 'land'))}
+            {lands.flatMap((pile, i) => placePile(props, pile, laid.lands[i], 'land'))}
+            {artifacts.flatMap((pile, i) => placePile(props, pile, laid.artifacts[i], 'land'))}
             {creatures.flatMap((pile, i) => placePile(props, pile, laid.creatures[i], 'creature'))}
         </>
     );

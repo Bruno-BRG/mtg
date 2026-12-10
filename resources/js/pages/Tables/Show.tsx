@@ -22,7 +22,6 @@ import { CombatBanner, LifeFlash, TableNotices, TurnBanner } from '../../compone
 import { frameColors, frameVars } from '../../components/tabletop/stage/cardColors';
 import { tableLayout, type BoardView, type StageMode } from '../../components/tabletop/stage/geometry';
 import {
-    CardPreview,
     CommandZone,
     LogChip,
     MY_TINT,
@@ -32,11 +31,18 @@ import {
     SeatLabel,
     Zones,
 } from '../../components/tabletop/stage/Hud';
+import {
+    CardActivatePopover,
+    CenterStackOverlay,
+    FloatingCardHover,
+    type ActivatePopoverState,
+    type AnchorRect,
+    type HoveredCardState,
+} from '../../components/tabletop/stage/CardOverlays';
 import { SeatField, type FieldCardArgs } from '../../components/tabletop/stage/SeatField';
 import { StageDock } from '../../components/tabletop/stage/StageDock';
 import { StageFace } from '../../components/tabletop/stage/StageFace';
 import { StageMenu } from '../../components/tabletop/stage/StageMenu';
-import { StageStack } from '../../components/tabletop/stage/StageStack';
 import { useStage } from '../../components/tabletop/stage/useStage';
 import { TableFlourishes } from '../../components/tabletop/TableFlourishes';
 import { TableReadyRoom } from '../../components/tabletop/TableReadyRoom';
@@ -195,8 +201,14 @@ interface ZoneRef {
     zone: 'graveyard' | 'exile';
 }
 
-/** The card the pointer is over. A live value, so hovering renders the preview only. */
-const hoveredCardValue = createLiveValue<CardView | null>(null);
+/** The card the pointer is over, with its viewport rect. A live value, so hovering renders the zoom overlay only. */
+const hoveredCardValue = createLiveValue<HoveredCardState | null>(null);
+
+function rectOf(el: Element | null): AnchorRect | null {
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+}
 
 /** How long a choice the engine refused as stale is held back before the same prompt may be answered again. */
 const REFUSED_HOLD_MS = 1500;
@@ -234,6 +246,14 @@ function MatchTable({
     const [zone, setZone] = useState<ZoneRef | null>(null);
     /** The card a finger is holding: a small preview that closes when the hold ends. */
     const [peek, setPeek] = useState<CardView | null>(null);
+    /** PlayManafold-style ACTIVATE popover anchored next to a clicked permanent with multiple actions. */
+    const [activatePopover, setActivatePopover] = useState<ActivatePopoverState | null>(null);
+    /** Whether the centered Stack / Resolve popup is minimized to the top pill. */
+    const [stackMinimized, setStackMinimized] = useState(false);
+    const topStackKey = `${view.stack.length}:${view.stack[view.stack.length - 1]?.name ?? ''}`;
+    useEffect(() => {
+        setStackMinimized(false);
+    }, [topStackKey]);
     /** Desktop hover card preview on the side of the screen (MTG Arena style). Not state here: see hoveredCardValue. */
     const setHoveredCard = hoveredCardValue.set;
     useEffect(() => () => hoveredCardValue.set(null), []);
@@ -494,6 +514,7 @@ function MatchTable({
             if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
             if (e.key === 'Escape') {
                 setInspected(null);
+                setActivatePopover(null);
                 setZone(null);
                 return;
             }
@@ -946,6 +967,7 @@ function MatchTable({
             );
             apply(body.match);
             setInspected(null);
+            setActivatePopover(null);
             setSelection(null);
         } catch (failure) {
             if (patience.signal.aborted) {
@@ -990,6 +1012,7 @@ function MatchTable({
             apply(body.match);
             setConceded(true);
             setInspected(null);
+            setActivatePopover(null);
             setSelection(null);
         } catch (failure) {
             if (failure instanceof ApiError && failure.status === 409) {
@@ -1018,14 +1041,21 @@ function MatchTable({
             return;
         }
         if (options.length > 1) {
-            setSelection({ cardId: card.id, promptId: prompt?.prompt_id ?? null });
+            const anchor = rectOf(document.querySelector(`[data-card-id="${card.id}"]`));
+            if (anchor && !coarse) {
+                setHoveredCard(null);
+                setActivatePopover({ card, rect: anchor });
+            } else {
+                setInspected(card);
+            }
             return;
         }
         if (prompt?.kind === 'pay_mana') {
             setNotice('This card cannot pay for it. Use the option below the table to continue.');
             return;
         }
-        if (coarse) setInspected(card);
+        setHoveredCard(null);
+        setInspected(card);
     }
 
     function targetSeat(seat: number) {
@@ -1195,8 +1225,11 @@ function MatchTable({
                           ? (e) => startBlockDrag(blockOpt, e)
                           : undefined
                 }
-                onMouseEnter={() => setHoveredCard(card)}
-                onMouseLeave={() => setHoveredCard((c) => (c?.id === card.id ? null : c))}
+                onMouseEnter={(e) => {
+                    const rect = rectOf(e.currentTarget);
+                    if (rect) setHoveredCard({ card, rect, source: 'board' });
+                }}
+                onMouseLeave={() => setHoveredCard((c) => (c?.card.id === card.id ? null : c))}
             >
                 <TableCard
                     look="stage"
@@ -1247,8 +1280,11 @@ function MatchTable({
         const options = optionsByCard.get(card.id) ?? [];
         return (
             <div
-                onMouseEnter={() => setHoveredCard(card)}
-                onMouseLeave={() => setHoveredCard((c) => (c?.id === card.id ? null : c))}
+                onMouseEnter={(e) => {
+                    const rect = rectOf(e.currentTarget);
+                    if (rect) setHoveredCard({ card, rect, source: 'command' });
+                }}
+                onMouseLeave={() => setHoveredCard((c) => (c?.card.id === card.id ? null : c))}
             >
                 <TableCard
                     look="stage"
@@ -1701,10 +1737,13 @@ function MatchTable({
                                 top: handBox.top + dy,
                                 zIndex: 30 + i,
                                 transform: `rotate(${(i - mid) * 4}deg)`,
-                                ['--raise' as string]: `${-(106 * handScaleValue + dy)}px`,
+                                ['--raise' as string]: `${-(36 * handScaleValue + dy)}px`,
                             }}
-                            onMouseEnter={() => setHoveredCard(card)}
-                            onMouseLeave={() => setHoveredCard((c) => (c?.id === card.id ? null : c))}
+                            onMouseEnter={(e) => {
+                                const rect = rectOf(e.currentTarget);
+                                if (rect) setHoveredCard({ card, rect, source: 'hand' });
+                            }}
+                            onMouseLeave={() => setHoveredCard((c) => (c?.card.id === card.id ? null : c))}
                         >
                             <BoardCard
                                 card={card}
@@ -1738,23 +1777,6 @@ function MatchTable({
                     onToggleAutoPay={toggleAutoPayMana}
                     onToggleFullControl={() => fullControlOption && void choose(fullControlOption)}
                     onEmote={sendEmote}
-                />
-                <HoverPreview
-                    box={L.preview}
-                    hidden={inspected !== null || peek !== null}
-                    pinned={selectedCard}
-                    sleeveOf={seatSleeve}
-                    onEnlarge={setInspected}
-                />
-
-                <StageStack
-                    x={L.stack.x}
-                    y={L.stack.y}
-                    w={L.stack.w}
-                    h={L.stack.h}
-                    stack={view.stack}
-                    mySeat={mySeat}
-                    seatName={seatName}
                 />
                 {isTargetingPrompt && !choosingCards && targetSource && (
                     <div
@@ -1924,6 +1946,37 @@ function MatchTable({
 
             {peek && <CardPeek card={peek} />}
 
+            <HoverPreview
+                hidden={inspected !== null || activatePopover !== null || peek !== null}
+                sleeveOf={seatSleeve}
+            />
+
+            {!choosingCards && !isTargetingPrompt && !finished && (
+                <CenterStackOverlay
+                    stack={view.stack}
+                    players={view.players}
+                    mySeat={mySeat}
+                    activeSeat={view.active_seat}
+                    prompt={prompt}
+                    busy={busy}
+                    minimized={stackMinimized}
+                    onToggleMinimize={() => setStackMinimized((m) => !m)}
+                    onChoose={(option) => void choose(option)}
+                    seatName={seatName}
+                />
+            )}
+
+            {activatePopover && (
+                <CardActivatePopover
+                    state={activatePopover}
+                    options={optionsByCard.get(activatePopover.card.id) ?? []}
+                    busy={busy}
+                    onChoose={(option) => void choose(option)}
+                    onInspect={(card) => setInspected(card)}
+                    onClose={() => setActivatePopover(null)}
+                />
+            )}
+
             {inspected && (
                 <CardInspector
                     card={inspected}
@@ -2024,51 +2077,18 @@ function combatRoles(view: MatchView): Map<number, CombatRole> {
 }
 
 /**
- * The card under the pointer, shown whole at the left of the table. It keeps the last card the pointer rested on, as
- * the prototype's preview panel does. It reads the hovered card itself, so moving across the table renders this and
- * not the table.
+ * Subscribes to hoveredCardValue so pointer movement over cards only re-renders the crisp native-resolution
+ * FloatingCardHover overlay outside `.stage`.
  */
 function HoverPreview({
-    box,
     hidden,
-    pinned,
     sleeveOf,
-    onEnlarge,
 }: {
-    box: { x: number; y: number; w: number; h: number };
     hidden: boolean;
-    /** The card whose actions the dock lists: shown whenever the pointer is over no other card. */
-    pinned: CardView | null;
     sleeveOf: (seat: number) => string | null;
-    onEnlarge: (card: CardView) => void;
 }) {
     const hovered = hoveredCardValue.use();
-    const last = useRef<CardView | null>(null);
-    const shown = hovered ?? pinned;
-    if (shown) last.current = shown;
-    const card = shown ?? last.current;
-    if (!card || hidden) return null;
-    return (
-        <CardPreview
-            x={box.x}
-            y={box.y}
-            w={box.w}
-            h={box.h}
-            name={card.name}
-            onEnlarge={() => onEnlarge(card)}
-            card={
-                <ProxyCard
-                    card={cardFromView(card)}
-                    sleeveId={sleeveOf(card.controller_seat)}
-                    size="lg"
-                    interactive={false}
-                    faceDown={hiddenFace(card)}
-                    counters={plusCounters(card.counters)}
-                    className="!w-full"
-                />
-            }
-        />
-    );
+    return <FloatingCardHover hovered={hovered} hidden={hidden} sleeveOf={sleeveOf} />;
 }
 
 /** The card, large, while a finger holds it. It takes no pointer events, so a drag passes straight through it. */
@@ -2178,9 +2198,11 @@ function CardInspector({
     const uniqueOptions = options.filter(
         (opt, idx, arr) => arr.findIndex((o) => o.kind === opt.kind && o.label === opt.label) === idx,
     );
+    const leftOptions = !isMobile && uniqueOptions.length > 1 ? uniqueOptions.filter((_, i) => i % 2 === 0) : [];
+    const rightOptions = !isMobile && uniqueOptions.length > 1 ? uniqueOptions.filter((_, i) => i % 2 === 1) : [];
     return (
         <div
-            className="card-inspector-overlay fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-4"
+            className="card-inspector-overlay fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/72 p-4 backdrop-blur-[2px]"
             onClick={onClose}
         >
             <div
@@ -2188,28 +2210,64 @@ function CardInspector({
                 aria-modal="true"
                 aria-label={card.name}
                 onClick={(event) => event.stopPropagation()}
-                className="card-inspector relative flex max-h-[calc(100dvh-2rem)] flex-col items-center gap-5"
+                className="card-inspector relative flex max-h-[calc(100dvh-2rem)] flex-col items-center gap-4"
             >
-                <button
-                    type="button"
-                    onClick={onClose}
-                    autoFocus
-                    aria-label="Close card"
-                    className="absolute -top-3 -right-3 z-30 rounded border border-line-strong bg-surface-2 p-1.5 text-ink-muted shadow-lg hover:bg-surface-3 hover:text-ink"
-                >
-                    <X className="h-4 w-4" />
-                </button>
+                <div className="flex flex-col items-center gap-5 md:flex-row md:items-center md:gap-6">
+                    {leftOptions.length > 0 && (
+                        <div className="flex w-52 flex-col items-end gap-2.5">
+                            {leftOptions.map((option) => (
+                                <button
+                                    key={option.id}
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => onChoose(option)}
+                                    className="w-full rounded-xl border border-gold/45 bg-surface-1/95 px-4 py-2.5 text-right text-xs font-semibold text-gold-soft shadow-xl transition hover:-translate-x-0.5 hover:border-gold hover:bg-gold-dim disabled:opacity-40"
+                                >
+                                    <OptionLabel label={option.label} />
+                                </button>
+                            ))}
+                        </div>
+                    )}
 
-                <ProxyCard
-                    card={cardFromView(card)}
-                    size="xl"
-                    interactive={false}
-                    faceDown={hiddenFace(card)}
-                    counters={plusCounters(card.counters)}
-                    className={isMobile ? 'card-inspector-card' : '!w-[min(340px,80vw)]'}
-                />
+                    <div className="relative">
+                        <button
+                            type="button"
+                            onClick={onClose}
+                            autoFocus
+                            aria-label="Close card"
+                            className="absolute -top-3 -right-3 z-30 rounded-full border border-line-strong bg-surface-2 p-1.5 text-ink-muted shadow-lg transition hover:bg-surface-3 hover:text-ink"
+                        >
+                            <X className="h-4 w-4" />
+                        </button>
 
-                {uniqueOptions.length > 0 && (
+                        <ProxyCard
+                            card={cardFromView(card)}
+                            size="xl"
+                            interactive={!isMobile}
+                            faceDown={hiddenFace(card)}
+                            counters={plusCounters(card.counters)}
+                            className={isMobile ? 'card-inspector-card' : '!w-[min(360px,82vw)] shadow-2xl'}
+                        />
+                    </div>
+
+                    {rightOptions.length > 0 && (
+                        <div className="flex w-52 flex-col items-start gap-2.5">
+                            {rightOptions.map((option) => (
+                                <button
+                                    key={option.id}
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => onChoose(option)}
+                                    className="w-full rounded-xl border border-gold/45 bg-surface-1/95 px-4 py-2.5 text-left text-xs font-semibold text-gold-soft shadow-xl transition hover:translate-x-0.5 hover:border-gold hover:bg-gold-dim disabled:opacity-40"
+                                >
+                                    <OptionLabel label={option.label} />
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                </div>
+
+                {(isMobile || uniqueOptions.length === 1) && uniqueOptions.length > 0 && (
                     <div className="card-inspector-actions flex flex-wrap justify-center gap-2">
                         {uniqueOptions.map((option) => (
                             <button
@@ -2217,7 +2275,7 @@ function CardInspector({
                                 type="button"
                                 disabled={busy}
                                 onClick={() => onChoose(option)}
-                                className="btn-primary rounded px-4 py-1.5 text-xs font-semibold disabled:opacity-40"
+                                className="rounded-xl border border-gold/50 bg-gold-dim px-5 py-2 text-xs font-semibold text-gold-soft shadow-lg transition hover:border-gold hover:bg-gold hover:text-gold-ink disabled:opacity-40"
                             >
                                 <OptionLabel label={option.label} />
                             </button>

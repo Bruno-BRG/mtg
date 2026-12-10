@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import type { BoardView } from '../components/tabletop/stage/geometry';
 import { performanceLevel } from './performance';
 
@@ -10,8 +11,65 @@ export const HAND_SIZES: { id: HandSize; name: string; description: string; scal
     { id: 'large', name: 'Large', description: 'Bigger cards in hand, easier to read.', scale: 1.2 },
 ];
 
+export const HOVER_CARD_MIN = 220;
+export const HOVER_CARD_MAX = 440;
+export const HOVER_CARD_DEFAULT = 308;
+
+export const HOVER_CARD_PRESETS: { id: string; name: string; width: number; description: string }[] = [
+    { id: 'compact', name: 'Compact', width: 248, description: '248px · Lighter footprint' },
+    { id: 'standard', name: 'Standard', width: 308, description: '308px · Default balance' },
+    { id: 'large', name: 'Large', width: 364, description: '364px · Easier to read' },
+    { id: 'xlarge', name: 'Extra large', width: 420, description: '420px · Maximum detail' },
+];
+
 const HAND_KEY = 'manaforge.hand_size';
 const VIEW_KEY = 'manaforge.view';
+const HOVER_KEY = 'manaforge.hover_card_width';
+
+const hoverListeners = new Set<() => void>();
+
+function clampHoverWidth(value: number): number {
+    if (!Number.isFinite(value)) return HOVER_CARD_DEFAULT;
+    return Math.round(Math.max(HOVER_CARD_MIN, Math.min(HOVER_CARD_MAX, value)));
+}
+
+export function readHoverCardWidth(): number {
+    try {
+        const saved = localStorage.getItem(HOVER_KEY);
+        if (saved !== null) {
+            const parsed = Number(saved);
+            if (Number.isFinite(parsed) && parsed >= HOVER_CARD_MIN && parsed <= HOVER_CARD_MAX) {
+                return Math.round(parsed);
+            }
+        }
+    } catch {
+        // Fall through to default.
+    }
+    return HOVER_CARD_DEFAULT;
+}
+
+let currentHoverWidth = readHoverCardWidth();
+
+export function setHoverCardWidth(value: number) {
+    currentHoverWidth = clampHoverWidth(value);
+    try {
+        localStorage.setItem(HOVER_KEY, String(currentHoverWidth));
+    } catch {
+        // Still applies for the current session.
+    }
+    hoverListeners.forEach((listener) => listener());
+}
+
+export function useHoverCardWidth(): number {
+    return useSyncExternalStore(
+        (listener) => {
+            hoverListeners.add(listener);
+            return () => hoverListeners.delete(listener);
+        },
+        () => currentHoverWidth,
+        () => HOVER_CARD_DEFAULT,
+    );
+}
 
 export function readHandSize(): HandSize {
     try {

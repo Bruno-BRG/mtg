@@ -78,7 +78,7 @@ export function StageMenu(props: StageMenuProps) {
                     <Link to="/" role="menuitem">
                         Lobby
                     </Link>
-                    <Link to="/profile#table" role="menuitem">
+                    <Link to="/profile?tab=display" role="menuitem">
                         Display settings
                     </Link>
                     {props.viewerIsHost && (

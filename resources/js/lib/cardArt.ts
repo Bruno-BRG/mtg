@@ -39,6 +39,13 @@ export function scryfallImageUrl(scryfallId: string, size: CatalogImageSize): st
     return `https://cards.scryfall.io/${size}/front/${id[0]}/${id[1]}/${id}.jpg`;
 }
 
+/** High-resolution (672×936) Scryfall card image for large previews, hover zooms, and stack overlays. */
+export function scryfallLargeImageUrl(scryfallId: string): string | null {
+    if (!SCRYFALL_UUID.test(scryfallId)) return null;
+    const id = scryfallId.toLowerCase();
+    return `https://cards.scryfall.io/large/front/${id[0]}/${id[1]}/${id}.jpg`;
+}
+
 /** Points a failed backend image at Scryfall's file, once. A second failure leaves the placeholder. */
 export function fallBackToScryfallImage(
     event: SyntheticEvent<HTMLImageElement>,

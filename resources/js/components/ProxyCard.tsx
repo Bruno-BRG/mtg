@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Card, CardArtMode } from '../types/mtg';
 import { cardMotionStrength } from '../lib/cardMotion';
 import { plusLabel } from '../lib/counters';
-import { catalogImageUrl, scryfallImageUrl, useCardArtMode } from '../lib/cardArt';
+import { catalogImageUrl, scryfallImageUrl, scryfallLargeImageUrl, useCardArtMode } from '../lib/cardArt';
 import { ManaCost, ManaPip } from './ManaSymbols';
 import { SleeveBack } from './SleeveBack';
 import { TokenArt } from './tabletop/TokenArt';
@@ -242,9 +242,11 @@ const ProxyCardBase: React.FC<ProxyCardProps> = ({
     const seed = useMemo(() => hashString(`${card.name}:${card.scryfall_id}`), [card.name, card.scryfall_id]);
     const hasValidScryfallId = useMemo(() => isScryfallUuid(card.scryfall_id), [card.scryfall_id]);
     const artSize = artMode === 'full' ? 'normal' : 'art_crop';
-    // The backend's copy first. If it does not load, Scryfall's own file takes its place.
+    const wantLarge = artMode === 'full' && (size === 'lg' || size === 'xl');
+    // For large previews/zooms, prefer Scryfall's crisp 672x936 image first, falling back to cached normal.
     const artUrl =
         [
+            wantLarge && hasValidScryfallId ? scryfallLargeImageUrl(card.scryfall_id) : null,
             hasValidScryfallId ? catalogImageUrl(card.scryfall_id, artSize) : null,
             hasValidScryfallId ? scryfallImageUrl(card.scryfall_id, artSize) : null,
         ].find((url): url is string => url !== null && !failedUrls.has(url)) ?? null;

@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { Gauge, LogOut, Palette } from 'lucide-react';
+import { ChevronDown, Gauge, Layers, LogOut, Monitor, Palette, Settings, User as UserIcon } from 'lucide-react';
 import { AvatarMark } from '../components/AvatarMark';
 import { getAvatar } from '../lib/cosmetics';
 import { errorMessage } from '../lib/api';
@@ -21,12 +21,47 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
     const [themeId, setThemeId] = useState<string>(() => getSavedThemeId());
     const [themeOpen, setThemeOpen] = useState(false);
     const [performanceOpen, setPerformanceOpen] = useState(false);
+    const [userMenuOpen, setUserMenuOpen] = useState(false);
+    const menusRef = useRef<HTMLDivElement>(null);
     const performanceMode = usePerformanceMode();
     const showFps = useShowFps();
 
     useEffect(() => {
         applyTheme(themeId);
     }, [themeId]);
+
+    useEffect(() => {
+        const onThemeChange = (e: Event) => {
+            const detail = (e as CustomEvent<string>).detail;
+            if (typeof detail === 'string') setThemeId(detail);
+        };
+        window.addEventListener('manaforge:theme-change', onThemeChange);
+        return () => window.removeEventListener('manaforge:theme-change', onThemeChange);
+    }, []);
+
+    useEffect(() => {
+        if (!themeOpen && !performanceOpen && !userMenuOpen) return;
+        const onPointerDown = (e: MouseEvent) => {
+            if (menusRef.current && !menusRef.current.contains(e.target as Node)) {
+                setThemeOpen(false);
+                setPerformanceOpen(false);
+                setUserMenuOpen(false);
+            }
+        };
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                setThemeOpen(false);
+                setPerformanceOpen(false);
+                setUserMenuOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', onPointerDown);
+        document.addEventListener('keydown', onKeyDown);
+        return () => {
+            document.removeEventListener('mousedown', onPointerDown);
+            document.removeEventListener('keydown', onKeyDown);
+        };
+    }, [themeOpen, performanceOpen, userMenuOpen]);
 
     const navItems = [
         { href: '/', label: 'Play', active: currentPath === '/' || currentPath.startsWith('/tables') },
@@ -63,11 +98,15 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
                     ))}
                 </nav>
 
-                <div className="sx-right">
+                <div className="sx-right" ref={menusRef}>
                     <div className="relative">
                         <button
                             type="button"
-                            onClick={() => setThemeOpen((o) => !o)}
+                            onClick={() => {
+                                setThemeOpen((o) => !o);
+                                setPerformanceOpen(false);
+                                setUserMenuOpen(false);
+                            }}
                             title="Choose Commander theme"
                             aria-label="Choose Commander theme"
                             className="sx-iconbtn"
@@ -115,7 +154,11 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
                     <div className="relative">
                         <button
                             type="button"
-                            onClick={() => setPerformanceOpen((o) => !o)}
+                            onClick={() => {
+                                setPerformanceOpen((o) => !o);
+                                setThemeOpen(false);
+                                setUserMenuOpen(false);
+                            }}
                             title="Performance"
                             aria-label="Performance"
                             aria-expanded={performanceOpen}
@@ -177,26 +220,110 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
                         )}
                     </div>
                     {user ? (
-                        <>
-                            <Link to="/profile" className="sx-user">
+                        <div className="relative">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setUserMenuOpen((o) => !o);
+                                    setThemeOpen(false);
+                                    setPerformanceOpen(false);
+                                }}
+                                aria-expanded={userMenuOpen}
+                                aria-haspopup="menu"
+                                className="sx-user cursor-pointer transition hover:brightness-110"
+                            >
                                 <span className="sx-av" style={{ boxShadow: `0 0 0 2px ${user.avatar_color}` }}>
                                     <AvatarMark id={avatar.id} className="h-4 w-4" />
                                 </span>
-                                <span>
+                                <span className="text-left">
                                     <b>{user.name}</b>
                                     <small>{user.title}</small>
                                 </span>
-                            </Link>
-                            <button
-                                type="button"
-                                onClick={signOut}
-                                title="Sign out"
-                                aria-label="Sign out"
-                                className="sx-iconbtn"
-                            >
-                                <LogOut className="h-4 w-4" strokeWidth={1.75} />
+                                <ChevronDown
+                                    className={`ml-0.5 h-3.5 w-3.5 text-ink-faint transition-transform ${
+                                        userMenuOpen ? 'rotate-180' : ''
+                                    }`}
+                                />
                             </button>
-                        </>
+
+                            {userMenuOpen && (
+                                <div
+                                    role="menu"
+                                    className="absolute right-0 z-50 mt-2 w-64 overflow-hidden rounded-xl border border-line-strong bg-surface-1 p-2 shadow-2xl"
+                                >
+                                    <div className="flex items-center gap-3 border-b border-line px-2.5 pb-3 pt-1.5">
+                                        <span
+                                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-2"
+                                            style={{ boxShadow: `0 0 0 2px ${user.avatar_color}` }}
+                                        >
+                                            <AvatarMark id={avatar.id} className="h-5 w-5" />
+                                        </span>
+                                        <div className="min-w-0">
+                                            <b className="block truncate text-sm font-semibold text-white">
+                                                {user.name}
+                                            </b>
+                                            <span className="block truncate text-[11px] text-ink-faint">
+                                                {user.title || 'Planeswalker'}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <div className="mt-1.5 flex flex-col gap-0.5">
+                                        <Link
+                                            to="/profile"
+                                            role="menuitem"
+                                            onClick={() => setUserMenuOpen(false)}
+                                            className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-ink transition hover:bg-surface-2 hover:text-white"
+                                        >
+                                            <UserIcon className="h-4 w-4 text-ink-faint" />
+                                            <span>My profile</span>
+                                        </Link>
+                                        <Link
+                                            to="/decks"
+                                            role="menuitem"
+                                            onClick={() => setUserMenuOpen(false)}
+                                            className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-ink transition hover:bg-surface-2 hover:text-white"
+                                        >
+                                            <Layers className="h-4 w-4 text-ink-faint" />
+                                            <span>My decks</span>
+                                        </Link>
+                                        <Link
+                                            to="/profile?tab=account"
+                                            role="menuitem"
+                                            onClick={() => setUserMenuOpen(false)}
+                                            className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-ink transition hover:bg-surface-2 hover:text-white"
+                                        >
+                                            <Settings className="h-4 w-4 text-ink-faint" />
+                                            <span>Account settings</span>
+                                        </Link>
+                                        <Link
+                                            to="/profile?tab=display"
+                                            role="menuitem"
+                                            onClick={() => setUserMenuOpen(false)}
+                                            className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-ink transition hover:bg-surface-2 hover:text-white"
+                                        >
+                                            <Monitor className="h-4 w-4 text-ink-faint" />
+                                            <span>Display settings</span>
+                                        </Link>
+                                    </div>
+
+                                    <div className="mt-1.5 border-t border-line pt-1.5">
+                                        <button
+                                            type="button"
+                                            role="menuitem"
+                                            onClick={() => {
+                                                setUserMenuOpen(false);
+                                                signOut();
+                                            }}
+                                            className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-rose-400 transition hover:bg-rose-500/10 hover:text-rose-300"
+                                        >
+                                            <LogOut className="h-4 w-4" />
+                                            <span>Log out</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
                     ) : (
                         <>
                             <Link to="/login" className="sx-btn-s">
