@@ -132,8 +132,15 @@ public final class EngineTypes {
             CardView libraryTop,
             String dungeon,
             String dungeonRoom,
+            List<DungeonRoom> dungeonRooms,
             int ringLevel,
             Integer combatLife) {}
+
+    /**
+     * One room of the dungeon a player is exploring, all public: its name, what it does, and the rooms it leads to (empty
+     * for the last room). The first room listed is the entrance.
+     */
+    public record DungeonRoom(String name, String text, List<String> next) {}
 
     /** kind is spell, ability (activated) or trigger; targets are the names of what it was aimed at, empty when it has none. */
     public record StackItem(String name, String scryfallId, String description, int controllerSeat, String kind,

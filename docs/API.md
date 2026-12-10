@@ -118,11 +118,11 @@ Clients must echo `revision` and `prompt_id` from the latest `prompt`. A `409` r
                  "attached_to": null, "controller_seat": 0 }],
       "battlefield": [], "graveyard": [], "exile": [], "command": [],
       "mana_pool": { "R": 2 }, "library_top": null,
-      "dungeon": null, "dungeon_room": null, "ring_level": 0, "combat_life": null
+      "dungeon": null, "dungeon_room": null, "dungeon_rooms": [], "ring_level": 0, "combat_life": null
     },
     { "seat": 1, "name": "Forge bot", "life": 40, "hand_size": 7, "library_size": 50,
       "hand": [], "battlefield": [], "graveyard": [], "exile": [], "command": [], "mana_pool": {}, "library_top": null,
-      "dungeon": null, "dungeon_room": null, "ring_level": 0, "combat_life": 33 }
+      "dungeon": null, "dungeon_room": null, "dungeon_rooms": [], "ring_level": 0, "combat_life": 33 }
   ],
   "stack": [{ "name": "Lightning Bolt", "scryfall_id": "…", "description": "Lightning Bolt → Grizzly Bears", "controller_seat": 0 }],
   "table": { "monarch_seat": null, "initiative_seat": null, "day_time": null },
@@ -183,14 +183,20 @@ draw, for Elixir of Immortality or Laboratory Maniac.
 
 `table` carries the public table-wide states: `monarch_seat` and `initiative_seat` are null when nobody holds them,
 and `day_time` is `"day"`, `"night"` or null. Each player also reports the `dungeon` they are exploring and its current
-`dungeon_room`, both null outside a dungeon. `goaded` marks a creature goaded by an opponent, `ring_bearer` marks
+`dungeon_room`, both null outside a dungeon, and `dungeon_rooms`, the dungeon's whole map (empty outside one): each room
+`{ name, text, next }`, the entrance first, `next` naming the rooms it leads to (empty for the last room). The map and
+the room are public: every seat sees each player's. `goaded` marks a creature goaded by an opponent, `ring_bearer` marks
 the Ring-bearer, and `ring_level` is how many times the Ring has tempted that player (0 when it has not). `summoning_sick`
 is public: true for a creature on the battlefield its controller has not controlled continuously since their most recent
 turn began and that lacks haste, false in every other zone and for every non-creature. `attached_to` is the id of the
 permanent an Aura, Equipment or Fortification is attached to; `null` when it is attached to nothing or to a player, and
 for every card off the battlefield. The table draws such a card tucked under that permanent.
 Prompt `kind` values: `priority`, `target`, `mode`, `choose_card`, `choose_player`, `mulligan`, `play_or_draw`,
-`attackers`, `blockers`, `confirm`, `pay_mana`, `arrange`, `other`.
+`attackers`, `blockers`, `confirm`, `pay_mana`, `arrange`, `room`, `other`.
+
+Venturing on (`room`): `Venture into <dungeon>: choose the next room`, one option of kind `room` per room the current
+one leads to, labelled with the room's name as `dungeon_rooms` gives it. Which dungeon to enter is a `choose_card`
+prompt whose options name the dungeons.
 
 Arranging cards in a library (`arrange`): a scry or surveil first asks `Scry 3: choose the cards for the bottom` (or
 `… for the graveyard`). Every card looked at is an option, top card first: `bottom` or `graveyard` (`Put on the bottom:

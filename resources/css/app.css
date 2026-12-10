@@ -3294,3 +3294,111 @@
 :root[data-card-motion='off'] :is(.damage-float, .token-shimmer, .counter-pop, .cast-reveal, .ability-source-ring) {
     display: none;
 }
+
+/* The dungeon raised over the table (DungeonMap): a tilted floor of room tiles, turned by drag and zoomed by pinch. */
+.dungeon-emblem {
+    position: fixed;
+    top: 56px;
+    left: 16px;
+    z-index: 40;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 1px solid var(--color-gold-deep);
+    border-radius: 20px;
+    background: radial-gradient(circle at 35% 30%, var(--color-gold-dim), var(--color-surface-1));
+    color: var(--color-gold-soft);
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.5);
+    transition: transform 0.15s ease;
+}
+.dungeon-emblem:hover {
+    transform: translateY(-2px) scale(1.05);
+}
+.dungeon-emblem-asking {
+    animation: dungeon-call 1.4s ease-in-out infinite;
+}
+@keyframes dungeon-call {
+    50% {
+        box-shadow:
+            0 0 0 6px rgb(217 178 106 / 0.25),
+            0 4px 16px rgb(0 0 0 / 0.5);
+    }
+}
+.dungeon-overlay {
+    position: fixed;
+    inset: 4% 6%;
+    z-index: 45;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid rgb(217 178 106 / 0.45);
+    border-radius: 8px;
+    background: radial-gradient(ellipse at 50% 70%, rgb(34 29 20 / 0.92), rgb(10 10 12 / 0.94));
+    box-shadow: 0 24px 80px rgb(0 0 0 / 0.7);
+    animation: dungeon-rise 0.55s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes dungeon-rise {
+    from {
+        opacity: 0;
+        transform: translateY(40px) scale(0.94);
+    }
+}
+.dungeon-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px 0;
+}
+.dungeon-stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    cursor: grab;
+    /* The 3D view draws opaque: bloom leaves its alpha below 1. */
+    background: #0a0806;
+}
+.dungeon-stage:active {
+    cursor: grabbing;
+}
+.dungeon-tip {
+    position: absolute;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-width: 240px;
+    padding: 8px 10px;
+    border: 1px solid var(--color-gold-deep);
+    border-radius: 6px;
+    background: rgb(15 13 10 / 0.94);
+    font-size: 12px;
+    color: var(--color-ink);
+    pointer-events: none;
+}
+.dungeon-tip strong {
+    font-family: var(--font-display);
+    color: var(--color-gold-soft);
+}
+.dungeon-tip em {
+    font-style: normal;
+    color: var(--color-ink-faint);
+}
+.dungeon-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 0 16px 8px;
+    font-size: 12px;
+}
+.dungeon-list button:not(:disabled) {
+    color: var(--color-gold-soft);
+    text-decoration: underline;
+}
+.dungeon-foot {
+    padding: 0 16px 12px;
+    font-size: 12px;
+    color: var(--color-ink-muted);
+    text-align: center;
+}

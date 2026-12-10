@@ -216,7 +216,7 @@ class TableMechanicsTest {
                     && prompt.title().toLowerCase().contains("dungeon")) {
                 return "Lost Mine of Phandelver";
             }
-            if (prompt != null && "mode".equals(prompt.kind()) && prompt.title().toLowerCase().contains("room")) {
+            if (prompt != null && "room".equals(prompt.kind())) {
                 return "Mine Tunnels";
             }
             return playFor(List.of("Dungeon Map"), List.of("Venture")).label(state);
@@ -228,7 +228,7 @@ class TableMechanicsTest {
         assertThat(human(view).dungeonRoom()).isEqualTo("Mine Tunnels");
         assertThat(seen).anyMatch(prompt -> prompt != null && prompt.kind().equals("choose_card")
                 && optionLabels(prompt).containsAll(List.of("Lost Mine of Phandelver", "Dungeon of the Mad Mage")));
-        assertThat(seen).anyMatch(prompt -> prompt != null && prompt.kind().equals("mode")
+        assertThat(seen).anyMatch(prompt -> prompt != null && prompt.kind().equals("room")
                 && optionLabels(prompt).containsAll(List.of("Goblin Lair", "Mine Tunnels")));
         assertThat(bot(view).hand()).isEmpty();
     }

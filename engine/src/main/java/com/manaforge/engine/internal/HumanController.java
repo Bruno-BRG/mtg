@@ -2912,6 +2912,16 @@ final class HumanController extends PlayerControllerAi {
         if (!interactive() || spells.size() < 2) {
             return super.chooseSingleSpellForEffect(spells, sa, title, params);
         }
+        if (spells.stream().allMatch(spell -> spell.hasParam("RoomName"))) {
+            // Venturing on: the rooms the current one leads to. The table shows them on the dungeon's map.
+            Card dungeon = spells.get(0).getHostCard();
+            var offers = new ArrayList<Offer>();
+            for (SpellAbility spell : spells) {
+                offers.add(new Offer("room", spell.getParam("RoomName"), null, spell));
+            }
+            String where = dungeon == null ? "the dungeon" : dungeon.getName();
+            return (SpellAbility) offers.get(pick("room", "Venture into " + where + ": choose the next room", offers)).payload();
+        }
         return chooseOne("mode", "mode", titleOr(title, "Choose one"), spells, HumanController::spellLabel,
                 spell -> spell.getHostCard(), false);
     }

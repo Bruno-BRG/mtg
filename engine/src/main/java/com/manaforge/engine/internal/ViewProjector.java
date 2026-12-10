@@ -2,6 +2,7 @@ package com.manaforge.engine.internal;
 
 import com.manaforge.engine.api.EngineTypes.CardView;
 import com.manaforge.engine.api.EngineTypes.CombatLine;
+import com.manaforge.engine.api.EngineTypes.DungeonRoom;
 import com.manaforge.engine.api.EngineTypes.LogLine;
 import com.manaforge.engine.api.EngineTypes.Opening;
 import com.manaforge.engine.api.EngineTypes.MatchView;
@@ -311,6 +312,7 @@ final class ViewProjector {
                 libraryTop(player, viewerPlayer),
                 dungeon == null ? null : dungeon.getName(),
                 dungeon == null ? null : dungeon.getCurrentRoom(),
+                dungeon == null ? List.of() : dungeonRooms(dungeon),
                 player.getNumRingTemptedYou(),
                 combatLife(player));
     }
@@ -367,6 +369,25 @@ final class ViewProjector {
             }
         }
         return null;
+    }
+
+    /**
+     * The dungeon's map as Forge holds it: each room is a trigger whose ability names the room, says what it does and
+     * names the rooms it leads to, the entrance first. The order and the links are those venturing follows.
+     */
+    static List<DungeonRoom> dungeonRooms(Card dungeon) {
+        var rooms = new ArrayList<DungeonRoom>();
+        for (var trigger : dungeon.getTriggers()) {
+            SpellAbility room = trigger.getOverridingAbility();
+            if (room == null || !room.hasParam("RoomName")) {
+                continue;
+            }
+            String next = room.getParamOrDefault("NextRoomName", "");
+            List<String> leads = next.isBlank() ? List.of()
+                    : java.util.Arrays.stream(next.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList();
+            rooms.add(new DungeonRoom(room.getParam("RoomName"), room.getParamOrDefault("SpellDescription", ""), leads));
+        }
+        return rooms;
     }
 
     /** Who holds the monarch and the initiative, and whether it is day or night. All public. */

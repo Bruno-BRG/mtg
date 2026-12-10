@@ -8,6 +8,7 @@ import { SleeveBack } from '../../components/SleeveBack';
 import type { CombatRole } from '../../components/tabletop/Battlefield';
 import { CardChoice, needsCardChoice } from '../../components/tabletop/CardChoice';
 import { LibraryArrange, type ArrangePlan } from '../../components/tabletop/LibraryArrange';
+import { DungeonMap } from '../../components/tabletop/DungeonMap';
 import { NameSearch } from '../../components/tabletop/NameSearch';
 import { FloatingMana } from '../../components/tabletop/ManaPoolBar';
 import { MatchResult } from '../../components/tabletop/MatchResult';
@@ -1868,6 +1869,9 @@ function MatchTable({
             <CombatBanner view={view} mySeat={mySeat} />
             <TableNotices view={view} mySeat={mySeat} />
             <TableFlourishes view={view} mySeat={mySeat} sleeveId={sleeveId} />
+            {!finished && (
+                <DungeonMap view={view} mySeat={mySeat} busy={busy} onChoose={(option) => void choose(option)} />
+            )}
             {!finished && (
                 <OpeningRoll
                     view={view}

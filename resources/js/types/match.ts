@@ -18,6 +18,8 @@ export type PromptKind =
     | 'pay_mana'
     /** Cards looked at in a library: sent elsewhere one answer at a time, then put in order. See docs/API.md. */
     | 'arrange'
+    /** Venturing on: one `room` option per room the current one leads to. */
+    | 'room'
     | 'other';
 
 export type OptionKind =
@@ -46,6 +48,7 @@ export type OptionKind =
     | 'block_pile'
     /** Forge's blocking AI declares this seat's blocks; the person can still change them. */
     | 'auto_block'
+    | 'room'
     | 'top'
     | 'bottom'
     | 'graveyard'
@@ -95,6 +98,13 @@ export interface CardView {
     keywords: string[];
 }
 
+/** One room of a dungeon: what it does and the rooms it leads to (empty for the last one). */
+export interface DungeonRoom {
+    name: string;
+    text: string;
+    next: string[];
+}
+
 export interface PlayerView {
     seat: number;
     name: string;
@@ -114,6 +124,8 @@ export interface PlayerView {
     /** The dungeon this player is venturing into and the room they are in; both null when there is none. */
     dungeon: string | null;
     dungeon_room: string | null;
+    /** The dungeon's map, entrance first; empty outside a dungeon. Public. */
+    dungeon_rooms: DungeonRoom[];
     /** How many times the Ring has tempted this player. */
     ring_level: number;
     /**
