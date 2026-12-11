@@ -55,6 +55,30 @@ class ScryfallCatalogUpdaterTest extends ApiTest {
     }
 
     @Test
+    void storesPrintedTokensByTheirTokenSetAndKeepsThemOutOfTheNameLookup() throws Exception {
+        String knight = UUID.randomUUID().toString();
+        String saga = UUID.randomUUID().toString();
+        var page = JSON.readTree("""
+                {"data":[
+                 {"id":"%s","name":"Knight","set":"TDOM","collector_number":"1","layout":"token",
+                  "image_uris":{"art_crop":"https://img/k-art.jpg","normal":"https://img/k.jpg"}},
+                 {"id":"%s","name":"Incubator // Phyrexian","set":"tmom","collector_number":"2",
+                  "layout":"double_faced_token","card_faces":[{"image_uris":{"art_crop":"https://img/i-art.jpg"}},{}]},
+                 {"id":"","name":"Broken","set":"tx","collector_number":"9"}]}""".formatted(knight, saga));
+        var tokens = new java.util.ArrayList<CardRepository.TokenPrinting>();
+
+        ScryfallCatalogUpdater.collectTokens(page, tokens);
+        cards.replaceTokenPrintings(tokens);
+        index.rebuild();
+
+        assertThat(tokens).extracting(CardRepository.TokenPrinting::setCode).containsExactly("tdom", "tmom");
+        assertThat(index.scryfallId("TDOM", "1")).contains(knight);
+        assertThat(index.scryfallId("tmom", "2")).contains(saga);
+        assertThat(cards.findTokenByScryfallId(saga).orElseThrow().imageArtCrop()).isEqualTo("https://img/i-art.jpg");
+        assertThat(index.scryfallIdByName("Knight")).as("a token name says nothing of its stats").isNotEqualTo(java.util.Optional.of(knight));
+    }
+
+    @Test
     void readsOneCardALineToo() throws Exception {
         String name = unique("Tinder Wall");
         String id = UUID.randomUUID().toString();

@@ -211,6 +211,52 @@ public class CardRepository {
 
     public record PrintingKey(long id, String scryfallId, String setCode, String collectorNumber, String lowerName) {}
 
+    /** A printed token card from a token set, with Scryfall's image URLs. */
+    public record TokenPrinting(String scryfallId, String setCode, String collectorNumber, String name,
+            String imageArtCrop, String imageNormal) {}
+
+    public List<TokenPrinting> tokenPrintings() {
+        return jdbc.sql("SELECT scryfall_id, set_code, collector_number, name, image_art_crop, image_normal "
+                        + "FROM token_printings")
+                .query((rs, row) -> readToken(rs))
+                .list();
+    }
+
+    public Optional<TokenPrinting> findTokenByScryfallId(String scryfallId) {
+        return jdbc.sql("SELECT scryfall_id, set_code, collector_number, name, image_art_crop, image_normal "
+                        + "FROM token_printings WHERE scryfall_id = :scryfallId")
+                .param("scryfallId", scryfallId)
+                .query((rs, row) -> readToken(rs))
+                .optional();
+    }
+
+    /** Replaces the stored token printings with these, in the caller's transaction. */
+    public void replaceTokenPrintings(List<TokenPrinting> tokens) {
+        jdbc.sql("DELETE FROM token_printings").update();
+        LocalDateTime now = Times.utcNow();
+        Set<String> ids = new HashSet<>();
+        for (TokenPrinting token : tokens) {
+            if (ids.add(token.scryfallId())) {
+                jdbc.sql("INSERT INTO token_printings (scryfall_id, set_code, collector_number, name, image_art_crop, "
+                                + "image_normal, updated_at) VALUES (:id, :set, :number, :name, :art, :normal, :now)")
+                        .param("id", token.scryfallId())
+                        .param("set", token.setCode())
+                        .param("number", token.collectorNumber())
+                        .param("name", token.name())
+                        .param("art", token.imageArtCrop())
+                        .param("normal", token.imageNormal())
+                        .param("now", now)
+                        .update();
+            }
+        }
+    }
+
+    private static TokenPrinting readToken(ResultSet rs) throws SQLException {
+        return new TokenPrinting(rs.getString("scryfall_id"), rs.getString("set_code"),
+                rs.getString("collector_number"), rs.getString("name"), rs.getString("image_art_crop"),
+                rs.getString("image_normal"));
+    }
+
     /**
      * The card's own name for a name some printing carries instead, such as a Secret Lair flavor name ("La abundancia
      * de Yucahú" is Sylvan Library). Case and accents are ignored.

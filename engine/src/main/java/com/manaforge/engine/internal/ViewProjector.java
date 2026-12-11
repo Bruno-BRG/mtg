@@ -727,13 +727,16 @@ final class ViewProjector {
 
     /**
      * The catalog id of the picture for a card. A token carries the edition of the card that made it and a collector
-     * number of its own, and the catalog holds no tokens, so that number would land on a real card of the same set (an
-     * Ultron token shown as the card Ultron). A token is looked up by name only: a copy of a real card finds that card,
-     * and a token the catalog does not know has no picture and is drawn from its name and stats.
+     * number in that edition's token set, so its own set and number would land on a real card of the same set (an
+     * Ultron token shown as the card Ultron). A token is looked up as its printed token card (TokenPrintings), then by
+     * name: a copy of a real card finds that card, and a token found neither way is drawn from its name and stats.
      */
     private String printingId(Card card, String name, String setCode, String number) {
         if (card.isToken()) {
-            return printing.scryfallIdByName(name).orElse(null);
+            return TokenPrintings.of(card.getPaperCard())
+                    .flatMap(token -> printing.scryfallId(token.setCode(), token.collectorNumber()))
+                    .or(() -> printing.scryfallIdByName(name))
+                    .orElse(null);
         }
         return scryfallId(name, setCode, number);
     }

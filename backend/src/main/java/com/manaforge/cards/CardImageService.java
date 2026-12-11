@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
@@ -51,11 +52,14 @@ public class CardImageService {
             throw ApiException.of(HttpStatus.INTERNAL_SERVER_ERROR, "The image cache could not be read.");
         }
 
-        CardRecord card = cards.findByScryfallId(scryfallId)
+        // A card of the catalog, or a printed token card; any other id is refused, so this is no open proxy.
+        String stored = cards.findByScryfallId(scryfallId)
+                .map(card -> Objects.toString("normal".equals(kind) ? card.imageNormal() : card.imageArtCrop(), ""))
+                .or(() -> cards.findTokenByScryfallId(scryfallId)
+                        .map(token -> Objects.toString("normal".equals(kind) ? token.imageNormal() : token.imageArtCrop(), "")))
                 .orElseThrow(() -> ApiException.notFound("No card with that id."));
-        String stored = "normal".equals(kind) ? card.imageNormal() : card.imageArtCrop();
         // A printing with no stored URL still has Scryfall's file, and its id names that file.
-        String url = stored == null || stored.isBlank() ? cdnUrl(card.scryfallId(), kind) : stored;
+        String url = stored.isBlank() ? cdnUrl(scryfallId, kind) : stored;
         byte[] bytes = fetch(url);
         store(cached, bytes);
         return bytes;

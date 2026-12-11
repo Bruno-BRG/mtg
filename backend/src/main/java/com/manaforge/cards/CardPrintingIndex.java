@@ -38,8 +38,14 @@ public class CardPrintingIndex implements PrintingIndex {
             byPrinting.putIfAbsent(printingKey(row.setCode(), row.collectorNumber()), row.scryfallId());
             byName.putIfAbsent(row.lowerName(), row.scryfallId());
         }
+        // Token sets have codes of their own ("tdom"), so their printings never shadow a card's. They stay out of the
+        // name lookup: a token's name ("Soldier") says nothing of its colours or stats.
+        List<CardRepository.TokenPrinting> tokens = cards.tokenPrintings();
+        for (CardRepository.TokenPrinting token : tokens) {
+            byPrinting.putIfAbsent(printingKey(token.setCode(), token.collectorNumber()), token.scryfallId());
+        }
         lookup = new Lookup(byPrinting, byName);
-        log.info("Printing index built with {} printings", rows.size());
+        log.info("Printing index built with {} printings and {} token printings", rows.size(), tokens.size());
     }
 
     public int size() {

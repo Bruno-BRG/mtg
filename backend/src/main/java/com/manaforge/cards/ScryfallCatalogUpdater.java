@@ -51,6 +51,8 @@ public class ScryfallCatalogUpdater {
     private static final URI BULK_INDEX = URI.create("https://api.scryfall.com/bulk-data/oracle-cards");
     private static final URI FLAVOR_NAMES =
             URI.create("https://api.scryfall.com/cards/search?q=has%3Aflavorname&unique=prints&order=name");
+    private static final URI TOKENS =
+            URI.create("https://api.scryfall.com/cards/search?q=is%3Atoken&unique=prints&include_extras=true&order=set");
     private static final long PAGE_PAUSE_MILLIS = 110;
     private static final Duration ENGINE_WAIT = Duration.ofMinutes(10);
     private static final int BATCH_SIZE = 500;
@@ -89,6 +91,12 @@ public class ScryfallCatalogUpdater {
         if (!enabled || !awaitEngine()) {
             return;
         }
+        // The token pages are small and quick; the Oracle file after them takes minutes.
+        try {
+            refreshTokens();
+        } catch (RuntimeException ex) {
+            log.warn("Token printings from Scryfall could not be read; the next try is in a day", ex);
+        }
         try {
             update();
         } catch (RuntimeException ex) {
@@ -98,6 +106,53 @@ public class ScryfallCatalogUpdater {
             refreshAliases();
         } catch (RuntimeException ex) {
             log.warn("Flavor names from Scryfall could not be read; the next try is in a day", ex);
+        }
+    }
+
+    /** Reads every printed token card and stores it, so the table can show a token as its card. */
+    public int refreshTokens() {
+        List<CardRepository.TokenPrinting> tokens = new ArrayList<>();
+        URI page = TOKENS;
+        try {
+            while (page != null) {
+                JsonNode body;
+                try (InputStream in = get(page)) {
+                    body = json.readTree(in);
+                }
+                collectTokens(body, tokens);
+                page = body.path("has_more").asBoolean(false) && body.hasNonNull("next_page")
+                        ? URI.create(body.path("next_page").asText())
+                        : null;
+                if (page != null) {
+                    Thread.sleep(PAGE_PAUSE_MILLIS);
+                }
+            }
+        } catch (IOException ex) {
+            throw new UncheckedIOException(ex);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while reading token printings", ex);
+        }
+        transactions.executeWithoutResult(status -> cards.replaceTokenPrintings(tokens));
+        index.rebuild();
+        log.info("Token printings from Scryfall: {}", tokens.size());
+        return tokens.size();
+    }
+
+    /** Adds a search page's token cards; a two-faced token is pictured by its front face. */
+    static void collectTokens(JsonNode page, List<CardRepository.TokenPrinting> tokens) {
+        for (JsonNode card : page.path("data")) {
+            JsonNode images = card.has("image_uris") ? card.path("image_uris") : card.path("card_faces").path(0)
+                    .path("image_uris");
+            String id = card.path("id").asText("");
+            String set = card.path("set").asText("");
+            String number = card.path("collector_number").asText("");
+            if (id.isBlank() || set.isBlank() || number.isBlank()) {
+                continue;
+            }
+            tokens.add(new CardRepository.TokenPrinting(id, set.toLowerCase(Locale.ROOT), number,
+                    card.path("name").asText(""), images.path("art_crop").asText(""),
+                    images.path("normal").asText("")));
         }
     }
 
