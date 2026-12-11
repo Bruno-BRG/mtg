@@ -1267,15 +1267,6 @@ function MatchTable({
     const wholeCards = cardStyle !== 'art';
     const faceMode: StageMode = wholeCards ? 'realistic' : 'compact';
     const L = tableLayout(stage.width, stage.height, opponents.length, boardView, faceMode);
-    /** An opponent's commander: a whole card standing up, or landscape in compact like the permanents. */
-    const opponentCommander = (multi: boolean): [number, number] =>
-        faceMode === 'compact'
-            ? multi
-                ? [70, 50]
-                : [L.pile[0], Math.round(L.pile[0] * 0.72)]
-            : multi
-              ? [52, 73]
-              : L.pile;
     const W = stage.width;
     const fights = fightColors(view.combat);
     const attackedSeats = new Set(
@@ -1486,25 +1477,31 @@ function MatchTable({
         const bottom = toSeam === 'down' ? rowsBottom + seamPad - lift : (side as typeof L.me).matBottom;
         return { x, y: top, w, h: bottom - top };
     };
-    // With one opponent each side's mat is as wide as the table's width allows while a pile still fits on each side.
-    const widest = W - 2 * (24 + pileW + PILE_GAP);
+    // With one opponent both mats are one shape: centred, as wide as the stage allows with a pile column on each
+    // side, the same height, each with its nameplate inside along its top edge and its piles beside it in the same
+    // places.
+    const oneVsOneW = Math.min(1240, W - 2 * (24 + pileW + PILE_GAP));
     // On the four-player table the viewer's piles are a two-by-two block outside its mat on the left, mirrored by as
     // much open table on the right, under the dock.
     const [myPileW, myPileH] = [62, 86];
     const PILE_CELL_GAP = 10;
     const myPileBlock = myPileW + PILE_CELL_GAP + myPileW;
-    const fieldW = L.multi ? W - 2 * (20 + myPileBlock + 18) : Math.min(widest, 1240);
+    const fieldW = L.multi ? W - 2 * (20 + myPileBlock + 18) : oneVsOneW;
     const fieldX = Math.round((W - fieldW) / 2);
-    // The viewer's mat reaches down beside the action dock, so it stops short of the dock's column on the right.
-    const myFieldW = Math.min(fieldX + fieldW, L.dock.x - 16) - fieldX;
+    // On the four-player table the viewer's mat reaches down beside the action dock, so it stops short of the dock.
+    const myFieldW = L.multi ? Math.min(fieldX + fieldW, L.dock.x - 16) - fieldX : fieldW;
+    // One opponent: each mat runs from just above its nameplate to past its last row, the same height for both.
+    const matHeight = L.me.matBottom - (L.me.plateTop - 6);
     // The hologram's frames sit exactly where each side's cards are played.
     const myField = { x: fieldX, y: L.seam + 10, w: myFieldW, h: Math.max(0, L.me.matBottom - L.seam - 10) };
-    const nearFrame = rowsOf(L.me, fieldX, myFieldW, 'up');
+    const nearFrame = L.multi
+        ? rowsOf(L.me, fieldX, myFieldW, 'up')
+        : { x: fieldX, y: L.me.plateTop - 6, w: fieldW, h: matHeight };
     const farFrames = L.multi
         ? L.opponent.panels
               .slice(0, opponents.length)
               .map((panel) => rowsOf(L.opponent, panel.x + 12, panel.width - 24, 'down'))
-        : [rowsOf(L.opponent, fieldX, fieldW, 'down', shift)];
+        : [{ x: fieldX, y: L.opponent.portraitTop - 6 - shift, w: fieldW, h: matHeight }];
     // The two sides' mats never meet: where their pads would cross, both stop short of the line halfway between them.
     const farBottom = Math.max(...farFrames.map((f) => f.y + f.h));
     const framesMeet = farBottom + FRAME_GAP > nearFrame.y;
@@ -1522,16 +1519,21 @@ function MatchTable({
     // On the four-player table every mat spans the table's width and holds its own piles in two columns at one end:
     // the viewer's at the left (the dock takes the right), each opponent's at the right of its panel.
     // The rows fill their frame, short of its rounded corners.
-    const myRowWidth = myFieldW - 40;
-    const opponentRowWidth = L.multi ? L.opponent.rowWidth : fieldW - 40;
-    // With one opponent the piles lie beside the field, one column on each side, so the mat holds only the cards in
-    // play. The library lies by the creature row on the player's right, where the action dock leaves room; graveyard
-    // and exile face it on the left, the graveyard by the creature row and exile by the land row. The opponent's
-    // mirror the viewer's. A four-player table has no room beside its fields, so there they lie in the field's corner.
+    // With one opponent both sides' rows share one width, centred, and stop short of the action dock on the right, so
+    // no card of the viewer's lies under the dock while the mat runs on beneath it.
+    const oneVsOneRows = Math.min(fieldW - 40, 2 * (L.dock.x - 16 - L.cx));
+    const myRowWidth = L.multi ? myFieldW - 40 : oneVsOneRows;
+    const opponentRowWidth = L.multi ? L.opponent.rowWidth : oneVsOneRows;
+    // With one opponent the piles lie beside the mat, so it holds only the cards in play. Both sides place them alike,
+    // in one column on the left from the mat's top edge down: library, graveyard, exile. The right side stays open: the
+    // tilted plane widens toward the viewer, and there the action dock stands over it. The commander rides on the
+    // nameplate. A four-player table has no room beside its fields, so there they lie in the field's corner.
+    const pileSlot = pileH + 12;
     const pilePlaces = (
         frame: { x: number; w: number },
         side: typeof L.me | typeof L.opponent,
         libraryOn: 'right' | 'left',
+        top = 0,
     ) => {
         const land = side.landY + (side.land[1] - pileH) / 2;
         const creature = side.creatureY + (side.creature[1] - pileH) / 2;
@@ -1545,12 +1547,10 @@ function MatchTable({
             };
         }
         const left = frame.x - PILE_GAP - pileW;
-        const right = frame.x + frame.w + PILE_GAP;
-        const [libraryX, otherX] = libraryOn === 'right' ? [right, left] : [left, right];
         return {
-            library: [libraryX, creature] as [number, number],
-            graveyard: [otherX, creature] as [number, number],
-            exile: [otherX, land] as [number, number],
+            library: [left, top] as [number, number],
+            graveyard: [left, top + pileSlot] as [number, number],
+            exile: [left, top + 2 * pileSlot] as [number, number],
         };
     };
     // With several opponents the viewer's block stands outside its mat on the left, halfway down it: library and
@@ -1570,26 +1570,14 @@ function MatchTable({
                   exile: [inner, top + myPileH + PILE_CELL_GAP] as [number, number],
               };
           })()
-        : pilePlaces(myFrame, L.me, 'right');
+        : pilePlaces(myFrame, L.me, 'right', L.me.plateTop);
     const myPileCard: [number, number] = L.multi ? [myPileW, myPileH] : pileCard;
-    // The viewer's commander fills the free cell of its piles: under the graveyard in the four-player block, and in the
-    // library's column by the land row with one opponent, as the opponent's lies in its library's column.
-    const myCommanderAt: [number, number] = L.multi
-        ? [myPiles.graveyard[0], myPiles.exile[1]]
-        : [
-              Math.round(myPiles.library[0] + (pileW - L.me.commander.w) / 2),
-              Math.round(L.me.landY + (L.me.land[1] - L.me.commander.h) / 2 - 19),
-          ];
+    // On the four-player table the viewer's commander fills the free cell of its pile block, under the graveyard.
+    const myCommanderAt: [number, number] = [myPiles.graveyard[0], myPiles.exile[1]];
     // The opponent's are placed in its own coordinates, before the shift up the plane.
-    const opponentPiles = pilePlaces(opponentFrames[0], L.opponent, 'left');
-    // With one opponent its commander lies in the library's column, by the land row, under the "Commander" label.
-    const opponentCommanderAt: [number, number] = (() => {
-        const [cw, ch] = opponentCommander(false);
-        return [
-            Math.round(opponentPiles.library[0] + (pileW - cw) / 2),
-            Math.round(L.opponent.landY + (L.opponent.land[1] - ch) / 2 - 19),
-        ];
-    })();
+    const opponentPiles = pilePlaces(opponentFrames[0], L.opponent, L.multi ? 'left' : 'right', L.opponent.portraitTop);
+    // With one opponent each commander is a small card on its owner's nameplate, the same for both sides.
+    const PLATE_COMMANDER: [number, number] = [34, 47];
     // On the four-player table the viewer's rows make room for the piles in the corner.
     const myRowCx = fieldX + myFieldW / 2;
     const opponentRowShift = 0;
@@ -1754,14 +1742,16 @@ function MatchTable({
                                             sleeveId={seatSleeve(opponent.seat)}
                                             onOpen={(zoneName) => setZone({ seat: opponent.seat, zone: zoneName })}
                                         />
-                                        {commander && (
-                                            <CommandZone x={opponentCommanderAt[0]} y={opponentCommanderAt[1]}>
-                                                {commanderCard(commander, opponent.seat, ...opponentCommander(false))}
-                                            </CommandZone>
-                                        )}
                                         <SeatPlate
                                             cx={fieldX + 20}
                                             width={fieldW - 40}
+                                            piles={
+                                                commander ? (
+                                                    <span className="stage-plate-piles">
+                                                        {commanderCard(commander, opponent.seat, ...PLATE_COMMANDER)}
+                                                    </span>
+                                                ) : undefined
+                                            }
                                             top={L.opponent.portraitTop}
                                             height={L.opponent.portraitSize}
                                             seat={opponent.seat}
@@ -1837,8 +1827,8 @@ function MatchTable({
                             (view.decklist?.length ?? 0) > 0 ? () => setZone({ seat: mySeat, zone: 'deck' }) : undefined
                         }
                     />
-                    {myCommander && (
-                        <CommandZone x={myCommanderAt[0]} y={myCommanderAt[1]} label={!L.multi}>
+                    {myCommander && L.multi && (
+                        <CommandZone x={myCommanderAt[0]} y={myCommanderAt[1]} label={false}>
                             {commanderCard(myCommander, mySeat, L.me.commander.w, L.me.commander.h)}
                         </CommandZone>
                     )}
@@ -1864,6 +1854,7 @@ function MatchTable({
                         clock={view.clock}
                         piles={
                             <span className="stage-plate-piles">
+                                {myCommander && !L.multi && commanderCard(myCommander, mySeat, ...PLATE_COMMANDER)}
                                 <FloatingMana manaPool={toManaPool(me.mana_pool)} />
                                 {me.combat_life !== null && (
                                     <span
