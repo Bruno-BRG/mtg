@@ -3,7 +3,9 @@ package com.manaforge.engine.internal;
 import com.manaforge.engine.api.EngineExceptions.EngineUnavailable;
 import com.manaforge.engine.api.EngineExceptions.IllegalChoice;
 import com.manaforge.engine.api.EngineExceptions.StaleChoice;
+import com.manaforge.engine.api.EngineTypes.AmountBounds;
 import com.manaforge.engine.api.EngineTypes.CardView;
+import com.manaforge.engine.api.EngineTypes.ClockView;
 import com.manaforge.engine.api.EngineTypes.JournalEntry;
 import com.manaforge.engine.api.EngineTypes.LogLine;
 import com.manaforge.engine.api.EngineTypes.SeatSpec;
@@ -33,9 +35,12 @@ import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Function;
+import java.util.function.LongSupplier;
 
 /**
  * One match in memory: its Forge game, random stream, pending prompt and the views last published for each seat.
@@ -60,8 +65,14 @@ final class MatchRuntime {
     static final int CONCEDE_OPTION = -1;
     static final String CONCEDE_KEY = "concede";
 
+    /** Journal marker of a flag-fall: the seat's bank ran out while it owed a decision, so it loses as conceding does. */
+    static final String TIMEOUT_KEY = "__timeout__";
+
     /** Completes a waiting prompt so a concession that arrived meanwhile is applied before the game goes on. */
     private static final int WAKE = -2;
+
+    /** Completes a waiting prompt so a flag-fall already journaled is applied before the game goes on. */
+    private static final int WAKE_TIMEOUT = -3;
 
     private static final System.Logger LOG = System.getLogger(MatchRuntime.class.getName());
 
@@ -70,16 +81,29 @@ final class MatchRuntime {
      * the option names, when the seat may see it; the option then carries that card, so the browser can draw a card that
      * sits in no zone it can see (a card looked at in a library).
      */
-    record Offer(String kind, String label, Integer cardId, Object payload, Card shown) {
+    record Offer(String kind, String label, Integer cardId, Object payload, Card shown, List<Integer> uses) {
+
+        Offer(String kind, String label, Integer cardId, Object payload, Card shown) {
+            this(kind, label, cardId, payload, shown, List.of());
+        }
 
         Offer(String kind, String label, Integer cardId, Object payload) {
-            this(kind, label, cardId, payload, null);
+            this(kind, label, cardId, payload, null, List.of());
         }
     }
 
-    /** A decision a human seat owes. Its future completes with the chosen option id. */
+    /**
+     * A decision a human seat owes. Its future completes with the chosen option id. startedNanos is when this
+     * prompt began waiting (monotonic), or -1 when no clock times it; the bank snapshot is what the seat held then.
+     */
     record PendingPrompt(long promptId, long revision, int seat, PromptView view, List<OptionView> allOptions,
-            CompletableFuture<Integer> answer) {}
+            CompletableFuture<Integer> answer, long startedNanos, long bankAtStartNanos) {
+
+        PendingPrompt(long promptId, long revision, int seat, PromptView view, List<OptionView> allOptions,
+                CompletableFuture<Integer> answer) {
+            this(promptId, revision, seat, view, allOptions, answer, -1L, 0L);
+        }
+    }
 
     /** Writes one accepted choice to the journal. Called before the engine is released. */
     @FunctionalInterface
@@ -135,6 +159,13 @@ final class MatchRuntime {
     private final ArrayDeque<Integer> conceding = new ArrayDeque<>();
     // Monitor: each seat's full public log, kept when the match finishes. Null while the match is still going.
     private List<List<LogLine>> transcripts;
+    // Monitor: the clock. clockEnabled and clockGraceNanos are set at construction (frozen for the match); the
+    // banks are each human seat's remaining nanoseconds, debited only when that seat answers a prompt, plus the
+    // grace the current prompt is living through. Null banks (clock off) mean no seat is ever timed.
+    private final LongSupplier clockNanos;
+    private final long clockGraceNanos;
+    private final boolean clockEnabled;
+    private final long[] bankNanos;
 
     // Match thread only, under EngineLock: the engine time this match has used, and the reason a budget stopped it.
     private long engineNanos;
@@ -142,6 +173,13 @@ final class MatchRuntime {
 
     MatchRuntime(String matchId, long seed, List<SeatSpec> seats, GameFixture fixture, DeckResolver resolver,
                  ViewProjector projector, MatchJournal journal, ArrayDeque<JournalEntry> replay) {
+        this(matchId, seed, seats, fixture, resolver, projector, journal, replay, null, ClockBank.GRACE_NANOS,
+                System::nanoTime);
+    }
+
+    MatchRuntime(String matchId, long seed, List<SeatSpec> seats, GameFixture fixture, DeckResolver resolver,
+                 ViewProjector projector, MatchJournal journal, ArrayDeque<JournalEntry> replay,
+                 Integer clockSeconds, long clockGraceNanos, LongSupplier clockNanos) {
         this.matchId = matchId;
         this.seed = seed;
         this.seats = List.copyOf(seats);
@@ -151,6 +189,49 @@ final class MatchRuntime {
         this.projector = projector;
         this.journal = journal;
         this.replay = replay;
+        this.clockNanos = clockNanos;
+        this.clockGraceNanos = Math.max(0L, clockGraceNanos);
+        this.clockEnabled = clockSeconds != null && clockSeconds > 0;
+        this.bankNanos = clockEnabled ? initialBanks(clockSeconds) : null;
+        restoreBanksFromReplay();
+    }
+
+    private long[] initialBanks(int clockSeconds) {
+        long initial = java.util.concurrent.TimeUnit.SECONDS.toNanos(clockSeconds);
+        var banks = new long[seats.size()];
+        for (int seat = 0; seat < seats.size(); seat++) {
+            banks[seat] = seats.get(seat).human() ? initial : -1L;
+        }
+        return banks;
+    }
+
+    /**
+     * During recovery the clock does not run: banks are restored from the last journaled bankAfterMs per seat,
+     * exactly as the choices were taken, and never recomputed from wall time. Choice entries without bankAfterMs
+     * (pre-clock journals) leave the initial bank untouched and the clock off for that match's replay.
+     */
+    private void restoreBanksFromReplay() {
+        if (bankNanos == null || replay == null) {
+            return;
+        }
+        for (JournalEntry entry : replay) {
+            if (entry.bankAfterMs() != null && entry.seat() >= 0 && entry.seat() < bankNanos.length
+                    && seats.get(entry.seat()).human()) {
+                long restored = TimeUnit.MILLISECONDS.toNanos(entry.bankAfterMs());
+                bankNanos[entry.seat()] = Math.max(0L, restored);
+            }
+        }
+    }
+
+    /** True when this seat's decisions are timed: the clock is on and the seat is a person. */
+    private boolean timed(int seat) {
+        return clockEnabled && bankNanos != null && seat >= 0 && seat < bankNanos.length
+                && seats.get(seat).human();
+    }
+
+    /** timed() for callers already holding the monitor (accept, and the publishing snapshot below). */
+    private boolean timedLocked(int seat) {
+        return timed(seat);
     }
 
     String matchId() {
@@ -173,6 +254,16 @@ final class MatchRuntime {
 
     int seatCount() {
         return seats.size();
+    }
+
+    /** Whether every other seat is a bot: the solo playtest, where the bot may play for the one person. */
+    boolean othersAreBots(int seat) {
+        for (int other = 0; other < seats.size(); other++) {
+            if (other != seat && seats.get(other).human()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Whether a person sits in this seat. Bot seats never answer a prompt. */
@@ -311,6 +402,14 @@ final class MatchRuntime {
     }
 
     /**
+     * A prompt asking for one whole amount, such as damage to one blocker: the offers stay one per amount, and
+     * amountBounds merely tells the table the range, so it can let the seat type a value and submit its option.
+     */
+    int askAmount(int seat, Card source, String kind, String title, List<Offer> offers, AmountBounds amountBounds) {
+        return ask(seat, kind, title, offers, null, source, null, amountBounds);
+    }
+
+    /**
      * A prompt whose full list of offers is too long for a seat view (a card-name prompt): the published view carries
      * defaults and the seat searches the rest. Every offer stays answerable, and a replay matches by the full list.
      */
@@ -320,6 +419,11 @@ final class MatchRuntime {
 
     private int ask(int seat, String kind, String title, List<Offer> offers, List<Offer> defaults, Card source,
             Selection selection) {
+        return ask(seat, kind, title, offers, defaults, source, selection, null);
+    }
+
+    private int ask(int seat, String kind, String title, List<Offer> offers, List<Offer> defaults, Card source,
+            Selection selection, AmountBounds amountBounds) {
         ensureNotFailed();
         long promptId = ++promptCounter;
         List<OptionView> options = optionsOf(offers, card -> projector.cardView(card, playerAt(seat)));
@@ -332,10 +436,10 @@ final class MatchRuntime {
             if (playerAt(seat).hasLost()) {
                 return AUTO_CHOICE;
             }
-            if (replay != null && !replay.isEmpty() && isConcession(replay.peek(), promptId)) {
+            if (replay != null && !replay.isEmpty() && isSeatLoss(replay.peek(), promptId)) {
                 JournalEntry entry = replay.poll();
                 if (entry.seat() < 0 || entry.seat() >= seats.size()) {
-                    throw diverged("The journal names seat " + entry.seat() + " in concession " + entry.seq() + ".");
+                    throw diverged("The journal names seat " + entry.seat() + " in a seat loss " + entry.seq() + ".");
                 }
                 incrementAccepted();
                 applyConcession(entry.seat());
@@ -346,14 +450,18 @@ final class MatchRuntime {
                 Integer conceder = nextConcession();
                 if (conceder == null) {
                     int choice = awaitChoice(seat, promptId, kind, title, shown, options, searchable, sourceCard,
-                            selection);
-                    if (choice != WAKE) {
+                            selection, amountBounds);
+                    if (choice == WAKE_TIMEOUT) {
+                        applyConcession(seat);
+                    } else if (choice != WAKE) {
                         return choice;
+                    } else {
+                        continue;
                     }
-                    continue;
+                } else {
+                    journalConcession(conceder, promptId);
+                    applyConcession(conceder);
                 }
-                journalConcession(conceder, promptId);
-                applyConcession(conceder);
             }
             if (seatsInGame() <= 1) {
                 return AUTO_CHOICE;
@@ -380,17 +488,46 @@ final class MatchRuntime {
         return List.copyOf(picked);
     }
 
-    /** Publishes the prompt and parks the match thread until a choice, or a concession, wakes it. */
+    /**
+     * Publishes the prompt and parks the match thread until a choice, or a concession, wakes it. A timed seat
+     * waits at most grace plus its bank; on expiry the flag-fall is journaled first (as accept() journals a
+     * choice) and only then is the match thread woken, so no timer thread ever touches Forge and no loss is
+     * ever applied unrecorded. A failed journal write retries after a slice; the prompt stays pending meanwhile,
+     * so a client answer can still win the race under the monitor.
+     */
     private int awaitChoice(int seat, long promptId, String kind, String title, List<OptionView> options,
-            List<OptionView> allOptions, boolean searchable, CardView sourceCard, Selection selection) {
+            List<OptionView> allOptions, boolean searchable, CardView sourceCard, Selection selection,
+            AmountBounds amountBounds) {
         long revision = acceptedNow();
         var answer = new CompletableFuture<Integer>();
         var prompt = new PromptView(promptId, revision, seat, kind, title, options, searchable, allOptions.size(),
-                sourceCard, selection);
-        publishWaiting(new PendingPrompt(promptId, revision, seat, prompt, allOptions, answer));
+                sourceCard, selection, amountBounds);
+        boolean timedSeat = timed(seat);
+        long startedNanos = timedSeat ? clockNanos.getAsLong() : -1L;
+        long bankAtStart = timedSeat ? bankAt(seat) : 0L;
+        publishWaiting(new PendingPrompt(promptId, revision, seat, prompt, allOptions, answer,
+                startedNanos, bankAtStart));
         int holds = EngineLock.suspend();
         try {
-            return answer.get();
+            if (!timedSeat) {
+                return answer.get();
+            }
+            while (true) {
+                long wait = clockWaitNanos(startedNanos, bankAtStart);
+                try {
+                    return answer.get(wait, TimeUnit.NANOSECONDS);
+                } catch (TimeoutException expired) {
+                    if (journalTimeout(seat, promptId, revision)) {
+                        return WAKE_TIMEOUT;
+                    }
+                    // The journal refused the flag-fall (or a client answer won): loop and re-check. A null
+                    // pending means the prompt is gone; the next timed get would block forever, so bail to WAKE
+                    // and let ask() re-read the state, as a concession wake does.
+                    if (!stillPending(promptId)) {
+                        return WAKE;
+                    }
+                }
+            }
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new MatchAborted();
@@ -398,6 +535,99 @@ final class MatchRuntime {
             throw new MatchAborted();
         } finally {
             EngineLock.resume(this, holds);
+        }
+    }
+
+    /** Journals this seat's flag-fall and clears the prompt, under the monitor. True when the timeout won. */
+    private boolean journalTimeout(int seat, long promptId, long revision) {
+        monitor.lock();
+        try {
+            if (pending == null || pending.promptId() != promptId || pending.revision() != revision
+                    || pending.seat() != seat) {
+                return false;
+            }
+            long seq = accepted + 1;
+            try {
+                journal.append(matchId, new JournalEntry(Math.toIntExact(seq), seat, promptId,
+                        CONCEDE_OPTION, TIMEOUT_KEY, 0L));
+            } catch (RuntimeException writeFailed) {
+                return false;
+            }
+            setBank(seat, 0L);
+            accepted++;
+            pending = null;
+            status = RUNNING;
+            changed.signalAll();
+            return true;
+        } finally {
+            monitor.unlock();
+        }
+    }
+
+    private boolean stillPending(long promptId) {
+        monitor.lock();
+        try {
+            return pending != null && pending.promptId() == promptId;
+        } finally {
+            monitor.unlock();
+        }
+    }
+
+    /** How long the current timed prompt may still wait: grace plus bank, minus what already elapsed. */
+    private long clockWaitNanos(long startedNanos, long bankAtStartNanos) {
+        long elapsed = Math.max(0L, clockNanos.getAsLong() - startedNanos);
+        long wait = clockGraceNanos + Math.max(0L, bankAtStartNanos) - elapsed;
+        return Math.max(0L, wait);
+    }
+
+    private long bankAt(int seat) {
+        monitor.lock();
+        try {
+            return bankNanos != null && seat >= 0 && seat < bankNanos.length ? Math.max(0L, bankNanos[seat]) : 0L;
+        } finally {
+            monitor.unlock();
+        }
+    }
+
+    private void setBank(int seat, long nanos) {
+        if (bankNanos != null && seat >= 0 && seat < bankNanos.length) {
+            bankNanos[seat] = Math.max(0L, nanos);
+        }
+    }
+
+    /**
+     * The clock state every seat's view carries (identical for all): the anchor instant plus each seat's bank
+     * remaining then. The owing seat's remaining already counts the time this prompt has been waiting (beyond
+     * grace); other seats' banks are static until they owe a prompt. Bot seats have no bank.
+     */
+    private ClockView clockView(PendingPrompt owed) {
+        if (!clockEnabled || bankNanos == null) {
+            return ClockView.disabled();
+        }
+        monitor.lock();
+        try {
+            // The prompt being published is not pending yet, so the caller names it.
+            PendingPrompt current = owed != null ? owed : pending;
+            Integer owing = current != null ? current.seat() : null;
+            long now = clockNanos.getAsLong();
+            var seatsClock = new ArrayList<ClockView.SeatClock>(seats.size());
+            for (int seat = 0; seat < seats.size(); seat++) {
+                if (!seats.get(seat).human()) {
+                    seatsClock.add(new ClockView.SeatClock(seat, null, false));
+                    continue;
+                }
+                long remaining = Math.max(0L, bankNanos[seat]);
+                boolean running = owing != null && owing == seat && current.startedNanos() >= 0;
+                if (running) {
+                    long elapsed = Math.max(0L, now - current.startedNanos());
+                    remaining = ClockBank.remaining(elapsed, current.bankAtStartNanos(), clockGraceNanos);
+                }
+                seatsClock.add(new ClockView.SeatClock(seat,
+                        TimeUnit.NANOSECONDS.toMillis(remaining), running));
+            }
+            return new ClockView(true, System.currentTimeMillis(), List.copyOf(seatsClock));
+        } finally {
+            monitor.unlock();
         }
     }
 
@@ -478,6 +708,12 @@ final class MatchRuntime {
                 && entry.promptId() == promptId;
     }
 
+    /** A journaled seat loss at this prompt, whether the seat conceded or its clock ran out. */
+    private static boolean isSeatLoss(JournalEntry entry, long promptId) {
+        return entry.optionId() == CONCEDE_OPTION && entry.promptId() == promptId
+                && (CONCEDE_KEY.equals(entry.optionKey()) || TIMEOUT_KEY.equals(entry.optionKey()));
+    }
+
     private ReplayDivergence diverged(String message) {
         var divergence = new ReplayDivergence(message);
         fail(divergence);
@@ -522,8 +758,16 @@ final class MatchRuntime {
             if (optionId < 0 || optionId >= options.size()) {
                 throw new IllegalChoice("That option was not offered.");
             }
+            Long bankAfterMs = null;
+            if (timedLocked(seat)) {
+                long elapsed = pending.startedNanos() >= 0
+                        ? Math.max(0L, clockNanos.getAsLong() - pending.startedNanos()) : 0L;
+                long after = ClockBank.remaining(elapsed, pending.bankAtStartNanos(), clockGraceNanos);
+                bankAfterMs = TimeUnit.NANOSECONDS.toMillis(after);
+                setBank(seat, after);
+            }
             writer.write(new JournalEntry(Math.toIntExact(accepted + 1), seat, promptId, optionId,
-                    optionKey(options.get(optionId))));
+                    optionKey(options.get(optionId)), bankAfterMs));
             accepted++;
             answer = pending.answer();
             pending = null;
@@ -858,7 +1102,7 @@ final class MatchRuntime {
     }
 
     private void publishWaiting(PendingPrompt prompt) {
-        MatchView[] views = projectAll(WAITING, prompt.view());
+        MatchView[] views = projectAll(WAITING, prompt.view(), prompt);
         publish(WAITING, views, prompt.revision(), prompt);
     }
 
@@ -943,10 +1187,16 @@ final class MatchRuntime {
 
     /** One view per seat, in seat order. The prompt is attached only to the seat that owes it. */
     private MatchView[] projectAll(String newStatus, PromptView prompt) {
+        return projectAll(newStatus, prompt, null);
+    }
+
+    private MatchView[] projectAll(String newStatus, PromptView prompt, PendingPrompt owed) {
         long revision = acceptedNow();
+        // One clock snapshot for the whole frame, so every seat's view anchors the countdown identically.
+        ClockView clock = clockView(owed);
         var views = new MatchView[seats.size()];
         for (int seat = 0; seat < views.length; seat++) {
-            views[seat] = projector.project(game, seat, revision, newStatus, prompt);
+            views[seat] = projector.project(game, seat, revision, newStatus, prompt, clock);
         }
         return views;
     }
@@ -984,7 +1234,7 @@ final class MatchRuntime {
         for (int id = 0; id < offers.size(); id++) {
             Offer offer = offers.get(id);
             CardView card = offer.shown() == null ? null : cards.apply(offer.shown());
-            options.add(new OptionView(id, offer.kind(), offer.label(), offer.cardId(), card));
+            options.add(new OptionView(id, offer.kind(), offer.label(), offer.cardId(), card, offer.uses()));
         }
         return List.copyOf(options);
     }

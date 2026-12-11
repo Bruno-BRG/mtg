@@ -95,7 +95,8 @@ public class MatchService {
         }
         MatchRecord record = transactions.execute(status -> journalNewMatch(table));
         try {
-            MatchView view = engine.start(new MatchSpec(record.matchId(), code, record.seed(), record.seats()));
+            MatchView view = engine.start(new MatchSpec(record.matchId(), code, record.seed(), record.seats(),
+                    record.clockSeconds()));
             journal.setStatus(record.matchId(), view.status());
             tables.touchByCode(code);
             events.changed(code);
@@ -193,7 +194,8 @@ public class MatchService {
                 "running",
                 Instant.now(),
                 properties.forge().revision(),
-                null);
+                null,
+                table.clockSeconds());
         journal.create(record);
         matchSeats.recordSeats(record.matchId(), rows.stream().map(row -> row.bot() ? null : row.userId()).toList());
         return record;

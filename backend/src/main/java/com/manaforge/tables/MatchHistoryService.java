@@ -89,7 +89,11 @@ public class MatchHistoryService {
         }
         out.append('\n');
         for (LogLine line : replay.log()) {
-            out.append('[').append(line.type()).append("] ").append(line.text()).append('\n');
+            out.append('[').append(line.type()).append("] ").append(line.text());
+            if (line.count() > 1) {
+                out.append(" (\u00d7").append(line.count()).append(')');
+            }
+            out.append('\n');
         }
         return out.toString();
     }

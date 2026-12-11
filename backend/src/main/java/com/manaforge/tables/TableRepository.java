@@ -17,7 +17,7 @@ import org.springframework.stereotype.Repository;
 class TableRepository {
 
     private static final String COLUMNS = "id, code, host_user_id, name, format, max_players, starting_life, status, "
-            + "turn_number, active_seat, current_phase, created_at, updated_at, bracket_min, bracket_max, max_deck_price";
+            + "turn_number, active_seat, current_phase, created_at, updated_at, bracket_min, bracket_max, max_deck_price, clock_seconds";
 
     private static final RowMapper<GameTable> TABLE = (rs, row) -> readTable(rs);
 
@@ -74,16 +74,17 @@ class TableRepository {
     }
 
     long insert(String code, long hostUserId, String name, String format, int maxPlayers, int startingLife,
-            DeckRules rules) {
+            DeckRules rules, Integer clockSeconds) {
         var now = Times.utcNow();
         KeyHolder keys = new GeneratedKeyHolder();
         jdbc.sql("INSERT INTO game_tables (code, host_user_id, name, format, max_players, starting_life, status, "
                         + "turn_number, active_seat, current_phase, created_at, updated_at, bracket_min, bracket_max, "
-                        + "max_deck_price) VALUES (:code, :hostUserId, :name, :format, :maxPlayers, :startingLife, "
-                        + "'waiting', 1, 0, 'main1', :now, :now, :bracketMin, :bracketMax, :maxDeckPrice)")
+                        + "max_deck_price, clock_seconds) VALUES (:code, :hostUserId, :name, :format, :maxPlayers, :startingLife, "
+                        + "'waiting', 1, 0, 'main1', :now, :now, :bracketMin, :bracketMax, :maxDeckPrice, :clockSeconds)")
                 .param("bracketMin", rules.bracketMin())
                 .param("bracketMax", rules.bracketMax())
                 .param("maxDeckPrice", rules.maxDeckPrice())
+                .param("clockSeconds", clockSeconds)
                 .param("code", code)
                 .param("hostUserId", hostUserId)
                 .param("name", name)
@@ -109,13 +110,16 @@ class TableRepository {
         }
     }
 
-    void updateSettings(long id, String name, String format, int startingLife, DeckRules rules) {
+    void updateSettings(long id, String name, String format, int startingLife, DeckRules rules,
+            Integer clockSeconds) {
         jdbc.sql("UPDATE game_tables SET name = :name, format = :format, starting_life = :startingLife, "
                         + "bracket_min = :bracketMin, bracket_max = :bracketMax, max_deck_price = :maxDeckPrice, "
+                        + "clock_seconds = :clockSeconds, "
                         + "updated_at = :now WHERE id = :id")
                 .param("bracketMin", rules.bracketMin())
                 .param("bracketMax", rules.bracketMax())
                 .param("maxDeckPrice", rules.maxDeckPrice())
+                .param("clockSeconds", clockSeconds)
                 .param("id", id)
                 .param("name", name)
                 .param("format", format)
@@ -297,6 +301,7 @@ class TableRepository {
                 updated,
                 (Integer) rs.getObject("bracket_min", Integer.class),
                 (Integer) rs.getObject("bracket_max", Integer.class),
-                (Integer) rs.getObject("max_deck_price", Integer.class));
+                (Integer) rs.getObject("max_deck_price", Integer.class),
+                (Integer) rs.getObject("clock_seconds", Integer.class));
     }
 }

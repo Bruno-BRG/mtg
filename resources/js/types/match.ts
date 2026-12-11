@@ -55,6 +55,10 @@ export type OptionKind =
     | 'auto_pay'
     | 'pay_pool'
     | 'tap_mana'
+    /** Takes back the latest step of a mana payment: a tap (card_id names the source) or floating mana spent. */
+    | 'undo_mana'
+    /** Solo playtest only: Forge's AI plays this seat until its next turn begins. Offered last, on the seat's own turn. */
+    | 'autopilot'
     | 'full_control'
     | 'set_stop'
     | 'other';
@@ -167,6 +171,8 @@ export interface OptionView {
      * search, a scry) sits in no zone of the view, so this is the only way to draw it.
      */
     card: CardView | null;
+    /** The seat's own permanents this answer would use: for auto_pay, the sources it would tap. Empty otherwise. */
+    uses: number[];
 }
 
 /** One attacking creature in the combat under way: the seat it attacks and the creatures blocking it. */
@@ -208,6 +214,18 @@ export interface PromptView {
     source_card: CardView | null;
     /** Progress on a choice made one pick at a time (discards, targets, modes, an order). Null on a single pick. */
     selection: PromptSelection | null;
+    /**
+     * Set when the prompt asks for one whole amount (damage to a blocker): a value in [min, max] may be typed,
+     * and the table submits the already-offered option for it. Null or absent on every other prompt.
+     */
+    amount_bounds?: AmountBounds | null;
+}
+
+/** The whole amounts a prompt offers, one option per amount from min to max in steps of step. */
+export interface AmountBounds {
+    min: number;
+    max: number;
+    step: number;
 }
 
 export interface PromptSelection {
@@ -217,6 +235,18 @@ export interface PromptSelection {
     min: number;
     /** The most picks the seat can make; null when there is no limit. */
     max: number | null;
+}
+
+/**
+ * A card whose static abilities or replacement effects are in force right now, each as its rules text says it. Abilities
+ * about the card itself are left out. card_id is its CardView id when its zone is drawn.
+ */
+export interface EffectView {
+    card_id: number;
+    name: string;
+    controller_seat: number;
+    zone: 'battlefield' | 'command' | 'graveyard' | 'exile' | 'stack';
+    texts: string[];
 }
 
 export interface MatchView {
@@ -244,11 +274,43 @@ export interface MatchView {
     /** How the first player was decided. Null for a match whose opening was not rolled (and before the roll). */
     opening: Opening | null;
     table: TableState;
+    /** Cards the viewer can see whose abilities change the game right now. */
+    effects: EffectView[];
+    /** The viewer's own deck as the match began: each kind, its starting copies, and how many remain in the library. */
+    decklist: DeckEntryView[];
+    /**
+     * The chess clocks, identical in every seat's view. Absent or disabled when the table set no clock.
+     * Display only: expiry is the engine's alone.
+     */
+    clock?: ClockView | null;
     /**
      * The order this view was published in. The engine also publishes the steps of a turn it plays on its own (a bot's
      * land, spell, attack), which share one revision, so the frame tells them apart.
      */
     frame: number;
+}
+
+/** The chess clocks as the frame was published: its server instant, and each seat's bank remaining then. */
+export interface ClockView {
+    enabled: boolean;
+    server_now_ms: number;
+    seats: SeatClock[];
+}
+
+export interface SeatClock {
+    seat: number;
+    /** Milliseconds left in this seat's bank; null for a bot seat, which has none. */
+    remaining_ms: number | null;
+    /** True only for the seat that owes the pending decision, whose bank is draining. */
+    running: boolean;
+}
+
+/** One kind of card in the viewer's own deck: its starting copies, and how many are still in the library. */
+export interface DeckEntryView {
+    name: string;
+    scryfall_id: string | null;
+    copies: number;
+    in_library: number;
 }
 
 /** The d20 roll for who starts: one roll per seat (indexed by seat), the seat that won it, and who goes first once it chose. */
@@ -290,6 +352,10 @@ export interface LogLine {
     /** Forge's kind of entry: stack_add, stack_resolve, damage, life, land, combat, zone_change, information… */
     type: string;
     text: string;
+    /** The card the line is about, when still visible to the viewer: hovering the line shows it. Null otherwise. */
+    card_id?: number | null;
+    /** How many identical lines this one stands for; 1 for an ordinary line. */
+    count?: number;
 }
 
 /** How strongly a bot seat plays, weakest first. */

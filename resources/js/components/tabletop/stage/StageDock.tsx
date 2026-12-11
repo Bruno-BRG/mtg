@@ -61,6 +61,92 @@ function doneAnswer(options: OptionView[]): OptionView | undefined {
 /** Past this many answers (a creature type, a card name, a colour of many) the dock shows a filter and a scrolling list. */
 const LONG_LIST = 8;
 
+/**
+ * The offered option for a typed amount, or null when the value lies outside the offered range or off its step.
+ * The amount answers stay what the engine offered: a typed value only picks one of them.
+ */
+export function amountOption(
+    options: OptionView[],
+    min: number,
+    max: number,
+    step: number,
+    value: number,
+): OptionView | null {
+    if (!Number.isInteger(value) || value < min || value > max || step <= 0) return null;
+    const offset = value - min;
+    if (offset % step !== 0) return null;
+    return options[offset / step] ?? null;
+}
+
+/** A whole amount the seat may type or step to, submitting the offered option for it. */
+function AmountEntry({
+    options,
+    bounds,
+    busy,
+    onChoose,
+}: {
+    options: OptionView[];
+    bounds: { min: number; max: number; step: number };
+    busy: boolean;
+    onChoose: (option: OptionView) => void;
+}) {
+    const [value, setValue] = useState(String(bounds.min));
+    const parsed = Number(value);
+    const option = amountOption(options, bounds.min, bounds.max, bounds.step, parsed);
+    const submit = () => {
+        if (option && !busy) onChoose(option);
+    };
+    const stepBy = (delta: number) => {
+        const next = Math.min(
+            bounds.max,
+            Math.max(bounds.min, (Number.isInteger(parsed) ? parsed : bounds.min) + delta),
+        );
+        setValue(String(next));
+    };
+    return (
+        <div className="stage-amount">
+            <div className="stage-amount-row">
+                <button
+                    type="button"
+                    className="stage-secondary stage-amount-step"
+                    aria-label="One less"
+                    disabled={busy || option === null || parsed <= bounds.min}
+                    onClick={() => stepBy(-bounds.step)}
+                >
+                    −
+                </button>
+                <input
+                    type="number"
+                    inputMode="numeric"
+                    min={bounds.min}
+                    max={bounds.max}
+                    step={bounds.step}
+                    value={value}
+                    disabled={busy}
+                    aria-label={`Amount, ${bounds.min} to ${bounds.max}`}
+                    className="stage-amount-input"
+                    onChange={(event) => setValue(event.target.value)}
+                    onKeyDown={(event) => {
+                        if (event.key === 'Enter') submit();
+                    }}
+                />
+                <button
+                    type="button"
+                    className="stage-secondary stage-amount-step"
+                    aria-label="One more"
+                    disabled={busy || option === null || parsed >= bounds.max}
+                    onClick={() => stepBy(bounds.step)}
+                >
+                    +
+                </button>
+            </div>
+            <button type="button" className="stage-secondary" disabled={busy || option === null} onClick={submit}>
+                {option ? option.label : `Choose ${bounds.min} to ${bounds.max}`}
+            </button>
+        </div>
+    );
+}
+
 /** A long list of answers: a filter box over a list that scrolls inside the dock instead of running off the screen. */
 function ChoiceList({
     options,
@@ -304,6 +390,15 @@ export function StageDock(props: StageDockProps) {
                 </button>
             )}
             {props.extra}
+            {prompt?.amount_bounds && (
+                <AmountEntry
+                    key={prompt.prompt_id}
+                    options={options}
+                    bounds={prompt.amount_bounds}
+                    busy={busy}
+                    onChoose={onChoose}
+                />
+            )}
             {secondary.length > LONG_LIST ? (
                 <ChoiceList key={prompt?.prompt_id} options={secondary} busy={busy} onChoose={onChoose} />
             ) : (

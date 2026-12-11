@@ -208,14 +208,14 @@ final class EngineTestKit {
         public synchronized void setStatus(String matchId, String status) {
             MatchRecord old = records.get(matchId);
             records.put(matchId, new MatchRecord(old.matchId(), old.tableCode(), old.seed(), old.seats(),
-                    status, old.createdAt(), old.forgeRevision(), old.winnerSeat()));
+                    status, old.createdAt(), old.forgeRevision(), old.winnerSeat(), old.clockSeconds()));
         }
 
         @Override
         public synchronized void finish(String matchId, Integer winnerSeat) {
             MatchRecord old = records.get(matchId);
             records.put(matchId, new MatchRecord(old.matchId(), old.tableCode(), old.seed(), old.seats(),
-                    "finished", old.createdAt(), old.forgeRevision(), winnerSeat));
+                    "finished", old.createdAt(), old.forgeRevision(), winnerSeat, old.clockSeconds()));
         }
 
         void failNextAppends(int count) {

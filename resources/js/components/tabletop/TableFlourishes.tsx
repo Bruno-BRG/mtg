@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { cardMotionStrength } from '../../lib/cardMotion';
+import { bigAnimationFor, cardMotionStrength, motionMs } from '../../lib/cardMotion';
 import { FACE_DOWN_NAME, stackCard } from '../../lib/matchView';
 import { plusCounters } from '../../lib/counters';
 import type { MatchView, StackItem } from '../../types/match';
@@ -103,7 +103,7 @@ export function TableFlourishes({
         setNumbers((list) => [...list, ...fresh]);
         window.setTimeout(
             () => setNumbers((list) => list.filter((item) => !fresh.some((float) => float.key === item.key))),
-            1360,
+            motionMs(1360),
         );
     }, [view]);
 
@@ -159,6 +159,7 @@ export function TableFlourishes({
         if (!isNewTop) return;
         if (top.controller_seat === mySeat) return;
         if (top.kind === 'spell') {
+            if (!bigAnimationFor(view.match_id, 'reveal', top.name)) return;
             revealKey.current += 1;
             setReveal({ key: revealKey.current, item: top });
         } else {
@@ -210,7 +211,7 @@ export function TableFlourishes({
                         opacity: 0,
                     },
                 ],
-                { duration: REVEAL_MS, easing: 'cubic-bezier(0.2, 0.75, 0.2, 1)', fill: 'forwards' },
+                { duration: motionMs(REVEAL_MS), easing: 'cubic-bezier(0.2, 0.75, 0.2, 1)', fill: 'forwards' },
             );
             animation.onfinish = () => {
                 if (!cancelled) setReveal(null);
@@ -269,7 +270,7 @@ function shimmerPermanent(cardId: number, index: number): void {
     });
     document.body.append(shimmer);
     shimmer.addEventListener('animationend', () => shimmer.remove(), { once: true });
-    window.setTimeout(() => shimmer.remove(), SHIMMER_MS + index * 70);
+    window.setTimeout(() => shimmer.remove(), motionMs(SHIMMER_MS + index * 70));
 }
 
 /**
@@ -291,8 +292,8 @@ function flipDown(cardId: number, fromSeat: number | null, index: number): void 
             { transform: 'translate(0, 0) perspective(700px) rotateY(0deg) scale(1)', opacity: 1 },
         ],
         {
-            duration: FLIP_MS,
-            delay: index * 90,
+            duration: motionMs(FLIP_MS),
+            delay: motionMs(index * 90),
             easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)',
             composite: 'add',
             fill: 'backwards',
@@ -311,8 +312,8 @@ function flipUp(cardId: number, index: number): void {
             { transform: 'perspective(700px) rotateY(0deg) scale(1)', filter: 'brightness(1)' },
         ],
         {
-            duration: FLIP_MS,
-            delay: index * 90,
+            duration: motionMs(FLIP_MS),
+            delay: motionMs(index * 90),
             easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)',
             composite: 'add',
             fill: 'backwards',
@@ -360,13 +361,18 @@ function hurlPile(attackerIds: number[], seat: number): void {
                 },
                 { transform: `translate(${dx}px, ${dy}px) rotate(${spin}deg) scale(0.5)`, opacity: 0.9 },
             ],
-            { duration: HURL_MS, delay: index * 70, easing: 'cubic-bezier(0.3, 0.1, 0.5, 1)', fill: 'both' },
+            {
+                duration: motionMs(HURL_MS),
+                delay: motionMs(index * 70),
+                easing: 'cubic-bezier(0.3, 0.1, 0.5, 1)',
+                fill: 'both',
+            },
         );
         animation.onfinish = () => {
             piece.remove();
             if (index === flying.length - 1) burst(toX, toY);
         };
-        window.setTimeout(() => piece.remove(), HURL_MS + index * 70 + 500);
+        window.setTimeout(() => piece.remove(), motionMs(HURL_MS + index * 70) + 500);
     });
 }
 
@@ -377,7 +383,7 @@ function burst(x: number, y: number): void {
     Object.assign(ring.style, { left: `${x}px`, top: `${y}px` });
     document.body.append(ring);
     ring.addEventListener('animationend', () => ring.remove(), { once: true });
-    window.setTimeout(() => ring.remove(), 900);
+    window.setTimeout(() => ring.remove(), motionMs(900));
 }
 
 /** A short ring over the permanent that activated an ability, so the table can follow the source. */
@@ -403,7 +409,7 @@ function pulseSource(item: StackItem, view: MatchView): void {
             { opacity: 1, transform: 'scale(1)', offset: 0.35 },
             { opacity: 0, transform: 'scale(1.08)' },
         ],
-        { duration: SOURCE_PULSE_MS, easing: 'ease-out', fill: 'forwards' },
+        { duration: motionMs(SOURCE_PULSE_MS), easing: 'ease-out', fill: 'forwards' },
     );
     animation.onfinish = () => ring.remove();
     document.body.append(ring);

@@ -13,6 +13,7 @@ public final class TableRequests {
     /**
      * maxPlayers is the number of seats, from two to four. It cannot change after the table is made. bracketMin and
      * bracketMax (1 to 5) and maxDeckPrice (whole US dollars) limit the decks the seats accept; leave them out for none.
+     * clockSeconds (0 to 3600) is each person's initial time bank in seconds; leave it out for no clock.
      */
     public record CreateTableRequest(
             @NotBlank @Size(max = 80) String name,
@@ -21,11 +22,12 @@ public final class TableRequests {
             @Min(2) @Max(4) Integer maxPlayers,
             @Min(1) @Max(5) Integer bracketMin,
             @Min(1) @Max(5) Integer bracketMax,
-            @Min(1) @Max(100000) Integer maxDeckPrice) {}
+            @Min(1) @Max(100000) Integer maxDeckPrice,
+            @Min(0) @Max(3600) Integer clockSeconds) {}
 
     /**
      * Every field is optional; a missing field keeps its current value. For the deck limits, bracketMin 1, bracketMax 5
-     * and maxDeckPrice 0 remove the limit.
+     * and maxDeckPrice 0 remove the limit. clockSeconds 0 turns the clock off; a missing clockSeconds keeps it.
      */
     public record UpdateTableRequest(
             @Size(max = 80) String name,
@@ -33,7 +35,8 @@ public final class TableRequests {
             @Min(1) @Max(999) Integer startingLife,
             @Min(1) @Max(5) Integer bracketMin,
             @Min(1) @Max(5) Integer bracketMax,
-            @Min(0) @Max(100000) Integer maxDeckPrice) {}
+            @Min(0) @Max(100000) Integer maxDeckPrice,
+            @Min(0) @Max(3600) Integer clockSeconds) {}
 
     /** The invite link carries the token; a friend sends it to take an open seat. */
     public record JoinTableRequest(@NotBlank @Size(max = 64) String inviteToken) {}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { cardMotionStrength } from '../../lib/cardMotion';
+import { cardMotionStrength, motionMs } from '../../lib/cardMotion';
 import { BoardPlane, HoloField, type BoardLayout } from '../../components/tabletop/stage/HoloBoard';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import { X } from 'lucide-react';
@@ -23,11 +23,11 @@ import { frameColors, frameVars } from '../../components/tabletop/stage/cardColo
 import { tableLayout, type BoardView, type StageMode } from '../../components/tabletop/stage/geometry';
 import {
     CommandZone,
+    EffectsChip,
     LogChip,
     MY_TINT,
     Portrait,
     SEAT_TINTS,
-    SeatLabel,
     SeatPlate,
     Zones,
 } from '../../components/tabletop/stage/Hud';
@@ -66,7 +66,7 @@ import { useSession } from '../../lib/session';
 import { useApi, usePageTitle } from '../../lib/useApi';
 import { useMatch, type MatchState } from '../../lib/useMatch';
 import { useTableEvents } from '../../lib/useTableEvents';
-import type { CardView, MatchView, OptionView, PromptView, Seat } from '../../types/match';
+import type { CardView, DeckEntryView, MatchView, OptionView, PromptView, Seat } from '../../types/match';
 import type { GameTable, TableState } from '../../types/mtg';
 import ErrorPage from '../Error';
 
@@ -203,7 +203,7 @@ interface MatchTableProps {
 
 interface ZoneRef {
     seat: number;
-    zone: 'graveyard' | 'exile';
+    zone: 'graveyard' | 'exile' | 'deck';
 }
 
 /** The card the pointer is over, with its viewport rect. A live value, so hovering renders the zoom overlay only. */
@@ -383,6 +383,10 @@ function MatchTable({
     const opponents = view.players.filter((player) => player.seat !== mySeat);
     const prompt = view.prompt;
     const optionsByCard = optionsForCard(prompt);
+    /** While paying mana: the sources Auto pay would tap, as the engine's auto-payer picked them. */
+    const autoPayIds = new Set<number>(
+        prompt?.kind === 'pay_mana' ? (prompt.options.find((o) => o.kind === 'auto_pay')?.uses ?? []) : [],
+    );
     const isTargetingPrompt = prompt?.kind === 'target' || prompt?.kind === 'choose_player';
     // The card the target prompt is for, as the engine says; the last card clicked only when the engine names none.
     const targetSource = prompt?.source_card ?? castingCard;
@@ -411,7 +415,10 @@ function MatchTable({
     // Stop toggles are not plays: they live on the phase bar, so the dock lists only the rest.
     const plainOptions =
         prompt?.options.filter(
-            (option) => option.card_id === null && !targetSeatOptionIds.has(option.id) && option.kind !== 'set_stop',
+            (option) =>
+                (option.card_id === null || option.kind === 'undo_mana') &&
+                !targetSeatOptionIds.has(option.id) &&
+                option.kind !== 'set_stop',
         ) ?? [];
 
     // Blocking: the attackers facing this seat, and the answers that belong on cards rather than in the dock.
@@ -579,6 +586,13 @@ function MatchTable({
                 if (primary) {
                     e.preventDefault();
                     void choose(primary);
+                }
+            } else if ((e.key === 'z' || e.key === 'Z') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                // Z takes back the latest step of a mana payment, as in Arena.
+                const undo = prompt.options.find((o) => o.kind === 'undo_mana');
+                if (undo) {
+                    e.preventDefault();
+                    void choose(undo);
                 }
             } else if (e.key === 'Enter') {
                 // Shift+Enter passes the turn; Enter switches Auto-Pass, which passes until something needs an answer.
@@ -978,8 +992,8 @@ function MatchTable({
                 { transform: 'translate(0px, 0px)' },
             ];
             const timing: KeyframeAnimationOptions = {
-                duration: 900,
-                delay: index * 160,
+                duration: motionMs(900),
+                delay: motionMs(index * 160),
                 easing: 'cubic-bezier(.5,0,.2,1)',
             };
             spot.animate(
@@ -1245,7 +1259,10 @@ function MatchTable({
     const myCommander = me.command.find((c) => c.name !== 'Commander Effect');
     const myCommanderArt = commanderOf(mySeat, me.command);
 
-    const zoneCards = zone ? (view.players.find((player) => player.seat === zone.seat)?.[zone.zone] ?? []) : [];
+    const zoneCards =
+        zone && zone.zone !== 'deck'
+            ? (view.players.find((player) => player.seat === zone.seat)?.[zone.zone] ?? [])
+            : [];
 
     // Whole cards or art crops change only each card's picture: every size and place on the table stays the same.
     const wholeCards = cardStyle !== 'art';
@@ -1296,7 +1313,7 @@ function MatchTable({
     const actionHint =
         dockHeading?.detail ??
         (prompt?.kind === 'pay_mana'
-            ? payManaHint(prompt)
+            ? payManaHint(prompt, (id) => me?.battlefield.find((c) => c.id === id)?.name ?? null)
             : prompt && plainOptions.length === 0 && optionsByCard.size > 0
               ? selectedId === null
                   ? 'Tap a highlighted card to select it. Hold it for details.'
@@ -1366,7 +1383,9 @@ function MatchTable({
                         'data-fight': fight ? '' : undefined,
                         'data-side': mine ? 'near' : 'far',
                         'data-can-block': canBlock ? '' : undefined,
+                        'data-can-attack': canAttack ? '' : undefined,
                         'data-aim': aim,
+                        'data-auto-pay': autoPayIds.has(card.id) ? '' : undefined,
                     }}
                     face={
                         <StageFace
@@ -1656,39 +1675,24 @@ function MatchTable({
                                 />
                                 {L.multi ? (
                                     <>
-                                        <Portrait
+                                        <SeatPlate
+                                            compact
                                             cx={pcx}
                                             top={L.opponent.portraitTop}
-                                            size={L.opponent.portraitSize}
+                                            height={L.opponent.portraitSize}
                                             seat={opponent.seat}
                                             name={opponent.name}
                                             life={opponent.life}
+                                            hand={opponent.hand_size}
                                             tint={tint}
                                             active={view.active_seat === opponent.seat}
                                             art={commanderArt}
                                             bot={bot}
+                                            sleeveId={seatSleeve(opponent.seat)}
                                             targetable={targetOptionBySeat.has(opponent.seat)}
                                             onTarget={() => targetSeat(opponent.seat)}
-                                        />
-                                        {opponentEmotes[opponent.seat] && (
-                                            <div
-                                                key={opponentEmotes[opponent.seat].key}
-                                                className="stage-emote"
-                                                role="status"
-                                                style={{
-                                                    left: pcx,
-                                                    top: L.opponent.portraitTop + L.opponent.portraitSize + 34,
-                                                }}
-                                            >
-                                                {opponentEmotes[opponent.seat].text}
-                                            </div>
-                                        )}
-                                        <SeatLabel
-                                            x={panel.x + 16}
-                                            y={16}
-                                            name={opponent.name}
-                                            lines={[bot ? 'Bot' : 'Player', `${opponent.hand_size} in hand`]}
-                                            handSeat={opponent.seat}
+                                            emote={opponentEmotes[opponent.seat]}
+                                            clock={view.clock}
                                         />
                                         <div className="stage-chips" style={{ left: panel.x + 16, top: 76 }}>
                                             <button
@@ -1776,6 +1780,7 @@ function MatchTable({
                                             targetable={targetOptionBySeat.has(opponent.seat)}
                                             onTarget={() => targetSeat(opponent.seat)}
                                             emote={opponentEmotes[opponent.seat]}
+                                            clock={view.clock}
                                         />
                                     </>
                                 )}
@@ -1832,6 +1837,9 @@ function MatchTable({
                             ) : undefined
                         }
                         onOpen={(zoneName) => setZone({ seat: mySeat, zone: zoneName })}
+                        onOpenDeck={
+                            (view.decklist?.length ?? 0) > 0 ? () => setZone({ seat: mySeat, zone: 'deck' }) : undefined
+                        }
                     />
                 </BoardPlane>
 
@@ -1850,6 +1858,7 @@ function MatchTable({
                     targetable={targetOptionBySeat.has(mySeat)}
                     onTarget={() => targetSeat(mySeat)}
                     shaking={lifeShaking}
+                    clock={view.clock}
                 />
                 {activeEmote && (
                     <div className="stage-emote" style={{ left: L.cx, top: L.me.portraitTop - 44 }}>
@@ -1917,7 +1926,26 @@ function MatchTable({
                     );
                 })}
 
-                <LogChip x={L.log.x} y={L.log.y} lines={view.log ?? []} up={L.multi} />
+                <LogChip
+                    x={L.log.x}
+                    y={L.log.y}
+                    lines={view.log ?? []}
+                    up={L.multi}
+                    cardOf={(id) => findCard(view, id)}
+                    onShowCard={(card) => setInspected(card)}
+                />
+                <EffectsChip
+                    x={L.log.x + 332}
+                    y={L.log.y}
+                    up={L.multi}
+                    effects={view.effects ?? []}
+                    mySeat={mySeat}
+                    seatName={seatName}
+                    onShow={(effect) => {
+                        const card = view.players.flatMap((p) => p.battlefield).find((c) => c.id === effect.card_id);
+                        if (card) setInspected(card);
+                    }}
+                />
                 <StageMenu
                     x={L.settings.x}
                     y={L.settings.y}
@@ -2102,8 +2130,13 @@ function MatchTable({
 
             {zone && (
                 <ZoneViewer
-                    title={`${seatName(zone.seat)} · ${zone.zone === 'graveyard' ? 'Graveyard' : 'Exile'}`}
+                    title={
+                        zone.zone === 'deck'
+                            ? 'Your decklist'
+                            : `${seatName(zone.seat)} · ${zone.zone === 'graveyard' ? 'Graveyard' : 'Exile'}`
+                    }
                     cards={zoneCards}
+                    decklist={zone.zone === 'deck' ? (view.decklist ?? []) : null}
                     onClose={() => setZone(null)}
                     onInspect={setInspected}
                 />
@@ -2294,14 +2327,23 @@ function blockerNameFromTitle(title: string): string | null {
 function ZoneViewer({
     title,
     cards,
+    decklist,
     onClose,
     onInspect,
 }: {
     title: string;
     cards: CardView[];
+    /** Own decklist kinds, for the deck view; null for graveyard and exile. */
+    decklist?: DeckEntryView[] | null;
     onClose: () => void;
     onInspect: (card: CardView) => void;
 }) {
+    const [query, setQuery] = useState('');
+    const q = query.trim().toLowerCase();
+    const shownCards = q ? cards.filter((card) => card.name.toLowerCase().includes(q)) : cards;
+    const shownDeck = decklist?.filter((entry) => !q || entry.name.toLowerCase().includes(q)) ?? null;
+    const isDeck = decklist != null;
+    const emptyText = isDeck ? 'Your decklist is not shown in this game.' : 'No cards in this zone.';
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" onClick={onClose}>
             <div
@@ -2317,21 +2359,50 @@ function ZoneViewer({
                     <X className="h-4 w-4" />
                 </button>
                 <h2 className="section-title mb-4">{title}</h2>
-                <div className="flex max-h-[65vh] flex-wrap gap-3 overflow-y-auto">
-                    {cards.length === 0 ? (
-                        <p className="text-sm text-ink-muted">No cards in this zone.</p>
-                    ) : (
-                        cards.map((card) => (
-                            <TableCard
-                                key={card.id}
-                                card={cardFromView(card)}
-                                width={120}
-                                title={card.name}
-                                onClick={() => onInspect(card)}
-                            />
-                        ))
-                    )}
-                </div>
+                <input
+                    type="search"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder="Search this zone…"
+                    aria-label="Search this zone"
+                    className="mb-4 w-full rounded border border-line bg-surface-2 px-3 py-1.5 text-sm text-ink placeholder:text-ink-faint"
+                />
+                {isDeck && shownDeck ? (
+                    <div className="max-h-[65vh] overflow-y-auto pr-1">
+                        {shownDeck.length === 0 ? (
+                            <p className="text-sm text-ink-muted">{emptyText}</p>
+                        ) : (
+                            shownDeck.map((entry) => (
+                                <div key={entry.name} className="stage-deck-row">
+                                    <span className="stage-deck-name">{entry.name}</span>
+                                    <span
+                                        className={`stage-deck-count${entry.in_library === 0 ? ' stage-deck-gone' : ''}`}
+                                    >
+                                        {entry.in_library} of {entry.copies} in library
+                                    </span>
+                                </div>
+                            ))
+                        )}
+                    </div>
+                ) : (
+                    <div className="flex max-h-[65vh] flex-wrap gap-3 overflow-y-auto">
+                        {cards.length === 0 ? (
+                            <p className="text-sm text-ink-muted">{emptyText}</p>
+                        ) : shownCards.length === 0 ? (
+                            <p className="text-sm text-ink-muted">No cards match your search.</p>
+                        ) : (
+                            shownCards.map((card) => (
+                                <TableCard
+                                    key={card.id}
+                                    card={cardFromView(card)}
+                                    width={120}
+                                    title={card.name}
+                                    onClick={() => onInspect(card)}
+                                />
+                            ))
+                        )}
+                    </div>
+                )}
             </div>
         </div>
     );
@@ -2451,12 +2522,17 @@ function CardInspector({
  * What a mana prompt can do right now, said from the options the engine really offers. Space only auto-pays when that
  * option is there, and a card only pays when it is highlighted; with neither, the way out is the refuse option.
  */
-function payManaHint(prompt: PromptView): string {
-    const auto = prompt.options.some((o) => o.kind === 'auto_pay');
+function payManaHint(prompt: PromptView, nameOf: (cardId: number) => string | null): string {
+    const auto = prompt.options.find((o) => o.kind === 'auto_pay');
     const taps = prompt.options.some((o) => o.kind === 'tap_mana');
-    if (taps && auto) return 'Tap highlighted lands to pay, or press Space to auto pay.';
-    if (taps) return 'Tap highlighted lands to pay.';
-    if (auto) return 'Press Space to auto pay.';
+    const undo = prompt.options.some((o) => o.kind === 'undo_mana') ? ' Z undoes the last one.' : '';
+    const names = (auto?.uses ?? []).map(nameOf).filter((name): name is string => name !== null);
+    const autoLine =
+        names.length > 0 ? `Space auto pays with ${names.join(', ')} (outlined in blue).` : 'Press Space to auto pay.';
+    if (taps && auto) return `Tap lands to pay. ${autoLine}${undo}`;
+    if (taps) return `Tap lands to pay.${undo}`;
+    if (auto) return `${autoLine}${undo}`;
+    if (undo) return undo.trim();
     const refuse = prompt.options.find((o) => o.kind === 'decline');
     return refuse
         ? `No untapped mana can pay this. Choose "${refuse.label}" below to continue.`

@@ -82,6 +82,7 @@ export default function LobbyIndex() {
         bracket_min: '1',
         bracket_max: '5',
         max_deck_price: '',
+        clock_seconds: '0',
     });
 
     // A table takes decks of its own format only, so every deck list below shows just that format.
@@ -111,6 +112,7 @@ export default function LobbyIndex() {
                 bracket_min: Number(hostForm.data.bracket_min),
                 bracket_max: Number(hostForm.data.bracket_max),
                 max_deck_price: hostForm.data.max_deck_price ? Number(hostForm.data.max_deck_price) : null,
+                clock_seconds: Number(hostForm.data.clock_seconds) || 0,
             },
             onSuccess: ({ table }) => {
                 setShowHostModal(false);
@@ -347,6 +349,9 @@ export default function LobbyIndex() {
                                 <div className="sx-row sx-between">
                                     <span className="sx-kick capitalize">
                                         {table.format} · {table.starting_life} life
+                                        {table.clock_seconds
+                                            ? ` · ${Math.round(table.clock_seconds / 60)} min clocks`
+                                            : ''}
                                     </span>
                                     <span className="sx-status capitalize">
                                         <i className="sx-dot" />
@@ -650,6 +655,25 @@ export default function LobbyIndex() {
                                     />
                                 </label>
                             </fieldset>
+
+                            <label className="block">
+                                <span className="mb-1 block text-xs text-ink-faint">
+                                    Time bank per player (seconds)
+                                </span>
+                                <input
+                                    type="number"
+                                    min={0}
+                                    max={3600}
+                                    step={60}
+                                    value={hostForm.data.clock_seconds}
+                                    onChange={(e) => hostForm.setData('clock_seconds', e.target.value)}
+                                    className={inputClass}
+                                />
+                                <span className="mt-1 block text-xs text-ink-faint">
+                                    0 is no clock. Each person's thinking time drains only while they owe a decision;
+                                    running out loses the game.
+                                </span>
+                            </label>
 
                             <label className="block">
                                 <span className="mb-1.5 block text-sm font-medium text-ink-muted">Deck</span>

@@ -1,5 +1,6 @@
 package com.manaforge.engine.internal;
 
+import com.manaforge.engine.api.EngineTypes.AmountBounds;
 import com.manaforge.engine.api.EngineTypes.CardView;
 import com.manaforge.engine.api.EngineTypes.CombatLine;
 import com.manaforge.engine.api.EngineTypes.DeckSpec;
@@ -152,6 +153,21 @@ class CombatEffectsTest {
                 .startsWith("Assign 4 damage from Knight of Meadowgrain"));
         assertThat(names(view.players().get(0).battlefield())).contains("Knight of Meadowgrain");
         assertThat(names(view.players().get(0).graveyard())).doesNotContain("Knight of Meadowgrain");
+
+        // Where the person ordered the blockers, identical copies were told apart by their card id, and the
+        // answered choice replays from the journal under the same label.
+        assertThat(stops).anySatisfy(stop -> {
+            if (stop.prompt() == null || !stop.prompt().title().startsWith("Order the blockers for")) {
+                return;
+            }
+            List<OptionView> ordering = stop.prompt().options();
+            assertThat(ordering.stream().map(OptionView::label).distinct().count())
+                    .as("every ordering answer names a different copy").isEqualTo(ordering.size());
+            if (ordering.size() > 1) {
+                assertThat(ordering).allSatisfy(option -> assertThat(option.label())
+                        .as("a repeated name carries its card id").endsWith(" #" + option.cardId()));
+            }
+        });
     }
 
     @Test
@@ -170,6 +186,17 @@ class CombatEffectsTest {
         assertThat(view.prompt().options().get(0).label())
                 .as("deathtouch makes a single point of damage lethal, so no larger amount is forced")
                 .startsWith("1 to ");
+        // The typed-amount range is display metadata only: the offered answers are unchanged, and the prompt
+        // names the attacker the seat may see (its source card), never a face-down front.
+        AmountBounds bounds = view.prompt().amountBounds();
+        assertThat(bounds).as("damage assignment carries its amount range").isNotNull();
+        assertThat(bounds.min()).isEqualTo(1);
+        assertThat(bounds.max()).isEqualTo(4);
+        assertThat(bounds.step()).isEqualTo(1);
+        assertThat(view.prompt().options()).extracting(OptionView::label)
+                .containsExactly("1 to Wall of Wood", "2 to Wall of Wood", "3 to Wall of Wood", "4 to Wall of Wood");
+        assertThat(view.prompt().sourceCard()).as("the attacker is the prompt's card").isNotNull();
+        assertThat(view.prompt().sourceCard().name()).isEqualTo("Gifted Aetherborn");
 
         List<MatchView> assignments = stops.stream().filter(stop -> assignmentPrompt(stop) != null).toList();
         MatchView before = stops.get(stops.size() - 1);
@@ -943,6 +970,15 @@ class CombatEffectsTest {
             return null;
         }
         return view.prompt().options().stream().filter(option -> option.label().startsWith(prefix)).findFirst().orElse(null);
+    }
+
+    /** The option naming one particular copy, when several answers share a card name. */
+    private static OptionView optionForCard(MatchView view, int cardId) {
+        if (view.prompt() == null) {
+            return null;
+        }
+        return view.prompt().options().stream()
+                .filter(option -> option.cardId() != null && option.cardId() == cardId).findFirst().orElse(null);
     }
 
     private static OptionView attackDone(MatchView view) {

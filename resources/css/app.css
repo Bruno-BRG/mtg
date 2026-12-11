@@ -469,6 +469,12 @@
 }
 
 /* Cards on the play table (see components/tabletop/TableCard.tsx) */
+/* A creature that can attack or block is dragged onto its target. A finger's drag would otherwise pan the page and cancel
+   the pointer, so a draggable creature takes the whole gesture (touch-action beats the card's inline value). */
+.table-card[data-can-attack],
+.table-card[data-can-block] {
+    touch-action: none !important;
+}
 .table-card {
     position: relative;
     flex-shrink: 0;
@@ -537,6 +543,13 @@
             0 0 0 1.5px #f4dfb0,
             0 0 20px rgb(217 178 106 / 0.55);
     }
+}
+/* While paying mana: the sources Auto pay would tap, in blue so they read apart from what can be played. */
+.table-card[data-auto-pay] .table-card-body {
+    box-shadow:
+        0 0 0 2.5px #7fd0ff,
+        0 0 16px rgb(127 208 255 / 0.55) !important;
+    animation: none !important;
 }
 /* A soft pulse on what can be played; selected, tapped and combat cards keep their own animation. */
 .table-card[data-playable]:not([data-selected]):not([data-combat]):not([data-tapped]) .table-card-body {

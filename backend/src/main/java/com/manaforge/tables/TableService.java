@@ -80,7 +80,9 @@ public class TableService {
             throw ApiException.invalid("max_players", "A table has two to four seats.");
         }
         DeckRules rules = DeckRules.of(in.bracketMin(), in.bracketMax(), in.maxDeckPrice());
-        long id = tables.insert(freeCode(), principal.id(), in.name().strip(), format, players, startingLife, rules);
+        Integer clockSeconds = in.clockSeconds() != null && in.clockSeconds() > 0 ? in.clockSeconds() : null;
+        long id = tables.insert(freeCode(), principal.id(), in.name().strip(), format, players, startingLife, rules,
+                clockSeconds);
         tables.insertSeats(id, principal.id(), players);
         tables.setInviteToken(id, newInviteToken());
         GameTable created = tables.findById(id).orElseThrow();
@@ -106,7 +108,9 @@ public class TableService {
                 DeckRules.of(
                         in.bracketMin() == null ? table.bracketMin() : in.bracketMin(),
                         in.bracketMax() == null ? table.bracketMax() : in.bracketMax(),
-                        in.maxDeckPrice() == null ? table.maxDeckPrice() : in.maxDeckPrice()));
+                        in.maxDeckPrice() == null ? table.maxDeckPrice() : in.maxDeckPrice()),
+                in.clockSeconds() == null ? table.clockSeconds()
+                        : in.clockSeconds() == 0 ? null : in.clockSeconds());
         events.changed(code);
         return tables.findById(table.id()).orElseThrow();
     }

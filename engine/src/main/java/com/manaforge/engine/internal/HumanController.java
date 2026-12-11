@@ -1,6 +1,7 @@
 package com.manaforge.engine.internal;
 
 import com.google.common.collect.ListMultimap;
+import com.manaforge.engine.api.EngineTypes.AmountBounds;
 import com.manaforge.engine.api.EngineTypes.Selection;
 import com.manaforge.engine.internal.MatchRuntime.Offer;
 import forge.StaticData;
@@ -41,8 +42,11 @@ import forge.game.cost.CostPartMana;
 import forge.game.cost.CostPartWithList;
 import forge.game.cost.CostPayLife;
 import forge.game.keyword.Keyword;
+import forge.game.event.EventValueChangeType;
+import forge.game.event.GameEventZone;
 import forge.game.mana.ManaConversionMatrix;
 import forge.game.mana.ManaCostBeingPaid;
+import forge.game.mana.ManaRefundService;
 import forge.game.phase.PhaseType;
 import forge.game.player.DelayedReveal;
 import forge.game.player.PlaySpellAbility;
@@ -62,6 +66,7 @@ import forge.util.ITriggerEvent;
 import forge.util.collect.FCollectionView;
 import org.apache.commons.lang3.tuple.ImmutablePair;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -117,6 +122,9 @@ final class HumanController extends PlayerControllerAi {
         }
     }
 
+    /** Payload of the option that hands this seat to Forge's AI until its next turn. */
+    private static final Object AUTOPILOT = new Object();
+
     /** Payload of the option that lets Forge's blocking AI declare this seat's blocks. */
     private static final Object AUTO_BLOCK = new Object();
 
@@ -151,6 +159,8 @@ final class HumanController extends PlayerControllerAi {
      * must not be asked unless a play is really being made.
      */
     private int casting;
+    /** The turn at which control returns to the person after "Let the bot play this turn", or -1 when the bot is not playing. */
+    private int autopilotUntil = -1;
 
     HumanController(Game game, Player player, LobbyPlayerAi lobby, MatchRuntime match, int seat) {
         super(game, player, lobby);
@@ -184,7 +194,23 @@ final class HumanController extends PlayerControllerAi {
     }
 
     private boolean interactive() {
-        return live();
+        return live() && !autopilot();
+    }
+
+    /**
+     * Whether the bot is playing this seat: after the person chose "Let the bot play this turn", Forge's own AI makes every
+     * decision until the seat's next turn begins. The state is the turn counter, which the journal already replays, so a
+     * restart reaches the same place without recording anything but the choice.
+     */
+    private boolean autopilot() {
+        if (autopilotUntil < 0) {
+            return false;
+        }
+        if (player.getGame().getPhaseHandler().getTurn() >= autopilotUntil) {
+            autopilotUntil = -1;
+            return false;
+        }
+        return true;
     }
 
     private int pick(String kind, String title, List<Offer> offers) {
@@ -203,6 +229,11 @@ final class HumanController extends PlayerControllerAi {
 
     private int pickFor(Card source, String kind, String title, List<Offer> offers, Selection selection) {
         return match.askAbout(seat, source, kind, title, offers, selection);
+    }
+
+    /** An amount prompt about one card: the offers stay one per amount, and the table may let the seat type one. */
+    private int pickAmountFor(Card source, String title, List<Offer> offers, AmountBounds amountBounds) {
+        return match.askAmount(seat, source, "other", title, offers, amountBounds);
     }
 
     /** Declaring attackers is a choice only when some creature could attack. */
@@ -239,6 +270,9 @@ final class HumanController extends PlayerControllerAi {
 
     @Override
     public List<SpellAbility> chooseSpellAbilityToPlay() {
+        if (autopilot()) {
+            return super.chooseSpellAbilityToPlay();
+        }
         return match.fixture() ? fixturePriority() : deckPriority();
     }
 
@@ -379,6 +413,11 @@ final class HumanController extends PlayerControllerAi {
                         null, stop));
             }
         }
+        // Appended after every other answer, so the plays and stops keep their journaled positions. Only a solo playtest
+        // (every other seat a bot) offers it, and only on the seat's own turn.
+        if (!stackWaits && match.othersAreBots(seat) && game.getPhaseHandler().getPlayerTurn() == player) {
+            offers.add(new Offer("autopilot", "Let the bot play this turn", null, AUTOPILOT));
+        }
         String title = stackWaits ? topOfStack(game) + " is on the stack"
                 : decking == player ? "Your library is empty: you lose when you draw"
                 : decking != null ? decking.getName() + "'s library is empty: they lose when they draw"
@@ -396,6 +435,11 @@ final class HumanController extends PlayerControllerAi {
                 stops.add(stop);
             }
             return deckPriority();
+        }
+        if (payload == AUTOPILOT) {
+            // The AI plays through the opponents' turns too, until the turn that is this seat's again.
+            autopilotUntil = game.getPhaseHandler().getTurn() + match.seatCount();
+            return super.chooseSpellAbilityToPlay();
         }
         if (payload == PASS_TURN) {
             passingFrom = game.getPhaseHandler().getTurn();
@@ -1157,7 +1201,7 @@ final class HumanController extends PlayerControllerAi {
      */
     @Override
     public CardCollectionView chooseCardsToDiscardToMaximumHandSize(int numDiscard) {
-        if (!live()) {
+        if (!interactive()) {
             return super.chooseCardsToDiscardToMaximumHandSize(numDiscard);
         }
         String title = numDiscard == 1 ? "Discard a card to hand size" : "Discard " + numDiscard + " cards to hand size";
@@ -1171,7 +1215,7 @@ final class HumanController extends PlayerControllerAi {
     @Override
     public CardCollection chooseCardsToDiscardFrom(Player discarder, SpellAbility sa, CardCollection validCards,
             int min, int max, DelayedReveal delayedReveal) {
-        if (!live() || validCards.isEmpty()) {
+        if (!interactive() || validCards.isEmpty()) {
             return super.chooseCardsToDiscardFrom(discarder, sa, validCards, min, max, delayedReveal);
         }
         if (delayedReveal != null && discarder != player) {
@@ -1213,7 +1257,7 @@ final class HumanController extends PlayerControllerAi {
      */
     @Override
     public void declareAttackers(Player attacker, Combat combat) {
-        if (!live()) {
+        if (!interactive()) {
             super.declareAttackers(attacker, combat);
             return;
         }
@@ -1289,7 +1333,7 @@ final class HumanController extends PlayerControllerAi {
      */
     @Override
     public void declareBlockers(Player defender, Combat combat) {
-        if (!live()) {
+        if (!interactive()) {
             super.declareBlockers(defender, combat);
             return;
         }
@@ -1473,7 +1517,7 @@ final class HumanController extends PlayerControllerAi {
             int lethal = Math.min(left, Math.max(1, ComputerUtilCombat.getEnoughDamageToKill(blocker, left, attacker, true)));
             int amount = last && !trample ? left : chooseAmount(
                     "Assign " + damageDealt + " damage from " + attacker.getName() + ": how much to " + blocker.getName() + "?",
-                    lethal, left, blocker.getName());
+                    lethal, left, blocker.getName(), attacker);
             shares.merge(blocker, amount, Integer::sum);
             left -= amount;
         }
@@ -1489,6 +1533,14 @@ final class HumanController extends PlayerControllerAi {
     }
 
     private int chooseAmount(String title, int min, int max, String noun) {
+        return chooseAmount(title, min, max, noun, null);
+    }
+
+    /**
+     * One option per amount, unchanged for the journal; amountBounds only tells the table the range it may offer
+     * as a typed value, submitting the offered option for it. source, when the seat may see it, is the prompt's card.
+     */
+    private int chooseAmount(String title, int min, int max, String noun, Card source) {
         if (min >= max) {
             return min;
         }
@@ -1496,7 +1548,7 @@ final class HumanController extends PlayerControllerAi {
         for (int amount = min; amount <= max; amount++) {
             offers.add(new Offer("other", amount + " to " + noun, null, amount));
         }
-        return min + pick("other", title, offers);
+        return min + pickAmountFor(source, title, offers, new AmountBounds(min, max, 1));
     }
 
     /**
@@ -1565,11 +1617,36 @@ final class HumanController extends PlayerControllerAi {
             positions.add(position);
         }
         int at = chooseOne("other", "other", "Where does " + blocker.getName() + " go among " + attacker.getName() + "'s blockers?",
-                positions, position -> position == 0 ? "First" : "After " + oldBlockers.get(position - 1).getName(),
+                positions, position -> position == 0 ? "First"
+                        : "After " + orderLabel(oldBlockers.get(position - 1), withBlocker(oldBlockers, blocker)),
                 position -> null, false);
         var ordered = new CardCollection(oldBlockers);
         ordered.add(at, blocker);
         return ordered;
+    }
+
+    /** The blockers already ordered plus the one being placed, for naming a position among them. */
+    private static List<Card> withBlocker(CardCollection ordered, Card blocker) {
+        var all = new ArrayList<Card>();
+        ordered.forEach(all::add);
+        all.add(blocker);
+        return all;
+    }
+
+    /**
+     * A card's name as the seat may read it, with its id appended when another candidate shares the name, so two
+     * copies of one card never offer the same answer. Unique names stay bare, keeping their journal keys unchanged.
+     * The id is public already (it is the card's CardView id) and guarantees the answers differ where stats cannot.
+     */
+    private String orderLabel(Card card, Iterable<Card> candidates) {
+        String name = ViewProjector.nameFor(card, player);
+        int sameName = 0;
+        for (Card candidate : candidates) {
+            if (ViewProjector.nameFor(candidate, player).equals(name)) {
+                sameName++;
+            }
+        }
+        return sameName > 1 ? name + " #" + card.getId() : name;
     }
 
     /** Puts cards in order, the first one picked first. The last card follows by itself. */
@@ -1579,7 +1656,7 @@ final class HumanController extends PlayerControllerAi {
         int placed = remaining.size() - 1;
         while (remaining.size() > 1) {
             Card next = chooseOne("choose_card", "choose_card", ordered.isEmpty() ? title : title + " (next)", remaining,
-                    Card::getName, card -> card, false,
+                    card -> orderLabel(card, remaining), card -> card, false,
                     selection(ordered.size(), placed, placed, remaining.size() - 1));
             remaining.remove(next);
             ordered.add(next);
@@ -1895,10 +1972,22 @@ final class HumanController extends PlayerControllerAi {
         var pool = player.getManaPool();
         String name = ability.getHostCard() == null ? "this" : ViewProjector.publicName(ability.getHostCard());
         boolean attackTax = prompt != null && prompt.startsWith(ATTACK_TAX_PROMPT);
+        // What this payment did so far, latest first, so the person can take back one step at a time.
+        var steps = new ArrayDeque<PaymentStep>();
         while (!toPay.isPaid()) {
             var offers = new ArrayList<Offer>();
-            if (ComputerUtilMana.canPayManaCost(toPay, ability, player, effect)) {
-                offers.add(new Offer("auto_pay", "Auto pay", null, AUTO_PAY));
+            // The auto-payer's own dry run, on a copy of the cost: what canPayManaCost asks, plus the sources it picked.
+            CardCollection autoSources =
+                    ComputerUtilMana.getManaSourcesToPayCost(new ManaCostBeingPaid(toPay), ability, player, effect);
+            if (autoSources != null) {
+                var uses = new ArrayList<Integer>();
+                for (Card source : autoSources) {
+                    Integer id = cardId(source);
+                    if (id != null && !uses.contains(id)) {
+                        uses.add(id);
+                    }
+                }
+                offers.add(new Offer("auto_pay", "Auto pay", null, AUTO_PAY, null, List.copyOf(uses)));
             }
             for (byte color : ManaAtom.MANATYPES) {
                 if (pool.getAmountOfColor(color) > 0 && toPay.isAnyPartPayableWith(color, pool)) {
@@ -1912,6 +2001,10 @@ final class HumanController extends PlayerControllerAi {
             }
             // Refusing a tax keeps the creature home; refusing an unless-cost lets the effect happen.
             offers.add(new Offer("decline", attackTax ? "Don't attack with " + name : effect ? "Don't pay" : "Cancel", null, null));
+            // Last, so the options before it keep the positions older journals recorded for them.
+            if (!steps.isEmpty()) {
+                offers.add(new Offer("undo_mana", "Undo " + steps.peek().label(), steps.peek().cardId(), UNDO_MANA));
+            }
             String title = attackTax
                     ? "Pay " + toPay.toString(false, pool) + " to attack with " + name + attackTaxSourceNote(ability.getHostCard())
                     : "Pay " + toPay.toString(false, pool) + " for " + name;
@@ -1923,13 +2016,62 @@ final class HumanController extends PlayerControllerAi {
             if (payload == AUTO_PAY) {
                 return ComputerUtilMana.payManaCost(toPay, ability, player, effect);
             }
+            if (payload == UNDO_MANA) {
+                undoPaymentStep(steps.pop(), toPay, ability);
+                continue;
+            }
+            var before = new ManaCostBeingPaid(toPay);
+            int spentBefore = ability.getPayingMana().size();
             if (payload instanceof Byte color) {
                 pool.tryPayCostWithColor(color, ability, toPay, ability.getPayingMana());
+                steps.push(new PaymentStep(before, spentBefore, null,
+                        "floating {" + MagicColor.toShortString(color) + "}", null));
             } else {
-                activateManaSource((SpellAbility) payload, toPay, ability);
+                var mana = (SpellAbility) payload;
+                activateManaSource(mana, toPay, ability);
+                Card source = mana.getHostCard();
+                steps.push(new PaymentStep(before, spentBefore, mana, source.getName(), cardId(source)));
             }
         }
         return true;
+    }
+
+    /**
+     * One step of a person's mana payment: the cost before it, how much of the paid-for ability's spent mana came
+     * before it, and the mana ability it activated, if any (null when floating mana was spent).
+     */
+    private record PaymentStep(ManaCostBeingPaid before, int spentBefore, SpellAbility manaAbility, String label,
+            Integer cardId) {}
+
+    /**
+     * Takes back the latest step of a payment, as Forge's desktop undo does at priority: the mana it spent goes back to
+     * the pool, and a mana ability that can be reversed (CR 733.1; a plain tap, not a sacrifice or one that set off a
+     * trigger) is reversed, which takes its mana back out of the pool and untaps its source. Mana from one that cannot
+     * be reversed stays floating. The cost goes back to what it was before the step.
+     */
+    private void undoPaymentStep(PaymentStep step, ManaCostBeingPaid toPay, SpellAbility paidFor) {
+        var pool = player.getManaPool();
+        var paying = paidFor.getPayingMana();
+        var spent = paying.subList(Math.min(step.spentBefore(), paying.size()), paying.size());
+        var refunded = new ArrayList<>(spent);
+        spent.clear();
+        pool.addMana(refunded);
+        SpellAbility mana = step.manaAbility();
+        if (mana != null) {
+            var abilities = paidFor.getPayingManaAbilities();
+            int at = abilities.lastIndexOf(mana);
+            if (at >= 0) {
+                abilities.remove(at);
+            }
+            if (mana.undo()) {
+                // What the mana ability itself paid for (a filter land's mana) comes back the same way.
+                new ManaRefundService(mana).refundManaPaid();
+            }
+            player.getGame().getStack().clearUndoStack(mana);
+        }
+        toPay.restore(step.before());
+        player.getGame().fireEvent(
+                new GameEventZone(ZoneType.Battlefield, player, EventValueChangeType.ComplexUpdate, null));
     }
 
     /** Forge's wording for the cost a creature pays to attack (CombatUtil), which the attack tax prompt starts with. */
@@ -1964,6 +2106,7 @@ final class HumanController extends PlayerControllerAi {
     }
 
     private static final Object AUTO_PAY = new Object();
+    private static final Object UNDO_MANA = new Object();
     private static final Object CANCEL = new Object();
     private static final Object KEEP_TARGETS = new Object();
     private static final Object CHANGE_TARGETS = new Object();

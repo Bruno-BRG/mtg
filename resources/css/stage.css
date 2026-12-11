@@ -753,6 +753,42 @@
     cursor: crosshair;
     animation: stageTgtPulse 1.3s ease-in-out infinite;
 }
+/* A seat's bank under its life plate (the viewer's portrait) or beside life on a nameplate: display only. */
+.stage-bank,
+.stage-plate-bank {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.stage-bank {
+    position: absolute;
+    z-index: 9;
+    transform: translateX(-50%);
+    padding: 2px 10px;
+    border-radius: 10px;
+    background: rgb(7 8 13 / 0.9);
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.18);
+    font:
+        600 12px/16px Inter,
+        sans-serif;
+    color: #d6d8e3;
+}
+.stage-plate-bank {
+    padding-left: 14px;
+    border-left: 1px solid rgb(255 255 255 / 0.14);
+    font:
+        600 15px/1 Inter,
+        sans-serif;
+    color: #d6d8e3;
+}
+.stage-plate-sm .stage-plate-bank {
+    padding-left: 8px;
+    font-size: 12px;
+}
+.stage-bank[data-urgent],
+.stage-plate-bank[data-urgent] {
+    color: #ff7a7a;
+}
+
 .stage-life {
     position: absolute;
     z-index: 9;
@@ -787,6 +823,39 @@
     transform: translateX(-50%);
     transform-origin: 50% 100%;
     white-space: nowrap;
+}
+/* The same plate on a shared multiplayer panel: tighter, so neighbours never overlap. */
+.stage-plate-sm {
+    gap: 8px;
+    padding: 0 12px 0 4px;
+    max-width: calc(100% - 8px);
+}
+.stage-plate-sm .stage-plate-avatar {
+    width: 36px;
+    height: 36px;
+}
+.stage-plate-sm .stage-plate-who b {
+    font-size: 15px;
+    line-height: 18px;
+}
+.stage-plate-sm .stage-plate-who span {
+    font-size: 10px;
+    line-height: 13px;
+}
+.stage-plate-sm .stage-plate-life {
+    padding-left: 8px;
+    font-size: 20px;
+}
+.stage-plate-sm .stage-plate-hand {
+    font-size: 13px;
+}
+.stage-plate-sm .stage-plate-sleeve {
+    width: 15px;
+    height: 21px;
+}
+.stage-plate-sm .stage-plate-emote {
+    left: auto;
+    right: calc(100% + 8px);
 }
 .stage-board3d:not(.stage-board-flat) .stage-plate {
     transform: translateX(-50%) rotateX(-40deg);
@@ -1011,6 +1080,115 @@
 .stage-log-turn {
     color: #f2c46d;
     font-weight: 600;
+}
+.stage-log-count {
+    color: #f2c46d;
+    font-weight: 600;
+}
+.stage-log-card {
+    color: inherit;
+    text-decoration: underline dotted rgb(242 196 109 / 0.7);
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+.stage-deck-btn {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+.stage-deck-btn:hover {
+    color: #f2c46d;
+}
+.stage-deck-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 3px 0;
+}
+.stage-deck-name {
+    color: #e8eaf2;
+}
+.stage-deck-count {
+    color: #8f93a6;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.stage-deck-gone {
+    color: #5f6376;
+}
+.stage-log-hover {
+    position: fixed;
+    z-index: 40;
+    pointer-events: none;
+    filter: drop-shadow(0 18px 36px rgb(0 0 0 / 0.65));
+}
+
+/* Effects in force (Master Duel's "!" list), beside the log */
+.stage-effectschip {
+    width: 300px;
+    z-index: 26;
+}
+.stage-effectsbtn {
+    width: auto;
+}
+.stage-effects-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 10px;
+    background: #f2c46d;
+    color: #15120e;
+    font-weight: 800;
+}
+.stage-effect {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+.stage-effect + .stage-effect {
+    padding-top: 8px;
+    border-top: 1px solid rgb(255 255 255 / 0.08);
+}
+.stage-effect-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+.stage-effect-head b,
+.stage-effect-head button {
+    padding: 0;
+    border: 0;
+    background: none;
+    font:
+        600 13px/18px Inter,
+        sans-serif;
+    color: #ffffff;
+    text-align: left;
+}
+.stage-effect-head button {
+    cursor: pointer;
+}
+.stage-effect-head button:hover {
+    color: #f2c46d;
+}
+.stage-effect-head small {
+    flex: none;
+    color: #8f93a6;
+    font-size: 11px;
+}
+.stage-effect p {
+    margin: 0;
+    font:
+        400 12.5px/17px Inter,
+        sans-serif;
+    color: #b9bccb;
 }
 
 /* Preview */
@@ -1941,6 +2119,46 @@ button.stage-chip {
     font:
         500 13px/1.2 Inter,
         sans-serif;
+}
+
+/* A typed amount (damage to one blocker): steppers and a number box over the offered answers below. */
+.stage-amount {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.stage-amount-row {
+    display: flex;
+    gap: 6px;
+    align-items: stretch;
+}
+.stage-amount-step {
+    flex: none;
+    width: 44px;
+    padding: 6px 0;
+    font-size: 18px;
+}
+.stage-amount-input {
+    flex: 1;
+    min-width: 0;
+    min-height: 46px;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 12px;
+    background: rgb(10 11 18 / 0.92);
+    color: #ffffff;
+    font:
+        600 16px/1 Inter,
+        sans-serif;
+    text-align: center;
+    box-shadow: inset 0 0 0 1px rgb(242 196 109 / 0.55);
+    outline: none;
+}
+.stage-amount-input:focus {
+    box-shadow: inset 0 0 0 2px #f2c46d;
+}
+.stage-amount-input:disabled {
+    opacity: 0.55;
 }
 
 /* What makes a battlefield card a solid thing lying on the mat: under it, on the mat itself, its edge and the

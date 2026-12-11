@@ -1,6 +1,10 @@
 package com.manaforge.engine.internal;
 
+import com.manaforge.engine.api.EngineTypes.CardRef;
 import com.manaforge.engine.api.EngineTypes.CardView;
+import com.manaforge.engine.api.EngineTypes.ClockView;
+import com.manaforge.engine.api.EngineTypes.DeckEntryView;
+import com.manaforge.engine.api.EngineTypes.DeckSpec;
 import com.manaforge.engine.api.EngineTypes.CombatLine;
 import com.manaforge.engine.api.EngineTypes.DungeonRoom;
 import com.manaforge.engine.api.EngineTypes.LogLine;
@@ -50,14 +54,17 @@ final class ViewProjector {
     private final String matchId;
     private final String forgeRevision;
     private final PrintingIndex printing;
+    /** The deck each seat began the match with, for the viewer's own decklist. Null in fixture games. */
+    private final List<DeckSpec> decks;
 
     /** Each seat's player, kept from game start: Forge drops a player who loses from game.getPlayers(). */
     private List<Player> seats = List.of();
 
-    ViewProjector(String matchId, String forgeRevision, PrintingIndex printing) {
+    ViewProjector(String matchId, String forgeRevision, PrintingIndex printing, List<DeckSpec> decks) {
         this.matchId = matchId;
         this.forgeRevision = forgeRevision;
         this.printing = printing;
+        this.decks = decks;
     }
 
     /** Records the seats of a newly created game. Must run before the first projection. */
@@ -81,6 +88,11 @@ final class ViewProjector {
 
     /** The view for one seat. The prompt is attached only when it belongs to that seat. */
     MatchView project(Game game, int seat, long revision, String status, PromptView prompt) {
+        return project(game, seat, revision, status, prompt, ClockView.disabled());
+    }
+
+    /** The view for one seat with the clock state MatchRuntime owns, identical for every viewer. */
+    MatchView project(Game game, int seat, long revision, String status, PromptView prompt, ClockView clock) {
         var phase = game.getPhaseHandler().getPhase();
         boolean over = game.isGameOver();
         var players = new ArrayList<PlayerView>();
@@ -106,16 +118,91 @@ final class ViewProjector {
                 log(game, seat),
                 opening,
                 table(game),
+                ActiveEffects.of(game, seats.get(seat), this::seatOf),
+                decklist(game, seat),
+                clock,
                 0);
+    }
+
+    /**
+     * The viewing seat's own deck as the match began, each kind with how many copies started in it and how many of
+     * those are still in its library. Only the viewer's own list: a decklist is the seat's private information until
+     * cards are revealed, so every other seat sees an empty list. Null decks (fixture games) also yield empty.
+     */
+    private List<DeckEntryView> decklist(Game game, int seat) {
+        if (decks == null || seat < 0 || seat >= decks.size()) {
+            return List.of();
+        }
+        DeckSpec deck = decks.get(seat);
+        if (deck == null) {
+            return List.of();
+        }
+        var inLibrary = new java.util.HashMap<String, Integer>();
+        Player owner = seats.get(seat);
+        for (Card card : owner.getCardsIn(ZoneType.Library)) {
+            inLibrary.merge(card.getName(), 1, Integer::sum);
+        }
+        var entries = new java.util.ArrayList<DeckEntryView>();
+        addDeckEntries(entries, deck.mainboard(), inLibrary);
+        addDeckEntries(entries, deck.commanders(), inLibrary);
+        if (deck.companion() != null) {
+            addDeckEntries(entries, List.of(deck.companion()), inLibrary);
+        }
+        return List.copyOf(entries);
+    }
+
+    /** Appends one entry per distinct card name in refs, with its starting copies and how many remain in the library. */
+    private void addDeckEntries(List<DeckEntryView> entries, List<CardRef> refs, java.util.Map<String, Integer> inLibrary) {
+        var byName = new java.util.LinkedHashMap<String, int[]>();
+        var printingOf = new java.util.LinkedHashMap<String, CardRef>();
+        for (CardRef ref : refs) {
+            byName.computeIfAbsent(ref.name(), name -> new int[1])[0] += ref.quantity();
+            printingOf.putIfAbsent(ref.name(), ref);
+        }
+        for (var entry : byName.entrySet()) {
+            String name = entry.getKey();
+            CardRef ref = printingOf.get(name);
+            String scryfallId = null;
+            if (ref.setCode() != null && ref.collectorNumber() != null) {
+                scryfallId = printing.scryfallId(ref.setCode(), ref.collectorNumber()).orElse(null);
+            }
+            if (scryfallId == null) {
+                scryfallId = printing.scryfallIdByName(name).orElse(null);
+            }
+            entries.add(new DeckEntryView(name, scryfallId, entry.getValue()[0],
+                    inLibrary.getOrDefault(name, 0)));
+        }
     }
 
     /** How many lines of the game log a view carries. */
     private static final int LOG_LINES = 80;
 
-    /** The last LOG_LINES lines of the game log, which is what a view carries. */
+    /** The last LOG_LINES groups of the game log, which is what a view carries. */
     private List<LogLine> log(Game game, int seat) {
         List<LogLine> lines = fullLog(game, seat);
         return List.copyOf(lines.subList(Math.max(0, lines.size() - LOG_LINES), lines.size()));
+    }
+
+    /**
+     * Folds runs of lines that say the same thing into one, so a turn that draws three cards or makes five tokens reads
+     * once ("Grizzly Bears was put into graveyard from battlefield (×3)") instead of three times. Only consecutive lines
+     * fold, never across a different line, and a turn header never folds: each turn keeps its own place in the log.
+     */
+    static List<LogLine> grouped(List<LogLine> lines) {
+        var groups = new ArrayList<LogLine>();
+        for (LogLine line : lines) {
+            int lastIndex = groups.size() - 1;
+            if (lastIndex >= 0 && !"turn".equals(line.type())) {
+                LogLine last = groups.get(lastIndex);
+                if (last.type().equals(line.type()) && last.text().equals(line.text())
+                        && Objects.equals(last.cardId(), line.cardId())) {
+                    groups.set(lastIndex, new LogLine(last.type(), last.text(), last.cardId(), last.count() + 1));
+                    continue;
+                }
+            }
+            groups.add(line);
+        }
+        return List.copyOf(groups);
     }
 
     /**
@@ -141,14 +228,33 @@ final class ViewProjector {
                 continue;
             }
             lines.add(new LogLine(type.name().toLowerCase(java.util.Locale.ROOT),
-                    logText(type, entry.message(), entry.sourceCard())));
+                    logText(type, entry.message(), entry.sourceCard()), logCard(game, seats.get(seat), entry.sourceCard()), 1));
         }
         for (var note : notes) {
             if (note.at() >= index) {
                 lines.add(new LogLine("information", note.text()));
             }
         }
-        return List.copyOf(lines);
+        return grouped(lines);
+    }
+
+    /**
+     * The card a log line is about, as it stands now, when this viewer can see it: its engine id, which the table shows
+     * on a hover. Null when Forge named no card, when the card is face down to this viewer, or when it has left public
+     * zones for good (a token that died), so its text is never handed to a seat that cannot see the card.
+     */
+    private Integer logCard(Game game, Player viewer, forge.game.card.CardView source) {
+        if (source == null || source.isFaceDown() || source.getId() <= 0) {
+            return null;
+        }
+        for (var zone : List.of(ZoneType.Battlefield, ZoneType.Graveyard, ZoneType.Exile, ZoneType.Command, ZoneType.Stack)) {
+            for (Card card : game.getCardsIn(zone)) {
+                if (card.getId() == source.getId()) {
+                    return visibleTo(card, viewer) ? card.getId() : null;
+                }
+            }
+        }
+        return null;
     }
 
     /** Card ids in Forge's log lines, such as "(35)": a player cannot use them. */
@@ -212,7 +318,8 @@ final class ViewProjector {
     static MatchView withFrame(MatchView view, long frame) {
         return new MatchView(view.matchId(), view.seat(), view.revision(), view.turn(), view.phase(), view.activeSeat(),
                 view.finished(), view.winnerSeat(), view.status(), view.players(), view.stack(), view.prompt(),
-                view.forgeRevision(), view.waitingSeat(), view.combat(), view.log(), view.opening(), view.table(), frame);
+                view.forgeRevision(), view.waitingSeat(), view.combat(), view.log(), view.opening(), view.table(),
+                view.effects(), view.decklist(), view.clock(), frame);
     }
 
     /** Same view with a different status, revision or prompt. Used for the running placeholder and for errors. */
@@ -236,6 +343,9 @@ final class ViewProjector {
                 view.log(),
                 view.opening(),
                 view.table(),
+                view.effects(),
+                view.decklist(),
+                view.clock(),
                 view.frame());
     }
 

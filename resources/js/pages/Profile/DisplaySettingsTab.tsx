@@ -3,7 +3,16 @@ import { Check } from 'lucide-react';
 import { ProxyCard } from '../../components/ProxyCard';
 import type { BoardView } from '../../components/tabletop/stage/geometry';
 import { CARD_ART_MODES } from '../../lib/cardArt';
-import { readCardMotion, setCardMotion, type CardMotion } from '../../lib/cardMotion';
+import {
+    readAnimationSpeed,
+    readBigAnimationsOnce,
+    readCardMotion,
+    setAnimationSpeed,
+    setBigAnimationsOnce,
+    setCardMotion,
+    type AnimationSpeed,
+    type CardMotion,
+} from '../../lib/cardMotion';
 import { readTableCardStyle, setTableCardStyle, type TableCardStyle } from '../../lib/cardStyle';
 import { DEVICE_OPTIONS, setDeviceSetting, useDevice } from '../../lib/device';
 import {
@@ -67,6 +76,8 @@ export const DisplaySettingsTab: React.FC<DisplaySettingsTabProps> = ({
     onChangeCardArtMode,
 }) => {
     const [motion, setMotion] = React.useState<CardMotion>(() => readCardMotion());
+    const [speed, setSpeed] = React.useState<AnimationSpeed>(() => readAnimationSpeed());
+    const [bigOnce, setBigOnce] = React.useState<boolean>(() => readBigAnimationsOnce());
     const [themeId, setThemeId] = React.useState<string>(() => getSavedThemeId());
     const performanceMode = usePerformanceMode();
     const showFps = useShowFps();
@@ -127,6 +138,52 @@ export const DisplaySettingsTab: React.FC<DisplaySettingsTabProps> = ({
                         );
                     })}
                 </div>
+
+                <div className="flex items-center justify-between gap-4 border-t border-line pt-3.5">
+                    <div>
+                        <b className="block text-xs font-semibold text-ink">Fast table animations</b>
+                        <span className="text-[11px] text-ink-faint">
+                            Draws, plays, combat and spells move in half the time.
+                        </span>
+                    </div>
+                    <button
+                        type="button"
+                        role="switch"
+                        aria-checked={speed === 'fast'}
+                        aria-label="Fast table animations"
+                        onClick={() => {
+                            const next = speed === 'fast' ? 'normal' : 'fast';
+                            setAnimationSpeed(next);
+                            setSpeed(next);
+                        }}
+                        className={'sx-switch shrink-0' + (speed === 'fast' ? ' on' : '')}
+                    >
+                        <i />
+                    </button>
+                </div>
+
+                <div className="flex items-center justify-between gap-4 border-t border-line pt-3.5">
+                    <div>
+                        <b className="block text-xs font-semibold text-ink">Big animations only the first time</b>
+                        <span className="text-[11px] text-ink-faint">
+                            A drawn card held up, a played card's arc and an opponent's spell shown large play once per
+                            card name in a match; after that the card just moves.
+                        </span>
+                    </div>
+                    <button
+                        type="button"
+                        role="switch"
+                        aria-checked={bigOnce}
+                        aria-label="Big animations only the first time"
+                        onClick={() => {
+                            setBigAnimationsOnce(!bigOnce);
+                            setBigOnce(!bigOnce);
+                        }}
+                        className={'sx-switch shrink-0' + (bigOnce ? ' on' : '')}
+                    >
+                        <i />
+                    </button>
+                </div>
             </section>
 
             {/* GRAPHICS & PERFORMANCE */}
@@ -173,11 +230,7 @@ export const DisplaySettingsTab: React.FC<DisplaySettingsTabProps> = ({
                                         <span
                                             key={n}
                                             className={`h-1 flex-1 rounded-full ${
-                                                n <= pips
-                                                    ? active
-                                                        ? 'bg-gold'
-                                                        : 'bg-ink/50'
-                                                    : 'bg-surface-3'
+                                                n <= pips ? (active ? 'bg-gold' : 'bg-ink/50') : 'bg-surface-3'
                                             }`}
                                         />
                                     ))}
@@ -256,7 +309,10 @@ export const DisplaySettingsTab: React.FC<DisplaySettingsTabProps> = ({
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(240px,auto)_minmax(0,1fr)] lg:items-start">
                     {/* Live Card Preview */}
                     <div className="flex flex-col items-center gap-2.5 rounded-xl border border-line bg-surface-2/40 p-5">
-                        <div style={{ width: Math.min(hoverCardWidth, 340) }} className="transition-[width] duration-150">
+                        <div
+                            style={{ width: Math.min(hoverCardWidth, 340) }}
+                            className="transition-[width] duration-150"
+                        >
                             <ProxyCard
                                 card={STARTER_COMMANDER_DECK[0].card}
                                 artMode={cardArtMode}

@@ -126,6 +126,8 @@ export interface GameTable {
     bracket_min: number | null;
     bracket_max: number | null;
     max_deck_price: number | null;
+    /** Each person's initial time bank in seconds for matches at this table. Null is no clock. */
+    clock_seconds: number | null;
     status: string;
     seats?: Seat[];
     created_at: string;

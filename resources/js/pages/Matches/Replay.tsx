@@ -171,6 +171,9 @@ export default function MatchReplayPage() {
                                             className={`text-[13px] leading-snug ${TONE[line.type] ?? 'text-ink-muted'}`}
                                         >
                                             {line.text}
+                                            {(line.count ?? 1) > 1 && (
+                                                <span className="text-gold-soft"> (×{line.count})</span>
+                                            )}
                                         </li>
                                     ))}
                                 </ol>

@@ -64,7 +64,7 @@ export interface TableLayout {
         landY: number;
         creatureY: number;
         rowWidth: number;
-        /** With one opponent, the top of its nameplate; with several, the top of each portrait. */
+        /** The top of each opponent's nameplate (portrait, name, life and hand in one plate). */
         portraitTop: number;
         portraitSize: number;
         /** Where the opponent's playmat begins: under its nameplate's foot, or past its portrait with several. */

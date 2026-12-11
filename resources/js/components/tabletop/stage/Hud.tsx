@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Bot, UserRound } from 'lucide-react';
 import { catalogImageUrl } from '../../../lib/cardArt';
-import type { CardView, LogLine } from '../../../types/match';
+import type { CardView, ClockView, EffectView, LogLine } from '../../../types/match';
+import { SeatClock } from '../SeatClock';
+import { cardFromView } from '../../../lib/matchView';
+import { ProxyCard } from '../../ProxyCard';
 import { SleeveBack } from '../../SleeveBack';
 import { LifeChange } from '../TableCues';
 import { PileStack } from './HoloBoard';
@@ -27,6 +30,8 @@ interface PortraitProps {
     targetable: boolean;
     onTarget: () => void;
     shaking?: boolean;
+    /** The frame's clock snapshot; the bank shows under the life plate when the table has a clock. */
+    clock?: ClockView | null;
 }
 
 /** A round portrait with the life plate under it (portrait() in the prototype). It is also the seat's target. */
@@ -45,6 +50,7 @@ export function Portrait({
     targetable,
     onTarget,
     shaking = false,
+    clock,
 }: PortraitProps) {
     const ring = active ? GOLD : tint;
     return (
@@ -91,6 +97,14 @@ export function Portrait({
                 {life}
                 <LifeChange life={life} />
             </div>
+            {clock?.enabled && (
+                <SeatClock
+                    clock={clock}
+                    seat={seat}
+                    className="stage-bank"
+                    style={{ left: cx, top: top + size + 24 }}
+                />
+            )}
         </>
     );
 }
@@ -106,6 +120,8 @@ interface ZonesProps {
     /** The top of the library when an effect shows it. */
     libraryTop?: ReactNode;
     onOpen: (zone: 'graveyard' | 'exile') => void;
+    /** Opens the viewer's own decklist; when set, the library pile is a button that opens it. */
+    onOpenDeck?: () => void;
     /**
      * Where each pile lies on the field, from x and y. Without it the three stand side by side (the four-player
      * table's opponents).
@@ -128,6 +144,7 @@ export function Zones({
     sleeveId,
     libraryTop,
     onOpen,
+    onOpenDeck,
     places,
     size,
     real = false,
@@ -144,22 +161,43 @@ export function Zones({
                 ...(size ? { ['--pile-w' as string]: `${size[0]}px`, ['--pile-h' as string]: `${size[1]}px` } : {}),
             }}
         >
-            <div
-                className="stage-zone"
-                style={at('library')}
-                title={library === 0 ? 'Library: empty. Drawing from it loses the game.' : `Library: ${library}`}
-                data-library-seat={seat}
-                data-empty={library === 0 ? '' : undefined}
-            >
-                <PileStack count={library}>
-                    {libraryTop ?? (
-                        <div className="stage-pile">
-                            <SleeveBack sleeveId={sleeveId} compact />
-                        </div>
-                    )}
-                </PileStack>
-                <span className="stage-zc">{library}</span>
-            </div>
+            {onOpenDeck ? (
+                <button
+                    type="button"
+                    className="stage-zone"
+                    style={at('library')}
+                    title={`Library: ${library}. Open your decklist`}
+                    data-library-seat={seat}
+                    data-empty={library === 0 ? '' : undefined}
+                    onClick={onOpenDeck}
+                >
+                    <PileStack count={library}>
+                        {libraryTop ?? (
+                            <div className="stage-pile">
+                                <SleeveBack sleeveId={sleeveId} compact />
+                            </div>
+                        )}
+                    </PileStack>
+                    <span className="stage-zc">{library}</span>
+                </button>
+            ) : (
+                <div
+                    className="stage-zone"
+                    style={at('library')}
+                    title={library === 0 ? 'Library: empty. Drawing from it loses the game.' : `Library: ${library}`}
+                    data-library-seat={seat}
+                    data-empty={library === 0 ? '' : undefined}
+                >
+                    <PileStack count={library}>
+                        {libraryTop ?? (
+                            <div className="stage-pile">
+                                <SleeveBack sleeveId={sleeveId} compact />
+                            </div>
+                        )}
+                    </PileStack>
+                    <span className="stage-zc">{library}</span>
+                </div>
+            )}
             <button
                 type="button"
                 className="stage-zone"
@@ -270,9 +308,15 @@ export function SeatPlate({
     targetable,
     onTarget,
     emote,
+    compact = false,
+    clock,
 }: {
     /** The emote the seat just sent, if it is still showing, keyed so the same one twice plays again. */
     emote?: { text: string; key: number };
+    /** Compact plate for a shared multiplayer panel: smaller avatar and type, name clipped to its panel's width. */
+    compact?: boolean;
+    /** The frame's clock snapshot; the bank shows beside the life when the table has a clock. */
+    clock?: ClockView | null;
     cx: number;
     top: number;
     height: number;
@@ -291,7 +335,7 @@ export function SeatPlate({
     const ring = active ? GOLD : tint;
     return (
         <div
-            className={`stage-plate${active ? ' stage-plate-active' : ''}${targetable ? ' stage-plate-target' : ''}`}
+            className={`stage-plate${compact ? ' stage-plate-sm' : ''}${active ? ' stage-plate-active' : ''}${targetable ? ' stage-plate-target' : ''}`}
             data-seat-target={seat}
             data-hand-seat={seat}
             role={targetable ? 'button' : 'group'}
@@ -329,6 +373,7 @@ export function SeatPlate({
                 {life}
                 <LifeChange life={life} />
             </span>
+            <SeatClock clock={clock} seat={seat} className="stage-plate-bank" />
             <span className="stage-plate-hand" title={`Hand: ${hand} cards`}>
                 <span className="stage-plate-sleeve">
                     <SleeveBack sleeveId={sleeveId} compact />
@@ -370,8 +415,25 @@ export function SeatLabel({
 }
 
 /** The game log as a chip with the latest line; it opens downward into the whole log (logChip() in the prototype). */
-export function LogChip({ x, y, lines, up = false }: { x: number; y: number; lines: LogLine[]; up?: boolean }) {
+export function LogChip({
+    x,
+    y,
+    lines,
+    up = false,
+    cardOf,
+    onShowCard,
+}: {
+    x: number;
+    y: number;
+    lines: LogLine[];
+    up?: boolean;
+    /** The card a log line is about, still on the table, for a hover that shows it; null when it has gone. */
+    cardOf?: (cardId: number) => CardView | null;
+    /** Opens a card, when a hovered log line's card is clicked; null keeps the hover only. */
+    onShowCard?: ((card: CardView) => void) | null;
+}) {
     const [open, setOpen] = useState(false);
+    const [hovered, setHovered] = useState<CardView | null>(null);
     const end = useRef<HTMLLIElement | null>(null);
     useEffect(() => {
         if (open) end.current?.scrollIntoView({ block: 'end' });
@@ -380,15 +442,35 @@ export function LogChip({ x, y, lines, up = false }: { x: number; y: number; lin
     const panel = open && (
         <ol className="stage-logpanel" aria-label="Game log">
             {lines.length === 0 && <li className="stage-log">Nothing has happened yet.</li>}
-            {lines.map((line, i) => (
-                <li
-                    key={i}
-                    className={`stage-log stage-log-${line.type}`}
-                    ref={i === lines.length - 1 ? end : undefined}
-                >
-                    {line.text}
-                </li>
-            ))}
+            {lines.map((line, i) => {
+                const card = line.card_id != null && cardOf ? cardOf(line.card_id) : null;
+                const count = line.count ?? 1;
+                return (
+                    <li
+                        key={i}
+                        className={`stage-log stage-log-${line.type}`}
+                        ref={i === lines.length - 1 ? end : undefined}
+                    >
+                        {card ? (
+                            <button
+                                type="button"
+                                className="stage-log-card"
+                                aria-label={`Show ${card.name}`}
+                                onMouseEnter={() => setHovered(card)}
+                                onMouseLeave={() => setHovered(null)}
+                                onFocus={() => setHovered(card)}
+                                onBlur={() => setHovered(null)}
+                                onClick={() => onShowCard?.(card)}
+                            >
+                                {line.text}
+                            </button>
+                        ) : (
+                            line.text
+                        )}
+                        {count > 1 && <span className="stage-log-count"> (×{count})</span>}
+                    </li>
+                );
+            })}
         </ol>
     );
     return (
@@ -407,6 +489,87 @@ export function LogChip({ x, y, lines, up = false }: { x: number; y: number; lin
                 </svg>
                 <span className="stage-loglatest">{latest}</span>
                 <span className="stage-logtoggle">{open ? 'Close' : 'Log'}</span>
+            </button>
+            {!up && panel}
+            {hovered && (
+                <div
+                    className="stage-log-hover"
+                    role="img"
+                    aria-label={hovered.name}
+                    style={{ left: x + 336, top: Math.max(12, y - 8) }}
+                >
+                    <ProxyCard card={cardFromView(hovered)} size="lg" interactive={false} />
+                </div>
+            )}
+        </div>
+    );
+}
+
+/**
+ * What changes the game right now (Master Duel's "!" list): each card whose abilities are in force, by whom, and what
+ * they do. Shown only while there is something to list. A card on the table opens in the inspector when clicked.
+ */
+export function EffectsChip({
+    x,
+    y,
+    up = false,
+    effects,
+    mySeat,
+    seatName,
+    onShow,
+}: {
+    x: number;
+    y: number;
+    up?: boolean;
+    effects: EffectView[];
+    mySeat: number;
+    seatName: (seat: number) => string;
+    /** Opens the card, when it is one the table draws; null otherwise. */
+    onShow: ((effect: EffectView) => void) | null;
+}) {
+    const [open, setOpen] = useState(false);
+    if (effects.length === 0) return null;
+    const panel = open && (
+        <ul className="stage-logpanel stage-effects" aria-label="Effects in force">
+            {effects.map((effect) => (
+                <li key={effect.card_id} className="stage-effect">
+                    <div className="stage-effect-head">
+                        {onShow ? (
+                            <button type="button" onClick={() => onShow(effect)}>
+                                {effect.name}
+                            </button>
+                        ) : (
+                            <b>{effect.name}</b>
+                        )}
+                        <small>
+                            {effect.controller_seat === mySeat ? 'You' : seatName(effect.controller_seat)}
+                            {effect.zone !== 'battlefield' ? ' · ' + effect.zone : ''}
+                        </small>
+                    </div>
+                    {effect.texts.map((text) => (
+                        <p key={text}>{text}</p>
+                    ))}
+                </li>
+            ))}
+        </ul>
+    );
+    return (
+        <div className={'stage-hud stage-effectschip' + (open ? ' stage-hud-live' : '')} style={{ left: x, top: y }}>
+            {up && panel}
+            <button
+                type="button"
+                className="stage-logbtn stage-effectsbtn"
+                onClick={() => setOpen((o) => !o)}
+                aria-expanded={open}
+                title="Cards whose abilities change the game right now"
+            >
+                <span className="stage-effects-mark" aria-hidden="true">
+                    !
+                </span>
+                <span>
+                    {effects.length} effect{effects.length === 1 ? '' : 's'}
+                </span>
+                <span className="stage-logtoggle">{open ? 'Close' : 'Show'}</span>
             </button>
             {!up && panel}
         </div>

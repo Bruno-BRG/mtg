@@ -59,7 +59,8 @@ class ManaPaymentTest {
         int first = forests.getFirst().cardId();
         view = submit(view, forests.getFirst());
         assertThat(view.prompt().kind()).as("one Forest pays half of {1}{G}").isEqualTo("pay_mana");
-        assertThat(view.prompt().options()).noneMatch(o -> o.cardId() != null && o.cardId() == first);
+        assertThat(view.prompt().options()).filteredOn(o -> "tap_mana".equals(o.kind()))
+                .noneMatch(o -> o.cardId() != null && o.cardId() == first);
         assertThat(battlefieldCard(view, first).tapped()).isTrue();
 
         view = submit(view, find(view, "tap_mana"));
@@ -83,6 +84,54 @@ class ManaPaymentTest {
         view = castBears2(view);
         view = submit(view, find(view, "auto_pay"));
         assertThat(view.stack()).extracting(item -> item.name()).contains("Grizzly Bears");
+    }
+
+    @Test
+    void autoPayNamesTheSourcesItWillTapAndTapsThem() {
+        MatchView view = castBears("mana-preview");
+
+        var auto = find(view, "auto_pay");
+        assertThat(auto.uses()).as("{1}{G} needs two Forests").hasSize(2);
+        assertThat(auto.uses()).allMatch(id -> {
+            CardView source = battlefieldCard(view, id);
+            return source.name().equals("Forest") && !source.tapped();
+        });
+        // The preview is advice only: every other option leaves it empty.
+        assertThat(view.prompt().options()).filteredOn(o -> !"auto_pay".equals(o.kind())).allMatch(o -> o.uses().isEmpty());
+
+        MatchView paid = submit(view, auto);
+        assertThat(paid.stack()).extracting(item -> item.name()).contains("Grizzly Bears");
+        assertThat(auto.uses()).allMatch(id -> battlefieldCard(paid, id).tapped());
+    }
+
+    @Test
+    void undoTakesBackTheLastTapAndTheJournalReplaysIt() {
+        MatchView view = castBears("mana-undo");
+        String owed = view.prompt().title();
+        assertThat(find(view, "undo_mana")).as("nothing to take back yet").isNull();
+
+        var forest = find(view, "tap_mana");
+        int first = forest.cardId();
+        view = submit(view, forest);
+        var undo = find(view, "undo_mana");
+        assertThat(undo).isNotNull();
+        assertThat(undo.cardId()).isEqualTo(first);
+        assertThat(view.prompt().options().getLast()).isEqualTo(undo);
+
+        view = submit(view, undo);
+        assertThat(view.prompt().kind()).isEqualTo("pay_mana");
+        assertThat(view.prompt().title()).as("the whole cost is owed again").isEqualTo(owed);
+        assertThat(battlefieldCard(view, first).tapped()).isFalse();
+        assertThat(find(view, "undo_mana")).isNull();
+        assertThat(view.players().getFirst().manaPool().values()).as("the Forest's mana went back with it").allMatch(n -> n == 0);
+
+        view = submit(view, find(view, "tap_mana"));
+        view = submit(view, find(view, "tap_mana"));
+        assertThat(view.stack()).extracting(item -> item.name()).contains("Grizzly Bears");
+        assertThat(myBattlefield(view).stream().filter(c -> c.name().equals("Forest") && c.tapped())).hasSize(2);
+
+        // The undo is a journaled choice like any other, so a restart rebuilds the same game.
+        assertThat(engine(journal).view("mana-undo", 0)).usingRecursiveComparison().ignoringFields("frame").isEqualTo(view);
     }
 
     @Test

@@ -68,6 +68,7 @@ export const GameLog: React.FC<GameLogProps> = ({ lines }) => {
                 {lines.map((line, index) => (
                     <li key={index} className={TONE[line.type] ?? 'text-ink-muted'}>
                         {line.text}
+                        {(line.count ?? 1) > 1 && <span className="text-gold-soft"> (×{line.count})</span>}
                     </li>
                 ))}
                 <div ref={end} />

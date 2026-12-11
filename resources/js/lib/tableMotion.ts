@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
-import { cardMotionStrength } from './cardMotion';
+import { bigAnimationFor, cardMotionStrength, motionMs } from './cardMotion';
 import { performanceLevel } from './performance';
 import type { MatchView } from '../types/match';
 
@@ -73,7 +73,7 @@ export function useTableMotion(rootRef: RefObject<HTMLElement | null>, view: Mat
         last.current = now;
 
         if (before) {
-            animateChange(root, before, now, view.seat);
+            animateChange(root, before, now, view);
         } else if (view.turn === 0) {
             dealOpeningHand(root, now, view.seat);
         }
@@ -108,7 +108,10 @@ function zoneLocations(view: MatchView): Map<number, string> {
     return locations;
 }
 
-function animateChange(root: HTMLElement, before: Snapshot, now: Snapshot, mySeat: number): void {
+function animateChange(root: HTMLElement, before: Snapshot, now: Snapshot, view: MatchView): void {
+    const mySeat = view.seat;
+    const names = cardNames(view);
+    const big = (kind: 'draw' | 'play', id: number) => bigAnimationFor(view.match_id, kind, names.get(id));
     const hand = zoneOf(mySeat, 'hand');
     const drew = (seat: number) => (before.libraries.get(seat) ?? 0) > (now.libraries.get(seat) ?? 0);
     // The hand only slides when it gained or lost a card; other updates leave it where it is.
@@ -122,7 +125,7 @@ function animateChange(root: HTMLElement, before: Snapshot, now: Snapshot, mySea
                 if (onBattlefield(was.zone) && goneToGraveyardOrExile(card.zone)) {
                     // A permanent going to the graveyard or exile burns away where it stood.
                     dissolve(was);
-                } else if (was.zone.endsWith(':hand')) {
+                } else if (was.zone.endsWith(':hand') && big('play', id)) {
                     played(card.el, was.rect, card.rect);
                 } else {
                     flight(card.el, was.rect, card.rect);
@@ -133,8 +136,11 @@ function animateChange(root: HTMLElement, before: Snapshot, now: Snapshot, mySea
             continue;
         }
         const pile = card.zone === hand && drew(mySeat) ? pileRect(root, mySeat) : null;
-        if (pile) {
+        if (pile && big('draw', id)) {
             showcaseDraw(card.el, pile, card.rect, drawn * SHOWCASE_STAGGER_MS);
+            drawn += 1;
+        } else if (pile) {
+            draw(card.el, pile, card.rect, drawn * DRAW_STAGGER_MS);
             drawn += 1;
         } else {
             enter(card.el);
@@ -156,6 +162,17 @@ function animateChange(root: HTMLElement, before: Snapshot, now: Snapshot, mySea
             flyToHand(root, seat);
         }
     }
+}
+
+/** Each visible card's name, by id, for the animations a player may see only once per name. */
+function cardNames(view: MatchView): Map<number, string> {
+    const names = new Map<number, string>();
+    for (const player of view.players) {
+        for (const cards of [player.hand, player.battlefield, player.graveyard, player.exile, player.command]) {
+            for (const card of cards) names.set(card.id, card.name);
+        }
+    }
+    return names;
 }
 
 /** The opening hand comes out of the library, one card after another. */
@@ -186,7 +203,7 @@ function flight(el: HTMLElement, from: DOMRect, to: DOMRect): void {
     const dy = (from.top - to.top) / k;
     if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
     el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0px, 0px)' }], {
-        duration: FLIGHT_MS,
+        duration: motionMs(FLIGHT_MS),
         easing: EASE_OUT,
     });
 }
@@ -206,7 +223,7 @@ function played(el: HTMLElement, from: DOMRect, to: DOMRect): void {
             { transform: `translate(${dx * 0.45}px, ${dy * 0.45 - 56}px) rotate(3deg) scale(1.1)`, offset: 0.6 },
             { transform: 'translate(0px, 0px) rotate(0deg) scale(1)' },
         ],
-        { duration: PLAY_MS, easing: EASE_OUT },
+        { duration: motionMs(PLAY_MS), easing: EASE_OUT },
     );
     const body = el.querySelector<HTMLElement>('.table-card-body');
     body?.animate(
@@ -219,7 +236,7 @@ function played(el: HTMLElement, from: DOMRect, to: DOMRect): void {
             },
             { boxShadow: '0 0 0 0 rgb(217 178 106 / 0), 0 0 0 rgb(0 0 0 / 0)' },
         ],
-        { duration: PLAY_MS, easing: 'ease-out' },
+        { duration: motionMs(PLAY_MS), easing: 'ease-out' },
     );
 }
 
@@ -228,7 +245,7 @@ function slide(el: HTMLElement, from: DOMRect, to: DOMRect): void {
     const dx = (from.left - to.left) / screenScale(el, to);
     if (Math.abs(dx) < 1) return;
     el.animate([{ transform: `translateX(${dx}px)` }, { transform: 'translateX(0px)' }], {
-        duration: SLIDE_MS,
+        duration: motionMs(SLIDE_MS),
         easing: EASE_OUT,
     });
 }
@@ -256,9 +273,14 @@ function showcaseDraw(el: HTMLElement, from: DOMRect, to: DOMRect, delay: number
             { opacity: 1, transform: `translate(${midX}px, ${midY}px) scale(${grow}) rotate(0deg)`, offset: 0.62 },
             { opacity: 1, transform: 'translate(0px, 0px) scale(1) rotate(0deg)', offset: 1 },
         ],
-        { duration: SHOWCASE_MS, delay, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' },
+        {
+            duration: motionMs(SHOWCASE_MS),
+            delay: motionMs(delay),
+            easing: 'cubic-bezier(.2,.8,.2,1)',
+            fill: 'backwards',
+        },
     );
-    el.animate([{ zIndex: 60 }, { zIndex: 60 }], { duration: SHOWCASE_MS + delay, fill: 'none' });
+    el.animate([{ zIndex: 60 }, { zIndex: 60 }], { duration: motionMs(SHOWCASE_MS + delay), fill: 'none' });
 }
 
 function draw(el: HTMLElement, from: DOMRect, to: DOMRect, delay: number): void {
@@ -270,7 +292,7 @@ function draw(el: HTMLElement, from: DOMRect, to: DOMRect, delay: number): void 
             { opacity: 0, transform: `translate(${dx}px, ${dy}px) scale(0.5)` },
             { opacity: 1, transform: 'translate(0px, 0px) scale(1)' },
         ],
-        { duration: DRAW_MS, delay, easing: EASE_OUT, fill: 'backwards' },
+        { duration: motionMs(DRAW_MS), delay: motionMs(delay), easing: EASE_OUT, fill: 'backwards' },
     );
 }
 
@@ -281,7 +303,7 @@ function enter(el: HTMLElement): void {
             { opacity: 0, transform: 'translateY(-16px) scale(0.88)' },
             { opacity: 1, transform: 'translateY(0px) scale(1)' },
         ],
-        { duration: ENTER_MS + 90, easing: EASE_OUT },
+        { duration: motionMs(ENTER_MS + 90), easing: EASE_OUT },
     );
     el.querySelector<HTMLElement>('.table-card-body')?.animate(
         [
@@ -292,7 +314,7 @@ function enter(el: HTMLElement): void {
             },
             { boxShadow: '0 0 0 0 rgb(236 209 156 / 0), 0 0 0 rgb(0 0 0 / 0)' },
         ],
-        { duration: 850, easing: 'ease-out' },
+        { duration: motionMs(850), easing: 'ease-out' },
     );
 }
 
@@ -307,7 +329,7 @@ function fadeOut(was: Placed): void {
             { opacity: 1, transform: 'scale(1)' },
             { opacity: 0, transform: 'scale(0.92)' },
         ],
-        { duration: GHOST_MS, easing: 'ease-out', fill: 'forwards' },
+        { duration: motionMs(GHOST_MS), easing: 'ease-out', fill: 'forwards' },
     );
     animation.onfinish = () => ghost.remove();
 }
@@ -332,7 +354,7 @@ function dissolve(was: Placed): void {
             { opacity: 0.8, transform: 'translateY(-5px) scale(0.98) rotate(-1.2deg)', offset: 0.4 },
             { opacity: 0, transform: 'translateY(-18px) scale(0.9) rotate(1.6deg)' },
         ],
-        { duration: DISSOLVE_MS, easing: 'cubic-bezier(0.4, 0, 0.7, 0.2)', fill: 'forwards' },
+        { duration: motionMs(DISSOLVE_MS), easing: 'cubic-bezier(0.4, 0, 0.7, 0.2)', fill: 'forwards' },
     );
     animation.onfinish = () => ghost.remove();
     ashMotes(was.rect);
@@ -360,8 +382,8 @@ function ashMotes(rect: DOMRect): void {
                 { opacity: 0, transform: `translate(${drift}px, ${-rise}px) scale(0.55)` },
             ],
             {
-                duration: DISSOLVE_MS + Math.random() * 220,
-                delay: index * 22,
+                duration: motionMs(DISSOLVE_MS + Math.random() * 220),
+                delay: motionMs(index * 22),
                 easing: 'ease-out',
                 fill: 'forwards',
             },
@@ -388,7 +410,7 @@ function flyToHand(root: HTMLElement, seat: number): void {
             { opacity: 1, transform: 'translate(0px, 0px) scale(1)' },
             { opacity: 0, transform: `translate(${dx}px, ${dy}px) scale(0.8)` },
         ],
-        { duration: FLIGHT_MS, easing: EASE_OUT, fill: 'forwards' },
+        { duration: motionMs(FLIGHT_MS), easing: EASE_OUT, fill: 'forwards' },
     );
     animation.onfinish = () => ghost.remove();
 }

@@ -152,14 +152,35 @@ carries: `option_count` is the real number (every legal name in the card databas
 `GET /api/tables/{code}/match/options`. Any option id the search returns may be submitted, whether or not it was in
 `options`. For an ordinary prompt `searchable` is `false` and `option_count` equals `options.length`.
 `source_card` is the card a decision is for, as the seat sees it: on a `target` prompt, the spell or ability choosing
-its target. It is `null` on other prompts and when the seat cannot see that card.
+its target; on a damage-assignment prompt, the attacker dealing the damage. It is `null` on other prompts and when
+the seat cannot see that card.
+`amount_bounds` is set when a prompt asks for one whole amount (damage to one blocker, a share of a prevention
+shield): `{ min, max, step }`, one offered option per amount in that range, stepping by `step`. The table may let
+the seat type a value in the range; it submits the offered option for that amount, never a number of its own. It is
+display metadata only, like `source_card`, and null on every other prompt.
 `selection` is the progress of a choice made one pick at a time (discards, several targets or modes, cards for an
 effect or a cost, an order): `{ "chosen", "min", "max" }`, where `chosen` is how many picks are already made, `min`
 how many must be made before the seat may confirm, and `max` the most it can make (already capped by what is left to
 pick). Discarding two cards reads `{ "chosen": 1, "min": 2, "max": 2 }` after the first. It is `null` when the
 decision is a single pick. It is for display only: the options are still the only answers.
 `stack` lists the bottom first: its last item is the one that resolves next. Each item has a `kind` (`spell`, `ability` or `trigger`) and `targets` (names, empty when untargeted).
-`log` is the last 80 lines of what happened, oldest first, each `{ "type", "text" }`: Forge's public game log (spells cast and resolved, land plays, combat, damage, life, deaths) plus lines only this seat sees (cards revealed to it). Phase changes and mana are left out.
+`log` is the last 80 groups of what happened, oldest first, each `{ "type", "text", "card_id", "count" }`: Forge's public game log (spells cast and resolved, land plays, combat, damage, life, deaths) plus lines only this seat sees (cards revealed to it). Phase changes and mana are left out. Consecutive identical lines fold into one with `count` saying how many it stands for. `card_id` is the card the line is about when this seat can still see it, else `null`, so the table can show it on a hover.
+`effects` lists what changes the game right now, from the cards the viewer can see: each card whose static abilities
+or replacement effects are in force (an anthem, a cost change, an attack restriction, Rest in Peace, a prevention
+shield), as `{ card_id, name, controller_seat, zone, texts }`, `texts` being each ability's rules text. Forge decides
+what is in force. Abilities about the card itself ("can't block", "enters tapped") are left out, and so is any card the
+viewer cannot see, such as one in a hand or face down.
+`clock` is the match's chess clock, identical in every seat's view: `{ enabled, server_now_ms, seats: [{ seat, remaining_ms, running }] }`.
+A table sets it with `clock_seconds` (0 to 3600; 0 or absent is no clock), frozen into the match when it starts. Each
+person has a bank that drains only while they owe a prompt, after 3 free seconds per prompt; bot seats have
+`remaining_ms: null`. `running` marks the seat that owes the decision, and its `remaining_ms` is the bank at
+`server_now_ms`, so the table counts down locally for display only. When a bank runs out the engine journals a
+`__timeout__` entry and that seat loses, as if it conceded; a late answer to that prompt is stale (409). Each journaled
+choice stores the bank after it, so a restart restores clocks exactly. With no clock, `enabled` is false and `seats` empty.
+`decklist` is the viewer's own deck as the match began, never another seat's: each kind of card as
+`{ name, scryfall_id, copies, in_library }`, `copies` being how many the deck started with and `in_library` how many
+of those are still in the library. It covers the mainboard, the command zone and a companion, so a seat can plan for
+what it may still draw. Empty in a fixture match, which has no saved decks.
 `waiting_seat` is the seat whose decision the match waits on (any viewer sees it, the prompt itself only goes to that seat), or `null`.
 `opening` is how the first player was decided: every seat rolls a d20 (ties are rolled again), `rolls` is indexed by seat, and `winner_seat` chooses to play or draw. A person is asked (prompt kind `play_or_draw`, options `play_first` and `draw_first`) and `first_seat` is `null` until they answer; a bot always plays first. The rolls come from the match's seeded random stream, so a replay from the journal rolls the same. `null` for a fixture match.
 A player's `library_top` is the top card of that library when an effect lets the viewer look at it (Muad'Dib, Prophet Foretold; Lens of Clarity; Courser of Kruphix), and `null` otherwise. Forge decides who may look, so an opponent never gets your top card unless an effect reveals it to them.
@@ -170,9 +191,11 @@ damage plus trample over blockers), and `null` while nothing attacks them. All t
 public board, without pumps nobody has played yet; the table shows them, the damage step decides.
 An option's `card` is the card it is about, as the viewer may see it, even when that card is in a library (a dig or scry
 shows the cards looked at); it is `null` for an option about no card or a card hidden from the viewer.
+An option's `uses` lists the ids of the viewer's own permanents that answer would use. Only `auto_pay` fills it, with the
+sources Forge's auto-payer would tap; it is `[]` on every other option.
 Option `kind` values: `pass`, `pass_turn` (pass every step until this seat's next main phase; offered only with an empty stack), `play_land`, `cast`, `activate`, `target`, `mode`, `choose_card`, `choose_player`,
 `decline`, `confirm`, `keep`, `mulligan`, `play_first`, `draw_first`, `attack`, `no_attack`, `attack_pile`, `block`, `no_block`, `block_pile`, `auto_block`,
-`top`, `bottom`, `graveyard` (where a card looked at in a library goes), `auto_pay`, `pay_pool`, `tap_mana`, `full_control` (toggles whether the seat is asked at every step; the prompt is asked again), `set_stop` (labelled `Stop at <step>: on` or `off`; toggles a stop at that step and the prompt is asked again), `other`.
+`top`, `bottom`, `graveyard` (where a card looked at in a library goes), `auto_pay`, `pay_pool`, `tap_mana`, `undo_mana`, `full_control` (toggles whether the seat is asked at every step; the prompt is asked again), `set_stop` (labelled `Stop at <step>: on` or `off`; toggles a stop at that step and the prompt is asked again), `other`.
 
 Priority stops: with an empty stack a seat is only asked in its own main phases, in declare blockers when it is in the
 combat, and in other seats' end steps; every other step passes for it. A stop the person set (`set_stop`, one of Beginning, Main 1, Attackers, Blockers, Combat Damage, Main 2, End Step) asks the seat at every step of that kind, even with nothing to play and while `pass_turn` is in force. While anything is on the stack every seat with
@@ -195,6 +218,13 @@ for every card off the battlefield. The table draws such a card tucked under tha
 Prompt `kind` values: `priority`, `target`, `mode`, `choose_card`, `choose_player`, `mulligan`, `play_or_draw`,
 `attackers`, `blockers`, `confirm`, `pay_mana`, `arrange`, `room`, `other`.
 
+Bot plays for me (`autopilot`): at a table where every other seat is a bot (the solo playtest), a priority prompt on the seat's own turn
+ends with one more option, `Let the bot play this turn`. Choosing it hands the seat to Forge's own AI, which makes every
+decision (plays, attackers, blockers, discards) until the turn that is the seat's again begins; then the person is
+asked as before. The choice is journaled like any other, and the AI's decisions replay from the same seed and board, so a
+restart resumes in the same place. Tables with another person never offer it. A decision the AI cannot make for the
+seat is still asked of the person.
+
 Venturing on (`room`): `Venture into <dungeon>: choose the next room`, one option of kind `room` per room the current
 one leads to, labelled with the room's name as `dungeon_rooms` gives it. Which dungeon to enter is a `choose_card`
 prompt whose options name the dungeons.
@@ -210,13 +240,19 @@ top` (or the same from the bottom). The table draws all of it as one spread and 
 Paying mana: each mana cost a person pays opens a `pay_mana` prompt, asked again until the cost is paid. Its first option
 is `auto_pay` (Forge's auto-payer pays the rest) whenever the rest can be paid that way. Then come `pay_pool` for each
 floating colour that fits the cost, `tap_mana` for each mana ability of a permanent the seat controls that can pay part
-of it (`card_id` is that permanent), and last `decline`, which cancels the spell or ability and refunds what was paid.
+of it (`card_id` is that permanent), and `decline`, which cancels the spell or ability and refunds what was paid.
+`auto_pay` carries in `uses` the sources the auto-payer would tap, from a dry run of the same payer. Once a step of
+this payment is made, the last option is `undo_mana` (`Undo Forest`; `card_id` is the source, or `null` for floating
+mana spent): it takes that step back. The mana spent goes back to the pool, and a mana ability that can be reversed
+(a plain tap, not a sacrifice or one that set off a trigger) is reversed, untapping its source; mana from one that
+cannot stays floating. The cost is owed again as before the step, and each further `undo_mana` takes the step before.
 
 Forge's AI never decides for a person's seat; it plays only the bots. Every choice of a person's play is a prompt:
 spell and ability targets, the new targets of a copy (first whether to change any, then one target per slot),
 modes, X, optional costs (kicker and the like), the cards paid as a cost (sacrifice, discard,
 tap, return, exile), the cards exiled for delve and the permanents tapped for convoke, improvise and waterbend,
-searches and digs, "you may" confirmations, colours and numbers, ordering, the London mulligan
+searches and digs, "you may" confirmations, colours and numbers, ordering (two copies of one card are told apart
+in the answers by their card id, as `Grizzly Bears #123`; a name only one candidate has stays bare), the London mulligan
 tuck, damage assignment, and attackers (one creature per answer, then a defender when there is a choice) and blockers
 (one creature per answer, then the attacker it blocks). Two or more identical creatures (same name, power and
 toughness, token or not, no counters, nothing attached, face up) also get one `attack_pile` or `block_pile` option
@@ -253,7 +289,7 @@ who sat in it.
 `MatchSummary`: `match_id`, `table_code`, `created_at`, `status` (`running`, `waiting`, `finished` or `error`), `your_seat`,
 `result` (`won`, `lost`, `draw`, `in_progress` or `stopped`), and `seats: [{ seat, name, human }]`.
 
-`LogLine`: `type` and `text`. Public information only, as the view's log is.
+`LogLine`: `type`, `text`, `card_id` and `count`, as the view's log. Public information only.
 
 ## Health
 

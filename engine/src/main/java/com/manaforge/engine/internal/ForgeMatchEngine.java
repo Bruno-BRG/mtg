@@ -44,6 +44,9 @@ final class ForgeMatchEngine implements MatchEngine {
     private final DeckResolver resolver;
     private final String forgeRevision;
     private final GameFixture fixture;
+    /** Monotonic clock for prompt timing; tests pin it through the package constructor below. */
+    private final java.util.function.LongSupplier nanoTime;
+    private final long clockGraceNanos;
     private final ReplayDriver replays;
     private final Map<String, MatchRuntime> matches = new ConcurrentHashMap<>();
     private final ReentrantLock recovery = new ReentrantLock();
@@ -57,12 +60,20 @@ final class ForgeMatchEngine implements MatchEngine {
     /** The fixture seam is for tests only: a fixture replaces the decks with an arranged game. */
     ForgeMatchEngine(MatchJournal journal, PrintingIndex printing, ForgeRuntime runtime,
                      DeckResolver resolver, ForgeProperties properties, GameFixture fixture) {
+        this(journal, printing, runtime, resolver, properties, fixture, System::nanoTime, ClockBank.GRACE_NANOS);
+    }
+
+    ForgeMatchEngine(MatchJournal journal, PrintingIndex printing, ForgeRuntime runtime,
+                     DeckResolver resolver, ForgeProperties properties, GameFixture fixture,
+                     java.util.function.LongSupplier nanoTime, long clockGraceNanos) {
         this.journal = journal;
         this.printing = printing;
         this.runtime = runtime;
         this.resolver = resolver;
         this.forgeRevision = properties.revision();
         this.fixture = fixture;
+        this.nanoTime = nanoTime;
+        this.clockGraceNanos = clockGraceNanos;
         this.replays = new ReplayDriver(journal, this::restore);
     }
 
@@ -80,9 +91,13 @@ final class ForgeMatchEngine implements MatchEngine {
         if (matches.containsKey(spec.matchId())) {
             throw new IllegalStateException("Match " + spec.matchId() + " already exists.");
         }
+        Integer clockSeconds = spec.clockSeconds() != null && spec.clockSeconds() > 0 ? spec.clockSeconds() : null;
+        if (spec.clockSeconds() != null && spec.clockSeconds() < 0) {
+            throw new IllegalArgumentException("clockSeconds must not be negative.");
+        }
         journal.create(new MatchRecord(spec.matchId(), spec.tableCode(), spec.seed(), spec.seats(),
-                MatchRuntime.RUNNING, Instant.now(), forgeRevision, null));
-        MatchRuntime match = newMatch(spec.matchId(), spec.seed(), spec.seats(), null);
+                MatchRuntime.RUNNING, Instant.now(), forgeRevision, null, clockSeconds));
+        MatchRuntime match = newMatch(spec.matchId(), spec.seed(), spec.seats(), null, clockSeconds);
         matches.put(spec.matchId(), match);
         launch(match);
         if (!match.awaitSettled(WAIT)) {
@@ -192,14 +207,24 @@ final class ForgeMatchEngine implements MatchEngine {
     }
 
     private MatchRuntime restore(MatchRecord record, ArrayDeque<JournalEntry> replay) {
-        MatchRuntime match = newMatch(record.matchId(), record.seed(), record.seats(), replay);
+        MatchRuntime match = newMatch(record.matchId(), record.seed(), record.seats(), replay,
+                record.clockSeconds());
         launch(match);
         return match;
     }
 
     private MatchRuntime newMatch(String matchId, long seed, List<SeatSpec> seats, ArrayDeque<JournalEntry> replay) {
-        var projector = new ViewProjector(matchId, forgeRevision, printing);
-        return new MatchRuntime(matchId, seed, seats, fixture, resolver, projector, journal, replay);
+        return newMatch(matchId, seed, seats, replay, null);
+    }
+
+    private MatchRuntime newMatch(String matchId, long seed, List<SeatSpec> seats, ArrayDeque<JournalEntry> replay,
+            Integer clockSeconds) {
+        var decks = fixture == null
+                ? seats.stream().map(seat -> seat.deck()).toList()
+                : null;
+        var projector = new ViewProjector(matchId, forgeRevision, printing, decks);
+        return new MatchRuntime(matchId, seed, seats, fixture, resolver, projector, journal, replay,
+                clockSeconds, clockGraceNanos, nanoTime);
     }
 
     private static void launch(MatchRuntime match) {

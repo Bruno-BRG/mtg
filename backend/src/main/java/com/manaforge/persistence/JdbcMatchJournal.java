@@ -23,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class JdbcMatchJournal implements MatchJournal {
 
     private static final String COLUMNS =
-            "match_id, table_code, seed, seats_json, status, created_at, forge_revision, winner_seat";
+            "match_id, table_code, seed, seats_json, status, created_at, forge_revision, winner_seat, clock_seconds";
     private static final String OPEN = "('running', 'waiting')";
 
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -38,7 +38,8 @@ public class JdbcMatchJournal implements MatchJournal {
             rs.getString("status"),
             Times.instant(rs, "created_at"),
             rs.getString("forge_revision"),
-            rs.getObject("winner_seat", Integer.class));
+            rs.getObject("winner_seat", Integer.class),
+            rs.getObject("clock_seconds", Integer.class));
 
     private final JdbcClient jdbc;
 
@@ -54,8 +55,8 @@ public class JdbcMatchJournal implements MatchJournal {
             return;
         }
         try {
-            jdbc.sql("INSERT INTO matches (match_id, table_code, seed, seats_json, status, created_at, forge_revision) "
-                            + "VALUES (:matchId, :tableCode, :seed, :seatsJson, :status, :createdAt, :forgeRevision)")
+            jdbc.sql("INSERT INTO matches (match_id, table_code, seed, seats_json, status, created_at, forge_revision, clock_seconds) "
+                            + "VALUES (:matchId, :tableCode, :seed, :seatsJson, :status, :createdAt, :forgeRevision, :clockSeconds)")
                     .param("matchId", record.matchId())
                     .param("tableCode", record.tableCode())
                     .param("seed", record.seed())
@@ -63,6 +64,7 @@ public class JdbcMatchJournal implements MatchJournal {
                     .param("status", record.status())
                     .param("createdAt", Times.toUtc(record.createdAt()))
                     .param("forgeRevision", record.forgeRevision())
+                    .param("clockSeconds", record.clockSeconds())
                     .update();
         } catch (DuplicateKeyException ignored) {
             // A concurrent create won the race; the stored record is the one to keep.
@@ -99,20 +101,21 @@ public class JdbcMatchJournal implements MatchJournal {
     @Override
     @Transactional
     public void append(String matchId, JournalEntry entry) {
-        jdbc.sql("INSERT INTO match_choices (match_id, seq, seat, prompt_id, option_id, option_key) "
-                        + "VALUES (:matchId, :seq, :seat, :promptId, :optionId, :optionKey)")
+        jdbc.sql("INSERT INTO match_choices (match_id, seq, seat, prompt_id, option_id, option_key, bank_after_ms) "
+                        + "VALUES (:matchId, :seq, :seat, :promptId, :optionId, :optionKey, :bankAfterMs)")
                 .param("matchId", matchId)
                 .param("seq", entry.seq())
                 .param("seat", entry.seat())
                 .param("promptId", entry.promptId())
                 .param("optionId", entry.optionId())
                 .param("optionKey", entry.optionKey())
+                .param("bankAfterMs", entry.bankAfterMs())
                 .update();
     }
 
     @Override
     public List<JournalEntry> entries(String matchId) {
-        return jdbc.sql("SELECT seq, seat, prompt_id, option_id, option_key FROM match_choices "
+        return jdbc.sql("SELECT seq, seat, prompt_id, option_id, option_key, bank_after_ms FROM match_choices "
                         + "WHERE match_id = :matchId ORDER BY seq")
                 .param("matchId", matchId)
                 .query((rs, row) -> new JournalEntry(
@@ -120,7 +123,8 @@ public class JdbcMatchJournal implements MatchJournal {
                         rs.getInt("seat"),
                         rs.getLong("prompt_id"),
                         rs.getInt("option_id"),
-                        rs.getString("option_key")))
+                        rs.getString("option_key"),
+                        rs.getObject("bank_after_ms", Long.class)))
                 .list();
     }
 
