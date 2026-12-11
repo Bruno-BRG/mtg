@@ -1,15 +1,23 @@
 import React from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { AppLayout } from '../../layouts/AppLayout';
 import { useSession } from '../../lib/session';
 import { useForm } from '../../lib/useForm';
 import { usePageTitle } from '../../lib/useApi';
 import type { User } from '../../types/mtg';
 
+/** What the server's redirect after a failed Google sign-in (?error=) means for the person. */
+const GOOGLE_ERRORS: Record<string, string> = {
+    google_failed: 'Google sign-in did not finish. Try again.',
+    google_email: 'Google did not share an email address for this account.',
+};
+
 export default function Login() {
     usePageTitle('Sign in — ManaForge');
     const navigate = useNavigate();
     const { setUser } = useSession();
+    const [params] = useSearchParams();
+    const googleError = GOOGLE_ERRORS[params.get('error') ?? ''] ?? null;
 
     const form = useForm({
         email: '',
@@ -34,6 +42,12 @@ export default function Login() {
                         <h1 className="text-3xl text-ink">Sign in</h1>
                         <p className="mt-1 text-sm text-ink-muted">Welcome back.</p>
                     </div>
+
+                    {googleError && (
+                        <p role="alert" className="mb-4 text-xs text-danger">
+                            {googleError}
+                        </p>
+                    )}
 
                     <form onSubmit={handleSubmit} className="space-y-4">
                         <div>

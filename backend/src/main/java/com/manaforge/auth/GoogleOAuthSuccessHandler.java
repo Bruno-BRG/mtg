@@ -2,6 +2,7 @@ package com.manaforge.auth;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.util.Locale;
 import java.util.UUID;
@@ -19,14 +20,20 @@ import org.springframework.stereotype.Component;
 @Component
 public class GoogleOAuthSuccessHandler implements AuthenticationSuccessHandler {
 
+    /** The Android package of ManaForge Mobile, the only app a mobile sign-in is handed back to. */
+    static final String MOBILE_PACKAGE = "com.manaforge.mobile";
+
     private final UserRepository users;
     private final PasswordEncoder passwords;
     private final SessionAuth session;
+    private final MobileSignIn mobileSignIn;
 
-    GoogleOAuthSuccessHandler(UserRepository users, PasswordEncoder passwords, SessionAuth session) {
+    GoogleOAuthSuccessHandler(UserRepository users, PasswordEncoder passwords, SessionAuth session,
+            MobileSignIn mobileSignIn) {
         this.users = users;
         this.passwords = passwords;
         this.session = session;
+        this.mobileSignIn = mobileSignIn;
     }
 
     @Override
@@ -50,9 +57,40 @@ public class GoogleOAuthSuccessHandler implements AuthenticationSuccessHandler {
             return new AuthPrincipal(id, email, randomHash);
         });
 
+        // Begun by ManaForge Mobile in the phone's browser: hand the sign-in back to the app instead.
+        HttpSession browserSession = request.getSession(false);
+        Object challenge = browserSession == null ? null : browserSession.getAttribute(MobileSignIn.CHALLENGE);
+        if (challenge instanceof String mobileChallenge) {
+            browserSession.removeAttribute(MobileSignIn.CHALLENGE);
+            backToApp(response, mobileSignIn.issue(principal, mobileChallenge));
+            return;
+        }
+
         Authentication appAuth =
                 UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities());
         session.signIn(appAuth, request, response);
         response.sendRedirect("/");
+    }
+
+    /**
+     * A page that opens the app with the code. The intent link names the app's package, so Android gives the code to
+     * ManaForge Mobile alone; the button is there for a browser that does not follow the link by itself.
+     */
+    private static void backToApp(HttpServletResponse response, String code) throws IOException {
+        String link = "intent://auth?code=" + code + "#Intent;scheme=manaforge;package=" + MOBILE_PACKAGE + ";end";
+        response.setStatus(200);
+        response.setContentType("text/html;charset=UTF-8");
+        response.setHeader("Cache-Control", "no-store");
+        response.getWriter().write("""
+                <!doctype html><html lang="en"><head><meta charset="utf-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1">
+                <title>ManaForge</title>
+                <style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+                background:#0e0e10;color:#ededef;font:16px/1.5 system-ui,sans-serif;text-align:center}
+                a{display:inline-block;margin-top:16px;padding:12px 20px;border-radius:10px;background:#d9b26a;
+                color:#17120a;font-weight:700;text-decoration:none}</style></head>
+                <body><main><p>Signed in with Google.</p><a href="%1$s">Back to ManaForge</a></main>
+                <script>location.replace("%1$s")</script></body></html>
+                """.formatted(link));
     }
 }
