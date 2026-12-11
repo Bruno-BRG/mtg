@@ -1625,7 +1625,13 @@ function MatchTable({
                 }}
             >
                 <BoardPlane layout={boardLayout} glow={playmat.glow} flat={boardView === 'flat'} angle={L.tilt}>
-                    <HoloField layout={boardLayout} playmatId={playmat.id} glow={playmat.glow} />
+                    <HoloField
+                        layout={boardLayout}
+                        playmatId={playmat.id}
+                        glow={playmat.glow}
+                        angle={boardView === 'flat' ? 0 : L.tilt}
+                        detail={stage.scale}
+                    />
                     {/* The opponents' half: dropping a dragged attacker anywhere here attacks. */}
                     {!L.multi && (
                         <div

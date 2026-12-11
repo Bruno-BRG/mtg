@@ -1986,16 +1986,12 @@ button.stage-chip {
     transform-style: preserve-3d;
 }
 
-/* The playmat: a flat print under everything, darkened toward its edges so the field in the middle reads first. */
+/* The playmat: a flat print under everything, laid as tiles (HoloField in HoloBoard.tsx), each carrying its part of
+   the print and of the vignette that darkens it toward its edges. */
 .stage-mat {
     position: absolute;
     pointer-events: none;
-}
-.stage-mat::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(38% 34% at 50% 52%, rgb(0 0 0 / 0) 0%, rgb(0 0 0 / 0.25) 60%, rgb(0 0 0 / 0.72) 100%);
+    transform-origin: 0 0;
 }
 
 /* The hologram over the mat: field frames, the seam and the sigil, glowing in the mat's colour. */
@@ -2005,6 +2001,7 @@ button.stage-chip {
     top: 0;
     overflow: visible;
     pointer-events: none;
+    transform-origin: 0 0;
 }
 .stage-holo-fill {
     fill: color-mix(in srgb, var(--holo) 7%, rgb(4 6 12 / 0.38));

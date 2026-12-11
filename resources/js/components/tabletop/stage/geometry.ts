@@ -147,7 +147,9 @@ export function tableLayout(
             pile: [land[0], land[1]],
             seam: Math.round((creatureY + creature[1] - shift + myPlateTop) / 2),
             multi,
-            tilt: 40,
+            // 26 degrees: the camera looks down more steeply than the old 40, so the board fills the top of the
+            // screen, without going fully top-down.
+            tilt: 26,
             me: {
                 land,
                 creature,
