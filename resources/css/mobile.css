@@ -278,8 +278,10 @@ html[data-device='phone'][data-orientation='landscape'] .card-inspector {
     height: calc(100dvh - 24px);
 }
 
+/* Sized by the screen, not by its parent: the parent has no height of its own, so a percentage left the card with no
+   height and, through its aspect ratio, no width either. Only the close button showed. */
 html[data-device='phone'][data-orientation='landscape'] .card-inspector .card-inspector-card {
-    height: 100%;
+    height: calc(100dvh - 24px);
     width: auto;
     aspect-ratio: 63 / 88;
     flex: none;

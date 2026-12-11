@@ -264,6 +264,17 @@ function MatchTable({
     /** Desktop hover card preview on the side of the screen (MTG Arena style). Not state here: see hoveredCardValue. */
     const setHoveredCard = hoveredCardValue.set;
     useEffect(() => () => hoveredCardValue.set(null), []);
+    // A card that leaves the place its zoom opened from (a hand card played, a permanent gone) never fires a pointer
+    // leave, so its zoom closes here instead of staying over the table.
+    useEffect(() => {
+        setHoveredCard((hovered) => {
+            if (!hovered) return hovered;
+            const id = hovered.card.id;
+            const zone = (p: (typeof view.players)[number]) =>
+                hovered.source === 'hand' ? p.hand : hovered.source === 'command' ? p.command : p.battlefield;
+            return view.players.some((p) => zone(p).some((c) => c.id === id)) ? hovered : null;
+        });
+    }, [view.players, setHoveredCard]);
     // The zoom of any card the player can see is fetched ahead, so hovering one shows it at once.
     const artMode = useCardArtMode();
     useEffect(() => {
@@ -1342,11 +1353,11 @@ function MatchTable({
                           ? (e) => startBlockDrag(blockOpt, e)
                           : undefined
                 }
-                onMouseEnter={(e) => {
-                    const rect = rectOf(e.currentTarget);
+                onPointerEnter={(e) => {
+                    const rect = e.pointerType === 'mouse' ? rectOf(e.currentTarget) : null;
                     if (rect) setHoveredCard({ card, rect, source: 'board' });
                 }}
-                onMouseLeave={() => setHoveredCard((c) => (c?.card.id === card.id ? null : c))}
+                onPointerLeave={() => setHoveredCard((c) => (c?.card.id === card.id ? null : c))}
             >
                 <TableCard
                     look="stage"
@@ -1399,11 +1410,11 @@ function MatchTable({
         const options = optionsByCard.get(card.id) ?? [];
         return (
             <div
-                onMouseEnter={(e) => {
-                    const rect = rectOf(e.currentTarget);
+                onPointerEnter={(e) => {
+                    const rect = e.pointerType === 'mouse' ? rectOf(e.currentTarget) : null;
                     if (rect) setHoveredCard({ card, rect, source: 'command' });
                 }}
-                onMouseLeave={() => setHoveredCard((c) => (c?.card.id === card.id ? null : c))}
+                onPointerLeave={() => setHoveredCard((c) => (c?.card.id === card.id ? null : c))}
             >
                 <TableCard
                     look="stage"
@@ -1898,8 +1909,9 @@ function MatchTable({
                                 transform: `rotate(${(i - mid) * 4}deg)`,
                                 ['--raise' as string]: `${-(36 * handScaleValue + dy)}px`,
                             }}
-                            onMouseEnter={(e) => {
-                                const rect = rectOf(e.currentTarget);
+                            onPointerEnter={(e) => {
+                                // A finger has no hover: on a touch screen a card is held for a closer look.
+                                const rect = e.pointerType === 'mouse' ? rectOf(e.currentTarget) : null;
                                 if (rect) {
                                     setHoveredCard({
                                         card,
@@ -1909,7 +1921,7 @@ function MatchTable({
                                     });
                                 }
                             }}
-                            onMouseLeave={() => setHoveredCard((c) => (c?.card.id === card.id ? null : c))}
+                            onPointerLeave={() => setHoveredCard((c) => (c?.card.id === card.id ? null : c))}
                         >
                             <BoardCard
                                 card={card}
