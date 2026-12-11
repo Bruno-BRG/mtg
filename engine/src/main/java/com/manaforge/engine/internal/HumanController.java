@@ -521,6 +521,12 @@ final class HumanController extends PlayerControllerAi {
             }
             return true;
         }
+        if (autopilot()) {
+            // The bot chose this play, so the bot plays it. Forge's human flow asks this controller to announce X, which the
+            // AI leaves to its effect logic and answers with null: the play would fail, and Forge would ask the bot again,
+            // up to 999 times at every priority (Whir of Invention).
+            return super.playChosenSpellAbility(spell);
+        }
         // Forge's human flow: alternative and optional costs, modes, X, targets, the cards paid as costs, then mana. Each of
         // them comes back to this controller, which asks the person.
         casting++;
@@ -904,7 +910,14 @@ final class HumanController extends PlayerControllerAi {
             return super.chooseSingleEntityForEffect(options, reveal, spell, title, optional, related, params);
         }
         var candidates = new ArrayList<T>();
-        options.forEach(candidates::add);
+        for (T option : options) {
+            if (!isSectionHeader(option)) {
+                candidates.add(option);
+            }
+        }
+        if (candidates.isEmpty()) {
+            return super.chooseSingleEntityForEffect(options, reveal, spell, title, optional, related, params);
+        }
         if (!optional && reveal == null && candidates.size() == 1 && candidates.get(0) instanceof Player) {
             // "Chooser: you" (Deep-Cavern Bat, Duress): a mandatory choice among one player is no choice, so nobody is asked.
             return candidates.get(0);
@@ -918,6 +931,16 @@ final class HumanController extends PlayerControllerAi {
         }
         int result = pick(entityPromptKind(candidates), titleOr(title, "Choose"), offers);
         return optional && result == 0 ? null : candidates.get(result - (optional ? 1 : 0));
+    }
+
+    /**
+     * Forge's "choose a source" (Story Circle, Reverse Damage) mixes section headers such as "--PERMANENTS:--" into its
+     * pool: cards with a negative id that cannot be chosen. Forge asks again until a real source is picked, so offering a
+     * header would only bring the same prompt back, and once the seat has lost (every ask answers the first option) the
+     * match thread would spin there holding the engine lock.
+     */
+    private static boolean isSectionHeader(GameEntity entity) {
+        return entity instanceof Card card && card.getId() < 0 && card.getName().startsWith("--");
     }
 
     /**
