@@ -20,7 +20,14 @@ The React app is the one in `resources/js`; the shapes below match `resources/js
 | POST | `/api/auth/register` | `{ name, email, password, password_confirmation }` | `201 { user }` |
 | POST | `/api/auth/login` | `{ email, password }` | `200 { user }` |
 | POST | `/api/auth/logout` | — | `204` |
+| GET | `/api/auth/mobile/google?challenge=` | — | `302` to Google sign-in, opened in the phone's browser by ManaForge Mobile. `challenge` is the SHA-256 of a secret the app keeps, URL-safe base64 without padding. `404` when Google sign-in is not set up. |
+| GET | `/api/auth/mobile/finish?code=&verifier=` | — | `302` to `/` with the session and remember-me cookies, opened in the app's web view; `302` to `/login?error=google_failed` for an unknown, used or expired code or a secret that does not match. |
 | PATCH | `/api/profile` | `{ name?, title?, avatar_icon?, avatar_color?, default_sleeve?, default_playmat?, card_art_mode? }` | `200 { user }`. `default_sleeve` and `default_playmat` must be ids the app offers, or `422` with `errors`. |
+
+Google refuses sign-in inside an app's web view, so ManaForge Mobile signs in with Google in the phone's browser. When
+the sign-in began on `/api/auth/mobile/google`, the browser is not signed in after Google: it gets a page that opens the
+app through `intent://auth?code=…#Intent;scheme=manaforge;package=com.manaforge.mobile;end`, and the app trades the code
+and its secret on `/api/auth/mobile/finish`. A code is single use and lasts two minutes.
 
 `User` is the interface in `types/mtg.ts`. Password hashes stay BCrypt. Laravel `$2y$` hashes are accepted.
 
