@@ -54,7 +54,8 @@ public class SecurityConfig {
                 .rememberMe(rm -> rm.rememberMeServices(rememberMe))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/health", "/api/auth/me", "/api/auth/login", "/api/auth/register",
-                                "/api/cards/**", "/oauth2/**", "/login/oauth2/**")
+                                "/api/cards/**", "/api/mobile/manifest", "/api/mobile/catalog", "/oauth2/**",
+                                "/login/oauth2/**")
                         .permitAll()
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll())

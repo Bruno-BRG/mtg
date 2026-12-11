@@ -299,3 +299,24 @@ who sat in it.
 | Method | Path | Response |
 | --- | --- | --- |
 | GET | `/api/health` | `200 { status: "ok", engine: "loading" \| "ready", catalog_printings: number, forge_revision: "b1eebd8c" }` |
+
+## Mobile app
+
+What ManaForge Mobile reads to stay current. Both are public: a phone asks whether or not its player is signed in.
+
+| Method | Path | Response |
+| --- | --- | --- |
+| GET | `/api/mobile/manifest` | `200 { app: { version_code, version_name, apk_url, sha256, min_version_code, notes }, catalog: { printings, latest_id } }`. `404` while no app release is published. |
+| GET | `/api/mobile/catalog?after=<id>&limit=<n>` | `200 { cards: CatalogCard[], next_after: number \| null, latest_id }`: the printings with an id above `after`, oldest first. `limit` defaults to 1000 and is capped at 2000. `next_after` is the id to ask after for the next page, `null` once the page is empty. |
+
+`app` describes the newest release of the mobile repository (`MANAFORGE_MOBILE_LATEST_RELEASE_URL`, GitHub's latest-release
+API for `Bruno-BRG/mtg-mobile` by default), read again at most every ten minutes. A release counts once it carries an
+`.apk` and a `manifest.json` asset: `{ version_code, version_name, sha256, min_version_code }`, the SHA-256 being the
+APK's. `apk_url` is the APK's download address on the release, and `notes` is the release text. The phone offers the
+update when `version_code` is above its own, checks the downloaded file against `sha256` before handing it to the system
+installer, and treats a version below `min_version_code` as too old to play online.
+
+`CatalogCard` is a printing as the phone stores it: `{ id, scryfall_id, name, mana_cost, cmc, type_line, oracle_text,
+flavor_text, colors, color_identity, power, toughness, loyalty, rarity, set_code, set_name, collector_number, artist,
+keywords }`, with no image addresses: the phone downloads images from Scryfall by id. Printings are only ever added, and
+their ids never change, so a phone keeps the last id it read and asks for what came after it.

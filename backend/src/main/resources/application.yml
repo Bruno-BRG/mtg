@@ -34,6 +34,10 @@ manaforge:
         # A few minutes after startup and then daily, add the cards Forge can play that the catalog lacks, from
         # Scryfall's Oracle bulk file.
         scryfall-update: ${MANAFORGE_CATALOG_SCRYFALL_UPDATE:true}
+    mobile:
+        # The newest ManaForge Mobile release: its APK and manifest.json (version code, SHA-256) are what the phones
+        # update to. Empty for no app updates.
+        latest-release-url: ${MANAFORGE_MOBILE_LATEST_RELEASE_URL:https://api.github.com/repos/Bruno-BRG/mtg-mobile/releases/latest}
     tables:
         # An open table with no seat change, match start, choice or concession for this long is closed, and its
         # open match abandoned.

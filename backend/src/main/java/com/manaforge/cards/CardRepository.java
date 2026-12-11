@@ -196,6 +196,20 @@ public class CardRepository {
         return jdbc.sql("SELECT COUNT(*) FROM cards").query(Long.class).single();
     }
 
+    /** The newest printing's id, 0 for an empty catalog. Printings are only ever added, so it grows with them. */
+    public long maxId() {
+        return jdbc.sql("SELECT COALESCE(MAX(id), 0) FROM cards").query(Long.class).single();
+    }
+
+    /** Printings with an id above afterId, oldest first: one page of the catalog as the phone copies it. */
+    public List<CardRecord> after(long afterId, int limit) {
+        return jdbc.sql("SELECT " + SELECT + " FROM cards WHERE id > :after ORDER BY id LIMIT :limit")
+                .param("after", afterId)
+                .param("limit", limit)
+                .query((rs, row) -> read(rs, ""))
+                .list();
+    }
+
     /** Every printing as (id, scryfall id, set, collector number, lowercase name), oldest first. */
     public List<PrintingKey> printings() {
         return jdbc.sql("SELECT id, scryfall_id, set_code, collector_number, LOWER(name) AS lower_name "

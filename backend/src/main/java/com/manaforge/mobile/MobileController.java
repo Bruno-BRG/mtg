@@ -1,0 +1,73 @@
+package com.manaforge.mobile;
+
+import com.manaforge.cards.CardRecord;
+import com.manaforge.cards.CardRepository;
+import com.manaforge.web.ApiException;
+import java.util.List;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * What ManaForge Mobile reads from the server to stay current: the newest app and the card catalog. Both are public:
+ * a phone checks them whether or not its player is signed in.
+ */
+@RestController
+@RequestMapping("/api/mobile")
+class MobileController {
+
+    private static final int MAX_PAGE = 2000;
+
+    private final MobileReleases releases;
+    private final CardRepository cards;
+
+    MobileController(MobileReleases releases, CardRepository cards) {
+        this.releases = releases;
+        this.cards = cards;
+    }
+
+    /** The newest app and where the catalog stands. 404 while no app release is published. */
+    @GetMapping("/manifest")
+    Manifest manifest() {
+        MobileReleases.App app = releases.latest()
+                .orElseThrow(() -> ApiException.notFound("No app release is published."));
+        return new Manifest(app, new CatalogState(cards.count(), cards.maxId()));
+    }
+
+    /**
+     * One page of the catalog: the printings with an id above after, oldest first. The phone keeps the last id it has
+     * read and asks for what came after it, so each sync downloads only the new printings.
+     */
+    @GetMapping("/catalog")
+    CatalogPage catalog(
+            @RequestParam(name = "after", defaultValue = "0") long after,
+            @RequestParam(name = "limit", defaultValue = "1000") int limit) {
+        List<CatalogCard> page = cards.after(Math.max(0, after), Math.clamp(limit, 1, MAX_PAGE)).stream()
+                .map(CatalogCard::of)
+                .toList();
+        Long next = page.isEmpty() ? null : page.getLast().id();
+        return new CatalogPage(page, next, cards.maxId());
+    }
+
+    record Manifest(MobileReleases.App app, CatalogState catalog) {}
+
+    record CatalogState(long printings, long latestId) {}
+
+    /** cards of the page; nextAfter is the id to ask after for the next page, null once nothing is left. */
+    record CatalogPage(List<CatalogCard> cards, Long nextAfter, long latestId) {}
+
+    /** A printing as the phone stores it. No image addresses: the phone fetches images from Scryfall by id. */
+    record CatalogCard(long id, String scryfallId, String name, String manaCost, double cmc, String typeLine,
+            String oracleText, String flavorText, String colors, String colorIdentity, String power,
+            String toughness, String loyalty, String rarity, String setCode, String setName, String collectorNumber,
+            String artist, String keywords) {
+
+        static CatalogCard of(CardRecord card) {
+            return new CatalogCard(card.id(), card.scryfallId(), card.name(), card.manaCost(), card.cmc(),
+                    card.typeLine(), card.oracleText(), card.flavorText(), card.colors(), card.colorIdentity(),
+                    card.power(), card.toughness(), card.loyalty(), card.rarity(), card.setCode(), card.setName(),
+                    card.collectorNumber(), card.artist(), card.keywords());
+        }
+    }
+}
