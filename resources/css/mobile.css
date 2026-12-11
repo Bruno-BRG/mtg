@@ -57,7 +57,7 @@ html[data-device='tablet'][data-orientation='landscape'] .stage {
         calc(0.5 * 900px / (var(--stage-scale, 1) * 100dvh)),
         2.6
     );
-    /* The opponent's nameplate is 64 design px tall and, foreshortened on the tilted board, about 20 CSS px on a
+    /* The opponent's nameplate is 58 design px tall and, foreshortened on the tilted board, about 20 CSS px on a
        phone. This grows it from its foot toward 40 CSS px so its name, life and hand can be read. */
     --plate-k: min(max(0.9 / var(--stage-scale, 1), 1), 2.2);
 }
@@ -79,14 +79,9 @@ html[data-device='tablet'][data-orientation='landscape'] .stage-icon {
 }
 
 /* The nameplate keeps its foot on the mat and grows up the screen, on the tilted board and the flat one. */
-html[data-device='phone'][data-orientation='landscape'] .stage-plate,
-html[data-device='tablet'][data-orientation='landscape'] .stage-plate {
+html[data-device='phone'][data-orientation='landscape'] .stage-plate:not(.stage-plate-strip),
+html[data-device='tablet'][data-orientation='landscape'] .stage-plate:not(.stage-plate-strip) {
     transform: translateX(-50%) scale(var(--plate-k, 1));
-}
-
-html[data-device='phone'][data-orientation='landscape'] .stage-board3d:not(.stage-board-flat) .stage-plate,
-html[data-device='tablet'][data-orientation='landscape'] .stage-board3d:not(.stage-board-flat) .stage-plate {
-    transform: translateX(-50%) rotateX(-40deg) scale(var(--plate-k, 1));
 }
 
 html[data-device='phone'][data-orientation='landscape'] .stage-dock,

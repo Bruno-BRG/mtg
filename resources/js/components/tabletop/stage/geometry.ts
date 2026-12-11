@@ -19,13 +19,11 @@ export const PILE_PEEK = 14;
 export const EQUIP_PEEK = 36;
 /** How far an attacking creature steps toward the middle of the table. */
 export const ATTACK_STEP = 36;
-/** The space left between the viewer's portrait and its playmat. */
-const MAT_GAP = 14;
 /**
  * With one opponent, its nameplate (portrait, name, life and hand) stands on the far edge of its playmat, its foot
  * this far in from the edge, so the mat reaches nearly to the top of the screen.
  */
-export const PLATE_HEIGHT = 64;
+export const PLATE_HEIGHT = 58;
 const PLATE_FOOT = 14;
 /** Room inside a playmat between its outer edge and the nearest row of cards. */
 const MAT_PAD = 24;
@@ -44,6 +42,11 @@ export interface TableLayout {
     /** The gold line between the two halves of the table. */
     seam: number;
     multi: boolean;
+    /**
+     * How far the battlefield tilts back, in degrees. The four-player table looks down more steeply, so the opponents'
+     * panels at the far edge keep their size instead of receding into the top of the screen.
+     */
+    tilt: number;
     me: {
         land: RowSize;
         creature: RowSize;
@@ -51,12 +54,16 @@ export interface TableLayout {
         creatureY: number;
         /** Widest a row of the viewer's permanents may be. */
         rowWidth: number;
-        portraitTop: number;
-        /** Where the viewer's playmat ends: above the portrait, the commander and the hand, which stand outside it. */
+        /**
+         * The viewer's nameplate: a strip along the top of its playmat, by the seam, as each opponent's runs along the
+         * top of theirs. The mat begins at it.
+         */
+        plateTop: number;
+        plateHeight: number;
+        /** Where the viewer's playmat ends, just above the hand. */
         matBottom: number;
-        zonesX: number;
-        zonesY: number;
-        commander: { x: number; y: number; w: number; h: number };
+        /** The viewer's commander, beside its piles. */
+        commander: { w: number; h: number };
     };
     opponent: {
         land: RowSize;
@@ -69,6 +76,8 @@ export interface TableLayout {
         portraitSize: number;
         /** Where the opponent's playmat begins: under its nameplate's foot, or past its portrait with several. */
         matTop: number;
+        /** The top edge of each shared opponent panel (several opponents); the panels end at the seam. */
+        panelTop: number;
         panels: OpponentPanel[];
         /**
          * How far up the plane the opponent's whole side is moved. The battlefield lies tilted back, so its far side
@@ -117,27 +126,28 @@ export function tableLayout(
         const land: RowSize = flat ? [72, 100, 10] : [98, 137, 12];
         const compact = mode === 'compact';
         const rowGap = 16;
-        // The opponent's mat begins under the foot of its nameplate, near the top of the screen. The viewer's portrait,
-        // commander and hand stand past the near edge of the viewer's mat.
+        // The opponent's mat begins under the foot of its nameplate, near the top of the screen. The viewer's mat runs
+        // down to just above the hand, its nameplate along its top edge over the creatures.
         const oppPortraitTop = flat ? 8 : 4;
         const oppPortraitSize = PLATE_HEIGHT;
         const oppMatTop = oppPortraitTop + PLATE_HEIGHT - PLATE_FOOT;
-        const myPortraitTop = height - 224;
-        const myMatBottom = myPortraitTop - MAT_GAP - 6;
+        const myMatBottom = hand.top - 8;
         const landY = oppMatTop + MAT_PAD;
         const creatureY = landY + land[1] + rowGap;
         const myLandY = myMatBottom - MAT_PAD - land[1];
         const myCreatureY = myLandY - rowGap - creature[1];
-        // The two sides' rows stand this far apart across the seam, once the opponent's side is pushed up the plane.
+        const myPlateTop = myCreatureY - 10 - PLATE_HEIGHT;
+        // The two sides stand this far apart across the seam, once the opponent's side is pushed up the plane.
         const across = flat ? 70 : 92;
-        const shift = Math.min(flat ? 8 : Infinity, Math.max(0, creatureY + creature[1] - (myCreatureY - across)));
+        const shift = Math.min(flat ? 8 : Infinity, Math.max(0, creatureY + creature[1] - (myPlateTop - across)));
         return {
             width,
             height,
             cx,
             pile: [land[0], land[1]],
-            seam: Math.round((creatureY + creature[1] - shift + myCreatureY) / 2),
+            seam: Math.round((creatureY + creature[1] - shift + myPlateTop) / 2),
             multi,
+            tilt: 40,
             me: {
                 land,
                 creature,
@@ -145,13 +155,10 @@ export function tableLayout(
                 creatureY: myCreatureY,
                 // A default; the table page fits the rows to the field it draws at a playmat's proportions.
                 rowWidth: width - 788,
-                portraitTop: myPortraitTop,
+                plateTop: myPlateTop,
+                plateHeight: PLATE_HEIGHT,
                 matBottom: myMatBottom,
-                zonesX: cx - 234,
-                zonesY: height - 220,
-                commander: compact
-                    ? { x: cx + 64, y: height - 224, w: 112, h: 82 }
-                    : { x: cx + 64, y: height - 224, w: 66, h: 92 },
+                commander: compact ? { w: 112, h: 82 } : { w: 66, h: 92 },
             },
             opponent: {
                 land,
@@ -162,6 +169,7 @@ export function tableLayout(
                 portraitTop: oppPortraitTop,
                 portraitSize: oppPortraitSize,
                 matTop: oppMatTop,
+                panelTop: 0,
                 panels: [{ x: 0, width, cx }],
                 shift,
             },
@@ -174,62 +182,74 @@ export function tableLayout(
         };
     }
 
-    // Two or three opponents share the top of the table, one panel each.
+    // Two or three opponents share the top of the table, one panel each. Tilted, the far edge of the plane recedes and
+    // narrows on screen, so the panels reach this far past the stage's sides and still fit the screen.
     const gap = 16;
-    const panelWidth = Math.floor((width - 16 - gap * (opponents - 1)) / opponents);
+    const spread = view === 'flat' ? 0 : 90;
+    const panelWidth = Math.floor((width + 2 * spread - 16 - gap * (opponents - 1)) / opponents);
     const panels = Array.from({ length: opponents }, (_, i) => {
-        const x = 8 + i * (panelWidth + gap);
+        const x = 8 - spread + i * (panelWidth + gap);
         return { x, width: panelWidth, cx: x + Math.round(panelWidth / 2) };
     });
-    const portraitTop = height - 252;
+    // The viewer's nameplate is a strip along the top of its mat, by the seam, like each opponent's panel header.
+    const plateHeight = 42;
+    const seam = 344;
+    const plateTop = seam + 14;
     // The slots are whole cards in both styles, as with one opponent: compact only draws a landscape crop inside them.
     const compact = mode === 'compact';
     const myLand: RowSize = [74, 103, 10];
     const myCreature: RowSize = [114, 159, 18];
-    const oppLand: RowSize = [58, 81, 8];
-    const oppCreature: RowSize = [90, 126, 16];
-    // As with one opponent, no portrait, commander or hand stands on a playmat: the opponents' portraits end where
-    // their mats begin, and the viewer's mat ends above the viewer's portrait.
-    const oppMatTop = 16 + 66 + 26 + 8;
-    const myMatBottom = portraitTop - 8 - 6;
+    // Tilted, the far edge of the plane still has a little room above the panels' flat place: they reach this far up
+    // into it, and their cards grow to use the depth. Flat, they start at the top of the stage.
+    const lift = view === 'flat' ? 0 : 90;
+    const oppLand: RowSize = lift > 0 ? [64, 90, 8] : [58, 81, 8];
+    const oppCreature: RowSize = lift > 0 ? [98, 137, 16] : [90, 126, 16];
+    const panelTop = 8 - lift;
+    const panelBottom = 334;
+    // Each panel's header is the nameplate along its top edge; the mat begins under it. Lands lie along the top of the
+    // mat and creatures along the seam, as with one opponent. The viewer's creatures stand under its nameplate and its
+    // lands along the bottom of its mat, just above the hand.
+    const oppMatTop = panelTop + 4 + 42 + 6;
+    const myMatBottom = hand.top - 8;
     const meLandY = myMatBottom - 16 - myLand[1];
-    const oppLandY = oppMatTop + 14;
+    const oppLandY = oppMatTop + 10;
     return {
         width,
         height,
         cx,
         pile: [70, 98],
-        seam: 344,
+        seam,
         multi,
+        tilt: 26,
         me: {
             land: myLand,
             creature: myCreature,
             landY: meLandY,
-            creatureY: meLandY - 13 - myCreature[1],
+            creatureY: plateTop + plateHeight + 10,
             rowWidth: width - 640,
-            portraitTop,
+            plateTop,
+            plateHeight,
             matBottom: myMatBottom,
-            zonesX: cx - 234,
-            zonesY: portraitTop + 4,
-            commander: compact
-                ? { x: cx + 64, y: portraitTop, w: 112, h: 82 }
-                : { x: cx + 64, y: portraitTop, w: 66, h: 92 },
+            commander: compact ? { w: 112, h: 82 } : { w: 62, h: 86 },
         },
         opponent: {
             land: oppLand,
             creature: oppCreature,
             landY: oppLandY,
-            creatureY: oppLandY + oppLand[1] + 7,
+            // Lands along the top of the mat, creatures along the seam, as with one opponent.
+            creatureY: Math.max(oppLandY + oppLand[1] + 7, panelBottom - 12 - oppCreature[1]),
             rowWidth: panelWidth - 24,
-            portraitTop: 16,
-            portraitSize: 66,
+            portraitTop: panelTop + 4,
+            portraitSize: 42,
             matTop: oppMatTop,
+            panelTop,
             panels,
             shift: 0,
         },
         hand,
         log: { x: 20, y: height - 54 },
-        settings: { x: width - 56, y: 352 },
+        // Under the seam, beside the viewer's mat, clear of the widened panels above.
+        settings: { x: width - 56, y: seam + 64 },
         preview: { x: 20, y: height - 472, w: 252, h: 351 },
         dock,
         stack,

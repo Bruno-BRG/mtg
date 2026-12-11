@@ -640,10 +640,6 @@
     width: 52px;
     height: 72px;
 }
-.stage-zones-sm .stage-zone > :first-child {
-    width: 40px;
-    height: 56px;
-}
 .stage-pile {
     border-radius: 7px;
     overflow: hidden;
@@ -773,15 +769,12 @@
     color: #d6d8e3;
 }
 .stage-plate-bank {
-    padding-left: 14px;
-    border-left: 1px solid rgb(255 255 255 / 0.14);
     font:
         600 15px/1 Inter,
         sans-serif;
     color: #d6d8e3;
 }
 .stage-plate-sm .stage-plate-bank {
-    padding-left: 8px;
     font-size: 12px;
 }
 .stage-bank[data-urgent],
@@ -804,64 +797,125 @@
     text-align: center;
     font-variant-numeric: tabular-nums;
 }
-/* An opponent's nameplate on the far edge of its mat. Centred on its left; on the tilted board it stands up off the mat,
-   turned about its foot to face the player. */
+/* An opponent's nameplate: one line (portrait, name, life, hand) printed on the mat itself, not floating over it. It
+   lies on the board, tilted with it; a hairline in the seat's colour underlines it. Centred on its left. */
 .stage-plate {
     position: absolute;
     z-index: 9;
     display: flex;
     align-items: center;
-    gap: 14px;
-    padding: 0 20px 0 8px;
+    gap: 10px;
+    padding: 0 16px 0 5px;
     box-sizing: border-box;
-    border-radius: 999px;
-    background: linear-gradient(180deg, rgb(22 24 36 / 0.96), rgb(9 10 16 / 0.96));
-    box-shadow:
-        0 0 0 2px var(--ring),
-        0 0 22px color-mix(in srgb, var(--ring) 55%, transparent),
-        0 14px 30px rgb(0 0 0 / 0.6);
+    border-bottom: 1px solid color-mix(in srgb, var(--ring) 45%, transparent);
     transform: translateX(-50%);
     transform-origin: 50% 100%;
     white-space: nowrap;
 }
-/* The same plate on a shared multiplayer panel: tighter, so neighbours never overlap. */
+/* The same plate in the corner of a shared multiplayer panel: tighter, so neighbours never overlap. */
 .stage-plate-sm {
     gap: 8px;
     padding: 0 12px 0 4px;
-    max-width: calc(100% - 8px);
+    max-width: calc(100% - 16px);
 }
-.stage-plate-sm .stage-plate-avatar {
-    width: 36px;
-    height: 36px;
+/* Across the top of a shared panel, as the panel's own header: name on the left, life and hand on the right. */
+.stage-plate-strip {
+    max-width: none;
+    padding: 0 4px;
+    transform: none;
+    transform-origin: 0 100%;
 }
-.stage-plate-sm .stage-plate-who b {
-    font-size: 15px;
-    line-height: 18px;
+.stage-plate-strip .stage-plate-life {
+    margin-left: auto;
 }
-.stage-plate-sm .stage-plate-who span {
-    font-size: 10px;
-    line-height: 13px;
+/* An opponent's piles in its header strip: small cards with their counts, pushed right toward the life. */
+.stage-plate-piles {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
 }
-.stage-plate-sm .stage-plate-life {
-    padding-left: 8px;
-    font-size: 20px;
+.stage-plate-piles + .stage-plate-life {
+    margin-left: 6px;
 }
-.stage-plate-sm .stage-plate-hand {
-    font-size: 13px;
+.stage-plate-pile {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font:
+        600 13px/1 Inter,
+        sans-serif;
+    color: #b9bccb;
+    font-variant-numeric: tabular-nums;
 }
-.stage-plate-sm .stage-plate-sleeve {
-    width: 15px;
-    height: 21px;
+button.stage-plate-pile {
+    cursor: pointer;
 }
-.stage-plate-sm .stage-plate-emote {
-    left: auto;
-    right: calc(100% + 8px);
+button.stage-plate-pile:hover {
+    color: #ffffff;
 }
-.stage-board3d:not(.stage-board-flat) .stage-plate {
-    transform: translateX(-50%) rotateX(-40deg);
+.stage-plate-pile[data-empty] {
+    color: #ff7a7a;
+}
+.stage-plate-mini {
+    width: 22px;
+    height: 31px;
+    overflow: hidden;
+    border-radius: 3px;
+    box-shadow: 0 0 0 1px rgb(255 255 255 / 0.14);
+}
+.stage-plate-mini > * {
+    width: 100%;
+    height: 100%;
+}
+.stage-plate-mini img {
+    object-fit: cover;
+}
+.stage-plate-mini-gy {
+    background: #1a1c26;
+}
+.stage-plate-mini-ex {
+    background: repeating-linear-gradient(135deg, #1a1c26 0 4px, #12131b 4px 8px);
+}
+.stage-plate-cmd {
+    display: flex;
+}
+/* Too small for the power and toughness badge; the card hovers to its zoom like any other. */
+.stage-plate-cmd .stage-pt,
+.stage-plate-cmd .stage-foil {
+    display: none;
+}
+/* With one opponent the strip lies on the far edge of the mat, where the tilt shrinks it most: larger type. */
+.stage-plate-strip:not(.stage-plate-sm) {
+    gap: 14px;
+}
+.stage-plate-strip:not(.stage-plate-sm) .stage-plate-avatar {
+    width: 46px;
+    height: 46px;
+}
+.stage-plate-strip:not(.stage-plate-sm) .stage-plate-name {
+    max-width: 420px;
+    font-size: 28px;
+    line-height: 32px;
+}
+.stage-plate-strip:not(.stage-plate-sm) .stage-plate-life {
+    font-size: 40px;
+}
+.stage-plate-strip:not(.stage-plate-sm) .stage-plate-hand {
+    font-size: 22px;
+}
+.stage-plate-strip:not(.stage-plate-sm) .stage-plate-sleeve {
+    width: 16px;
+    height: 23px;
 }
 .stage-plate-active {
-    animation: stageActiveRing 2s ease-in-out infinite;
+    border-bottom-color: var(--ring);
+}
+.stage-plate-active .stage-plate-name {
+    color: #f2c46d;
 }
 .stage-plate-target {
     cursor: crosshair;
@@ -872,48 +926,34 @@
     flex: none;
     align-items: center;
     justify-content: center;
-    width: 50px;
-    height: 50px;
+    width: 36px;
+    height: 36px;
     overflow: hidden;
     border-radius: 50%;
     color: #d6d8e3;
     background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--tint) 35%, transparent), #0d0f1a 75%);
-    box-shadow:
-        0 0 0 2px var(--ring),
-        0 0 0 4px #07080d;
+    box-shadow: 0 0 0 1.5px var(--ring);
 }
 .stage-plate-avatar img {
     width: 100%;
     height: 100%;
     object-fit: cover;
 }
-.stage-plate-who {
-    display: flex;
-    flex-direction: column;
+.stage-plate-name {
     min-width: 0;
-    max-width: 220px;
-}
-.stage-plate-who b {
+    max-width: 200px;
     overflow: hidden;
     text-overflow: ellipsis;
     font:
-        500 19px/22px Spectral,
+        500 17px/22px Spectral,
         Georgia,
         serif;
     color: #ffffff;
 }
-.stage-plate-who span {
-    font:
-        500 12px/16px Inter,
-        sans-serif;
-    color: #b9bccb;
-}
 .stage-plate-life {
     position: relative;
-    padding-left: 14px;
-    border-left: 1px solid rgb(255 255 255 / 0.14);
     font:
-        600 30px/1 Spectral,
+        600 26px/1 Spectral,
         Georgia,
         serif;
     color: #ffffff;
@@ -922,22 +962,42 @@
 .stage-plate-hand {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
     font:
-        600 17px/1 Inter,
+        600 14px/1 Inter,
         sans-serif;
-    color: #d6d8e3;
+    color: #b9bccb;
     font-variant-numeric: tabular-nums;
 }
 .stage-plate-sleeve {
-    width: 20px;
-    height: 28px;
+    width: 14px;
+    height: 20px;
     overflow: hidden;
-    border-radius: 3px;
+    border-radius: 2px;
+    opacity: 0.9;
 }
 .stage-plate-sleeve > * {
     width: 100%;
     height: 100%;
+}
+.stage-plate-sm .stage-plate-avatar {
+    width: 34px;
+    height: 34px;
+}
+.stage-plate-sm .stage-plate-name {
+    max-width: 260px;
+    font-size: 21px;
+    line-height: 24px;
+}
+.stage-plate-sm .stage-plate-life {
+    font-size: 28px;
+}
+.stage-plate-sm .stage-plate-hand {
+    font-size: 17px;
+}
+.stage-plate-sm .stage-plate-sleeve {
+    width: 12px;
+    height: 17px;
 }
 .stage-who {
     display: flex;
@@ -1794,6 +1854,10 @@
 button.stage-chip {
     cursor: pointer;
 }
+/* A chip set in a line of text, such as the viewer's nameplate, rather than placed on the stage. */
+.stage-chip-inline {
+    position: static;
+}
 .stage-chip-alert {
     background: #ff4d6a;
     box-shadow: 0 0 14px rgb(255 77 106 / 0.7);
@@ -1877,8 +1941,23 @@ button.stage-chip {
     display: flex;
     gap: 6px;
 }
+/* An opponent's piles under its header: plain text printed on the mat, a pile that opens underlined on hover. */
+.stage-chips {
+    gap: 16px;
+}
 .stage-chips .stage-chip {
     position: static;
+    height: auto;
+    padding: 0 4px;
+    background: none;
+    box-shadow: none;
+    font-size: 15px;
+    line-height: 22px;
+    color: #9a9db0;
+}
+.stage-chips button.stage-chip:hover {
+    color: #ffffff;
+    text-decoration: underline;
 }
 .stage-drop-zone {
     position: absolute;

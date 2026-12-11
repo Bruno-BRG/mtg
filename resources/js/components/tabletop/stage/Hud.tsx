@@ -34,81 +34,6 @@ interface PortraitProps {
     clock?: ClockView | null;
 }
 
-/** A round portrait with the life plate under it (portrait() in the prototype). It is also the seat's target. */
-export function Portrait({
-    cx,
-    top,
-    size,
-    seat,
-    name,
-    life,
-    tint,
-    active,
-    art,
-    bot,
-    icon,
-    targetable,
-    onTarget,
-    shaking = false,
-    clock,
-}: PortraitProps) {
-    const ring = active ? GOLD : tint;
-    return (
-        <>
-            <div
-                className={`stage-portrait${active ? ' stage-portrait-active' : ''}${targetable ? ' stage-portrait-target' : ''}`}
-                data-seat-target={seat}
-
-                role={targetable ? 'button' : 'img'}
-                tabIndex={targetable ? 0 : undefined}
-                aria-label={targetable ? `Target ${name}` : `${name}, ${life} life`}
-                onClick={targetable ? onTarget : undefined}
-                onKeyDown={(e) => {
-                    if (targetable && (e.key === 'Enter' || e.key === ' ')) {
-                        e.preventDefault();
-                        onTarget();
-                    }
-                }}
-                style={{
-                    left: cx - size / 2,
-                    top,
-                    width: size,
-                    height: size,
-                    boxShadow: `0 0 0 3px ${ring}, 0 0 0 6px #07080d, 0 0 26px ${ring}`,
-                    background: `radial-gradient(circle at 50% 35%, ${tint}55, #0d0f1a 75%)`,
-                }}
-            >
-                {art?.scryfall_id ? (
-                    <img src={catalogImageUrl(art.scryfall_id, 'art_crop')} alt="" draggable={false} />
-                ) : (
-                    <span className="stage-portrait-icon">
-                        {icon ?? (bot ? <Bot className="h-1/2 w-1/2" /> : <UserRound className="h-1/2 w-1/2" />)}
-                    </span>
-                )}
-            </div>
-            <div
-                className={`stage-life${shaking ? ' life-hit-shake' : ''}`}
-                style={{
-                    left: cx - 36,
-                    top: top + size - 16,
-                    boxShadow: `0 0 0 2px ${ring}, 0 6px 14px rgba(0,0,0,.6)`,
-                }}
-            >
-                {life}
-                <LifeChange life={life} />
-            </div>
-            {clock?.enabled && (
-                <SeatClock
-                    clock={clock}
-                    seat={seat}
-                    className="stage-bank"
-                    style={{ left: cx, top: top + size + 24 }}
-                />
-            )}
-        </>
-    );
-}
-
 interface ZonesProps {
     x: number;
     y: number;
@@ -237,11 +162,24 @@ export function Zones({
     );
 }
 
-/** The command zone: a label over the commander card, which the caller draws so it keeps its actions. */
-export function CommandZone({ x, y, children }: { x: number; y: number; children: ReactNode }) {
+/**
+ * The command zone: a label over the commander card, which the caller draws so it keeps its actions. Without the label
+ * where the card fills a cell of the seat's piles.
+ */
+export function CommandZone({
+    x,
+    y,
+    label = true,
+    children,
+}: {
+    x: number;
+    y: number;
+    label?: boolean;
+    children: ReactNode;
+}) {
     return (
-        <div className="stage-cmdz" style={{ left: x, top: y }}>
-            <div className="stage-cmdl">Commander</div>
+        <div className="stage-cmdz" style={{ left: x, top: y }} title={label ? undefined : 'Commander'}>
+            {label && <div className="stage-cmdl">Commander</div>}
             {children}
         </div>
     );
@@ -289,8 +227,9 @@ export function OpponentHand({
 }
 
 /**
- * An opponent's nameplate on the far edge of its playmat: portrait, name, life and cards in hand in one plate. It is the
- * seat's target and where a card it draws flies to. On the tilted board it stands up off the mat to face the player.
+ * An opponent's nameplate on the far edge of its playmat: a small portrait, the name, the life and the cards in hand
+ * in one quiet line. It is the seat's target and where a card it draws flies to. On the tilted board it stands up off
+ * the mat to face the player.
  */
 export function SeatPlate({
     cx,
@@ -309,12 +248,27 @@ export function SeatPlate({
     onTarget,
     emote,
     compact = false,
+    width,
+    piles,
     clock,
+    icon,
+    shaking = false,
 }: {
+    /** The seat's piles and commander as small cards in the strip, between the name and the life (PlatePiles). */
+    piles?: ReactNode;
+    /** The avatar when no commander art stands for the seat. */
+    icon?: ReactNode;
+    /** The life shakes as damage lands. */
+    shaking?: boolean;
     /** The emote the seat just sent, if it is still showing, keyed so the same one twice plays again. */
     emote?: { text: string; key: number };
     /** Compact plate for a shared multiplayer panel: smaller avatar and type, name clipped to its panel's width. */
     compact?: boolean;
+    /**
+     * A header strip of this width along the top of a shared panel, its left edge at `cx`: name on the left, life and
+     * hand on the right. Without it the plate is centred on `cx`.
+     */
+    width?: number;
     /** The frame's clock snapshot; the bank shows beside the life when the table has a clock. */
     clock?: ClockView | null;
     cx: number;
@@ -335,7 +289,7 @@ export function SeatPlate({
     const ring = active ? GOLD : tint;
     return (
         <div
-            className={`stage-plate${compact ? ' stage-plate-sm' : ''}${active ? ' stage-plate-active' : ''}${targetable ? ' stage-plate-target' : ''}`}
+            className={`stage-plate${compact ? ' stage-plate-sm' : ''}${width ? ' stage-plate-strip' : ''}${active ? ' stage-plate-active' : ''}${targetable ? ' stage-plate-target' : ''}`}
             data-seat-target={seat}
             data-hand-seat={seat}
             role={targetable ? 'button' : 'group'}
@@ -352,6 +306,7 @@ export function SeatPlate({
                 top,
                 height,
                 left: cx,
+                width,
                 ['--ring' as string]: ring,
                 ['--tint' as string]: tint,
             }}
@@ -359,17 +314,15 @@ export function SeatPlate({
             <span className="stage-plate-avatar">
                 {art?.scryfall_id ? (
                     <img src={catalogImageUrl(art.scryfall_id, 'art_crop')} alt="" draggable={false} />
-                ) : bot ? (
-                    <Bot className="h-1/2 w-1/2" />
                 ) : (
-                    <UserRound className="h-1/2 w-1/2" />
+                    (icon ?? (bot ? <Bot className="h-1/2 w-1/2" /> : <UserRound className="h-1/2 w-1/2" />))
                 )}
             </span>
-            <span className="stage-plate-who">
-                <b>{name}</b>
-                <span>{bot ? 'Bot' : 'Player'}</span>
-            </span>
-            <span className="stage-plate-life" title="Life">
+            <b className="stage-plate-name" title={bot ? `${name} (bot)` : name}>
+                {name}
+            </b>
+            {piles}
+            <span className={`stage-plate-life${shaking ? ' life-hit-shake' : ''}`} title="Life">
                 {life}
                 <LifeChange life={life} />
             </span>
@@ -386,6 +339,73 @@ export function SeatPlate({
                 </span>
             )}
         </div>
+    );
+}
+
+/**
+ * An opponent's library, graveyard, exile and commander as small cards in its header strip on the four-player table,
+ * so they stand off the mat and never break the rows of cards in play. Graveyard and exile open their lists.
+ */
+export function PlatePiles({
+    seat,
+    library,
+    graveyard,
+    exile,
+    sleeveId,
+    commander,
+    onOpen,
+}: {
+    seat: number;
+    library: number;
+    graveyard: CardView[];
+    exile: number;
+    sleeveId: string | null;
+    /** The commander card, drawn by the caller so it keeps its actions; null when it is not in the command zone. */
+    commander: ReactNode;
+    onOpen: (zone: 'graveyard' | 'exile') => void;
+}) {
+    const top = graveyard[0];
+    // The strip is the seat's target: a click on a pile opens the pile and does not target the seat.
+    const open = (zone: 'graveyard' | 'exile') => (e: React.MouseEvent) => {
+        e.stopPropagation();
+        onOpen(zone);
+    };
+    return (
+        <span className="stage-plate-piles">
+            <span
+                className="stage-plate-pile"
+                title={library === 0 ? 'Library: empty. Drawing from it loses the game.' : `Library: ${library}`}
+                data-library-seat={seat}
+                data-empty={library === 0 ? '' : undefined}
+            >
+                <span className="stage-plate-mini">
+                    <SleeveBack sleeveId={sleeveId} compact />
+                </span>
+                {library}
+            </span>
+            <button
+                type="button"
+                className="stage-plate-pile"
+                title={`Graveyard: ${graveyard.length}`}
+                onClick={open('graveyard')}
+            >
+                <span className="stage-plate-mini stage-plate-mini-gy">
+                    {top?.scryfall_id && (
+                        <img src={catalogImageUrl(top.scryfall_id, 'art_crop')} alt="" draggable={false} />
+                    )}
+                </span>
+                {graveyard.length}
+            </button>
+            <button type="button" className="stage-plate-pile" title={`Exile: ${exile}`} onClick={open('exile')}>
+                <span className="stage-plate-mini stage-plate-mini-ex" />
+                {exile}
+            </button>
+            {commander && (
+                <span className="stage-plate-cmd" onClick={(e) => e.stopPropagation()}>
+                    {commander}
+                </span>
+            )}
+        </span>
     );
 }
 

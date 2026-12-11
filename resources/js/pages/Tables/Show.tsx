@@ -4,7 +4,6 @@ import { BoardPlane, HoloField, type BoardLayout } from '../../components/tablet
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import { X } from 'lucide-react';
 import { ProxyCard } from '../../components/ProxyCard';
-import { SleeveBack } from '../../components/SleeveBack';
 import type { CombatRole } from '../../components/tabletop/Battlefield';
 import { CardChoice, needsCardChoice } from '../../components/tabletop/CardChoice';
 import { LibraryArrange, type ArrangePlan } from '../../components/tabletop/LibraryArrange';
@@ -26,8 +25,8 @@ import {
     EffectsChip,
     LogChip,
     MY_TINT,
-    Portrait,
     SEAT_TINTS,
+    PlatePiles,
     SeatPlate,
     Zones,
 } from '../../components/tabletop/stage/Hud';
@@ -1482,20 +1481,25 @@ function MatchTable({
     const seamPad = Math.max(10, Math.min(30, Math.floor((rowsGap - 2 * FRAME_GAP) / 2)));
     const rowsOf = (side: typeof L.me | typeof L.opponent, x: number, w: number, toSeam: 'up' | 'down', lift = 0) => {
         const rowsBottom = Math.max(side.landY + side.land[1], side.creatureY + side.creature[1]);
-        const top =
-            toSeam === 'up'
-                ? Math.min(side.landY, side.creatureY) - seamPad
-                : (side as typeof L.opponent).matTop - lift;
+        // The viewer's mat begins at its nameplate, which runs along its top edge.
+        const top = toSeam === 'up' ? (side as typeof L.me).plateTop - 6 : (side as typeof L.opponent).matTop - lift;
         const bottom = toSeam === 'down' ? rowsBottom + seamPad - lift : (side as typeof L.me).matBottom;
         return { x, y: top, w, h: bottom - top };
     };
     // With one opponent each side's mat is as wide as the table's width allows while a pile still fits on each side.
     const widest = W - 2 * (24 + pileW + PILE_GAP);
-    const fieldW = L.multi ? W - 400 : Math.min(widest, 1240);
+    // On the four-player table the viewer's piles are a two-by-two block outside its mat on the left, mirrored by as
+    // much open table on the right, under the dock.
+    const [myPileW, myPileH] = [62, 86];
+    const PILE_CELL_GAP = 10;
+    const myPileBlock = myPileW + PILE_CELL_GAP + myPileW;
+    const fieldW = L.multi ? W - 2 * (20 + myPileBlock + 18) : Math.min(widest, 1240);
     const fieldX = Math.round((W - fieldW) / 2);
+    // The viewer's mat reaches down beside the action dock, so it stops short of the dock's column on the right.
+    const myFieldW = Math.min(fieldX + fieldW, L.dock.x - 16) - fieldX;
     // The hologram's frames sit exactly where each side's cards are played.
-    const myField = { x: fieldX, y: L.seam + 10, w: fieldW, h: Math.max(0, L.me.portraitTop - L.seam - 20) };
-    const nearFrame = rowsOf(L.me, fieldX, fieldW, 'up');
+    const myField = { x: fieldX, y: L.seam + 10, w: myFieldW, h: Math.max(0, L.me.matBottom - L.seam - 10) };
+    const nearFrame = rowsOf(L.me, fieldX, myFieldW, 'up');
     const farFrames = L.multi
         ? L.opponent.panels
               .slice(0, opponents.length)
@@ -1515,8 +1519,10 @@ function MatchTable({
     const opponentFrames = framesMeet
         ? farFrames.map((f) => ({ ...f, h: Math.min(f.h, Math.round(between - FRAME_GAP / 2) - f.y) }))
         : farFrames;
+    // On the four-player table every mat spans the table's width and holds its own piles in two columns at one end:
+    // the viewer's at the left (the dock takes the right), each opponent's at the right of its panel.
     // The rows fill their frame, short of its rounded corners.
-    const myRowWidth = L.multi ? L.me.rowWidth : fieldW - 40;
+    const myRowWidth = myFieldW - 40;
     const opponentRowWidth = L.multi ? L.opponent.rowWidth : fieldW - 40;
     // With one opponent the piles lie beside the field, one column on each side, so the mat holds only the cards in
     // play. The library lies by the creature row on the player's right, where the action dock leaves room; graveyard
@@ -1547,21 +1553,33 @@ function MatchTable({
             exile: [otherX, land] as [number, number],
         };
     };
-    // With several opponents the dock takes the right edge, so the viewer's piles lie outside the field on its left:
-    // the library by the creature row, the graveyard and exile in the column beyond it.
+    // With several opponents the viewer's block stands outside its mat on the left, halfway down it: library and
+    // graveyard over exile.
     const myPiles = L.multi
         ? (() => {
-              const land = L.me.landY + (L.me.land[1] - pileH) / 2;
-              const creature = L.me.creatureY + (L.me.creature[1] - pileH) / 2;
-              const inner = fieldX - PILE_GAP - pileW;
-              const outer = inner - PILE_GAP - pileW;
+              const middle =
+                  (Math.min(L.me.creatureY, L.me.landY) +
+                      Math.max(L.me.landY + L.me.land[1], L.me.creatureY + L.me.creature[1])) /
+                  2;
+              const top = Math.round(middle - myPileH - PILE_CELL_GAP / 2);
+              const inner = fieldX - 18 - myPileW;
+              const outer = inner - PILE_CELL_GAP - myPileW;
               return {
-                  library: [inner, creature] as [number, number],
-                  graveyard: [outer, creature] as [number, number],
-                  exile: [outer, land] as [number, number],
+                  library: [inner, top] as [number, number],
+                  graveyard: [outer, top] as [number, number],
+                  exile: [inner, top + myPileH + PILE_CELL_GAP] as [number, number],
               };
           })()
         : pilePlaces(myFrame, L.me, 'right');
+    const myPileCard: [number, number] = L.multi ? [myPileW, myPileH] : pileCard;
+    // The viewer's commander fills the free cell of its piles: under the graveyard in the four-player block, and in the
+    // library's column by the land row with one opponent, as the opponent's lies in its library's column.
+    const myCommanderAt: [number, number] = L.multi
+        ? [myPiles.graveyard[0], myPiles.exile[1]]
+        : [
+              Math.round(myPiles.library[0] + (pileW - L.me.commander.w) / 2),
+              Math.round(L.me.landY + (L.me.land[1] - L.me.commander.h) / 2 - 19),
+          ];
     // The opponent's are placed in its own coordinates, before the shift up the plane.
     const opponentPiles = pilePlaces(opponentFrames[0], L.opponent, 'left');
     // With one opponent its commander lies in the library's column, by the land row, under the "Commander" label.
@@ -1573,7 +1591,7 @@ function MatchTable({
         ];
     })();
     // On the four-player table the viewer's rows make room for the piles in the corner.
-    const myRowCx = L.cx;
+    const myRowCx = fieldX + myFieldW / 2;
     const opponentRowShift = 0;
     const opponentBottom = Math.max(...opponentFrames.map((f) => f.y + f.h));
     const boardLayout: BoardLayout = {
@@ -1581,8 +1599,8 @@ function MatchTable({
         height: stage.height,
         seam: Math.round((opponentBottom + myFrame.y) / 2),
         cx: L.cx,
-        // The viewer's portrait row stays put, so its medallion and piles line up with the ground under them.
-        pivot: L.me.portraitTop + 40,
+        // The near edge of the viewer's mat stays put, so it lines up with the hand drawn over the plane.
+        pivot: L.me.matBottom,
         fields: [myFrame, ...opponentFrames],
     };
     const stageBackground = L.multi
@@ -1618,7 +1636,7 @@ function MatchTable({
                     ...(stageBackground ? { background: stageBackground } : {}),
                 }}
             >
-                <BoardPlane layout={boardLayout} glow={playmat.glow} flat={boardView === 'flat'}>
+                <BoardPlane layout={boardLayout} glow={playmat.glow} flat={boardView === 'flat'} angle={L.tilt}>
                     <HoloField layout={boardLayout} playmatId={playmat.id} glow={playmat.glow} />
                     {/* The opponents' half: dropping a dragged attacker anywhere here attacks. */}
                     {!L.multi && (
@@ -1650,9 +1668,9 @@ function MatchTable({
                                         data-attack-drop
                                         style={{
                                             left: panel.x,
-                                            top: 8,
+                                            top: L.opponent.panelTop,
                                             width: panel.width,
-                                            height: L.seam - 18,
+                                            height: L.seam - 10 - L.opponent.panelTop,
                                             pointerEvents: 'auto',
                                             background: `linear-gradient(180deg, ${tint}26, rgb(9 10 16 / 0) 70%)`,
                                             boxShadow: under
@@ -1677,7 +1695,25 @@ function MatchTable({
                                     <>
                                         <SeatPlate
                                             compact
-                                            cx={pcx}
+                                            cx={panel.x + 12}
+                                            width={panel.width - 24}
+                                            piles={
+                                                <PlatePiles
+                                                    seat={opponent.seat}
+                                                    library={opponent.library_size}
+                                                    graveyard={opponent.graveyard}
+                                                    exile={opponent.exile.length}
+                                                    sleeveId={seatSleeve(opponent.seat)}
+                                                    commander={
+                                                        commander
+                                                            ? commanderCard(commander, opponent.seat, 28, 39)
+                                                            : null
+                                                    }
+                                                    onOpen={(zoneName) =>
+                                                        setZone({ seat: opponent.seat, zone: zoneName })
+                                                    }
+                                                />
+                                            }
                                             top={L.opponent.portraitTop}
                                             height={L.opponent.portraitSize}
                                             seat={opponent.seat}
@@ -1694,47 +1730,6 @@ function MatchTable({
                                             emote={opponentEmotes[opponent.seat]}
                                             clock={view.clock}
                                         />
-                                        <div className="stage-chips" style={{ left: panel.x + 16, top: 76 }}>
-                                            <button
-                                                type="button"
-                                                className="stage-chip"
-                                                onClick={() => setZone({ seat: opponent.seat, zone: 'graveyard' })}
-                                            >
-                                                Graveyard {opponent.graveyard.length}
-                                            </button>
-                                            <button
-                                                type="button"
-                                                className="stage-chip"
-                                                onClick={() => setZone({ seat: opponent.seat, zone: 'exile' })}
-                                            >
-                                                Exile {opponent.exile.length}
-                                            </button>
-                                        </div>
-                                        <div
-                                            className="stage-hud stage-zones stage-zones-sm"
-                                            style={{ left: pcx - 96, top: 14 }}
-                                        >
-                                            <div
-                                                className="stage-zone"
-                                                title={
-                                                    opponent.library_size === 0
-                                                        ? 'Library: empty. Drawing from it loses the game.'
-                                                        : `Library: ${opponent.library_size}`
-                                                }
-                                                data-library-seat={opponent.seat}
-                                                data-empty={opponent.library_size === 0 ? '' : undefined}
-                                            >
-                                                <div className="stage-pile">
-                                                    <SleeveBack sleeveId={seatSleeve(opponent.seat)} compact />
-                                                </div>
-                                                <span className="stage-zc">{opponent.library_size}</span>
-                                            </div>
-                                        </div>
-                                        {commander && (
-                                            <CommandZone x={pcx + 50} y={4}>
-                                                {commanderCard(commander, opponent.seat, ...opponentCommander(true))}
-                                            </CommandZone>
-                                        )}
                                         {under && (
                                             <span
                                                 className="stage-chip stage-chip-alert"
@@ -1765,7 +1760,8 @@ function MatchTable({
                                             </CommandZone>
                                         )}
                                         <SeatPlate
-                                            cx={pcx}
+                                            cx={fieldX + 20}
+                                            width={fieldW - 40}
                                             top={L.opponent.portraitTop}
                                             height={L.opponent.portraitSize}
                                             seat={opponent.seat}
@@ -1796,7 +1792,7 @@ function MatchTable({
                                 left: myField.x,
                                 top: myField.y,
                                 width: myField.w,
-                                height: Math.max(0, L.me.portraitTop - L.seam - 20),
+                                height: myField.h,
                             }}
                         />
                         <SeatField
@@ -1817,7 +1813,7 @@ function MatchTable({
                         y={0}
                         places={myPiles}
                         real={wholeCards}
-                        size={pileCard}
+                        size={myPileCard}
                         seat={mySeat}
                         library={me.library_size}
                         graveyard={me.graveyard}
@@ -1829,7 +1825,7 @@ function MatchTable({
                                     <BoardCard
                                         card={me.library_top}
                                         zone={zoneOf(mySeat, 'library')}
-                                        width={pileCard[0]}
+                                        width={myPileCard[0]}
                                         {...boardProps(me.library_top)}
                                         sleeveId={sleeveId}
                                     />
@@ -1841,47 +1837,52 @@ function MatchTable({
                             (view.decklist?.length ?? 0) > 0 ? () => setZone({ seat: mySeat, zone: 'deck' }) : undefined
                         }
                     />
+                    {myCommander && (
+                        <CommandZone x={myCommanderAt[0]} y={myCommanderAt[1]} label={!L.multi}>
+                            {commanderCard(myCommander, mySeat, L.me.commander.w, L.me.commander.h)}
+                        </CommandZone>
+                    )}
+                    <SeatPlate
+                        compact={L.multi}
+                        cx={fieldX + 20}
+                        width={myFieldW - 40}
+                        top={Math.max(L.me.plateTop, myFrame.y + 4)}
+                        height={L.me.plateHeight}
+                        seat={mySeat}
+                        name={playerName}
+                        life={me.life}
+                        hand={hand.length}
+                        tint={MY_TINT}
+                        active={view.active_seat === mySeat}
+                        art={myCommanderArt}
+                        bot={false}
+                        icon={<AvatarMark id={avatarIcon} className="h-1/2 w-1/2" />}
+                        sleeveId={sleeveId}
+                        targetable={targetOptionBySeat.has(mySeat)}
+                        onTarget={() => targetSeat(mySeat)}
+                        shaking={lifeShaking}
+                        clock={view.clock}
+                        piles={
+                            <span className="stage-plate-piles">
+                                <FloatingMana manaPool={toManaPool(me.mana_pool)} />
+                                {me.combat_life !== null && (
+                                    <span
+                                        className={`stage-chip stage-chip-inline${incomingDamage > 0 ? ' stage-chip-alert' : ''}`}
+                                        title="Your life after this combat, with the blocks declared so far"
+                                    >
+                                        {incomingDamage > 0 ? `${incomingDamage} incoming · ` : 'No damage · '}
+                                        {me.life} → {me.combat_life}
+                                    </span>
+                                )}
+                            </span>
+                        }
+                    />
                 </BoardPlane>
 
-                <Portrait
-                    cx={L.cx}
-                    top={L.me.portraitTop}
-                    size={80}
-                    seat={mySeat}
-                    name={playerName}
-                    life={me.life}
-                    tint={MY_TINT}
-                    active={view.active_seat === mySeat}
-                    art={myCommanderArt}
-                    bot={false}
-                    icon={<AvatarMark id={avatarIcon} className="h-1/2 w-1/2" />}
-                    targetable={targetOptionBySeat.has(mySeat)}
-                    onTarget={() => targetSeat(mySeat)}
-                    shaking={lifeShaking}
-                    clock={view.clock}
-                />
                 {activeEmote && (
-                    <div className="stage-emote" style={{ left: L.cx, top: L.me.portraitTop - 44 }}>
+                    <div className="stage-emote" style={{ left: L.cx, top: L.me.matBottom - 40 }}>
                         {activeEmote}
                     </div>
-                )}
-                {me.combat_life !== null && (
-                    <span
-                        className={`stage-chip${incomingDamage > 0 ? ' stage-chip-alert' : ''}`}
-                        style={{ left: L.cx + 44, top: L.me.portraitTop + 56 }}
-                        title="Your life after this combat, with the blocks declared so far"
-                    >
-                        {incomingDamage > 0 ? `${incomingDamage} incoming · ` : 'No damage · '}
-                        {me.life} → {me.combat_life}
-                    </span>
-                )}
-                <div className="stage-mana" style={{ left: L.me.zonesX, top: L.me.zonesY - 44 }}>
-                    <FloatingMana manaPool={toManaPool(me.mana_pool)} />
-                </div>
-                {myCommander && (
-                    <CommandZone x={L.me.commander.x} y={L.me.commander.y}>
-                        {commanderCard(myCommander, mySeat, L.me.commander.w, L.me.commander.h)}
-                    </CommandZone>
                 )}
 
                 {hand.map((card, i) => {

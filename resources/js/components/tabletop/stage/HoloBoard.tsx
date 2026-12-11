@@ -36,11 +36,14 @@ export function BoardPlane({
     layout,
     glow,
     flat = false,
+    angle = BOARD_TILT.angle,
     children,
 }: {
     layout: BoardLayout;
     glow: string;
     flat?: boolean;
+    /** The tilt in degrees, when the table's layout asks for another than the usual one. */
+    angle?: number;
     children: ReactNode;
 }) {
     return (
@@ -59,7 +62,7 @@ export function BoardPlane({
                 className="stage-plane"
                 style={{
                     transformOrigin: `${layout.width / 2}px ${layout.pivot}px`,
-                    transform: flat ? 'none' : `rotateX(${BOARD_TILT.angle}deg)`,
+                    transform: flat ? 'none' : `rotateX(${angle}deg)`,
                     ['--holo' as string]: glow,
                 }}
             >
