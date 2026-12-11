@@ -100,6 +100,11 @@ export interface CardView {
      * first_strike, double_strike, deathtouch, lifelink, vigilance, haste, menace, hexproof, shroud, indestructible.
      */
     keywords: string[];
+    /**
+     * A player's commander, wherever it is. The command zone also holds the companion, emblems, The Ring and Forge's
+     * effect cards, so the commander is found by this flag and never by its place.
+     */
+    commander: boolean;
 }
 
 /** One room of a dungeon: what it does and the rooms it leads to (empty for the last one). */

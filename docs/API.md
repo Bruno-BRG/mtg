@@ -116,7 +116,7 @@ Clients must echo `revision` and `prompt_id` from the latest `prompt`. A `409` r
       "hand": [{ "id": 101, "name": "Lightning Bolt", "set_code": "LEA", "collector_number": "161",
                  "scryfall_id": "…", "type_line": "Instant", "tapped": false, "summoning_sick": false,
                  "face_down": false, "stats": null, "counters": [], "goaded": false, "ring_bearer": false,
-                 "attached_to": null, "controller_seat": 0 }],
+                 "attached_to": null, "controller_seat": 0, "commander": false }],
       "battlefield": [], "graveyard": [], "exile": [], "command": [],
       "mana_pool": { "R": 2 }, "library_top": null,
       "dungeon": null, "dungeon_room": null, "dungeon_rooms": [], "ring_level": 0, "combat_life": null
@@ -214,7 +214,10 @@ the Ring-bearer, and `ring_level` is how many times the Ring has tempted that pl
 is public: true for a creature on the battlefield its controller has not controlled continuously since their most recent
 turn began and that lacks haste, false in every other zone and for every non-creature. `attached_to` is the id of the
 permanent an Aura, Equipment or Fortification is attached to; `null` when it is attached to nothing or to a player, and
-for every card off the battlefield. The table draws such a card tucked under that permanent.
+for every card off the battlefield. The table draws such a card tucked under that permanent. `commander` is true for a
+player's commander, wherever it is. The command zone also holds the companion, emblems, The Ring and Forge's own effect
+cards (such as "Commander Effect", or a spell's lasting effect on a creature), so the table finds the commander by this
+flag, never by its zone.
 Prompt `kind` values: `priority`, `target`, `mode`, `choose_card`, `choose_player`, `mulligan`, `play_or_draw`,
 `attackers`, `blockers`, `confirm`, `pay_mana`, `arrange`, `room`, `other`.
 

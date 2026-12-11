@@ -383,9 +383,12 @@ function MatchTable({
     const stage = useStage();
 
     const mySeat = view.seat;
-    /** The seat's commander: the card in its command zone, else the last one seen there. Forge's tax effect is not it. */
+    /**
+     * The seat's commander: the card the engine marks as such in its command zone, else the last one seen there. The
+     * zone also holds the companion, emblems and Forge's effect cards, none of which is the commander.
+     */
     const commanderOf = (seat: number, command: CardView[]): CardView | null => {
-        const card = command.find((c) => c.name !== 'Commander Effect');
+        const card = command.find((c) => c.commander);
         if (card) commanders.current.set(seat, card);
         return card ?? commanders.current.get(seat) ?? null;
     };
@@ -1266,7 +1269,7 @@ function MatchTable({
         return <p className="px-6 py-16 text-sm text-ink-muted">Your seat is missing from this match.</p>;
     }
 
-    const myCommander = me.command.find((c) => c.name !== 'Commander Effect');
+    const myCommander = me.command.find((c) => c.commander);
     const myCommanderArt = commanderOf(mySeat, me.command);
 
     const zoneCards =
@@ -1657,7 +1660,7 @@ function MatchTable({
                         const pcx = panel.cx;
                         const bot = seatBot(opponent.seat);
                         const tint = tintOf(opponent.seat);
-                        const commander = opponent.command.find((c) => c.name !== 'Commander Effect');
+                        const commander = opponent.command.find((c) => c.commander);
                         const commanderArt = commanderOf(opponent.seat, opponent.command);
                         const under = attackedSeats.has(opponent.seat);
                         if (!L.multi && i > 0) return null;

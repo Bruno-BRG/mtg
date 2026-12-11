@@ -94,7 +94,8 @@ public final class EngineTypes {
      * to nothing or to a player, and for every card off the battlefield. keywords are the combat keywords the card has
      * now, granted ones included (an Equipment's trample), lower case: flying, reach, trample, first_strike,
      * double_strike, deathtouch, lifelink, vigilance, haste, menace, hexproof, shroud, indestructible. Empty for a
-     * face-down card the seat may not look at.
+     * face-down card the seat may not look at. commander is true for a player's commander wherever it is; the command
+     * zone also holds the companion, emblems, The Ring and Forge's effect cards, so the table finds the commander by it.
      */
     public record CardView(
             int id,
@@ -115,7 +116,8 @@ public final class EngineTypes {
             boolean goaded,
             boolean ringBearer,
             Integer attachedTo,
-            List<String> keywords) {}
+            List<String> keywords,
+            boolean commander) {}
 
     /**
      * One player's public board plus, for the viewing seat only, its own hand. An opponent hand is an empty list unless

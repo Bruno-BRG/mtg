@@ -1,6 +1,7 @@
 package com.manaforge.engine.internal;
 
 import com.manaforge.engine.api.EngineExceptions.IllegalChoice;
+import com.manaforge.engine.api.EngineTypes.CardView;
 import com.manaforge.engine.api.EngineTypes.DeckSpec;
 import com.manaforge.engine.api.EngineTypes.JournalEntry;
 import com.manaforge.engine.api.EngineTypes.MatchView;
@@ -146,9 +147,13 @@ class MultiSeatMatchTest {
 
         MatchView priority = playToSeatZeroPriority(engine, COMMANDER_ID, 4);
 
+        // The command zone also holds Forge's "Commander Effect": only the commander itself carries the commander flag,
+        // so the table never takes another card there for the commander.
         for (PlayerView player : priority.players()) {
             assertThat(EngineTestKit.names(player.command())).as("command zone of %s", player.name())
                     .contains("Krenko, Mob Boss");
+            assertThat(player.command()).filteredOn(CardView::commander).extracting(CardView::name)
+                    .as("commanders of %s", player.name()).containsExactly("Krenko, Mob Boss");
         }
     }
 }

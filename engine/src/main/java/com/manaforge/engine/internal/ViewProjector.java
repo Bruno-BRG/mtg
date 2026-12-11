@@ -551,7 +551,7 @@ final class ViewProjector {
         if (faceDown && !visibleTo(card, viewer)) {
             return new CardView(card.getId(), FACE_DOWN_NAME, null, null, null, null,
                     card.isTapped(), summoningSick(card), true, null, List.of(), controller, null, null, null, false, false,
-                    attachedTo(card), List.of());
+                    attachedTo(card), List.of(), false);
         }
         CardState front = faceDown ? card.getOriginalState(CardStateName.Original) : null;
         IPaperCard printed = card.getPaperCard();
@@ -568,7 +568,7 @@ final class ViewProjector {
                 front != null ? oracleText(front) : oracleText(card),
                 front != null ? manaCost(front) : manaCost(card),
                 front != null ? colors(front) : colors(card),
-                card.isGoaded(), card.isRingBearer(), attachedTo(card), keywords(card));
+                card.isGoaded(), card.isRingBearer(), attachedTo(card), keywords(card), card.isCommander());
     }
 
     /** The combat keywords the table shows as badges, in this order. */
