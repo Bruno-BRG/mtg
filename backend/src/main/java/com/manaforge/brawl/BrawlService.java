@@ -17,7 +17,6 @@ import com.manaforge.web.ApiException;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -134,8 +133,14 @@ public class BrawlService {
         }
         var pool = new ArrayList<CardRecord>();
         for (int i = 0; i < BOT_PACK_LIMIT; i++) {
-            for (PackCard card : engine.openPack()) {
-                catalog.findByNameOrFrontFace(lower(card.name())).ifPresent(pool::add);
+            List<PackCard> pack = engine.openPack();
+            Map<String, CardRecord> found = catalog.findByNamesOrFrontFaces(
+                    pack.stream().map(card -> lower(card.name())).distinct().toList());
+            for (PackCard card : pack) {
+                CardRecord known = found.get(lower(card.name()));
+                if (known != null) {
+                    pool.add(known);
+                }
             }
             Optional<BrawlBuilder.Built> built = BrawlBuilder.tryBuild(pool, random);
             if (built.isPresent()) {
@@ -156,14 +161,7 @@ public class BrawlService {
     }
 
     private Map<String, CardRecord> known(Collection<String> names) {
-        Map<String, CardRecord> found = new HashMap<>();
-        for (String name : names) {
-            String key = lower(name);
-            if (!found.containsKey(key)) {
-                catalog.findByNameOrFrontFace(key).ifPresent(card -> found.put(key, card));
-            }
-        }
-        return found;
+        return catalog.findByNamesOrFrontFaces(names.stream().map(BrawlService::lower).distinct().toList());
     }
 
     private static CardView view(PackCard card) {

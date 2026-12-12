@@ -7,9 +7,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.manaforge.support.ApiTest;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpSession;
 
@@ -32,6 +35,57 @@ class DeckApiTest extends ApiTest {
 
         assertThat(imported.get("imported").asInt()).isEqualTo(1);
         assertThat(imported.at("/unresolved/0").asText()).isEqualTo(missing);
+    }
+
+    @Test
+    void importResolvesAliasesAndFrontFacesInTheSamePass() throws Exception {
+        MockHttpSession owner = register("Owner");
+        String library = unique("Sylvan Library");
+        insertCard(library);
+        String alias = unique("La abundancia");
+        jdbc.sql("INSERT INTO card_name_aliases (lower_alias, alias, name, updated_at) "
+                        + "VALUES (:key, :alias, :name, :now)")
+                .param("key", alias.toLowerCase(Locale.ROOT))
+                .param("alias", alias)
+                .param("name", library)
+                .param("now", LocalDateTime.now())
+                .update();
+        String front = unique("Fire");
+        String back = unique("Ice");
+        insertCard(front + " // " + back);
+        String missing = unique("Nonexistent");
+
+        JsonNode imported = call(
+                send(post("/api/decks/import"), Map.of(
+                        "name", "Batched",
+                        "format", "commander",
+                        "text", "1 " + alias + "\n1 " + front + "\n1 " + missing)),
+                owner,
+                201);
+
+        assertThat(imported.get("imported").asInt()).isEqualTo(2);
+        assertThat(imported.at("/unresolved/0").asText()).isEqualTo(missing);
+        JsonNode cards = call(get("/api/decks/{id}", imported.at("/deck/id").asLong()), owner, 200).get("cards");
+        List<String> names = new ArrayList<>();
+        cards.forEach(card -> names.add(card.at("/card/name").asText()));
+        assertThat(names).containsExactlyInAnyOrder(library, front + " // " + back);
+    }
+
+    @Test
+    void thePublicListStopsAtTwoHundredDecks() throws Exception {
+        MockHttpSession owner = register("Owner");
+        long userId = jdbc.sql("SELECT MAX(id) FROM users").query(Long.class).single();
+        for (int i = 0; i < DeckRepository.PUBLIC_DECK_LIMIT + 5; i++) {
+            jdbc.sql("INSERT INTO decks (user_id, name, format, description, is_public, created_at, updated_at) "
+                            + "VALUES (:userId, :name, 'commander', '', TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)")
+                    .param("userId", userId)
+                    .param("name", "Public " + UUID.randomUUID())
+                    .update();
+        }
+
+        JsonNode decks = call(get("/api/decks").param("scope", "public"), owner, 200).get("decks");
+
+        assertThat(decks).hasSize(DeckRepository.PUBLIC_DECK_LIMIT);
     }
 
     @Test

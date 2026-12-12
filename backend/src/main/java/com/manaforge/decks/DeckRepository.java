@@ -17,6 +17,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class DeckRepository {
 
+    /** How many public decks a list shows, newest first; the app only ever browses the top of the list. */
+    static final int PUBLIC_DECK_LIMIT = 200;
+
     private static final String DECK_COLUMNS = "id, user_id, name, format, description, commander_name, "
             + "color_identity, sleeve_style, playmat_style, is_public, created_at, updated_at";
 
@@ -65,7 +68,7 @@ public class DeckRepository {
 
     public List<DeckRecord> publicDecks() {
         return jdbc.sql("SELECT " + DECK_COLUMNS + " FROM decks WHERE is_public = TRUE "
-                        + "ORDER BY updated_at DESC, id DESC")
+                        + "ORDER BY updated_at DESC, id DESC LIMIT " + PUBLIC_DECK_LIMIT)
                 .query(DECK)
                 .list();
     }

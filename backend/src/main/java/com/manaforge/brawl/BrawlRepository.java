@@ -2,10 +2,14 @@ package com.manaforge.brawl;
 
 import com.manaforge.engine.api.EngineTypes.PackCard;
 import java.util.List;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 /** The packs a player has opened in Brawl, and the cards Forge printed in them. */
 @Repository
@@ -15,28 +19,34 @@ class BrawlRepository {
     record PoolRow(String name, String setCode, String collectorNumber, int copies) {}
 
     private final JdbcClient jdbc;
+    private final NamedParameterJdbcTemplate named;
 
-    BrawlRepository(JdbcClient jdbc) {
+    BrawlRepository(JdbcClient jdbc, NamedParameterJdbcTemplate named) {
         this.jdbc = jdbc;
+        this.named = named;
     }
 
-    /** Stores a pack the player opened, with the cards Forge printed in it. */
+    /** Stores a pack the player opened, with the cards Forge printed in it, in one transaction and one batch. */
+    @Transactional
     void addPack(long userId, List<PackCard> cards) {
         KeyHolder keys = new GeneratedKeyHolder();
         jdbc.sql("INSERT INTO brawl_packs (user_id, opened_at) VALUES (:userId, CURRENT_TIMESTAMP)")
                 .param("userId", userId)
                 .update(keys, "id");
         long packId = keys.getKey().longValue();
-        for (PackCard card : cards) {
-            jdbc.sql("INSERT INTO brawl_cards (pack_id, user_id, card_name, set_code, collector_number) "
-                            + "VALUES (:packId, :userId, :name, :setCode, :number)")
-                    .param("packId", packId)
-                    .param("userId", userId)
-                    .param("name", card.name())
-                    .param("setCode", card.setCode())
-                    .param("number", card.collectorNumber())
-                    .update();
+        if (cards.isEmpty()) {
+            return;
         }
+        List<SqlParameterSource> rows = cards.stream()
+                .<SqlParameterSource>map(card -> new MapSqlParameterSource()
+                        .addValue("packId", packId)
+                        .addValue("userId", userId)
+                        .addValue("name", card.name())
+                        .addValue("setCode", card.setCode())
+                        .addValue("number", card.collectorNumber()))
+                .toList();
+        named.batchUpdate("INSERT INTO brawl_cards (pack_id, user_id, card_name, set_code, collector_number) "
+                + "VALUES (:packId, :userId, :name, :setCode, :number)", rows.toArray(SqlParameterSource[]::new));
     }
 
     long packCount(long userId) {

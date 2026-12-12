@@ -25,6 +25,7 @@ import java.text.Normalizer;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -253,13 +254,12 @@ public class ScryfallCatalogUpdater {
      * name for and Forge can resolve. Returns the names it added.
      */
     public List<String> addMissing(InputStream oracleCards) throws IOException {
-        Set<String> haveNames = new HashSet<>();
-        for (String name : jdbc.sql("SELECT name FROM cards").query(String.class).list()) {
-            haveNames.add(name.toLowerCase(Locale.ROOT));
-        }
         Set<String> haveIds = new HashSet<>(jdbc.sql("SELECT scryfall_id FROM cards").query(String.class).list());
 
-        Map<String, JsonNode> candidates = new LinkedHashMap<>();
+        List<JsonNode> addable = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        List<JsonNode> pending = new ArrayList<>();
+        int candidates = 0;
         try (JsonParser parser = json.getFactory().createParser(oracleCards)) {
             boolean array = parser.nextToken() == JsonToken.START_ARRAY;
             if (array) {
@@ -267,16 +267,19 @@ public class ScryfallCatalogUpdater {
             }
             while (parser.currentToken() == JsonToken.START_OBJECT) {
                 JsonNode card = oneCard(parser.readValueAsTree());
-                String name = card.path("name").asText("");
-                String key = name.toLowerCase(Locale.ROOT);
-                if (playable(card) && !haveNames.contains(key) && !haveIds.contains(card.path("id").asText())) {
-                    candidates.putIfAbsent(key, card);
+                String key = card.path("name").asText("").toLowerCase(Locale.ROOT);
+                if (playable(card) && !haveIds.contains(card.path("id").asText()) && seen.add(key)) {
+                    pending.add(card);
+                    if (pending.size() >= BATCH_SIZE) {
+                        candidates += addBatch(pending, addable);
+                        pending.clear();
+                    }
                 }
                 parser.nextToken();
             }
         }
+        candidates += addBatch(pending, addable);
 
-        List<JsonNode> addable = forgeKnows(candidates.values());
         LocalDateTime now = Times.utcNow();
         List<SqlParameterSource> rows = new ArrayList<>();
         for (JsonNode card : addable) {
@@ -292,8 +295,67 @@ public class ScryfallCatalogUpdater {
             index.rebuild();
         }
         log.info("Catalog update from Scryfall: {} names the catalog lacked, {} added (Forge can play them)",
-                candidates.size(), names.size());
+                candidates, names.size());
         return names;
+    }
+
+    /** Adds the batch's cards the catalog lacks and Forge can play; returns how many names it lacked. */
+    private int addBatch(List<JsonNode> batch, List<JsonNode> addable) {
+        List<JsonNode> absent = absentFromCatalog(batch);
+        addable.addAll(forgeKnows(absent));
+        return absent.size();
+    }
+
+    /**
+     * The cards of a batch whose name the catalog still lacks, checked with one IN query a batch so the table's
+     * names are never all loaded at once.
+     */
+    private List<JsonNode> absentFromCatalog(List<JsonNode> cards) {
+        if (cards.isEmpty()) {
+            return List.of();
+        }
+        Set<String> have = namesTheCatalogHas(cards.stream()
+                .map(card -> card.path("name").asText("").toLowerCase(Locale.ROOT))
+                .toList());
+        return cards.stream()
+                .filter(card -> !have.contains(card.path("name").asText("").toLowerCase(Locale.ROOT)))
+                .toList();
+    }
+
+    /** The keys the catalog already has as a card's own name, read in batches of incoming names. */
+    private Set<String> namesTheCatalogHas(Collection<String> lowerKeys) {
+        Set<String> have = new HashSet<>();
+        List<String> keys = lowerKeys.stream().distinct().toList();
+        for (int from = 0; from < keys.size(); from += BATCH_SIZE) {
+            List<String> batch = keys.subList(from, Math.min(keys.size(), from + BATCH_SIZE));
+            have.addAll(jdbc.sql("SELECT LOWER(name) FROM cards WHERE LOWER(name) IN (:names)")
+                    .param("names", batch)
+                    .query(String.class)
+                    .list());
+        }
+        return have;
+    }
+
+    /**
+     * The keys the catalog resolves as a card's own name or as the front face of a two-faced card, read in batches of
+     * incoming names. The result also carries the front face of each name found, as the old name set did.
+     */
+    private Set<String> resolvableNamesTheCatalogHas(Collection<String> keys) {
+        Set<String> have = new HashSet<>();
+        List<String> distinct = keys.stream().distinct().toList();
+        for (int from = 0; from < distinct.size(); from += BATCH_SIZE) {
+            List<String> batch = distinct.subList(from, Math.min(distinct.size(), from + BATCH_SIZE));
+            for (String name : jdbc.sql("SELECT LOWER(name) FROM cards WHERE LOWER(name) IN (:keys) "
+                            + "OR (POSITION(' // ' IN name) > 0 AND LOWER(SUBSTRING(name FROM 1 FOR POSITION(' // ' IN name) "
+                            + "- 1)) IN (:keys))")
+                    .param("keys", batch)
+                    .query(String.class)
+                    .list()) {
+                have.add(name);
+                have.add(frontFace(name).toLowerCase(Locale.ROOT));
+            }
+        }
+        return have;
     }
 
     /**
@@ -328,18 +390,21 @@ public class ScryfallCatalogUpdater {
      * one row a card; the first row of a name stays the printing a name means.
      */
     public ScriptedPass addScripted(InputStream printings) throws IOException {
-        Set<String> have = new HashSet<>();
-        for (String name : jdbc.sql("SELECT name FROM cards").query(String.class).list()) {
-            have.add(name.toLowerCase(Locale.ROOT));
-            have.add(frontFace(name).toLowerCase(Locale.ROOT));
-        }
         Set<String> takenIds = new HashSet<>(jdbc.sql("SELECT scryfall_id FROM cards").query(String.class).list());
 
         Map<String, ScriptedCard> absent = new LinkedHashMap<>();
-        for (ScriptedCard card : engine.scriptedCards()) {
-            String key = card.name().toLowerCase(Locale.ROOT);
-            if (deckCard(card.typeLine()) && !have.contains(key) && !have.contains(frontFace(key))) {
-                absent.putIfAbsent(key, card);
+        List<ScriptedCard> scripted = engine.scriptedCards();
+        for (int from = 0; from < scripted.size(); from += BATCH_SIZE) {
+            List<ScriptedCard> batch = scripted.subList(from, Math.min(scripted.size(), from + BATCH_SIZE));
+            Set<String> have = resolvableNamesTheCatalogHas(batch.stream()
+                    .flatMap(card -> java.util.stream.Stream.of(
+                            card.name().toLowerCase(Locale.ROOT), frontFace(card.name()).toLowerCase(Locale.ROOT)))
+                    .toList());
+            for (ScriptedCard card : batch) {
+                String key = card.name().toLowerCase(Locale.ROOT);
+                if (deckCard(card.typeLine()) && !have.contains(key) && !have.contains(frontFace(key))) {
+                    absent.putIfAbsent(key, card);
+                }
             }
         }
         Map<String, ScriptedCard> byPrinting = new HashMap<>();
@@ -364,38 +429,18 @@ public class ScryfallCatalogUpdater {
             if (array) {
                 parser.nextToken();
             }
+            List<JsonNode> batch = new ArrayList<>();
             while (parser.currentToken() == JsonToken.START_OBJECT) {
-                JsonNode printing = oneCard(parser.readValueAsTree());
+                batch.add(oneCard(parser.readValueAsTree()));
                 parser.nextToken();
-                collectPrintedNames(printing, printedNames);
-                // An art card or token can carry a scripted card's name; its picture is not that card.
-                if (!playable(printing) || takenIds.contains(printing.path("id").asText())) {
-                    continue;
-                }
-                ScriptedCard listed = byPrinting.get(printingKey(printing.path("set").asText(""),
-                        printing.path("collector_number").asText("")));
-                boolean claimed = listed != null;
-                if (listed != null) {
-                    exact.putIfAbsent(listed.name(), printing);
-                }
-                for (String name : namesOf(printing)) {
-                    ScriptedCard spelled = byLooseName.get(looseName(name));
-                    if (spelled != null) {
-                        loose.putIfAbsent(spelled.name(), printing);
-                        claimed = true;
-                    }
-                }
-                String name = printing.path("name").asText("").toLowerCase(Locale.ROOT);
-                if (!claimed && (have.contains(name) || have.contains(frontFace(name)))) {
-                    takenIds.add(printing.path("id").asText());
-                    pending.add(row(printing, now));
-                    printingsAdded++;
-                    if (pending.size() >= BATCH_SIZE) {
-                        insert(pending);
-                        pending.clear();
-                    }
+                if (batch.size() >= BATCH_SIZE) {
+                    printingsAdded += addPrintings(batch, takenIds, printedNames, exact, loose, byPrinting,
+                            byLooseName, pending, now);
+                    batch.clear();
                 }
             }
+            printingsAdded += addPrintings(batch, takenIds, printedNames, exact, loose, byPrinting, byLooseName,
+                    pending, now);
         }
         insert(pending);
 
@@ -428,6 +473,56 @@ public class ScryfallCatalogUpdater {
                         + "{} from the script alone; {} more printings of cards it had; {} printed names read",
                 absent.size(), rows.size() - scriptOnly, scriptOnly, printingsAdded, printedNames.size());
         return new ScriptedPass(List.copyOf(added), printingsAdded, printedNames);
+    }
+
+    /**
+     * Reads a batch of Scryfall printings: collects the names they carry and keeps each printing of a card the
+     * catalog already has. Whether a printing's card is in the catalog is one IN query a batch, so the whole name
+     * table is never loaded. Returns how many printings it queued.
+     */
+    private int addPrintings(List<JsonNode> batch, Set<String> takenIds, Map<String, String> printedNames,
+            Map<String, JsonNode> exact, Map<String, JsonNode> loose, Map<String, ScriptedCard> byPrinting,
+            Map<String, ScriptedCard> byLooseName, List<SqlParameterSource> pending, LocalDateTime now) {
+        if (batch.isEmpty()) {
+            return 0;
+        }
+        Set<String> have = resolvableNamesTheCatalogHas(batch.stream()
+                .flatMap(printing -> java.util.stream.Stream.of(
+                        printing.path("name").asText("").toLowerCase(Locale.ROOT),
+                        frontFace(printing.path("name").asText("")).toLowerCase(Locale.ROOT)))
+                .toList());
+        int added = 0;
+        for (JsonNode printing : batch) {
+            collectPrintedNames(printing, printedNames);
+            // An art card or token can carry a scripted card's name; its picture is not that card.
+            if (!playable(printing) || takenIds.contains(printing.path("id").asText())) {
+                continue;
+            }
+            ScriptedCard listed = byPrinting.get(printingKey(printing.path("set").asText(""),
+                    printing.path("collector_number").asText("")));
+            boolean claimed = listed != null;
+            if (listed != null) {
+                exact.putIfAbsent(listed.name(), printing);
+            }
+            for (String name : namesOf(printing)) {
+                ScriptedCard spelled = byLooseName.get(looseName(name));
+                if (spelled != null) {
+                    loose.putIfAbsent(spelled.name(), printing);
+                    claimed = true;
+                }
+            }
+            String name = printing.path("name").asText("").toLowerCase(Locale.ROOT);
+            if (!claimed && (have.contains(name) || have.contains(frontFace(name)))) {
+                takenIds.add(printing.path("id").asText());
+                pending.add(row(printing, now));
+                added++;
+                if (pending.size() >= BATCH_SIZE) {
+                    insert(pending);
+                    pending.clear();
+                }
+            }
+        }
+        return added;
     }
 
     private void insert(List<SqlParameterSource> rows) {
