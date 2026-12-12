@@ -24,14 +24,20 @@ export function SeatClock({
 }) {
     const value = useRef<HTMLSpanElement>(null);
     const state = clock?.enabled ? (clock.seats.find((s) => s.seat === seat) ?? null) : null;
+    const shown = state?.remaining_ms ?? null;
+    const running = state?.running ?? false;
+    const active = shown !== null;
+    // The frame's anchor, read through a ref so a new frame re-anchors the countdown without rebuilding the interval.
+    const anchor = useRef({ at: 0, remaining: 0, running: false });
+    anchor.current = { at: clock?.server_now_ms ?? 0, remaining: shown ?? 0, running };
 
     useEffect(() => {
-        if (!state || state.remaining_ms === null) return;
-        const anchor = clock?.server_now_ms ?? 0;
-        const remainingAtAnchor = state.remaining_ms;
-        const running = state.running;
+        if (!active) return;
         const paint = () => {
-            const left = running ? Math.max(0, remainingAtAnchor - (Date.now() - anchor)) : remainingAtAnchor;
+            const current = anchor.current;
+            const left = current.running
+                ? Math.max(0, current.remaining - (Date.now() - current.at))
+                : current.remaining;
             const el = value.current;
             if (!el) return;
             el.textContent = formatClock(left);
@@ -41,18 +47,18 @@ export function SeatClock({
         if (!running) return;
         const timer = window.setInterval(paint, 250);
         return () => window.clearInterval(timer);
-    }, [clock, state]);
+    }, [active, running]);
 
-    if (!state || state.remaining_ms === null) return null;
+    if (shown === null || !state) return null;
     return (
         <span
             ref={value}
             className={className}
             style={style}
-            title={`Time bank: ${formatClock(state.remaining_ms)}${state.running ? ' — thinking' : ''}`}
-            aria-label={`Time bank ${formatClock(state.remaining_ms)}`}
+            title={`Time bank: ${formatClock(shown)}${state.running ? ' — thinking' : ''}`}
+            aria-label={`Time bank ${formatClock(shown)}`}
         >
-            {formatClock(state.remaining_ms)}
+            {formatClock(shown)}
         </span>
     );
 }

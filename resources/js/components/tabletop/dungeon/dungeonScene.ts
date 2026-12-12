@@ -9,6 +9,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { VignetteShader } from 'three/examples/jsm/shaders/VignetteShader.js';
+import { performanceLevel } from '../../../lib/performance';
 
 /** A room where the layout put it: its row (steps from the entrance) and its place in that row. */
 export interface SceneRoom {
@@ -99,10 +100,14 @@ export function createDungeonScene(
     onPick: (room: string) => void,
     onHover: (room: SceneRoom | null, x: number, y: number) => void,
 ): DungeonScene {
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    const pixelRatio = Math.min(window.devicePixelRatio, 2);
+    // The level the page draws at decides what this scene may afford: on Balanced and Light the screen-space passes,
+    // the shadow maps and the multisampling go, so a phone can orbit the dungeon without dropping frames.
+    const level = performanceLevel();
+    const reduced = level !== 'high';
+    const renderer = new THREE.WebGLRenderer({ antialias: !reduced });
+    const pixelRatio = Math.min(window.devicePixelRatio, level === 'light' ? 1 : reduced ? 1.25 : 2);
     renderer.setPixelRatio(pixelRatio);
-    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.enabled = !reduced;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     // The lights never move, so the shadows are drawn again only when the dungeon or a piece changes.
     renderer.shadowMap.autoUpdate = false;
@@ -133,18 +138,23 @@ export function createDungeonScene(
     controls.enablePan = false;
 
     const composer = new EffectComposer(renderer);
-    composer.addPass(new RenderPass(scene, camera));
-    // Ambient occlusion darkens the joints, the foot of every wall and the ground under each prop. Phones skip it.
+    const renderPass = new RenderPass(scene, camera);
+    composer.addPass(renderPass);
+    // Ambient occlusion darkens the joints, the foot of every wall and the ground under each prop. Phones and the
+    // reduced levels skip it.
     const coarse = window.matchMedia('(pointer: coarse)').matches;
-    if (!coarse) {
-        const occlusion = new GTAOPass(scene, camera, 256, 256);
+    let occlusion: GTAOPass | null = null;
+    if (level === 'high' && !coarse) {
+        occlusion = new GTAOPass(scene, camera, 256, 256);
         occlusion.updateGtaoMaterial({ radius: 0.45, distanceExponent: 1.4, thickness: 1, scale: 1.25, samples: 16 });
         occlusion.blendIntensity = 1;
         composer.addPass(occlusion);
     }
-    const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.6, 0.82);
-    composer.addPass(bloom);
-    composer.addPass(new OutputPass());
+    // The bloom is what the torches glow by; on the reduced levels they keep their colour and lose the spread.
+    const bloom = reduced ? null : new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.6, 0.82);
+    if (bloom) composer.addPass(bloom);
+    const output = new OutputPass();
+    composer.addPass(output);
     const vignette = new ShaderPass(VignetteShader);
     vignette.uniforms.offset.value = 0.95;
     vignette.uniforms.darkness.value = 1.25;
@@ -911,7 +921,7 @@ export function createDungeonScene(
         renderer.setSize(width, height, false);
         composer.setPixelRatio(pixelRatio);
         composer.setSize(width, height);
-        bloom.resolution.set(width / 2, height / 2);
+        bloom?.resolution.set(width / 2, height / 2);
         renderer.domElement.style.width = '100%';
         renderer.domElement.style.height = '100%';
         camera.aspect = width / height;
@@ -922,6 +932,8 @@ export function createDungeonScene(
     resize();
 
     let frame = 0;
+    let running = false;
+    let onScreen = typeof IntersectionObserver === 'undefined';
     const tick = (now: number) => {
         frame = requestAnimationFrame(tick);
         // The block rises out of the dark and turns into place.
@@ -969,12 +981,38 @@ export function createDungeonScene(
         controls.update();
         composer.render();
     };
-    frame = requestAnimationFrame(tick);
+    // The loop rests while the page is hidden or the model is off screen, and picks up where it stopped.
+    const sync = () => {
+        if (document.hidden || !onScreen) {
+            if (!running) return;
+            running = false;
+            cancelAnimationFrame(frame);
+            frame = 0;
+            return;
+        }
+        if (running) return;
+        running = true;
+        frame = requestAnimationFrame(tick);
+    };
+    const intersections = new IntersectionObserver(
+        ([entry]) => {
+            onScreen = entry.isIntersecting;
+            sync();
+        },
+        { threshold: 0 },
+    );
+    intersections.observe(host);
+    const onVisibility = () => sync();
+    document.addEventListener('visibilitychange', onVisibility);
+    sync();
 
     return {
         update,
         dispose() {
+            running = false;
             cancelAnimationFrame(frame);
+            intersections.disconnect();
+            document.removeEventListener('visibilitychange', onVisibility);
             observer.disconnect();
             renderer.domElement.removeEventListener('pointerdown', onDown);
             renderer.domElement.removeEventListener('pointerup', onUp);
@@ -997,6 +1035,11 @@ export function createDungeonScene(
                 environment,
             ].forEach((texture) => texture.dispose());
             pmrem.dispose();
+            occlusion?.dispose();
+            bloom?.dispose();
+            renderPass.dispose();
+            output.dispose();
+            vignette.dispose();
             composer.dispose();
             renderer.dispose();
             renderer.domElement.remove();
