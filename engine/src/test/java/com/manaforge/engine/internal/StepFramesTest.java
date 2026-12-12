@@ -33,20 +33,14 @@ class StepFramesTest {
         // The person's deck has no land and nothing to cast, so every move between prompts is the bot's.
         DeckSpec idle = new DeckSpec("Thragtusks", List.of(card("Thragtusk", 40)), List.of());
         MatchView view = toOpeningHand(engine, engine.start(match("step-frames", 11, idle, basicDeck("Bot"))));
-        for (int i = 0; i < 12 && view.prompt() != null; i++) {
-            view = answerFirst(engine, view);
-        }
-
+        // A frame kept only while it is new is read between answers, as a watching client reads it.
         List<MatchView> frames = new ArrayList<>();
         long since = 0;
-        while (true) {
-            Optional<MatchView> next = engine.awaitChange("step-frames", 0, since, Duration.ofMillis(200));
-            if (next.isEmpty()) {
-                break;
-            }
-            frames.add(next.get());
-            since = next.get().frame();
+        for (int i = 0; i < 12 && view.prompt() != null; i++) {
+            view = answerFirst(engine, view);
+            since = drain(frames, since);
         }
+        drain(frames, since);
 
         assertThat(frames).as("frames were published").isNotEmpty();
         for (int i = 1; i < frames.size(); i++) {
@@ -60,5 +54,18 @@ class StepFramesTest {
             assertThat(frame.prompt()).as("a step carries no prompt").isNull();
             assertThat(frame.players().get(1).hand()).as("the bot's hand stays hidden").isEmpty();
         });
+    }
+
+    /** Reads every frame the engine published after since, in order, and returns the newest frame number read. */
+    private long drain(List<MatchView> frames, long since) {
+        long at = since;
+        while (true) {
+            Optional<MatchView> next = engine.awaitChange("step-frames", 0, at, Duration.ofMillis(200));
+            if (next.isEmpty()) {
+                return at;
+            }
+            frames.add(next.get());
+            at = next.get().frame();
+        }
     }
 }

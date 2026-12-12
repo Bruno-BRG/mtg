@@ -23,8 +23,9 @@ import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.locks.ReentrantLock;
+import java.util.concurrent.ExecutionException;
 
 /**
  * The Forge host behind MatchEngine. Each match runs on its own virtual thread, and every engine step holds
@@ -49,7 +50,8 @@ final class ForgeMatchEngine implements MatchEngine {
     private final long clockGraceNanos;
     private final ReplayDriver replays;
     private final Map<String, MatchRuntime> matches = new ConcurrentHashMap<>();
-    private final ReentrantLock recovery = new ReentrantLock();
+    /** A rebuild already under way for a match, so a second caller waits for it instead of replaying the same game. */
+    private final ConcurrentHashMap<String, CompletableFuture<MatchRuntime>> recovering = new ConcurrentHashMap<>();
 
     @Autowired
     ForgeMatchEngine(MatchJournal journal, PrintingIndex printing, ForgeRuntime runtime,
@@ -99,7 +101,14 @@ final class ForgeMatchEngine implements MatchEngine {
                 MatchRuntime.RUNNING, Instant.now(), forgeRevision, null, clockSeconds));
         MatchRuntime match = newMatch(spec.matchId(), spec.seed(), spec.seats(), null, clockSeconds);
         matches.put(spec.matchId(), match);
-        launch(match);
+        try {
+            launch(match);
+        } catch (RuntimeException launchFailed) {
+            // A match with no thread will never settle. Record the stop and drop it, so a later view does not wait.
+            match.fail(launchFailed);
+            matches.remove(spec.matchId(), match);
+            throw launchFailed;
+        }
         if (!match.awaitSettled(WAIT)) {
             match.fail(new EngineUnavailable("Forge did not reach a decision in time."));
         }
@@ -187,29 +196,74 @@ final class ForgeMatchEngine implements MatchEngine {
         return match.awaitFrameAfter(seat, sinceFrame, timeout);
     }
 
+    /** Drops a match nobody holds any more, ending its thread and its Forge game. Absent and already-dropped is fine. */
+    @Override
+    public void release(String matchId) {
+        MatchRuntime match = matches.remove(matchId);
+        if (match != null) {
+            match.release();
+        }
+    }
+
+    /**
+     * The match in memory: a live one, or one rebuilt from its journal. A rebuild is single-flight per match, so two
+     * callers touching the same cold match share one replay, and a rebuild of one match never blocks another.
+     */
     private MatchRuntime open(String matchId) {
         MatchRuntime live = matches.get(matchId);
         if (live != null) {
             return live;
         }
-        recovery.lock();
+        var mine = new CompletableFuture<MatchRuntime>();
+        CompletableFuture<MatchRuntime> flight = recovering.putIfAbsent(matchId, mine);
+        if (flight != null) {
+            return awaitRebuild(flight);
+        }
         try {
             live = matches.get(matchId);
-            if (live != null) {
-                return live;
+            if (live == null) {
+                live = replays.rebuild(matchId);
+                matches.put(matchId, live);
             }
-            MatchRuntime rebuilt = replays.rebuild(matchId);
-            matches.put(matchId, rebuilt);
-            return rebuilt;
+            mine.complete(live);
+            return live;
+        } catch (RuntimeException failed) {
+            mine.completeExceptionally(failed);
+            throw failed;
         } finally {
-            recovery.unlock();
+            recovering.remove(matchId, mine);
         }
+    }
+
+    private static MatchRuntime awaitRebuild(CompletableFuture<MatchRuntime> flight) {
+        try {
+            return flight.get();
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new EngineUnavailable("The match was interrupted while being rebuilt.");
+        } catch (ExecutionException failed) {
+            Throwable cause = failed.getCause();
+            if (cause instanceof RuntimeException runtime) {
+                throw runtime;
+            }
+            throw new IllegalStateException(cause);
+        }
+    }
+
+    /** The runtime held in memory, for tests that check a finished match released its game and frames. */
+    MatchRuntime runtime(String matchId) {
+        return matches.get(matchId);
     }
 
     private MatchRuntime restore(MatchRecord record, ArrayDeque<JournalEntry> replay) {
         MatchRuntime match = newMatch(record.matchId(), record.seed(), record.seats(), replay,
                 record.clockSeconds());
-        launch(match);
+        try {
+            launch(match);
+        } catch (RuntimeException launchFailed) {
+            match.fail(launchFailed);
+            throw launchFailed;
+        }
         return match;
     }
 
@@ -223,7 +277,7 @@ final class ForgeMatchEngine implements MatchEngine {
                 ? seats.stream().map(seat -> seat.deck()).toList()
                 : null;
         var projector = new ViewProjector(matchId, forgeRevision, printing, decks);
-        return new MatchRuntime(matchId, seed, seats, fixture, resolver, projector, journal, replay,
+        return new MatchRuntime(matchId, forgeRevision, seed, seats, fixture, resolver, projector, journal, replay,
                 clockSeconds, clockGraceNanos, nanoTime);
     }
 
