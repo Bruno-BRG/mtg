@@ -19,6 +19,9 @@ final class TokenPrintings {
     /** Script name to its newest printing; an empty value caches "no edition prints it". */
     private static final Map<String, Optional<Printing>> NEWEST = new ConcurrentHashMap<>();
 
+    /** Full image key to its printing (or none), so a token's key is parsed once per match, not once per card view. */
+    private static final Map<String, Optional<Printing>> BY_IMAGE = new ConcurrentHashMap<>();
+
     record Printing(String setCode, String collectorNumber) {}
 
     private TokenPrintings() {}
@@ -27,10 +30,21 @@ final class TokenPrintings {
         if (!(paper instanceof PaperToken token)) {
             return Optional.empty();
         }
-        String[] key = token.getImageKey(0).substring(2).split("\\|");
-        String script = key[0];
-        if (key.length > 2) {
-            Optional<Printing> own = printing(key[1], key[2]);
+        String imageKey = token.getImageKey(0);
+        return BY_IMAGE.computeIfAbsent(imageKey, TokenPrintings::resolve);
+    }
+
+    /** Parses a token image key ("3|script|edition|number") without a regex split. */
+    private static Optional<Printing> resolve(String imageKey) {
+        String key = imageKey.length() > 2 ? imageKey.substring(2) : "";
+        int first = key.indexOf('|');
+        String script = first < 0 ? key : key.substring(0, first);
+        int second = first < 0 ? -1 : key.indexOf('|', first + 1);
+        if (second >= 0) {
+            String editionCode = key.substring(first + 1, second);
+            int third = key.indexOf('|', second + 1);
+            String collectorNumber = third < 0 ? key.substring(second + 1) : key.substring(second + 1, third);
+            Optional<Printing> own = printing(editionCode, collectorNumber);
             if (own.isPresent()) {
                 return own;
             }
