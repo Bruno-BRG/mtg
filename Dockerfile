@@ -3,7 +3,13 @@ FROM node:24-alpine AS web
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
-COPY . .
+# Only the files Vite reads: no backend, engine or forge sources, so a change there
+# no longer rebuilds or invalidates this stage.
+COPY index.html tsconfig.json vite.config.ts ./
+COPY public ./public
+COPY resources ./resources
+# resources/js/lib/deckAnalytics.ts imports this file as raw text.
+COPY backend/src/main/resources/bracket/two-card-wins.txt ./backend/src/main/resources/bracket/two-card-wins.txt
 RUN npm run build
 
 # 2. Build: Forge modules and the Spring Boot backend, with the built UI as static resources.
@@ -15,7 +21,7 @@ COPY engine ./engine
 COPY backend ./backend
 COPY --from=web /app/dist ./backend/src/main/resources/static
 RUN --mount=type=cache,target=/root/.m2 \
-    mvn -B -ntp -pl backend -am package -DskipTests \
+    mvn -B -ntp -pl backend -am package -Dmaven.test.skip=true \
  && cp backend/target/manaforge-backend.jar /src/app.jar
 
 # 3. Runtime: JRE, non-root user, Forge card resources.
@@ -33,6 +39,7 @@ RUN groupadd --system --gid 10001 manaforge \
  && chown -R manaforge:manaforge /app/data /app/forge-gui/data /app/forge-gui/cache
 COPY --from=build /src/app.jar /app/app.jar
 COPY --from=build /src/forge/forge-gui/res /app/forge-gui/res
+COPY LICENSE.md /app/LICENSE.md
 USER manaforge
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=3 \
