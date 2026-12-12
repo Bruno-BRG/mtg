@@ -180,7 +180,7 @@ export function TableReadyRoom({
         setProblem(null);
         try {
             await api.post(`${tablePath}/close`);
-            navigate('/');
+            void navigate('/');
         } catch (failure) {
             setProblem({ kind: 'message', text: errorMessage(failure, 'The table could not be closed.') });
             setBusy(false);

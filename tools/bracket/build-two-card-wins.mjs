@@ -30,7 +30,7 @@ for (const v of variants) {
 
 const lines = [...pairs.values()]
     .sort((x, y) => `${x.a}${x.b}`.localeCompare(`${y.a}${y.b}`))
-    .map((e) => `${e.a} | ${e.b} | ${[...e.results].sort().join('; ')}`);
+    .map((e) => `${e.a} | ${e.b} | ${[...e.results].sort((x, y) => (x < y ? -1 : x > y ? 1 : 0)).join('; ')}`);
 
 fs.mkdirSync(require_dirname(outputPath), { recursive: true });
 fs.writeFileSync(outputPath, lines.join('\n') + '\n');

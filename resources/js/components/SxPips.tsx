@@ -12,7 +12,7 @@ const MANA_COLOR: Record<string, string> = {
 
 /** The colour letters of an identity, either "W,U" or "WU". */
 function identityLetters(identity: string): string[] {
-    return (identity.includes(',') ? identity.split(',') : [...identity])
+    return (identity.includes(',') ? identity.split(',') : identity.split(''))
         .map((c) => c.trim().toUpperCase())
         .filter(Boolean);
 }

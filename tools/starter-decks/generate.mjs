@@ -387,7 +387,7 @@ function copies(ordered, total) {
 function basics(colours, spells, count) {
     const weight = Object.fromEntries([...colours].map((c) => [c, 1]));
     for (const card of spells) {
-        for (const letter of [...costSymbols(card).join('')]) {
+        for (const letter of costSymbols(card).join('')) {
             if (weight[letter] !== undefined) weight[letter] += 1;
         }
     }

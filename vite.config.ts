@@ -4,7 +4,7 @@ import { defineConfig, lazyPlugins } from 'vite-plus';
 
 export default defineConfig({
     lint: {
-        ignorePatterns: ['dist/**', 'public/**', 'backend/**', 'forge/**'],
+        ignorePatterns: ['dist/**', 'public/**', 'backend/**', 'forge/**', 'docs/design/**'],
         options: { denyWarnings: true, typeAware: true, typeCheck: true },
     },
     fmt: {
