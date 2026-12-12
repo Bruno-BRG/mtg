@@ -60,7 +60,7 @@ import { createLiveValue } from '../../lib/liveValue';
 import { useShowFps } from '../../lib/performance';
 import { isMuted, setMuted, tableSounds } from '../../lib/tableSounds';
 import { useTableMotion, zoneOf } from '../../lib/tableMotion';
-import { useCoarsePointer } from '../../lib/useCoarsePointer';
+import { heldByFinger, useCoarsePointer } from '../../lib/useCoarsePointer';
 import { useSession } from '../../lib/session';
 import { useApi, usePageTitle } from '../../lib/useApi';
 import { useMatch, type MatchState } from '../../lib/useMatch';
@@ -256,6 +256,8 @@ function MatchTable({
     const [activatePopover, setActivatePopover] = useState<ActivatePopoverState | null>(null);
     /** Whether the centered Stack / Resolve popup is minimized to the top pill. */
     const [stackMinimized, setStackMinimized] = useState(false);
+    /** The prompt whose board pick the player chose to cover with the stack popup anyway (see boardPick). */
+    const [stackShownFor, setStackShownFor] = useState<number | null>(null);
     const topStackKey = `${view.stack.length}:${view.stack[view.stack.length - 1]?.name ?? ''}`;
     useEffect(() => {
         setStackMinimized(false);
@@ -469,12 +471,14 @@ function MatchTable({
     );
     const blockedCount = attackersFacingMe.reduce((sum, line) => sum + line.blocker_ids.length, 0);
     // Plain answers only: a card's actions sit on the card and a stop on the phase bar. pass_turn gets the dock's own
-    // End Turn button, and full control lives in the dock's gear menu.
+    // End Turn button; full control and letting the bot play the turn live in the settings menu.
     // A pile answer names its front card but moves the whole pile, so it sits in the dock beside the plain answers.
     const pileOptions =
         prompt?.options.filter((option) => option.kind === 'attack_pile' || option.kind === 'block_pile') ?? [];
     const dockOptions = [
-        ...plainOptions.filter((option) => option.kind !== 'pass_turn' && option.kind !== 'full_control'),
+        ...plainOptions.filter(
+            (option) => option.kind !== 'pass_turn' && option.kind !== 'full_control' && option.kind !== 'autopilot',
+        ),
         ...pileOptions,
     ];
     // The engine's prediction of this seat's life after the combat, with the blocks declared so far.
@@ -675,6 +679,10 @@ function MatchTable({
     }, [busy, savedStops, prompt]);
 
     // Desktop: Full Control is on while Ctrl is held, and Ctrl+Shift keeps it on until Ctrl is pressed again.
+    const autopilotOption =
+        prompt?.kind === 'priority' ? prompt.options.find((o) => o.kind === 'autopilot') : undefined;
+    // The engine lets the bot play a seat's turn only when every other seat is a bot (a solo playtest).
+    const againstBotsOnly = seats.every((seat) => seat.seat === mySeat || seat.is_bot || seat.user_id === null);
     const fullControlOption =
         prompt?.kind === 'priority' ? prompt.options.find((o) => o.kind === 'full_control') : undefined;
     const fullControlOn = fullControlOption?.label === 'Full control: on';
@@ -954,7 +962,7 @@ function MatchTable({
         const options = optionsByCard.get(card.id) ?? [];
         if (options.length === 1) {
             void choose(options[0]);
-        } else {
+        } else if (!coarse) {
             setInspected(card);
         }
     }
@@ -1033,6 +1041,14 @@ function MatchTable({
     const combat = combatRoles(view);
     /** A choice about cards the table does not show (a dig, a scry) or that places cards opens its own window. */
     const choosingCards = prompt?.searchable ? false : needsCardChoice(prompt, (id) => findCard(view, id) !== null);
+    // A decision answered by picking a card on the table (a spell resolving that asks which creature, say): the stack
+    // popup would cover the cards to pick, so it shrinks to its pill at the top until the player opens it.
+    const boardPick =
+        !!prompt &&
+        prompt.seat === mySeat &&
+        prompt.kind !== 'priority' &&
+        prompt.options.some((option) => option.card_id !== null && findCard(view, option.card_id) !== null);
+    const stackCollapsed = stackMinimized || (boardPick && stackShownFor !== prompt?.prompt_id);
     /** Play or draw is answered on the opening roll screen, not in the prompt bar. */
     const choosingOpening = prompt?.kind === 'play_or_draw' && view.opening !== null;
     const seatName = (seat: number) => view.players.find((player) => player.seat === seat)?.name ?? `Seat ${seat}`;
@@ -1160,7 +1176,8 @@ function MatchTable({
 
     /**
      * Direct MTG Arena-style click: one action runs at once; several select the card and the dock lists them. A card
-     * with none is read in the preview at the left; a touch screen has no hover, so there it opens large instead.
+     * with none opens its details. On a touch screen, as on MTG Arena's, a tap only acts: a card is read by holding it,
+     * which grows it in place (holdZoom), so a tap on a card with nothing to do does nothing.
      */
     function tapCard(card: CardView) {
         if (busy) return;
@@ -1178,7 +1195,7 @@ function MatchTable({
                 setHoveredCard(null);
                 setActivatePopover({ card, rect: anchor });
             } else {
-                setInspected(card);
+                setSelection({ cardId: card.id, promptId: prompt?.prompt_id ?? null });
             }
             return;
         }
@@ -1186,6 +1203,7 @@ function MatchTable({
             setNotice('This card cannot pay for it. Use the option below the table to continue.');
             return;
         }
+        if (coarse) return;
         setHoveredCard(null);
         setInspected(card);
     }
@@ -1201,7 +1219,8 @@ function MatchTable({
             setPickedTargetIds((prev) => (prev.includes(card.id) ? prev : [...prev, card.id]));
             void choose(options[0]);
         } else if (options.length > 1) {
-            setInspected(card);
+            if (coarse) setSelection({ cardId: card.id, promptId: prompt?.prompt_id ?? null });
+            else setInspected(card);
         }
     }
 
@@ -1995,6 +2014,14 @@ function MatchTable({
                     muted={muted}
                     autoPayMana={autoPayMana}
                     fullControl={{ on: fullControlOn, available: !!fullControlOption }}
+                    autopilot={
+                        againstBotsOnly
+                            ? {
+                                  available: !!autopilotOption,
+                                  onRun: () => autopilotOption && void choose(autopilotOption),
+                              }
+                            : null
+                    }
                     onCloseTable={() => void closeTable()}
                     onConcede={() => void concede()}
                     onToggleMute={toggleMute}
@@ -2190,8 +2217,15 @@ function MatchTable({
                     activeSeat={view.active_seat}
                     prompt={prompt}
                     busy={busy}
-                    minimized={stackMinimized}
-                    onToggleMinimize={() => setStackMinimized((m) => !m)}
+                    minimized={stackCollapsed}
+                    onToggleMinimize={() => {
+                        if (stackCollapsed) {
+                            setStackMinimized(false);
+                            setStackShownFor(prompt?.prompt_id ?? null);
+                        } else {
+                            setStackMinimized(true);
+                        }
+                    }}
                     onChoose={(option) => void choose(option)}
                     seatName={seatName}
                     onAlwaysResolve={topYieldKey && !topYielded ? alwaysResolveTop : undefined}
@@ -2270,6 +2304,7 @@ function BoardCard({
         <div
             onContextMenu={(e) => {
                 e.preventDefault();
+                if (heldByFinger(e)) return;
                 onDetails();
             }}
         >

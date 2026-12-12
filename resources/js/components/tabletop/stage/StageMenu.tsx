@@ -16,6 +16,8 @@ interface StageMenuProps {
     muted: boolean;
     autoPayMana: boolean;
     fullControl: { on: boolean; available: boolean };
+    /** Letting the bot play this seat's turn, in a match against bots only; null elsewhere. */
+    autopilot: { available: boolean; onRun: () => void } | null;
     onCloseTable: () => void;
     onConcede: () => void;
     onToggleMute: () => void;
@@ -139,6 +141,17 @@ export function StageMenu(props: StageMenuProps) {
                     >
                         Full control <span className="stage-menu-value">{props.fullControl.on ? 'On' : 'Off'}</span>
                     </button>
+                    {props.autopilot && (
+                        <button
+                            type="button"
+                            role="menuitem"
+                            disabled={!props.autopilot.available || props.busy}
+                            title="The bot plays the rest of this turn for you. Offered on your own turn."
+                            onClick={run(props.autopilot.onRun)}
+                        >
+                            Let the bot play this turn
+                        </button>
+                    )}
                     <hr />
                     <div className="stage-menu-emotes" role="group" aria-label="Quick emotes">
                         {EMOTES.map((emote) => (

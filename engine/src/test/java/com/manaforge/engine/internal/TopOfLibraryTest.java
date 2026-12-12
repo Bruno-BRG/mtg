@@ -268,6 +268,47 @@ class TopOfLibraryTest {
         assertThat(cast.label()).contains(top.name());
     }
 
+    @Test
+    void muadDibLetsItsOwnerSeeTheTopCardAndPlayItOnlyWithDelirium() {
+        // Muad'Dib, Prophet Foretold: look at the top card any time; landfall may mill a card; with delirium (four or more
+        // card types in the graveyard) the top card may be played. The deck mixes five card types, so milling gets there.
+        DeckSpec deck = new DeckSpec("Muad'Dib", List.of(card("Forest", 7), card("Island", 7), card("Mountain", 7),
+                card("Muad'Dib, Prophet Foretold", 6), card("Grizzly Bears", 5), card("Lightning Bolt", 4),
+                card("Divination", 4), card("Mind Stone", 4)), List.of());
+        MatchView view = castThenAnswer(engine.start(match("muaddib", 23, deck, passiveBot())),
+                "Muad'Dib, Prophet Foretold",
+                state -> names(state.players().get(0).battlefield()).contains("Muad'Dib, Prophet Foretold"));
+        assertTopIsPrivate("muaddib");
+
+        // Land each turn and mill on every landfall, until the top card is offered; never before delirium.
+        for (int step = 0; step < 400 && topCardOption(view) == null; step++) {
+            assertThat(view.prompt()).as("the seat owes a decision").isNotNull();
+            OptionView answer = view.prompt().options().get(0);
+            for (OptionView option : view.prompt().options()) {
+                if ("play_land".equals(option.kind()) || option.label().matches("(?i)(yes|mill).*")) {
+                    answer = option;
+                    break;
+                }
+            }
+            view = submit(view, answer);
+            if (cardTypesInGraveyard(view) < 4) {
+                assertThat(topCardOption(view)).as("no play from the top without delirium").isNull();
+            }
+        }
+        OptionView play = topCardOption(view);
+        assertThat(play).as("with delirium the top card is offered").isNotNull();
+        assertThat(cardTypesInGraveyard(view)).isGreaterThanOrEqualTo(4);
+        assertThat(play.kind()).isIn("cast", "play_land");
+    }
+
+    private static long cardTypesInGraveyard(MatchView view) {
+        return view.players().get(0).graveyard().stream()
+                .flatMap(card -> java.util.Arrays.stream(card.typeLine().split(" [-—] ")[0].split(" ")))
+                .filter(type -> List.of("Artifact", "Battle", "Creature", "Enchantment", "Instant", "Kindred", "Land",
+                        "Planeswalker", "Sorcery").contains(type))
+                .distinct().count();
+    }
+
     /**
      * Plays a land each turn and casts the named spell once it is offered, answering every other question with its first
      * option, until the view satisfies done.

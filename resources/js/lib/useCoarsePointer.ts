@@ -14,3 +14,14 @@ export function useCoarsePointer(): boolean {
         () => false,
     );
 }
+
+/**
+ * Whether a context menu event comes from a finger held on the screen rather than a right click. Android sends one
+ * when a finger rests on an element; there the hold already opens the card's zoom, so the details must not open too.
+ */
+export function heldByFinger(event: { nativeEvent: Event }): boolean {
+    const native = event.nativeEvent as PointerEvent & { sourceCapabilities?: { firesTouchEvents?: boolean } };
+    if (native.pointerType === 'touch' || native.pointerType === 'pen') return true;
+    if (native.sourceCapabilities?.firesTouchEvents) return true;
+    return native.pointerType !== 'mouse' && window.matchMedia(COARSE_POINTER).matches;
+}

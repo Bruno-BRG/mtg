@@ -9,6 +9,7 @@ import type { CardView, PlayerView } from '../../types/match';
 import { SleeveBack, SleeveStack } from '../SleeveBack';
 import { Battlefield, type CombatRole } from './Battlefield';
 import { KeywordBadges } from './KeywordBadges';
+import { heldByFinger } from '../../lib/useCoarsePointer';
 import { LandTally } from './LandTally';
 import { LifeChange } from './TableCues';
 import { TableCard } from './TableCard';
@@ -97,6 +98,7 @@ export const OpponentSeat: React.FC<OpponentSeatProps> = ({
                 onMouseLeave={onHover ? () => onHover(null) : undefined}
                 onContextMenu={(e) => {
                     e.preventDefault();
+                    if (heldByFinger(e)) return;
                     (onDetails ?? onInspect)(view);
                 }}
                 className={

@@ -1942,8 +1942,9 @@ button.stage-chip {
     font-weight: 600;
     color: #f1f1f5;
 }
+/* A card's own actions sit centred like every other answer in the dock, a wrapped rules line included. */
 .stage-card-action {
-    text-align: left;
+    text-align: center;
 }
 .stage-mana {
     position: absolute;

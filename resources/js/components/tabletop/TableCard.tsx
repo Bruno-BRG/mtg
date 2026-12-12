@@ -2,6 +2,7 @@ import { cardMotionStrength } from '../../lib/cardMotion';
 import React, { useEffect, useRef, useState } from 'react';
 import { Shield, Swords } from 'lucide-react';
 import type { TableCardStyle } from '../../lib/cardStyle';
+import { heldByFinger } from '../../lib/useCoarsePointer';
 import type { Card, CardFinish } from '../../types/mtg';
 import { ProxyCard } from '../ProxyCard';
 import { SleeveBack } from '../SleeveBack';
@@ -281,8 +282,10 @@ export function TableCard({
 
     const handleContextMenu = (e: React.MouseEvent<HTMLDivElement>) => {
         if (!onDetails) return;
-        // Right click (or the browser's own hold menu) opens the details instead of the system menu.
+        // Right click opens the details instead of the system menu. A finger's hold (Android sends it as a context
+        // menu too) is the zoom instead, so it only keeps the system menu away.
         e.preventDefault();
+        if (heldByFinger(e)) return;
         cancelPress();
         if (!suppressClick.current) onDetails();
     };
