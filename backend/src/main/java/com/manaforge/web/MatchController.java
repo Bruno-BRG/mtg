@@ -12,7 +12,12 @@ import com.manaforge.tables.TableViews.OptionsEnvelope;
 import jakarta.validation.Valid;
 import java.io.IOException;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArraySet;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -31,10 +36,16 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 class MatchController {
 
     private static final Duration KEEPALIVE = Duration.ofSeconds(15);
+    /** EventSource reconnects by itself; a stream does not need to outlive a match plus a long pause. */
+    private static final long STREAM_TIMEOUT_MILLIS = Duration.ofMinutes(30).toMillis();
+    /** A player's extra tabs on one table are closed oldest first, so one person cannot hold the server open. */
+    private static final int MAX_STREAMS_PER_USER = 4;
 
     private final MatchService matches;
     private final MatchEngine engine;
     private final MatchEmotes emotes;
+    /** Open match streams per caller per table, oldest first. */
+    private final Map<String, CopyOnWriteArraySet<SseEmitter>> streams = new ConcurrentHashMap<>();
 
     MatchController(MatchService matches, MatchEngine engine, MatchEmotes emotes) {
         this.matches = matches;
@@ -94,7 +105,13 @@ class MatchController {
             @AuthenticationPrincipal AuthPrincipal principal,
             @PathVariable("code") String code,
             @RequestParam(name = "since", defaultValue = "0") long since) {
-        SseEmitter emitter = new SseEmitter(-1L);
+        SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MILLIS);
+        String key = code + ":" + principal.id();
+        Runnable drop = () -> dropStream(key, emitter);
+        emitter.onCompletion(drop);
+        emitter.onTimeout(drop);
+        emitter.onError(failure -> drop.run());
+        openStream(key, emitter);
         Optional<MatchService.SeatedMatch> match = matches.seatedMatch(principal, code);
         if (match.isEmpty()) {
             emitter.complete();
@@ -103,6 +120,30 @@ class MatchController {
             Thread.ofVirtual().start(() -> push(emitter, match.get(), since));
         }
         return emitter;
+    }
+
+    /** Keeps at most four streams per caller per table, completing the oldest one when a fifth arrives. */
+    private void openStream(String key, SseEmitter emitter) {
+        List<SseEmitter> overflow = new ArrayList<>();
+        streams.compute(key, (k, open) -> {
+            CopyOnWriteArraySet<SseEmitter> set = open == null ? new CopyOnWriteArraySet<>() : open;
+            set.add(emitter);
+            while (set.size() > MAX_STREAMS_PER_USER) {
+                SseEmitter oldest = set.iterator().next();
+                set.remove(oldest);
+                overflow.add(oldest);
+            }
+            return set;
+        });
+        // Completing outside the map's compute: the completion callback removes the emitter from this same entry.
+        overflow.forEach(SseEmitter::complete);
+    }
+
+    private void dropStream(String key, SseEmitter emitter) {
+        streams.computeIfPresent(key, (k, open) -> {
+            open.remove(emitter);
+            return open.isEmpty() ? null : open;
+        });
     }
 
     private void push(SseEmitter emitter, MatchService.SeatedMatch match, long since) {

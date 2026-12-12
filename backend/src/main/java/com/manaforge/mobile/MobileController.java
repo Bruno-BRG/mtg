@@ -2,6 +2,7 @@ package com.manaforge.mobile;
 
 import com.manaforge.cards.CardRecord;
 import com.manaforge.cards.CardRepository;
+import com.manaforge.config.CatalogStats;
 import com.manaforge.web.ApiException;
 import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,10 +22,12 @@ class MobileController {
 
     private final MobileReleases releases;
     private final CardRepository cards;
+    private final CatalogStats stats;
 
-    MobileController(MobileReleases releases, CardRepository cards) {
+    MobileController(MobileReleases releases, CardRepository cards, CatalogStats stats) {
         this.releases = releases;
         this.cards = cards;
+        this.stats = stats;
     }
 
     /** The newest app and where the catalog stands. 404 while no app release is published. */
@@ -32,7 +35,7 @@ class MobileController {
     Manifest manifest() {
         MobileReleases.App app = releases.latest()
                 .orElseThrow(() -> ApiException.notFound("No app release is published."));
-        return new Manifest(app, new CatalogState(cards.count(), cards.maxId()));
+        return new Manifest(app, new CatalogState(stats.count(), stats.maxId()));
     }
 
     /**
@@ -47,7 +50,7 @@ class MobileController {
                 .map(CatalogCard::of)
                 .toList();
         Long next = page.isEmpty() ? null : page.getLast().id();
-        return new CatalogPage(page, next, cards.maxId());
+        return new CatalogPage(page, next, stats.maxId());
     }
 
     record Manifest(MobileReleases.App app, CatalogState catalog) {}

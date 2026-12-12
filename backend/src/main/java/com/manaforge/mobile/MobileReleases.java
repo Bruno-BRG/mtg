@@ -8,17 +8,19 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.Locale;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
  * The newest ManaForge Mobile app, as its release page publishes it. Each release of the mobile repository carries
  * the APK and a manifest.json with its version code, version name, SHA-256 and the oldest version code that may still
  * play; the release notes are its body. The phone checks this, downloads the APK from the release and checks its hash.
- * The answer is kept for a few minutes, so phones do not each reach the release host.
+ * The release host is read in the background, so a phone's request never waits for it.
  */
 @Component
 class MobileReleases {
@@ -26,18 +28,13 @@ class MobileReleases {
     /** The app as the phone's updater reads it (manifest.app in docs/API.md). */
     record App(int versionCode, String versionName, String apkUrl, String sha256, int minVersionCode, String notes) {}
 
-    private static final Duration KEEP = Duration.ofMinutes(10);
-    private static final Duration KEEP_FAILURE = Duration.ofMinutes(1);
-
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(5))
             .followRedirects(HttpClient.Redirect.NORMAL)
             .build();
     private final String latestReleaseUrl;
     private final ObjectMapper json;
-    private Optional<App> latest = Optional.empty();
-    private Instant checkedAt = null;
-    private Duration keep = KEEP;
+    private volatile Optional<App> latest = Optional.empty();
 
     MobileReleases(@Value("${manaforge.mobile.latest-release-url}") String latestReleaseUrl, ObjectMapper json) {
         this.latestReleaseUrl = latestReleaseUrl;
@@ -45,24 +42,30 @@ class MobileReleases {
     }
 
     /** The newest app, or empty when no release with an APK and its manifest is published (or none can be read). */
-    synchronized Optional<App> latest() {
-        Instant now = Instant.now();
-        if (checkedAt != null && checkedAt.plus(keep).isAfter(now)) {
-            return latest;
-        }
+    Optional<App> latest() {
+        return latest;
+    }
+
+    /** Reads the release host once at startup, off the request threads, then again every ten minutes. */
+    @EventListener(ApplicationReadyEvent.class)
+    void refreshAtStartup() {
+        Thread.ofVirtual().start(this::refresh);
+    }
+
+    @Scheduled(initialDelayString = "PT10M", fixedDelayString = "PT10M")
+    void refreshPeriodically() {
+        refresh();
+    }
+
+    /** Reads the release page. A failed read keeps the last answer; a published release outlives one bad request. */
+    synchronized void refresh() {
         try {
             latest = read();
-            keep = KEEP;
         } catch (IOException | RuntimeException e) {
-            latest = Optional.empty();
-            keep = KEEP_FAILURE;
+            // Keep the previous snapshot.
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            latest = Optional.empty();
-            keep = KEEP_FAILURE;
         }
-        checkedAt = now;
-        return latest;
     }
 
     private Optional<App> read() throws IOException, InterruptedException {

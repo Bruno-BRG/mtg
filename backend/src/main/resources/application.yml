@@ -13,10 +13,23 @@ spring:
         contentnegotiation:
             media-types:
                 webmanifest: application/manifest+json
+    datasource:
+        hikari:
+            # Enough connections for the event streams and page loads; a request that waits this long fails rather
+            # than piling up threads. Override with the MANAFORGE_DB_* variables when the database needs more.
+            maximum-pool-size: ${MANAFORGE_DB_MAX_POOL_SIZE:20}
+            minimum-idle: ${MANAFORGE_DB_MIN_IDLE:5}
+            connection-timeout: ${MANAFORGE_DB_CONNECTION_TIMEOUT:10000}
 
 server:
     port: 8080
     forward-headers-strategy: framework
+    compression:
+        # Compress JSON and the app's own text files. text/event-stream is deliberately absent: a compressed SSE
+        # stream would be buffered, so live events would arrive in bursts.
+        enabled: true
+        min-response-size: 1KB
+        mime-types: text/html,text/css,application/javascript,text/javascript,application/json,image/svg+xml,application/manifest+json
 
 manaforge:
     auth:
@@ -28,6 +41,8 @@ manaforge:
         revision: ${MANAFORGE_FORGE_REVISION:b1eebd8c}
     images:
         cache-dir: ${MANAFORGE_IMAGES_CACHE_DIR:data/card-images}
+        # The disk cache is trimmed to this many megabytes, dropping the least recently used images.
+        cache-max-mb: ${MANAFORGE_IMAGES_CACHE_MAX_MB:2048}
     catalog:
         import-sqlite: ${MANAFORGE_CATALOG_IMPORT_SQLITE:}
         import-only: ${MANAFORGE_CATALOG_IMPORT_ONLY:false}

@@ -43,8 +43,10 @@ public class MobileSignIn {
 
     /** The user the code was issued for, once: empty for an unknown, used or expired code, or the wrong verifier. */
     Optional<AuthPrincipal> redeem(String code, String verifier) {
+        Instant now = Instant.now();
+        pending.values().removeIf(p -> p.expires().isBefore(now));
         Pending found = code == null ? null : pending.remove(code);
-        if (found == null || found.expires().isBefore(Instant.now()) || verifier == null
+        if (found == null || found.expires().isBefore(now) || verifier == null
                 || !MessageDigest.isEqual(challengeOf(verifier).getBytes(StandardCharsets.US_ASCII),
                         found.challenge().getBytes(StandardCharsets.US_ASCII))) {
             return Optional.empty();
