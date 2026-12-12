@@ -52,6 +52,33 @@ class TableApiTest extends ApiTest {
     }
 
     @Test
+    void severalLobbyTablesCarryTheirOwnSeatsAndHostNames() throws Exception {
+        MockHttpSession first = register("First Host");
+        MockHttpSession second = register("Second Host");
+
+        String one = createTable(first, "Lobby one");
+        String two = createTable(first, "Lobby two", 4);
+        String three = createTable(second, "Lobby three");
+        fillWithBot(second, three, 1, 200);
+
+        JsonNode lobby = call(get("/api/tables"), first, 200);
+
+        JsonNode firstTable = findTable(lobby, one);
+        assertThat(firstTable.at("/host_name").asText()).isEqualTo("First Host");
+        assertThat(firstTable.get("seats")).hasSize(2);
+        assertThat(firstTable.at("/seats/1/user_id").isNull()).isTrue();
+
+        JsonNode secondTable = findTable(lobby, two);
+        assertThat(secondTable.at("/host_name").asText()).isEqualTo("First Host");
+        assertThat(secondTable.get("seats")).hasSize(4);
+
+        JsonNode thirdTable = findTable(lobby, three);
+        assertThat(thirdTable.at("/host_name").asText()).isEqualTo("Second Host");
+        assertThat(thirdTable.at("/seats/1/is_bot").asBoolean()).isTrue();
+        assertThat(lobby.at("/tables/0/code").asText()).isEqualTo(three);
+    }
+
+    @Test
     void theLobbyStreamTellsOpenPagesWhenATableIsCreatedOrSeatsChange() throws Exception {
         MockHttpSession watcher = register("Watcher");
         MockHttpSession host = register("Host");

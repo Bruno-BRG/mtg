@@ -176,15 +176,22 @@ public class MatchService {
         if (empty || noDeck) {
             throw ApiException.invalid("seats", "Every seat needs a player or a bot, and a deck, before the match can start.");
         }
-        rows = fitDecks(table, rows);
+        // Each seat's deck and its card rows are read once and reused for the fit, the spec and the format check.
+        Map<Long, DeckRecord> decksById = new HashMap<>();
+        Map<Long, List<DeckCardRow>> cardsByDeck = new HashMap<>();
+        rows = fitDecks(table, rows, decksById, cardsByDeck);
         var seats = new ArrayList<SeatSpec>();
         var taken = new HashMap<String, Integer>();
         for (SeatRow row : rows) {
-            seats.add(new SeatSpec(seatName(row, taken), !row.bot(), deckSpec(row.deckId()), botLevel(row)));
+            DeckRecord deck = decksById.computeIfAbsent(row.deckId(),
+                    id -> decks.find(id).orElseThrow(() -> ApiException.invalid(
+                            "decks", "A chosen deck no longer exists.")));
+            List<DeckCardRow> cards = cardsByDeck.computeIfAbsent(row.deckId(), decks::cardRows);
+            seats.add(new SeatSpec(seatName(row, taken), !row.bot(), deckSpec(deck, cards), botLevel(row)));
         }
         checkPlayable(seats.stream().map(SeatSpec::deck).toList());
         for (SeatRow row : rows) {
-            checkFormat(row.deckId());
+            checkFormat(decksById.get(row.deckId()), cardsByDeck.get(row.deckId()));
         }
         MatchRecord record = new MatchRecord(
                 "m_" + UUID.randomUUID().toString().replace("-", ""),
@@ -232,7 +239,8 @@ public class MatchService {
      * Checks every deck against the table's limits. A bot whose deck no longer fits takes one that does; a person's deck
      * that does not fit stops the start.
      */
-    private List<SeatRow> fitDecks(GameTable table, List<SeatRow> rows) {
+    private List<SeatRow> fitDecks(GameTable table, List<SeatRow> rows, Map<Long, DeckRecord> decksById,
+            Map<Long, List<DeckCardRow>> cardsByDeck) {
         if (!DeckRules.of(table).any()) {
             return rows;
         }
@@ -245,22 +253,22 @@ public class MatchService {
                     changed = true;
                 }
             } else {
-                DeckRecord deck = decks.find(row.deckId())
-                        .orElseThrow(() -> ApiException.invalid("decks", "A chosen deck no longer exists."));
-                tableDecks.requireEligible(table, deck);
+                DeckRecord deck = decksById.computeIfAbsent(row.deckId(),
+                        id -> decks.find(id).orElseThrow(() -> ApiException.invalid(
+                                "decks", "A chosen deck no longer exists.")));
+                List<DeckCardRow> cards = cardsByDeck.computeIfAbsent(row.deckId(), decks::cardRows);
+                tableDecks.requireEligible(table, deck, cards);
             }
         }
         return changed ? tables.seatRows(table.id()) : rows;
     }
 
     /** A deck must follow the official rules of its own format. Casual decks have none to break. */
-    private void checkFormat(long deckId) {
-        DeckRecord deck = decks.find(deckId)
-                .orElseThrow(() -> ApiException.invalid("decks", "A chosen deck no longer exists."));
+    private void checkFormat(DeckRecord deck, List<DeckCardRow> rows) {
         if (!DeckFormats.known(deck.format())) {
             throw new UnsupportedDeck(deck.name() + " has a format ManaForge does not know.", List.of());
         }
-        FormatReport report = catalog.formatReport(deck.format(), DeckFormats.lines(decks.cardRows(deckId)));
+        FormatReport report = catalog.formatReport(deck.format(), DeckFormats.lines(rows));
         if (!report.legal()) {
             throw new UnsupportedDeck(
                     deck.name() + " is not legal in " + report.format() + ": " + String.join(" ", report.problems()),
@@ -268,10 +276,7 @@ public class MatchService {
         }
     }
 
-    private DeckSpec deckSpec(long deckId) {
-        DeckRecord deck = decks.find(deckId)
-                .orElseThrow(() -> ApiException.invalid("decks", "A chosen deck no longer exists."));
-        List<DeckCardRow> rows = decks.cardRows(deckId);
+    private static DeckSpec deckSpec(DeckRecord deck, List<DeckCardRow> rows) {
         return new DeckSpec(deck.name(), cardRefs(rows, "mainboard"), cardRefs(rows, "commander"), companion(rows));
     }
 

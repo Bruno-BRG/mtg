@@ -5,7 +5,11 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -226,23 +230,38 @@ class TableRepository {
 
     /** Every seat with what it holds. The table's own rows are read in one pass. */
     List<SeatRow> seatRows(long tableId) {
-        return jdbc.sql("SELECT s.seat, s.user_id, s.bot, s.bot_level, s.deck_id, d.name AS deck_name, u.name AS user_name, "
-                        + "s.bot_name, s.bot_sleeve, d.sleeve_style AS deck_sleeve "
+        return seatRowsFor(List.of(tableId)).getOrDefault(tableId, List.of());
+    }
+
+    /** The seats of these tables in one query, keyed by table and in seat order, so a lobby list is not one query per table. */
+    Map<Long, List<SeatRow>> seatRowsFor(Collection<Long> tableIds) {
+        Map<Long, List<SeatRow>> byTable = new HashMap<>();
+        if (tableIds.isEmpty()) {
+            return byTable;
+        }
+        jdbc.sql("SELECT s.table_id, s.seat, s.user_id, s.bot, s.bot_level, s.deck_id, d.name AS deck_name, "
+                        + "u.name AS user_name, s.bot_name, s.bot_sleeve, d.sleeve_style AS deck_sleeve "
                         + "FROM table_seats s LEFT JOIN decks d ON d.id = s.deck_id "
-                        + "LEFT JOIN users u ON u.id = s.user_id WHERE s.table_id = :tableId ORDER BY s.seat")
-                .param("tableId", tableId)
-                .query((rs, row) -> new SeatRow(
-                        rs.getInt("seat"),
-                        rs.getObject("user_id") == null ? null : rs.getLong("user_id"),
-                        rs.getBoolean("bot"),
-                        rs.getString("bot_level"),
-                        rs.getObject("deck_id") == null ? null : rs.getLong("deck_id"),
-                        rs.getString("deck_name"),
-                        rs.getString("user_name"),
-                        rs.getString("bot_name"),
-                        rs.getString("bot_sleeve"),
-                        rs.getString("deck_sleeve")))
+                        + "LEFT JOIN users u ON u.id = s.user_id WHERE s.table_id IN (:tableIds) "
+                        + "ORDER BY s.table_id, s.seat")
+                .param("tableIds", List.copyOf(tableIds))
+                .query((rs, row) -> {
+                    SeatRow seat = new SeatRow(
+                            rs.getInt("seat"),
+                            rs.getObject("user_id") == null ? null : rs.getLong("user_id"),
+                            rs.getBoolean("bot"),
+                            rs.getString("bot_level"),
+                            rs.getObject("deck_id") == null ? null : rs.getLong("deck_id"),
+                            rs.getString("deck_name"),
+                            rs.getString("user_name"),
+                            rs.getString("bot_name"),
+                            rs.getString("bot_sleeve"),
+                            rs.getString("deck_sleeve"));
+                    byTable.computeIfAbsent(rs.getLong("table_id"), id -> new ArrayList<>()).add(seat);
+                    return seat;
+                })
                 .list();
+        return byTable;
     }
 
     /** One seat as the table's rows hold it: who sits there, if anyone, and the deck. */
@@ -273,6 +292,19 @@ class TableRepository {
                 .param("id", userId)
                 .query(String.class)
                 .optional();
+    }
+
+    /** The names of these users in one query, for a list that shows more than one host. */
+    Map<Long, String> userNames(Collection<Long> userIds) {
+        Map<Long, String> names = new HashMap<>();
+        if (userIds.isEmpty()) {
+            return names;
+        }
+        jdbc.sql("SELECT id, name FROM users WHERE id IN (:ids)")
+                .param("ids", List.copyOf(userIds))
+                .query((rs, row) -> names.put(rs.getLong("id"), rs.getString("name")))
+                .list();
+        return names;
     }
 
     private void touch(long tableId) {

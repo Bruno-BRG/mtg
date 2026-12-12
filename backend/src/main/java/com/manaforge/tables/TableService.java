@@ -21,6 +21,7 @@ import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.Objects;
@@ -65,9 +66,21 @@ public class TableService {
         this.tableDecks = tableDecks;
     }
 
+    /** The lobby list: every table's seats and host name are read in one query each, not one per table. */
     public List<TableSummary> list() {
-        return tables.recent(LIST_LIMIT).stream()
-                .map(table -> new TableSummary(table, seats(table), hostName(table)))
+        List<GameTable> recent = tables.recent(LIST_LIMIT);
+        Map<Long, List<SeatRow>> seatsByTable =
+                tables.seatRowsFor(recent.stream().map(GameTable::id).toList());
+        Map<Long, String> hostNames = tables.userNames(recent.stream()
+                .map(GameTable::hostUserId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList());
+        return recent.stream()
+                .map(table -> new TableSummary(
+                        table,
+                        seatsByTable.getOrDefault(table.id(), List.of()).stream().map(SeatRow::view).toList(),
+                        hostName(table, hostNames)))
                 .toList();
     }
 
@@ -388,8 +401,8 @@ public class TableService {
         return match.winnerSeat() == null ? null : match.seats().get(match.winnerSeat()).name();
     }
 
-    private String hostName(GameTable table) {
-        return table.hostUserId() == null ? UNNAMED_HOST : tables.userName(table.hostUserId()).orElse(UNNAMED_HOST);
+    private static String hostName(GameTable table, Map<Long, String> names) {
+        return table.hostUserId() == null ? UNNAMED_HOST : names.getOrDefault(table.hostUserId(), UNNAMED_HOST);
     }
 
     private String freeCode() {

@@ -55,6 +55,8 @@ public class DeckTuner {
     private static final int SHORTLIST = 220;
     /** How many printings the wide catalog search reads at most. */
     private static final int CATALOG_ROWS = 40_000;
+    /** How many names the legality caches keep; past it they are dropped and rebuilt, so a long run stays bounded. */
+    private static final int CACHE_LIMIT = 100_000;
     private static final List<String> COLOR_ORDER = List.of("W", "U", "B", "R", "G");
     private static final Map<String, String> BASICS = Map.of(
             "W", "Plains", "U", "Island", "B", "Swamp", "R", "Mountain", "G", "Forest");
@@ -556,6 +558,7 @@ public class DeckTuner {
             return list;
         }
         List<CardRecord> unknown = list.stream().filter(card -> !legal.containsKey(key + "|" + card.name())).toList();
+        Map<String, Boolean> asked = new HashMap<>();
         if (!unknown.isEmpty()) {
             try {
                 List<CardRef> refs = unknown.stream()
@@ -569,12 +572,16 @@ public class DeckTuner {
                         banned.add(problem.substring(0, at));
                     }
                 }
-                unknown.forEach(card -> legal.put(key + "|" + card.name(), !banned.contains(card.name())));
+                unknown.forEach(card -> asked.put(key + "|" + card.name(), !banned.contains(card.name())));
             } catch (RuntimeException ex) {
                 return list;
             }
+            remember(legal, asked);
         }
-        return list.stream().filter(card -> legal.getOrDefault(key + "|" + card.name(), true)).toList();
+        return list.stream().filter(card -> {
+            Boolean now = asked.get(key + "|" + card.name());
+            return now != null ? now : legal.getOrDefault(key + "|" + card.name(), true);
+        }).toList();
     }
 
     private List<CardRecord> pool() {
@@ -636,13 +643,26 @@ public class DeckTuner {
             return list;
         }
         List<CardRecord> unknown = list.stream().filter(card -> !playable.containsKey(card.name())).toList();
+        Map<String, Boolean> asked = new HashMap<>();
         if (!unknown.isEmpty()) {
             Set<String> missing = new HashSet<>(catalog.unresolved(new DeckSpec("pool", unknown.stream()
                     .map(card -> new CardRef(card.name(), card.setCode(), card.collectorNumber(), 1))
                     .toList(), List.of())));
-            unknown.forEach(card -> playable.put(card.name(), !missing.contains(card.name())));
+            unknown.forEach(card -> asked.put(card.name(), !missing.contains(card.name())));
+            remember(playable, asked);
         }
-        return list.stream().filter(card -> playable.getOrDefault(card.name(), true)).toList();
+        return list.stream().filter(card -> {
+            Boolean now = asked.get(card.name());
+            return now != null ? now : playable.getOrDefault(card.name(), true);
+        }).toList();
+    }
+
+    /** Keeps a batch of results, dropping the cache first when it would outgrow its bound. */
+    private static void remember(Map<String, Boolean> cache, Map<String, Boolean> answered) {
+        if (cache.size() + answered.size() > CACHE_LIMIT) {
+            cache.clear();
+        }
+        cache.putAll(answered);
     }
 
     // ---- Measuring ------------------------------------------------------------------------------------------------
