@@ -1,16 +1,30 @@
 name: manaforge
 
-# Same image for the app and the one-off catalog import.
+# Same image, environment and memory limit for the app and the one-off catalog import.
 x-app: &app
     build:
         context: .
         dockerfile: Dockerfile
     image: manaforge:local
+    # -XX:MaxRAMPercentage=75 then resolves against the container, not the host.
+    mem_limit: 2g
+    environment: &app-env
+        SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB}
+        SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+        SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+        JAVA_OPTS: '${JAVA_OPTS:--XX:MaxRAMPercentage=75 -XX:+UseG1GC}'
+        MANAFORGE_AUTH_REMEMBER_ME_KEY: ${MANAFORGE_AUTH_REMEMBER_ME_KEY:-}
+        GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+        GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+        # Unset keeps the application.yml default; empty is kept when it means something (no app updates).
+        MANAFORGE_CATALOG_SCRYFALL_UPDATE: ${MANAFORGE_CATALOG_SCRYFALL_UPDATE-true}
+        MANAFORGE_MOBILE_LATEST_RELEASE_URL: ${MANAFORGE_MOBILE_LATEST_RELEASE_URL-https://api.github.com/repos/Bruno-BRG/mtg-mobile/releases/latest}
 
 services:
     db:
         image: postgres:17-alpine
         restart: unless-stopped
+        mem_limit: 1g
         environment:
             POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
             POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
@@ -29,14 +43,6 @@ services:
         depends_on:
             db:
                 condition: service_healthy
-        environment:
-            SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB}
-            SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
-            SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
-            JAVA_OPTS: '${JAVA_OPTS:--XX:MaxRAMPercentage=75 -XX:+UseG1GC}'
-            MANAFORGE_AUTH_REMEMBER_ME_KEY: ${MANAFORGE_AUTH_REMEMBER_ME_KEY:-}
-            GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
-            GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
         expose:
             - '8080'
         volumes:
@@ -47,17 +53,14 @@ services:
         <<: *app
         profiles: ['import']
         restart: 'no'
+        # The image's HTTP health check is for the app, not for a run-to-completion import.
+        healthcheck:
+            disable: true
         depends_on:
             db:
                 condition: service_healthy
         environment:
-            SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB}
-            SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
-            SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
-            JAVA_OPTS: '${JAVA_OPTS:--XX:MaxRAMPercentage=75 -XX:+UseG1GC}'
-            MANAFORGE_AUTH_REMEMBER_ME_KEY: ${MANAFORGE_AUTH_REMEMBER_ME_KEY:-}
-            GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
-            GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+            <<: *app-env
             MANAFORGE_CATALOG_IMPORT_SQLITE: /import/database.sqlite
             MANAFORGE_CATALOG_IMPORT_ONLY: 'true'
         volumes:

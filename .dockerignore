@@ -9,9 +9,16 @@ dist
 # Local state, secrets and large data the image does not need
 .env
 .git
+.github
 .claude
 .card-pools
 data
 docs
 import
 storage
+tools
+
+# Local logs and JVM crash dumps
+*.log
+hs_err_pid*
+replay_pid*
