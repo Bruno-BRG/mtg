@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { isCreatureLaneView } from '../../../lib/matchView';
+import { memo, useMemo, type ReactNode } from 'react';
+import { isCreatureLaneView, isLandView } from '../../../lib/matchView';
 import type { CardView } from '../../../types/match';
 import { attachmentsByHost, piles, type CombatRole, type Pile } from '../Battlefield';
 import { cardSize, layoutSeat, type RowItem, type RowSize, type RowSpot, type StageMode } from './geometry';
@@ -29,49 +29,78 @@ interface SeatFieldProps {
     combat: Map<number, CombatRole>;
     actionable: (card: CardView) => boolean;
     renderCard: (args: FieldCardArgs) => ReactNode;
+    /**
+     * Anything the cards show that the props above do not: the picked card, the picked targets, the prompt. It changes
+     * the field without changing the layout, so a card can light up without laying the seat out again.
+     */
+    token?: string;
+}
+
+/** Whether two row sizes tell the same story, whatever array object each render made. */
+function sameRowSize(a: RowSize, b: RowSize): boolean {
+    return a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
 }
 
 /**
  * One seat's permanents on the stage: creatures and planeswalkers in one row, lands and everything else in the other,
  * each card placed where the prototype's row() puts it. Copies of a card pile up behind it and attachments peek out to
  * its left; every one of them stays a card of its own, so it can still be clicked and animated.
+ *
+ * The seat is memoized on what it draws, not on when its parent renders: a change to the notice, the popover or the
+ * busy flag does not lay every battlefield card out again.
  */
-export function SeatField(props: SeatFieldProps) {
+function SeatFieldBase(props: SeatFieldProps) {
     const { cards, combat, actionable } = props;
-    const tucked = attachmentsByHost(cards);
-    const tuckedIds = new Set([...tucked.values()].flat().map((card) => card.id));
-    const loose = cards.filter((card) => !tuckedIds.has(card.id));
-    const creatures = piles(loose.filter(isCreatureLaneView), actionable, combat, tucked);
-    const nonCreatures = loose.filter((card) => !isCreatureLaneView(card));
-    const lands = piles(
-        nonCreatures.filter((card) => /\bland\b/i.test(card.type_line ?? '')),
-        actionable,
-        combat,
-        tucked,
-    );
-    const artifacts = piles(
-        nonCreatures.filter((card) => !/\bland\b/i.test(card.type_line ?? '')),
-        actionable,
-        combat,
-        tucked,
-    );
+    const tucked = useMemo(() => attachmentsByHost(cards), [cards]);
+    const { creatures, lands, artifacts } = useMemo(() => {
+        const tuckedIds = new Set([...tucked.values()].flat().map((card) => card.id));
+        const loose = cards.filter((card) => !tuckedIds.has(card.id));
+        const nonCreatures = loose.filter((card) => !isCreatureLaneView(card));
+        return {
+            creatures: piles(loose.filter(isCreatureLaneView), actionable, combat, tucked),
+            lands: piles(nonCreatures.filter(isLandView), actionable, combat, tucked),
+            artifacts: piles(
+                nonCreatures.filter((card) => !isLandView(card)),
+                actionable,
+                combat,
+                tucked,
+            ),
+        };
+    }, [cards, actionable, combat, tucked]);
     // The whole seat is laid out at once: its cards share one scale, the largest at which the lines they need fit the
     // seat's block of the table, so a crowded seat shrinks all its cards together instead of one row alone.
-    const laid = layoutSeat(
-        {
-            creatures: rowItems(props, creatures),
-            lands: rowItems(props, lands),
-            artifacts: rowItems(props, artifacts),
-        },
-        cardSize(props.creature, props.mode),
-        cardSize(props.land, props.mode),
-        props.creatureY + props.creature[1] / 2,
-        props.landY + props.land[1] / 2,
-        Math.min(props.creatureY, props.landY),
-        Math.max(props.creatureY + props.creature[1], props.landY + props.land[1]),
-        props.cx,
-        props.rowWidth,
-        props.side === 'near' ? 1 : -1,
+    const laid = useMemo(
+        () =>
+            layoutSeat(
+                {
+                    creatures: rowItems(props.combat, creatures),
+                    lands: rowItems(props.combat, lands),
+                    artifacts: rowItems(props.combat, artifacts),
+                },
+                cardSize(props.creature, props.mode),
+                cardSize(props.land, props.mode),
+                props.creatureY + props.creature[1] / 2,
+                props.landY + props.land[1] / 2,
+                Math.min(props.creatureY, props.landY),
+                Math.max(props.creatureY + props.creature[1], props.landY + props.land[1]),
+                props.cx,
+                props.rowWidth,
+                props.side === 'near' ? 1 : -1,
+            ),
+        [
+            creatures,
+            lands,
+            artifacts,
+            props.combat,
+            props.creature,
+            props.land,
+            props.mode,
+            props.creatureY,
+            props.landY,
+            props.cx,
+            props.rowWidth,
+            props.side,
+        ],
     );
     return (
         <>
@@ -82,13 +111,31 @@ export function SeatField(props: SeatFieldProps) {
     );
 }
 
-function rowItems(props: SeatFieldProps, row: Pile[]): RowItem[] {
+export const SeatField = memo(
+    SeatFieldBase,
+    (prev, next) =>
+        prev.cards === next.cards &&
+        prev.mode === next.mode &&
+        prev.creatureY === next.creatureY &&
+        prev.landY === next.landY &&
+        prev.cx === next.cx &&
+        prev.rowWidth === next.rowWidth &&
+        prev.side === next.side &&
+        prev.combat === next.combat &&
+        prev.actionable === next.actionable &&
+        prev.renderCard === next.renderCard &&
+        prev.token === next.token &&
+        sameRowSize(prev.creature, next.creature) &&
+        sameRowSize(prev.land, next.land),
+);
+
+function rowItems(combat: Map<number, CombatRole>, row: Pile[]): RowItem[] {
     return row.map((pile) => ({
         key: pile.key,
         copies: pile.cards.length,
         attachments: pile.attachments.length,
         tapped: pile.cards[0].tapped,
-        attacking: props.combat.get(pile.cards[0].id) === 'attacking',
+        attacking: combat.get(pile.cards[0].id) === 'attacking',
     }));
 }
 

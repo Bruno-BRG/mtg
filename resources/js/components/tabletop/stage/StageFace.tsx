@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { catalogImageUrl, fallBackToScryfallImage } from '../../../lib/cardArt';
 import { counterName, loyaltyCounters, otherCounters, plusCounters, plusLabel } from '../../../lib/counters';
 import { hiddenFace } from '../../../lib/matchView';
@@ -93,7 +93,7 @@ interface StageFaceProps {
  * card in Realistic, keyword icons and the power/toughness plate. Only the picture differs between the two. The frame, the tilt and the glow come from
  * the CSS of .table-card[data-look='stage'].
  */
-export function StageFace({
+function StageFaceBase({
     card,
     mode,
     land = false,
@@ -153,6 +153,9 @@ export function StageFace({
         </>
     );
 }
+
+/** The face keeps its picture and badges while its card and marks stay the same, between table renders. */
+export const StageFace = memo(StageFaceBase);
 
 /** What StageFace draws over the picture: the name, keyword and status icons, combat flags, stats and counters. */
 function StageMarks({

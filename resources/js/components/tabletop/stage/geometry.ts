@@ -313,8 +313,10 @@ function itemWidths(items: RowItem[], [w0, h0]: RowSize, k: number): number[] {
  * line starts. A row that fits is one line.
  */
 function splitRow(widths: number[], gap: number, maxWidth: number): number[] {
-    const width = (from: number, to: number) =>
-        widths.slice(from, to).reduce((t, v) => t + v, 0) + gap * Math.max(0, to - from - 1);
+    // Prefix sums: the width of any slice is prefix[to] - prefix[from] plus the gaps between its items.
+    const prefix: number[] = [0];
+    for (const value of widths) prefix.push(prefix[prefix.length - 1] + value);
+    const width = (from: number, to: number) => prefix[to] - prefix[from] + gap * Math.max(0, to - from - 1);
     // A greedy fill finds how many lines the row needs.
     const greedy = [0];
     let start = 0;
@@ -378,23 +380,37 @@ export function layoutSeat(
     };
     const rowGap = (k: number) => Math.max(MIN_ROW_GAP, 16 * k);
     const room = bottom - top;
-    let k = 1;
-    let c = planLine(rows.creatures, creatureSize, k, maxWidth);
-    let bw = backWidths(k);
-    let l = planLine(rows.lands, landSize, k, bw.landMax);
-    let a = planLine(artifacts, landSize, k, bw.artMax);
-    const backHeight = () => Math.max(l.height, a.height);
-    const needed = () => c.height + backHeight() + (c.height > 0 && backHeight() > 0 ? rowGap(k) : 0);
-    while (needed() > room && k > MIN_SCALE) {
-        k = Math.max(MIN_SCALE, Math.round((k - 0.02) * 100) / 100);
-        c = planLine(rows.creatures, creatureSize, k, maxWidth);
-        bw = backWidths(k);
-        l = planLine(rows.lands, landSize, k, bw.landMax);
-        a = planLine(artifacts, landSize, k, bw.artMax);
+    // Every plan at one scale: the lines each row needs and the height they take.
+    const planAt = (k: number) => {
+        const c = planLine(rows.creatures, creatureSize, k, maxWidth);
+        const bw = backWidths(k);
+        const l = planLine(rows.lands, landSize, k, bw.landMax);
+        const a = planLine(artifacts, landSize, k, bw.artMax);
+        const back = Math.max(l.height, a.height);
+        const needed = c.height + back + (c.height > 0 && back > 0 ? rowGap(k) : 0);
+        return { c, bw, l, a, needed };
+    };
+    // The scale walks the same 0.01 grid the old loop stepped by 0.02: 1.00, 0.98, …, 0.40. A binary search finds the
+    // largest step whose rows still fit, in a handful of plans instead of up to thirty-one.
+    const scaleAt = (step: number) => Math.round((1 - 0.02 * step) * 100) / 100;
+    const lastStep = Math.round((1 - MIN_SCALE) / 0.02);
+    let fit = -1;
+    let lo = 0;
+    let hi = lastStep;
+    while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (planAt(scaleAt(mid)).needed <= room) {
+            fit = mid;
+            hi = mid - 1;
+        } else {
+            lo = mid + 1;
+        }
     }
+    const k = fit < 0 ? MIN_SCALE : scaleAt(fit);
+    const { c, bw, l, a } = planAt(k);
     // Where each group's top edge falls: centred on its row's place, then pushed into the block and apart.
     const creatureFirst = creatureCentre <= landCentre;
-    const bh = backHeight();
+    const bh = Math.max(l.height, a.height);
     const first = creatureFirst ? { height: c.height, centre: creatureCentre } : { height: bh, centre: landCentre };
     const second = creatureFirst ? { height: bh, centre: landCentre } : { height: c.height, centre: creatureCentre };
     const gap = first.height > 0 && second.height > 0 ? rowGap(k) : 0;

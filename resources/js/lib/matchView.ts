@@ -1,5 +1,6 @@
 import type { ManaPool } from '../components/tabletop/ManaPoolBar';
-import type { CardView, OptionView, PromptView, StackItem } from '../types/match';
+import { frameColors, frameVars } from '../components/tabletop/stage/cardColors';
+import type { CardView, MatchView, OptionView, PromptView, StackItem } from '../types/match';
 import type { Card } from '../types/mtg';
 import { loyaltyCounters } from './counters';
 
@@ -55,10 +56,18 @@ export function hiddenFace(view: CardView): boolean {
     return view.face_down && view.name === FACE_DOWN_NAME;
 }
 
+/**
+ * The CardView converted once per view object: the same view always gives the same Card, so a card's memoized
+ * component sees a stable prop between renders. The engine sends a new view object only when the card changed.
+ */
+const cardsByView = new WeakMap<CardView, Card>();
+
 export function cardFromView(view: CardView): Card {
+    const cached = cardsByView.get(view);
+    if (cached) return cached;
     const [power, toughness] = splitStats(view.stats);
     const loyalty = loyaltyCounters(view.counters);
-    return makeCard({
+    const card = makeCard({
         id: view.id,
         name: view.name,
         scryfall_id: view.scryfall_id ?? '',
@@ -73,6 +82,30 @@ export function cardFromView(view: CardView): Card {
         // A planeswalker's loyalty is the number of its loyalty counters.
         loyalty: loyalty === null ? null : String(loyalty),
     });
+    cardsByView.set(view, card);
+    return card;
+}
+
+/** A card's frame variables, computed once per view object so a card's style object stays the same between renders. */
+const framesByView = new WeakMap<CardView, Record<string, string>>();
+
+export function frameVarsFor(view: CardView): Record<string, string> {
+    const cached = framesByView.get(view);
+    if (cached) return cached;
+    const frame = frameVars(frameColors(view));
+    framesByView.set(view, frame);
+    return frame;
+}
+
+/** Every card the table can name, by engine id: the same zones the old scan walked, each card once. */
+export function indexCards(view: MatchView): Map<number, CardView> {
+    const index = new Map<number, CardView>();
+    for (const player of view.players) {
+        for (const cards of [player.hand, player.battlefield, player.graveyard, player.exile, player.command]) {
+            for (const card of cards) if (!index.has(card.id)) index.set(card.id, card);
+        }
+    }
+    return index;
 }
 
 export function stackCard(item: StackItem): Card {
@@ -93,7 +126,7 @@ function splitStats(stats: string | null): [string | null, string | null] {
 }
 
 export function isLandView(view: CardView): boolean {
-    return view.type_line.toLowerCase().includes('land');
+    return /\bland\b/i.test(view.type_line ?? '');
 }
 
 /** Creatures and planeswalkers sit in the main lane; everything else that is not a land sits beside them. */

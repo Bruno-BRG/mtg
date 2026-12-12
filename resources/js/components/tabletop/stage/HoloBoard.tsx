@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { memo, type ReactNode } from 'react';
 import { playmatStyle } from '../../../lib/cosmeticArt';
 
 export interface BoardRect {
@@ -32,7 +32,7 @@ export const BOARD_TILT = { perspective: 1400, angle: 26 };
  * The battlefield's plane. Everything inside lies on the playmat in perspective: the mat, the hologram, the cards and
  * the piles, so a card dropped on the field lands on the same surface the field is drawn on.
  */
-export function BoardPlane({
+function BoardPlaneBase({
     layout,
     glow,
     flat = false,
@@ -72,6 +72,28 @@ export function BoardPlane({
     );
 }
 
+/** The plane keeps its place while its layout stays the same; its children always come from the render above. */
+export const BoardPlane = memo(BoardPlaneBase);
+
+/** Whether two layouts put the plane in the same place, whatever objects each render made. */
+function sameBoardLayout(a: BoardLayout, b: BoardLayout): boolean {
+    return (
+        a.width === b.width &&
+        a.height === b.height &&
+        a.seam === b.seam &&
+        a.cx === b.cx &&
+        a.pivot === b.pivot &&
+        a.fields.length === b.fields.length &&
+        a.fields.every(
+            (field, i) =>
+                field.x === b.fields[i].x &&
+                field.y === b.fields[i].y &&
+                field.w === b.fields[i].w &&
+                field.h === b.fields[i].h,
+        )
+    );
+}
+
 /** The largest side of one mat tile, in stage pixels. Kept small enough to stay under 4096 device pixels on a phone. */
 const MAT_TILE = 640;
 /** Darkens the mat toward its edges so the field in the middle reads first. */
@@ -90,7 +112,7 @@ function starPath(cx: number, cy: number, r: number): string {
  * The field under the cards: the seat's playmat as a flat print, and over it a hologram in the mat's glow colour (the
  * tinted field of each side, the seam and the sigil where it crosses the middle).
  */
-export function HoloField({
+function HoloFieldBase({
     layout,
     playmatId,
     glow,
@@ -250,6 +272,17 @@ export function HoloField({
         </>
     );
 }
+
+/** The mat, the hologram and its tiles are drawn again only when the plane they print on really moved. */
+export const HoloField = memo(
+    HoloFieldBase,
+    (prev, next) =>
+        sameBoardLayout(prev.layout, next.layout) &&
+        prev.playmatId === next.playmatId &&
+        prev.glow === next.glow &&
+        prev.angle === next.angle &&
+        prev.detail === next.detail,
+);
 
 /**
  * A pile as a stack of real cards lying on the mat: one slice per few cards, each lifted off the plane and set back a little so the stack's edge shows, with the top
