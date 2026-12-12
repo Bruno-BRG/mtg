@@ -78,10 +78,10 @@ for (const path of files) {
 const extra = [];
 for (const [key, hits] of found) {
     const [file, ruleId] = key.split('\0');
-    const allowed = ALLOWED.find(entry => entry.file === file && entry.rule === ruleId);
+    const allowed = ALLOWED.find((entry) => entry.file === file && entry.rule === ruleId);
     const limit = allowed ? allowed.count : 0;
     if (hits.length > limit) {
-        const rule = RULES.find(candidate => candidate.id === ruleId);
+        const rule = RULES.find((candidate) => candidate.id === ruleId);
         for (const hit of hits.slice(limit)) {
             extra.push({ file, line: hit.line, text: hit.text, rule, count: `${hits.length} found, ${limit} allowed` });
         }

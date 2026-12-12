@@ -20,12 +20,25 @@ const botDecksFile = path.join(root, 'backend', 'src', 'main', 'java', 'com', 'm
 const COLORS = 'WUBRG';
 const BASICS = { W: 'Plains', U: 'Island', B: 'Swamp', R: 'Mountain', G: 'Forest' };
 /** Printings that are not part of the game's card pool: tokens, promos, funny sets, and the Un-sets. */
-const SKIP_SET_TYPES = new Set(['Funny', 'Promo', 'Token', 'Memorabilia', 'Vanguard', 'Planechase', 'Archenemy', 'Alchemy', 'Oversized', 'Box']);
+const SKIP_SET_TYPES = new Set([
+    'Funny',
+    'Promo',
+    'Token',
+    'Memorabilia',
+    'Vanguard',
+    'Planechase',
+    'Archenemy',
+    'Alchemy',
+    'Oversized',
+    'Box',
+]);
 const SKIP_SET_CODES = new Set(['UGL', 'UNH', 'UST', 'UND', 'UNF', 'SUNF', 'UNK', 'PUNK', 'ULST', 'PCEL']);
-const SKIP_TYPES = /\b(token|emblem|scheme|plane|phenomenon|conspiracy|dungeon|vanguard|ante|sticker|attraction|contraption)\b/;
+const SKIP_TYPES =
+    /\b(token|emblem|scheme|plane|phenomenon|conspiracy|dungeon|vanguard|ante|sticker|attraction|contraption)\b/;
 const SYMBOL = /\{([^}]+)\}/g;
 
-const REMOVAL = /destroy target|exile target|deals? (\d+|x) damage to (any target|target|each)|return target .* to its owner's hand|gets? -\d+\/-\d+|gain control of target/i;
+const REMOVAL =
+    /destroy target|exile target|deals? (\d+|x) damage to (any target|target|each)|return target .* to its owner's hand|gets? -\d+\/-\d+|gain control of target/i;
 const DRAW = /draw (a|one|two|three|four|five|x|\d+) cards?|draw cards/i;
 const RAMP = /\{T\}: Add|Add \{|add \{|add one mana|add two mana|add three mana/i;
 const COUNTER = /counter target (spell|creature|noncreature)/i;
@@ -86,7 +99,8 @@ for (const file of walk(path.join(res, 'cardsfolder'))) {
 const symbols = (text) => [...text.matchAll(SYMBOL)].map((m) => m[1]);
 
 /** The symbols of the mana cost. Forge writes it as "2 B G" or "W/U", without braces. */
-const costSymbols = (card) => card.costs.flatMap((cost) => (cost === 'no cost' ? [] : cost.split(/\s+/).filter(Boolean)));
+const costSymbols = (card) =>
+    card.costs.flatMap((cost) => (cost === 'no cost' ? [] : cost.split(/\s+/).filter(Boolean)));
 
 /** The colours in the mana cost, hybrid symbols counted for both halves. */
 function costColors(card) {
@@ -147,7 +161,13 @@ function readRules(file) {
         const key = line.slice(0, at);
         if (key === 'Sets' || key === 'Banned' || key === 'Rarities') values[key] = line.slice(at + 1);
     }
-    const list = (text, sep) => (text ? text.split(sep).map((s) => s.trim()).filter(Boolean) : null);
+    const list = (text, sep) =>
+        text
+            ? text
+                  .split(sep)
+                  .map((s) => s.trim())
+                  .filter(Boolean)
+            : null;
     return {
         sets: list(values.Sets, ','),
         banned: new Set(list(values.Banned, ';') ?? []),
@@ -200,38 +220,174 @@ const S = (name, format, colors, options = {}) => ({ name, format, colors, ...op
 
 const SPECS = [
     // ----- Commander (new: themes from the Star Trek, Hobbit, Marvel and Ninja Turtles sets, and tribal and value builds)
-    S('Commander Star Trek Federation', 'commander', '', { commanderMatch: /Picard/, sets: ['TRC', 'TRK'], themes: [text(/Starfleet|Federation|crew|ship/i), keyword('Vehicle', 1)], ramp: 6, removal: 5, draw: 6 }),
-    S('Commander Star Trek Borg', 'commander', '', { commanderMatch: /Borg Queen/, sets: ['TRC', 'TRK'], themes: [tribe('Borg'), text(/proliferate|counter/i)], ramp: 4, removal: 4, draw: 3 }),
-    S('Commander Star Trek Klingons', 'commander', '', { commanderMatch: /Worf/, sets: ['TRC', 'TRK'], themes: [tribe('Warrior'), tribe('Klingon'), text(/attacks/i)], removal: 6, draw: 2 }),
-    S('Commander Star Trek Science', 'commander', '', { commanderMatch: /Spock/, sets: ['TRC', 'TRK'], themes: [text(/draw|scry|investigate/i), tribe('Human')], ramp: 4, draw: 8, removal: 3 }),
-    S('Commander Hobbit Shire', 'commander', '', { commanderMatch: /Samwise|Frodo|Bilbo/, sets: ['HOB', 'LTR'], themes: [tribe('Hobbit'), text(/Food|Ring/i)], ramp: 5, removal: 3, draw: 3 }),
-    S('Commander Hobbit Erebor Dwarves', 'commander', '', { commanderMatch: /Thorin|Dain|Dwarf/, sets: ['HOB', 'LTR'], themes: [tribe('Dwarf'), text(/treasure|artifact/i)], removal: 4, draw: 2 }),
-    S('Commander Hobbit Wizards', 'commander', '', { commanderMatch: /Gandalf|Radagast/, sets: ['HOB', 'LTR'], themes: [tribe('Wizard'), text(/instant|sorcery/i)], draw: 6, removal: 4, ramp: 2 }),
-    S('Commander Super Hero Avengers', 'commander', '', { commanderMatch: /Captain America|Iron Man|Thor|Avenger/, sets: ['MSH'], themes: [text(/hero|Avenger/i), keyword('Flying', 1)], removal: 5, draw: 3, ramp: 4 }),
-    S('Commander Super Hero X-Men', 'commander', '', { commanderMatch: /Wolverine|Cyclops|Storm|X-Men/, themes: [text(/mutant|X-Men/i), keyword('Trample', 1)], removal: 4, creatures: 30 }),
-    S('Commander Spider-Man Web', 'commander', '', { commanderMatch: /Spider-Man/, sets: ['MSH', 'SPM'], themes: [text(/web|Spider/i), keyword('Reach', 2)], removal: 4, draw: 3 }),
-    S('Commander Ninja Turtles', 'commander', '', { commanderMatch: /Shredder|Splinter|Leonardo|Donatello|Michelangelo|Raphael/, sets: ['TMT'], themes: [text(/Ninja|Turtle|Mutant/i), tribe('Ninja')], removal: 4, draw: 2 }),
-    S('Commander Avatar Benders', 'commander', '', { commanderMatch: /Aang|Katara|Zuko|Toph/, sets: ['TLA'], themes: [text(/bend/i), tribe('Human')], removal: 5, draw: 3, ramp: 3 }),
+    S('Commander Star Trek Federation', 'commander', '', {
+        commanderMatch: /Picard/,
+        sets: ['TRC', 'TRK'],
+        themes: [text(/Starfleet|Federation|crew|ship/i), keyword('Vehicle', 1)],
+        ramp: 6,
+        removal: 5,
+        draw: 6,
+    }),
+    S('Commander Star Trek Borg', 'commander', '', {
+        commanderMatch: /Borg Queen/,
+        sets: ['TRC', 'TRK'],
+        themes: [tribe('Borg'), text(/proliferate|counter/i)],
+        ramp: 4,
+        removal: 4,
+        draw: 3,
+    }),
+    S('Commander Star Trek Klingons', 'commander', '', {
+        commanderMatch: /Worf/,
+        sets: ['TRC', 'TRK'],
+        themes: [tribe('Warrior'), tribe('Klingon'), text(/attacks/i)],
+        removal: 6,
+        draw: 2,
+    }),
+    S('Commander Star Trek Science', 'commander', '', {
+        commanderMatch: /Spock/,
+        sets: ['TRC', 'TRK'],
+        themes: [text(/draw|scry|investigate/i), tribe('Human')],
+        ramp: 4,
+        draw: 8,
+        removal: 3,
+    }),
+    S('Commander Hobbit Shire', 'commander', '', {
+        commanderMatch: /Samwise|Frodo|Bilbo/,
+        sets: ['HOB', 'LTR'],
+        themes: [tribe('Hobbit'), text(/Food|Ring/i)],
+        ramp: 5,
+        removal: 3,
+        draw: 3,
+    }),
+    S('Commander Hobbit Erebor Dwarves', 'commander', '', {
+        commanderMatch: /Thorin|Dain|Dwarf/,
+        sets: ['HOB', 'LTR'],
+        themes: [tribe('Dwarf'), text(/treasure|artifact/i)],
+        removal: 4,
+        draw: 2,
+    }),
+    S('Commander Hobbit Wizards', 'commander', '', {
+        commanderMatch: /Gandalf|Radagast/,
+        sets: ['HOB', 'LTR'],
+        themes: [tribe('Wizard'), text(/instant|sorcery/i)],
+        draw: 6,
+        removal: 4,
+        ramp: 2,
+    }),
+    S('Commander Super Hero Avengers', 'commander', '', {
+        commanderMatch: /Captain America|Iron Man|Thor|Avenger/,
+        sets: ['MSH'],
+        themes: [text(/hero|Avenger/i), keyword('Flying', 1)],
+        removal: 5,
+        draw: 3,
+        ramp: 4,
+    }),
+    S('Commander Super Hero X-Men', 'commander', '', {
+        commanderMatch: /Wolverine|Cyclops|Storm|X-Men/,
+        themes: [text(/mutant|X-Men/i), keyword('Trample', 1)],
+        removal: 4,
+        creatures: 30,
+    }),
+    S('Commander Spider-Man Web', 'commander', '', {
+        commanderMatch: /Spider-Man/,
+        sets: ['MSH', 'SPM'],
+        themes: [text(/web|Spider/i), keyword('Reach', 2)],
+        removal: 4,
+        draw: 3,
+    }),
+    S('Commander Ninja Turtles', 'commander', '', {
+        commanderMatch: /Shredder|Splinter|Leonardo|Donatello|Michelangelo|Raphael/,
+        sets: ['TMT'],
+        themes: [text(/Ninja|Turtle|Mutant/i), tribe('Ninja')],
+        removal: 4,
+        draw: 2,
+    }),
+    S('Commander Avatar Benders', 'commander', '', {
+        commanderMatch: /Aang|Katara|Zuko|Toph/,
+        sets: ['TLA'],
+        themes: [text(/bend/i), tribe('Human')],
+        removal: 5,
+        draw: 3,
+        ramp: 3,
+    }),
 
     // ----- Standard
-    S('Standard Boros Aggro', 'standard', 'RW', { themes: [keyword('Haste'), text(/attacks?/i)], removal: 4, draw: 0, creatures: 16 }),
-    S('Standard Dimir Control', 'standard', 'UB', { themes: [text(COUNTER), text(/discard/i)], removal: 5, draw: 6, creatures: 8 }),
-    S('Standard Selesnya Tokens', 'standard', 'GW', { themes: [text(/create .*token/i, 4)], removal: 2, draw: 1, creatures: 10 }),
-    S('Standard Simic Ramp', 'standard', 'GU', { themes: [text(/enters the battlefield/i)], ramp: 7, lands: 22, removal: 2, draw: 2 }),
+    S('Standard Boros Aggro', 'standard', 'RW', {
+        themes: [keyword('Haste'), text(/attacks?/i)],
+        removal: 4,
+        draw: 0,
+        creatures: 16,
+    }),
+    S('Standard Dimir Control', 'standard', 'UB', {
+        themes: [text(COUNTER), text(/discard/i)],
+        removal: 5,
+        draw: 6,
+        creatures: 8,
+    }),
+    S('Standard Selesnya Tokens', 'standard', 'GW', {
+        themes: [text(/create .*token/i, 4)],
+        removal: 2,
+        draw: 1,
+        creatures: 10,
+    }),
+    S('Standard Simic Ramp', 'standard', 'GU', {
+        themes: [text(/enters the battlefield/i)],
+        ramp: 7,
+        lands: 22,
+        removal: 2,
+        draw: 2,
+    }),
     S('Standard Rakdos Sacrifice', 'standard', 'BR', { themes: [text(/sacrifice/i, 3)], removal: 5, creatures: 14 }),
-    S('Standard Naya Midrange', 'standard', 'RGW', { themes: [keyword('Trample')], removal: 5, draw: 2, creatures: 16 }),
-    S('Standard Orzhov Lifegain', 'standard', 'WB', { themes: [text(/gains? \d+ life|gain life/i, 3)], removal: 4, draw: 2 }),
+    S('Standard Naya Midrange', 'standard', 'RGW', {
+        themes: [keyword('Trample')],
+        removal: 5,
+        draw: 2,
+        creatures: 16,
+    }),
+    S('Standard Orzhov Lifegain', 'standard', 'WB', {
+        themes: [text(/gains? \d+ life|gain life/i, 3)],
+        removal: 4,
+        draw: 2,
+    }),
     S('Standard Abzan Auras', 'standard', 'WBG', { themes: [text(/Aura/)], removal: 2, creatures: 12 }),
     S('Standard Mono-White Equipment', 'standard', 'W', { themes: [text(/equip/i, 3)], removal: 2, creatures: 14 }),
-    S('Standard Mono-Blue Tempo', 'standard', 'U', { themes: [keyword('Flying'), text(COUNTER)], removal: 3, creatures: 14 }),
+    S('Standard Mono-Blue Tempo', 'standard', 'U', {
+        themes: [keyword('Flying'), text(COUNTER)],
+        removal: 3,
+        creatures: 14,
+    }),
     S('Standard Mono-Black Removal', 'standard', 'B', { removal: 8, draw: 3, creatures: 12 }),
-    S('Standard Mono-Green Stompy', 'standard', 'G', { themes: [keyword('Trample'), text(/\+1\/\+1 counter/i)], ramp: 3, creatures: 18 }),
+    S('Standard Mono-Green Stompy', 'standard', 'G', {
+        themes: [keyword('Trample'), text(/\+1\/\+1 counter/i)],
+        ramp: 3,
+        creatures: 18,
+    }),
     S('Standard Temur Energy', 'standard', 'GUR', { themes: [text(/energy/i, 3)], removal: 4, creatures: 14 }),
     S('Standard Jund Graveyard', 'standard', 'BRG', { themes: [text(/graveyard/i, 3)], removal: 4, creatures: 12 }),
-    S('Standard Star Trek Federation', 'standard', 'WU', { sets: ['TRK'], themes: [text(/Starfleet|Federation|crew|ship/i)], removal: 3, draw: 3 }),
-    S('Standard Hobbit Company', 'standard', 'GW', { sets: ['HOB'], themes: [tribe('Hobbit'), text(/Food|Ring/i)], removal: 2, creatures: 16 }),
-    S('Standard Marvel Heroes', 'standard', 'RU', { sets: ['MSH'], themes: [text(/hero|Avenger|X-Men|Spider/i)], removal: 3, draw: 2 }),
-    S('Standard Izzet Prowess', 'standard', 'UR', { themes: [keyword('Prowess'), text(/instant|sorcery/i)], removal: 4, draw: 4, creatures: 10 }),
+    S('Standard Star Trek Federation', 'standard', 'WU', {
+        sets: ['TRK'],
+        themes: [text(/Starfleet|Federation|crew|ship/i)],
+        removal: 3,
+        draw: 3,
+    }),
+    S('Standard Hobbit Company', 'standard', 'GW', {
+        sets: ['HOB'],
+        themes: [tribe('Hobbit'), text(/Food|Ring/i)],
+        removal: 2,
+        creatures: 16,
+    }),
+    S('Standard Marvel Heroes', 'standard', 'RU', {
+        sets: ['MSH'],
+        themes: [text(/hero|Avenger|X-Men|Spider/i)],
+        removal: 3,
+        draw: 2,
+    }),
+    S('Standard Izzet Prowess', 'standard', 'UR', {
+        themes: [keyword('Prowess'), text(/instant|sorcery/i)],
+        removal: 4,
+        draw: 4,
+        creatures: 10,
+    }),
 
     // ----- Pioneer
     S('Pioneer Mono-Red Prowess', 'pioneer', 'R', { themes: [keyword('Prowess')], removal: 3, creatures: 16 }),
@@ -247,13 +403,31 @@ const SPECS = [
     S('Pioneer Mono-Blue Flyers', 'pioneer', 'U', { themes: [keyword('Flying')], creatures: 16 }),
     S('Pioneer Naya Midrange', 'pioneer', 'RGW', { removal: 4, draw: 2, creatures: 16 }),
     S('Pioneer Jund Sacrifice', 'pioneer', 'BRG', { themes: [text(/sacrifice/i, 3)], removal: 4 }),
-    S('Pioneer Star Trek Federation', 'pioneer', 'WU', { sets: ['TRK'], themes: [text(/Starfleet|Federation|crew|ship/i)], removal: 3, draw: 3 }),
-    S('Pioneer Hobbit Company', 'pioneer', 'GW', { sets: ['HOB'], themes: [tribe('Hobbit'), text(/Food|Ring/i)], creatures: 16 }),
-    S('Pioneer Marvel Heroes', 'pioneer', 'BG', { sets: ['MSH'], themes: [text(/hero|Avenger|X-Men|Spider/i)], removal: 3 }),
+    S('Pioneer Star Trek Federation', 'pioneer', 'WU', {
+        sets: ['TRK'],
+        themes: [text(/Starfleet|Federation|crew|ship/i)],
+        removal: 3,
+        draw: 3,
+    }),
+    S('Pioneer Hobbit Company', 'pioneer', 'GW', {
+        sets: ['HOB'],
+        themes: [tribe('Hobbit'), text(/Food|Ring/i)],
+        creatures: 16,
+    }),
+    S('Pioneer Marvel Heroes', 'pioneer', 'BG', {
+        sets: ['MSH'],
+        themes: [text(/hero|Avenger|X-Men|Spider/i)],
+        removal: 3,
+    }),
     S('Pioneer Azorius Fliers', 'pioneer', 'WU', { themes: [keyword('Flying')], creatures: 14 }),
 
     // ----- Modern
-    S('Modern Izzet Prowess', 'modern', 'UR', { themes: [keyword('Prowess'), text(/instant|sorcery/i)], removal: 4, draw: 4, creatures: 10 }),
+    S('Modern Izzet Prowess', 'modern', 'UR', {
+        themes: [keyword('Prowess'), text(/instant|sorcery/i)],
+        removal: 4,
+        draw: 4,
+        creatures: 10,
+    }),
     S('Modern Jeskai Control', 'modern', 'URW', { themes: [text(COUNTER, 3)], removal: 5, draw: 4, creatures: 8 }),
     S('Modern Amulet Titan', 'modern', 'GU', { themes: [text(/land/i)], ramp: 4, removal: 2 }),
     S('Modern Infect', 'modern', 'GB', { themes: [keyword('Infect', 4)], creatures: 16, removal: 2 }),
@@ -261,12 +435,20 @@ const SPECS = [
     S('Modern Hardened Scales', 'modern', 'G', { themes: [text(/\+1\/\+1 counter/i, 3)], creatures: 16 }),
     S('Modern Dredge', 'modern', 'BG', { themes: [text(/graveyard/i, 3)], creatures: 14, removal: 2 }),
     S('Modern Tron', 'modern', 'GU', { themes: [text(/land/i)], ramp: 5, removal: 2 }),
-    S('Modern Boros Heroic', 'modern', 'RW', { themes: [text(/whenever you cast|target creature/i)], creatures: 14, removal: 3 }),
+    S('Modern Boros Heroic', 'modern', 'RW', {
+        themes: [text(/whenever you cast|target creature/i)],
+        creatures: 14,
+        removal: 3,
+    }),
     S('Modern Gruul Aggro', 'modern', 'RG', { themes: [keyword('Trample')], removal: 3, creatures: 16 }),
     S('Modern Golgari Midrange', 'modern', 'BG', { removal: 4, creatures: 14 }),
     S('Modern Azorius Control', 'modern', 'WU', { themes: [text(COUNTER, 3)], removal: 4, draw: 4, creatures: 8 }),
     S('Modern Rakdos Sacrifice', 'modern', 'BR', { themes: [text(/sacrifice/i, 3)], removal: 4 }),
-    S('Modern Lord of the Rings Hobbit', 'modern', 'GW', { sets: ['LTR'], themes: [tribe('Hobbit'), text(/Ring|Food/i)], creatures: 16 }),
+    S('Modern Lord of the Rings Hobbit', 'modern', 'GW', {
+        sets: ['LTR'],
+        themes: [tribe('Hobbit'), text(/Ring|Food/i)],
+        creatures: 16,
+    }),
     S('Modern Mono-White Weenie', 'modern', 'W', { themes: [keyword('First strike')], creatures: 20 }),
     S('Modern Mono-Blue Delver', 'modern', 'U', { themes: [text(/instant|sorcery/i, 3)], creatures: 10, draw: 2 }),
     S('Modern Bant Ramp', 'modern', 'GWU', { ramp: 6, removal: 3, creatures: 14 }),
@@ -274,7 +456,12 @@ const SPECS = [
     // ----- Pauper (commons only)
     S('Pauper Mono-Black Control', 'pauper', 'B', { removal: 6, draw: 4, creatures: 10 }),
     S('Pauper Azorius Fliers', 'pauper', 'WU', { themes: [keyword('Flying')], creatures: 16 }),
-    S('Pauper Izzet Spells', 'pauper', 'UR', { themes: [text(/instant|sorcery/i, 3)], removal: 4, draw: 4, creatures: 8 }),
+    S('Pauper Izzet Spells', 'pauper', 'UR', {
+        themes: [text(/instant|sorcery/i, 3)],
+        removal: 4,
+        draw: 4,
+        creatures: 8,
+    }),
     S('Pauper Boros Aggro', 'pauper', 'RW', { themes: [keyword('Prowess'), keyword('Haste')], creatures: 16 }),
     S('Pauper Mono-Green Stompy', 'pauper', 'G', { themes: [text(/\+1\/\+1 counter/i, 3)], creatures: 18 }),
     S('Pauper Orzhov Auras', 'pauper', 'WB', { themes: [text(/Aura/)], removal: 3, creatures: 12 }),
@@ -291,15 +478,50 @@ const SPECS = [
     S('Pauper Knights', 'pauper', 'W', { themes: [tribe('Knight'), keyword('First strike')], creatures: 16 }),
 
     // ----- Casual (any printing, so the themes can use whole universes)
-    S('Casual Star Trek Federation', 'casual', 'WU', { sets: ['TRK', 'TRC'], themes: [text(/Starfleet|Federation|crew|ship/i)], removal: 4, draw: 4 }),
-    S('Casual Star Trek Borg', 'casual', 'UB', { sets: ['TRK', 'TRC'], themes: [tribe('Borg'), text(/proliferate|counter/i)], removal: 4 }),
-    S('Casual Star Trek Klingons', 'casual', 'RB', { sets: ['TRK', 'TRC'], themes: [tribe('Klingon'), tribe('Warrior')], removal: 4 }),
-    S('Casual Super Hero Avengers', 'casual', 'RGW', { sets: ['MSH'], themes: [text(/hero|Avenger/i)], removal: 4, draw: 2 }),
+    S('Casual Star Trek Federation', 'casual', 'WU', {
+        sets: ['TRK', 'TRC'],
+        themes: [text(/Starfleet|Federation|crew|ship/i)],
+        removal: 4,
+        draw: 4,
+    }),
+    S('Casual Star Trek Borg', 'casual', 'UB', {
+        sets: ['TRK', 'TRC'],
+        themes: [tribe('Borg'), text(/proliferate|counter/i)],
+        removal: 4,
+    }),
+    S('Casual Star Trek Klingons', 'casual', 'RB', {
+        sets: ['TRK', 'TRC'],
+        themes: [tribe('Klingon'), tribe('Warrior')],
+        removal: 4,
+    }),
+    S('Casual Super Hero Avengers', 'casual', 'RGW', {
+        sets: ['MSH'],
+        themes: [text(/hero|Avenger/i)],
+        removal: 4,
+        draw: 2,
+    }),
     S('Casual Super Hero X-Men', 'casual', 'RU', { sets: ['MSH'], themes: [text(/mutant|X-Men/i)], removal: 4 }),
-    S('Casual Spider-Man Web', 'casual', 'RG', { sets: ['MSH', 'SPM'], themes: [text(/Spider|web/i)], removal: 3, creatures: 16 }),
-    S('Casual Hobbit Shire', 'casual', 'GW', { sets: ['HOB', 'LTR'], themes: [tribe('Hobbit'), text(/Food|Ring/i)], creatures: 18 }),
-    S('Casual Hobbit Erebor', 'casual', 'RG', { sets: ['HOB', 'LTR'], themes: [tribe('Dwarf'), text(/treasure/i)], removal: 4 }),
-    S('Casual Hobbit Wizards', 'casual', 'UR', { sets: ['HOB', 'LTR'], themes: [tribe('Wizard'), text(/instant|sorcery/i)], draw: 4 }),
+    S('Casual Spider-Man Web', 'casual', 'RG', {
+        sets: ['MSH', 'SPM'],
+        themes: [text(/Spider|web/i)],
+        removal: 3,
+        creatures: 16,
+    }),
+    S('Casual Hobbit Shire', 'casual', 'GW', {
+        sets: ['HOB', 'LTR'],
+        themes: [tribe('Hobbit'), text(/Food|Ring/i)],
+        creatures: 18,
+    }),
+    S('Casual Hobbit Erebor', 'casual', 'RG', {
+        sets: ['HOB', 'LTR'],
+        themes: [tribe('Dwarf'), text(/treasure/i)],
+        removal: 4,
+    }),
+    S('Casual Hobbit Wizards', 'casual', 'UR', {
+        sets: ['HOB', 'LTR'],
+        themes: [tribe('Wizard'), text(/instant|sorcery/i)],
+        draw: 4,
+    }),
     S('Casual Ninja Turtles', 'casual', 'GU', { sets: ['TMT'], themes: [text(/Ninja|Turtle|Mutant/i)], removal: 3 }),
     S('Casual Avatar Benders', 'casual', 'GWU', { sets: ['TLA'], themes: [text(/bend/i)], removal: 3, draw: 2 }),
     S('Casual Mono-Blue Tempo', 'casual', 'U', { themes: [keyword('Flying'), text(COUNTER)], creatures: 14 }),
@@ -360,7 +582,8 @@ function chooseCommander(spec, rng) {
         .filter((card) => card && hasType(card, 'legendary') && isCreature(card) && !rules.banned.has(card.name))
         .filter((card) => spec.commanderMatch.test(card.name))
         .sort((a, b) => a.name.localeCompare(b.name));
-    if (matches.length === 0) throw new Error(`no legendary creature matches ${spec.commanderMatch} in ${spec.sets ?? 'any set'}`);
+    if (matches.length === 0)
+        throw new Error(`no legendary creature matches ${spec.commanderMatch} in ${spec.sets ?? 'any set'}`);
     return matches[Math.floor(rng() * matches.length)];
 }
 
@@ -400,7 +623,9 @@ function basics(colours, spells, count) {
         out[c] += 1;
         left -= 1;
     }
-    return Object.entries(out).filter(([, n]) => n > 0).map(([c, n]) => [BASICS[c], n]);
+    return Object.entries(out)
+        .filter(([, n]) => n > 0)
+        .map(([c, n]) => [BASICS[c], n]);
 }
 
 function build(spec) {
@@ -448,16 +673,26 @@ function build(spec) {
     if (commander) lines.push('Commander', `1 ${commander.name}`, '');
     lines.push('Deck');
     for (const [name, n] of basics(colours, spells, lands)) lines.push(`${n} ${name}`);
-    for (const card of spells.sort((a, b) => a.name.localeCompare(b.name))) lines.push(`${counts.get(card.name)} ${card.name}`);
+    for (const card of spells.sort((a, b) => a.name.localeCompare(b.name)))
+        lines.push(`${counts.get(card.name)} ${card.name}`);
     const total = [...counts.values()].reduce((a, b) => a + b, 0) + lands + (commander ? 1 : 0);
     if (total !== deckSize) throw new Error(`deck has ${total} cards, needs ${deckSize}`);
-    return { text: `${lines.join('\n')}\n`, commander: commander?.name ?? null, spells: spells.length, pool: pool.length };
+    return {
+        text: `${lines.join('\n')}\n`,
+        commander: commander?.name ?? null,
+        spells: spells.length,
+        pool: pool.length,
+    };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Output
 
-const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const slug = (name) =>
+    name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '');
 const failures = [];
 const written = [];
 const names = new Set();
@@ -469,7 +704,14 @@ for (const spec of SPECS) {
         // "Standard Boros Aggro" is written to standard-boros-aggro.txt, the same as the hand-written lists.
         const fileName = `${spec.format}-${slug(spec.name.slice(spec.format.length + 1))}.txt`;
         fs.writeFileSync(path.join(outDir, fileName), deck.text);
-        written.push({ name: spec.name, format: spec.format, file: fileName, pool: deck.pool, spells: deck.spells, commander: deck.commander });
+        written.push({
+            name: spec.name,
+            format: spec.format,
+            file: fileName,
+            pool: deck.pool,
+            spells: deck.spells,
+            commander: deck.commander,
+        });
     } catch (error) {
         failures.push(`${spec.name}: ${error.message}`);
     }

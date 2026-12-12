@@ -249,9 +249,9 @@ export default function CardsIndex() {
                                         value={String(modalFinish)}
                                         onChange={(v) => setModalFinish(v as CardFinish)}
                                         options={FINISH_OPTIONS.map((f) => ({
-                                                value: String(f.id),
-                                                label: String(f.name),
-                                            }))}
+                                            value: String(f.id),
+                                            label: String(f.name),
+                                        }))}
                                         label={'Modal Card Finish'}
                                     />
                                 </label>

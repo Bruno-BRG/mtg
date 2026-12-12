@@ -161,10 +161,7 @@ export const AccountSettingsTab: React.FC<AccountSettingsTabProps> = ({
                 <div className="sx-matshow" style={playmatStyle(selectedPlaymat.id)}>
                     <span className="sx-matring" />
                     <div className="sx-matrow">
-                        <span
-                            className="sx-bigav"
-                            style={{ boxShadow: `inset 0 0 0 2px ${data.avatar_color}` }}
-                        >
+                        <span className="sx-bigav" style={{ boxShadow: `inset 0 0 0 2px ${data.avatar_color}` }}>
                             <AvatarMark id={selectedAvatar.id} className="h-7 w-7" />
                         </span>
                         <div className="flex flex-col gap-1">

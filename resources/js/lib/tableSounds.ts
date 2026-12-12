@@ -10,7 +10,9 @@ let ctx: AudioContext | null = null;
 function audioContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
     if (!ctx) {
-        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        const AudioCtx =
+            window.AudioContext ||
+            (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
         if (!AudioCtx) return null;
         ctx = new AudioCtx();
     }

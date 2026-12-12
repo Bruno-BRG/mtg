@@ -204,7 +204,9 @@ export const ProfileOverviewTab: React.FC<ProfileOverviewTabProps> = ({
                             <b className="text-base font-semibold text-ink">{stats.losses}</b>
                         </div>
                         <div className="rounded-lg bg-surface-2/80 px-3 py-2">
-                            <span className="block text-[10px] uppercase tracking-wider text-ink-faint">Draw / Live</span>
+                            <span className="block text-[10px] uppercase tracking-wider text-ink-faint">
+                                Draw / Live
+                            </span>
                             <b className="text-base font-semibold text-ink">{stats.draws + stats.inProgress}</b>
                         </div>
                     </div>
@@ -214,9 +216,7 @@ export const ProfileOverviewTab: React.FC<ProfileOverviewTabProps> = ({
             {/* Most Piloted / Your Decks */}
             <section className="sx-panel flex flex-col gap-3">
                 <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-faint">
-                        Your Decks
-                    </span>
+                    <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-faint">Your Decks</span>
                     <Link to="/decks" className="flex items-center gap-1 text-xs text-gold-soft hover:underline">
                         View all <ArrowUpRight className="h-3.5 w-3.5" />
                     </Link>
@@ -264,9 +264,7 @@ export const ProfileOverviewTab: React.FC<ProfileOverviewTabProps> = ({
                                         {item.deck.commander_name && (
                                             <span className="truncate">{item.deck.commander_name}</span>
                                         )}
-                                        {item.deck.color_identity && (
-                                            <SxPips identity={item.deck.color_identity} />
-                                        )}
+                                        {item.deck.color_identity && <SxPips identity={item.deck.color_identity} />}
                                     </div>
                                 </div>
                                 <div className="hidden shrink-0 items-center gap-3 sm:flex">

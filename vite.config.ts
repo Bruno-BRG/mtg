@@ -11,7 +11,7 @@ export default defineConfig({
         printWidth: 120,
         tabWidth: 4,
         singleQuote: true,
-        ignorePatterns: ['**/*.md', 'dist/**'],
+        ignorePatterns: ['**/*.md', 'dist/**', 'backend/**', 'docs/design/**', '.claude/**'],
     },
     plugins: lazyPlugins(() => [react(), tailwindcss()]),
     build: {

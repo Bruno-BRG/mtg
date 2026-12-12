@@ -52,4 +52,3 @@ export const STARTER_PREVIEW_CARD: Card = makeCard(
     '4',
     'Assembled from the might of four praetors.',
 );
-
