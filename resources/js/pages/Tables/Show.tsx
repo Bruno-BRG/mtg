@@ -1267,6 +1267,11 @@ function MatchTable({
      */
     function handTap(card: CardView) {
         const options = optionsByCard.get(card.id) ?? [];
+        // On a touch screen a tap on a card with nothing to do puts the raised card back, so only one is ever up.
+        if (coarse && options.length === 0) {
+            setSelection(null);
+            return;
+        }
         if (twoTapHand && options.length > 0 && selectedId !== card.id) {
             setSelection({ cardId: card.id, promptId: prompt?.prompt_id ?? null });
             return;
@@ -1275,8 +1280,9 @@ function MatchTable({
     }
 
     /**
-     * A finger has no hover: holding a card opens the same zoom the mouse gets, grown out of the card where it sits,
-     * and letting go closes it.
+     * A finger has no hover: holding a card opens the same zoom the mouse gets, and letting go closes it. A hand card
+     * grows out of the fan above the finger; a card on the table or in the command zone opens beside itself, so the
+     * finger holding it never covers the text, and it stays up while the finger slides.
      */
     function holdZoom(card: CardView, source: 'board' | 'command') {
         const hand = document.querySelector<HTMLElement>(`[data-hand-card="${card.id}"]`);
@@ -1289,7 +1295,7 @@ function MatchTable({
             setHoveredCard({ card, rect, source: 'hand', from: { rotate: (i - mid) * 4, width: rect.width } });
             return;
         }
-        setHoveredCard({ card, rect, source });
+        setHoveredCard({ card, rect, source, beside: true });
     }
 
     function releaseZoom(card: CardView) {
@@ -1402,7 +1408,10 @@ function MatchTable({
                     const rect = e.pointerType === 'mouse' ? rectOf(e.currentTarget) : null;
                     if (rect) setHoveredCard({ card, rect, source: 'board' });
                 }}
-                onPointerLeave={() => setHoveredCard((c) => (c?.card.id === card.id ? null : c))}
+                onPointerLeave={(e) => {
+                    // A held finger's zoom stays until the finger lifts (onHoldEnd), wherever it slides.
+                    if (e.pointerType === 'mouse') setHoveredCard((c) => (c?.card.id === card.id ? null : c));
+                }}
             >
                 <TableCard
                     look="stage"
@@ -1459,7 +1468,10 @@ function MatchTable({
                     const rect = e.pointerType === 'mouse' ? rectOf(e.currentTarget) : null;
                     if (rect) setHoveredCard({ card, rect, source: 'command' });
                 }}
-                onPointerLeave={() => setHoveredCard((c) => (c?.card.id === card.id ? null : c))}
+                onPointerLeave={(e) => {
+                    // A held finger's zoom stays until the finger lifts (onHoldEnd), wherever it slides.
+                    if (e.pointerType === 'mouse') setHoveredCard((c) => (c?.card.id === card.id ? null : c));
+                }}
             >
                 <TableCard
                     look="stage"
@@ -1966,7 +1978,11 @@ function MatchTable({
                                     });
                                 }
                             }}
-                            onPointerLeave={() => setHoveredCard((c) => (c?.card.id === card.id ? null : c))}
+                            onPointerLeave={(e) => {
+                                // A held finger's zoom stays until the finger lifts (onHoldEnd), wherever it slides.
+                                if (e.pointerType === 'mouse')
+                                    setHoveredCard((c) => (c?.card.id === card.id ? null : c));
+                            }}
                         >
                             <BoardCard
                                 card={card}

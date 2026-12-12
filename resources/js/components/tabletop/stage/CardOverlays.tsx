@@ -23,6 +23,8 @@ export interface HoveredCardState {
     source: 'hand' | 'board' | 'command';
     /** A hand card's own tilt in the fan and its width on screen, so the zoom can grow out of that very card. */
     from?: { rotate: number; width: number };
+    /** Held by a finger: open beside the card rather than over it, so the finger does not cover the text. */
+    beside?: boolean;
 }
 
 export interface ActivatePopoverState {
@@ -50,7 +52,7 @@ export const FloatingCardHover: React.FC<{
     const [leaving, setLeaving] = React.useState<HoveredCardState | null>(null);
     if (previous !== active) {
         setPrevious(active);
-        setLeaving(!active && previous?.source === 'hand' ? previous : null);
+        setLeaving(!active && (previous?.source === 'hand' || previous?.beside) ? previous : null);
     }
     React.useEffect(() => {
         if (!leaving) return undefined;
@@ -85,6 +87,13 @@ export const FloatingCardHover: React.FC<{
         // Directly centered above the hovered hand card, rising clean from the bottom fan.
         left = rect.left + rect.width / 2 - cardW / 2;
         top = Math.min(vh - cardH - 18, rect.bottom - cardH - 6);
+    } else if (shown.beside) {
+        // Beside the held card, on whichever side has more room, centred on the screen's height.
+        const gap = 14;
+        const roomRight = vw - rect.right - gap - pad;
+        const roomLeft = rect.left - gap - pad;
+        left = roomRight >= cardW || roomRight >= roomLeft ? rect.right + gap : rect.left - gap - cardW;
+        top = vh / 2 - cardH / 2;
     } else {
         // Right over/beside the hovered card on the battlefield (PlayManafold style).
         left = rect.left + rect.width / 2 - cardW / 2;
@@ -94,16 +103,16 @@ export const FloatingCardHover: React.FC<{
     left = Math.max(pad, Math.min(vw - cardW - pad, Math.round(left)));
     top = Math.max(pad, Math.min(vh - cardH - pad, Math.round(top)));
 
-    // Where the hand card is, relative to the zoom: centre to centre, at its own size and tilt.
-    const grow =
-        source === 'hand' && shown.from
-            ? {
-                  ['--from-x' as string]: `${Math.round(rect.left + rect.width / 2 - (left + cardW / 2))}px`,
-                  ['--from-y' as string]: `${Math.round(rect.top + rect.height / 2 - (top + cardH / 2))}px`,
-                  ['--from-s' as string]: String(shown.from.width / cardW),
-                  ['--from-r' as string]: `${shown.from.rotate}deg`,
-              }
-            : null;
+    // Where the card is, relative to the zoom: centre to centre, at its own size and tilt, so the zoom grows out of it.
+    const from = source === 'hand' ? shown.from : shown.beside ? { rotate: 0, width: rect.width } : undefined;
+    const grow = from
+        ? {
+              ['--from-x' as string]: `${Math.round(rect.left + rect.width / 2 - (left + cardW / 2))}px`,
+              ['--from-y' as string]: `${Math.round(rect.top + rect.height / 2 - (top + cardH / 2))}px`,
+              ['--from-s' as string]: String(from.width / cardW),
+              ['--from-r' as string]: `${from.rotate}deg`,
+          }
+        : null;
 
     return (
         <div

@@ -1393,12 +1393,20 @@ button.stage-plate-pile:hover {
         left 0.16s cubic-bezier(0.22, 1, 0.36, 1),
         filter 0.16s ease;
 }
-.stage-hand-card:hover,
-.stage-hand-card:focus-within,
+/* A hand card rises under a mouse, for the keyboard, and when it is selected. A finger leaves :hover and :focus stuck
+   on the last card it tapped, so on a touch screen only the selected card rises: one card up at a time. */
+.stage-hand-card:has(:focus-visible),
 .stage-hand-card[data-raised] {
     z-index: 45 !important;
     transform: translateY(var(--raise, -24px)) !important;
     filter: drop-shadow(0 14px 24px rgb(0 0 0 / 0.65));
+}
+@media (hover: hover) and (pointer: fine) {
+    .stage-hand-card:hover {
+        z-index: 45 !important;
+        transform: translateY(var(--raise, -24px)) !important;
+        filter: drop-shadow(0 14px 24px rgb(0 0 0 / 0.65));
+    }
 }
 /* While the zoom is up, the hand card it grew out of is not in the fan: the zoom is that card. */
 .stage-hand-card[data-lifted] {

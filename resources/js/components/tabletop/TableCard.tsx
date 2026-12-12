@@ -186,6 +186,14 @@ export function TableCard({
                 // The hold is the whole action, so the release must not also count as a tap.
                 suppressClick.current = true;
                 held.current = true;
+                // The finger may slide off the card while it reads the zoom: its events stay with this card.
+                if (!onDrop) {
+                    try {
+                        ref.current?.setPointerCapture(e.pointerId);
+                    } catch {
+                        // The pointer is already gone; the zoom still opens and closes on the next release.
+                    }
+                }
                 onHold?.();
             }, LONG_PRESS_MS);
             press.current = { x: e.clientX, y: e.clientY, timer };
@@ -204,6 +212,8 @@ export function TableCard({
     };
 
     const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+        // A card that is not dragged keeps its zoom while the held finger slides; lifting it closes the zoom.
+        if (held.current && !onDrop) return;
         const p = press.current;
         if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > DRAG_THRESHOLD) cancelPress();
 
@@ -308,7 +318,8 @@ export function TableCard({
             style={{
                 width,
                 // A draggable card leaves vertical moves to the drag and keeps sideways moves, so the hand still scrolls.
-                touchAction: onDrop ? 'pan-x' : 'manipulation',
+                // A card that can be held keeps the finger to itself, so sliding while it reads is not a page pan.
+                touchAction: onDrop ? 'pan-x' : onHold ? 'none' : 'manipulation',
                 ['--w' as string]: `${width}px`,
                 ...(height !== undefined ? { height, ['--h' as string]: `${height}px` } : {}),
                 ...frame,
@@ -334,6 +345,7 @@ export function TableCard({
                 reset();
             }}
             onPointerLeave={() => {
+                if (held.current && !onDrop) return;
                 cancelPress();
                 endHold();
                 if (!drag.current?.active) reset();
