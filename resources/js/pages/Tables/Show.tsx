@@ -76,6 +76,7 @@ import { useTableEvents } from '../../lib/useTableEvents';
 import type { CardView, DeckEntryView, MatchView, OptionView, PromptView, Seat } from '../../types/match';
 import type { GameTable, TableState } from '../../types/mtg';
 import ErrorPage from '../Error';
+import '../../../css/table.css';
 
 /** Gate: loads the table, then shows the ready room until a match exists and the match table after. */
 export default function TablesShow() {
