@@ -2,6 +2,7 @@ package com.manaforge.tables;
 
 import com.manaforge.brawl.BrawlService;
 import com.manaforge.decks.BotDecks;
+import com.manaforge.decks.DeckCardRow;
 import com.manaforge.decks.DeckLimits;
 import com.manaforge.decks.DeckRecord;
 import com.manaforge.decks.DeckRepository;
@@ -65,7 +66,15 @@ public class TableDecks {
         if (!DeckRules.of(table).any()) {
             return;
         }
-        Fit fit = fit(table, deck.id());
+        requireEligible(table, deck, decks.cardRows(deck.id()));
+    }
+
+    /** As requireEligible, when the caller already read the deck's card rows. */
+    public void requireEligible(GameTable table, DeckRecord deck, List<DeckCardRow> rows) {
+        if (!DeckRules.of(table).any()) {
+            return;
+        }
+        Fit fit = tuner.fit(rows, limits(table));
         if (!fit.eligible()) {
             throw ApiException.unprocessable(
                     deck.name() + " does not fit this table. Tune it, or choose another deck.",

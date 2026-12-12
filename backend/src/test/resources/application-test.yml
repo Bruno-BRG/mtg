@@ -5,6 +5,9 @@ spring:
         password: ''
 
 manaforge:
+    # Tests see the fake price source's answer at once; the application refreshes prices off the request path instead.
+    prices:
+        refresh-async: false
     images:
         cache-dir: target/test-card-images
     catalog:

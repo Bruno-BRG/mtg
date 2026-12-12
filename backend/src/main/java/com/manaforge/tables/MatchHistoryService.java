@@ -5,10 +5,12 @@ import com.manaforge.engine.api.EngineTypes.LogLine;
 import com.manaforge.engine.api.EngineTypes.MatchRecord;
 import com.manaforge.engine.api.EngineTypes.SeatSpec;
 import com.manaforge.engine.api.MatchEngine;
-import com.manaforge.engine.api.MatchJournal;
+import com.manaforge.persistence.JdbcMatchJournal;
 import com.manaforge.web.ApiException;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.stream.IntStream;
 import org.springframework.stereotype.Service;
 
@@ -45,19 +47,27 @@ public class MatchHistoryService {
     public record MatchReplay(MatchSummary match, List<LogLine> log) {}
 
     private final MatchSeatRepository matchSeats;
-    private final MatchJournal journal;
+    private final JdbcMatchJournal journal;
     private final MatchEngine engine;
 
-    public MatchHistoryService(MatchSeatRepository matchSeats, MatchJournal journal, MatchEngine engine) {
+    public MatchHistoryService(MatchSeatRepository matchSeats, JdbcMatchJournal journal, MatchEngine engine) {
         this.matchSeats = matchSeats;
         this.journal = journal;
         this.engine = engine;
     }
 
-    /** The caller's newest matches, from the seat they played. */
+    /** The caller's newest matches, from the seat they played. The matches are read in one query. */
     public List<MatchSummary> matches(AuthPrincipal principal) {
-        return matchSeats.seatsOf(principal.id(), LIMIT).stream()
-                .flatMap(seat -> journal.find(seat.matchId()).map(record -> summary(record, seat.seat())).stream())
+        List<MatchSeatRepository.PersonalSeat> seats = matchSeats.seatsOf(principal.id(), LIMIT);
+        Map<String, MatchRecord> records = journal.findAll(seats.stream()
+                .map(MatchSeatRepository.PersonalSeat::matchId)
+                .toList());
+        return seats.stream()
+                .map(seat -> {
+                    MatchRecord record = records.get(seat.matchId());
+                    return record == null ? null : summary(record, seat.seat());
+                })
+                .filter(Objects::nonNull)
                 .toList();
     }
 

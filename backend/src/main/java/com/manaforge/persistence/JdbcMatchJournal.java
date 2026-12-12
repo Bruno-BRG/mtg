@@ -10,7 +10,10 @@ import com.manaforge.engine.api.EngineTypes.MatchRecord;
 import com.manaforge.engine.api.EngineTypes.SeatSpec;
 import com.manaforge.engine.api.MatchJournal;
 import java.sql.Types;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.RowMapper;
@@ -25,6 +28,8 @@ public class JdbcMatchJournal implements MatchJournal {
     private static final String COLUMNS =
             "match_id, table_code, seed, seats_json, status, created_at, forge_revision, winner_seat, clock_seconds";
     private static final String OPEN = "('running', 'waiting')";
+    /** How many ids one statement binds. */
+    private static final int CHUNK = 500;
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final TypeReference<List<SeatSpec>> SEATS = new TypeReference<>() {};
@@ -77,6 +82,21 @@ public class JdbcMatchJournal implements MatchJournal {
                 .param("matchId", matchId)
                 .query(MATCH)
                 .optional();
+    }
+
+    /** The matches with these ids in one query, keyed by id. A history lists many matches, so it does not read them one by one. */
+    public Map<String, MatchRecord> findAll(Collection<String> matchIds) {
+        Map<String, MatchRecord> found = new HashMap<>();
+        List<String> ids = List.copyOf(matchIds);
+        for (int from = 0; from < ids.size(); from += CHUNK) {
+            List<String> slice = ids.subList(from, Math.min(ids.size(), from + CHUNK));
+            jdbc.sql("SELECT " + COLUMNS + " FROM matches WHERE match_id IN (:ids)")
+                    .param("ids", slice)
+                    .query(MATCH)
+                    .list()
+                    .forEach(record -> found.put(record.matchId(), record));
+        }
+        return found;
     }
 
     @Override
