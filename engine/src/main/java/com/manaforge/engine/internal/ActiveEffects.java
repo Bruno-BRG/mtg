@@ -20,6 +20,9 @@ import java.util.regex.Pattern;
  * cost change, "creatures can't attack you unless"), and replacement effects in force (Rest in Peace, a prevention
  * shield). Forge decides whether each one applies now, with the checks it runs itself; the table only lists them.
  * An ability that is only about its own card ("CARDNAME can't block", "enters tapped") is left out: the card shows it.
+ * <p>
+ * The list is the same for every viewer except for face-down sources, which are always left out, so one projection
+ * round computes it once and each seat only filters it.
  */
 final class ActiveEffects {
 
@@ -30,10 +33,14 @@ final class ActiveEffects {
 
     private ActiveEffects() {}
 
-    static List<EffectView> of(Game game, Player viewer, ToIntFunction<Player> seatOf) {
-        var effects = new ArrayList<EffectView>();
+    /** One effect in force, with its source kept so a viewer can still be checked against it. */
+    record Candidate(Card card, EffectView view) {}
+
+    /** The effects in force this round, computed once. A face-down source never lists: its text is not public. */
+    static List<Candidate> list(Game game, ToIntFunction<Player> seatOf) {
+        var effects = new ArrayList<Candidate>();
         for (Card card : game.getCardsIn(ZoneType.STATIC_ABILITIES_SOURCE_ZONES)) {
-            if (card.isFaceDown() || !ViewProjector.visibleTo(card, viewer)) {
+            if (card.isFaceDown()) {
                 continue;
             }
             var texts = new ArrayList<String>();
@@ -50,9 +57,21 @@ final class ActiveEffects {
             }
             if (!texts.isEmpty()) {
                 var zone = game.getZoneOf(card);
-                effects.add(new EffectView(card.getId(), card.getName(), seatOf.applyAsInt(card.getController()),
+                effects.add(new Candidate(card, new EffectView(card.getId(), card.getName(),
+                        seatOf.applyAsInt(card.getController()),
                         zone == null ? "battlefield" : zone.getZoneType().name().toLowerCase(Locale.ROOT),
-                        List.copyOf(texts)));
+                        List.copyOf(texts))));
+            }
+        }
+        return List.copyOf(effects);
+    }
+
+    /** The effects in force as one viewer reads them. */
+    static List<EffectView> of(Game game, Player viewer, ToIntFunction<Player> seatOf) {
+        var effects = new ArrayList<EffectView>();
+        for (Candidate candidate : list(game, seatOf)) {
+            if (ViewProjector.visibleTo(candidate.card(), viewer)) {
+                effects.add(candidate.view());
             }
         }
         return List.copyOf(effects);

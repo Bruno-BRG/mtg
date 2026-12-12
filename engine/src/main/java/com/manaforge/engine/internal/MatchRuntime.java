@@ -1194,11 +1194,8 @@ final class MatchRuntime {
         long revision = acceptedNow();
         // One clock snapshot for the whole frame, so every seat's view anchors the countdown identically.
         ClockView clock = clockView(owed);
-        var views = new MatchView[seats.size()];
-        for (int seat = 0; seat < views.length; seat++) {
-            views[seat] = projector.project(game, seat, revision, newStatus, prompt, clock);
-        }
-        return views;
+        // One round for every seat: the public parts of the view are built once and shared.
+        return projector.projectAll(game, revision, newStatus, prompt, clock);
     }
 
     private long acceptedNow() {
