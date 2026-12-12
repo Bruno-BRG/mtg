@@ -13,7 +13,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
@@ -23,6 +25,9 @@ class MobileApiTest extends ApiTest {
     private static final String SHA = "ab".repeat(32);
     private static final HttpServer RELEASES = releaseHost();
 
+    @Autowired
+    private MobileReleases releases;
+
     @DynamicPropertySource
     static void releaseUrl(DynamicPropertyRegistry registry) {
         registry.add("manaforge.mobile.latest-release-url", () -> base() + "/releases/latest");
@@ -31,6 +36,12 @@ class MobileApiTest extends ApiTest {
     @AfterAll
     static void stopReleaseHost() {
         RELEASES.stop(0);
+    }
+
+    /** The release page is read in the background; read it here too, so the assertions do not race the startup read. */
+    @BeforeEach
+    void refreshReleases() {
+        releases.refresh();
     }
 
     @Test

@@ -1,6 +1,6 @@
 package com.manaforge.web;
 
-import com.manaforge.cards.CardRepository;
+import com.manaforge.config.CatalogStats;
 import com.manaforge.config.ManaForgeProperties;
 import com.manaforge.engine.api.EngineCatalog;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -11,12 +11,12 @@ import org.springframework.web.bind.annotation.RestController;
 class HealthController {
 
     private final EngineCatalog catalog;
-    private final CardRepository cards;
+    private final CatalogStats stats;
     private final ManaForgeProperties properties;
 
-    HealthController(EngineCatalog catalog, CardRepository cards, ManaForgeProperties properties) {
+    HealthController(EngineCatalog catalog, CatalogStats stats, ManaForgeProperties properties) {
         this.catalog = catalog;
-        this.cards = cards;
+        this.stats = stats;
         this.properties = properties;
     }
 
@@ -25,7 +25,7 @@ class HealthController {
         return new Health(
                 "ok",
                 catalog.ready() ? "ready" : "loading",
-                cards.count(),
+                stats.count(),
                 properties.forge().revision());
     }
 

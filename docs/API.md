@@ -39,6 +39,7 @@ and its secret on `/api/auth/mobile/finish`. A code is single use and lasts two 
 | GET | `/api/cards/{scryfall_id}/printings` | `200 { data: Card[] }`: every printing of that card in the catalog, for picking an art. |
 | GET | `/api/cards/{scryfall_id}` | `200 Card`, including `mana_cost`, `type_line`, `oracle_text`, `colors`. `404` if unknown. Used by the card inspector. |
 | GET | `/api/cards/{scryfall_id}/image?size=normal\|art_crop` | Image bytes, cached on disk. `404` if the card is unknown or Scryfall has no such file. `502` if Scryfall cannot be reached or answers with an error. A printing with no stored URL uses Scryfall's file for its id. |
+| GET | `/api/cards/image?name=<card name>&size=normal\|art_crop` | The same bytes as the id route, for a client that knows the name: case-insensitive exact name or a front face, resolved to its catalog printing. `Cache-Control: max-age=86400, public` (not immutable: the name-to-printing choice can change). `404` if the name is unknown. |
 
 `Card` is the interface in `types/mtg.ts`. `image_normal` and `image_art_crop` are API-relative URLs.
 

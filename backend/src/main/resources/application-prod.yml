@@ -6,9 +6,14 @@ manaforge:
         res-dir: ${MANAFORGE_FORGE_RES_DIR}
 
 server:
-    # Served behind a TLS proxy: trust its X-Forwarded-* headers and keep the session cookie HTTPS-only.
-    forward-headers-strategy: framework
+    # Served behind a TLS proxy: keep the session cookie HTTPS-only. forward-headers-strategy is already
+    # set in application.yml.
     servlet:
         session:
             cookie:
                 secure: true
+
+logging:
+    level:
+        root: WARN
+        com.manaforge: INFO

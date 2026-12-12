@@ -10,6 +10,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.manaforge.config.CatalogStats;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.UUID;
@@ -47,6 +48,9 @@ public abstract class ApiTest {
 
     @Autowired
     protected FakeEngineCatalog catalog;
+
+    @Autowired
+    protected CatalogStats catalogStats;
 
     @BeforeEach
     protected void resetFakes() {
@@ -114,6 +118,8 @@ public abstract class ApiTest {
                 .param("keywords", keywords)
                 .param("oracle", oracleText)
                 .update();
+        // The controllers cache the catalog's size and newest id for a minute; an insert invalidates them.
+        catalogStats.clear();
         return scryfallId;
     }
 
