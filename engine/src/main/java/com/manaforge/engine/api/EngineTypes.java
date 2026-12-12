@@ -20,6 +20,23 @@ public final class EngineTypes {
     public record PackCard(String name, String setCode, String collectorNumber) {}
 
     /**
+     * A card Forge has a script for, as a catalog row shows it, with every printing Forge lists for it. The name is
+     * the one decks use: the full "Front // Back" name of a split card, the front face's name of a two-faced card.
+     * Costs are in the catalog's form ({1}{G}) and colours are W, U, B, R, G letters; both are null when empty.
+     * The oracle text of a card with two faces joins them with a line holding only "—".
+     */
+    public record ScriptedCard(String name, String manaCost, double cmc, String typeLine, String oracleText,
+            String colors, String colorIdentity, String power, String toughness, String loyalty,
+            List<ScriptedPrinting> printings) {}
+
+    /**
+     * One printing of a scripted card: Forge's set code, Scryfall's code for the same set (lower case), the set's
+     * name, the collector number, the rarity letter (C, U, R, M, S, L, T) and the artist.
+     */
+    public record ScriptedPrinting(String setCode, String scryfallSetCode, String setName, String collectorNumber,
+            String rarity, String artist) {}
+
+    /**
      * Mainboard, command zone and the one sideboard card that is the deck's companion (CR 702.139), if any.
      * The rest of the sideboard and the maybeboard are not sent to the engine. Commander decks carry one or two
      * commanders; constructed decks carry none. A companion may be null.

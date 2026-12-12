@@ -87,6 +87,15 @@ public class CardRepository {
                 .optional();
     }
 
+    /**
+     * A condition that keeps a query to the first printing of each name, the one the name means, so a LIMIT counts
+     * cards rather than printings. The alias is the query's name for the cards table, or empty when it has none.
+     */
+    public static String firstPrinting(String alias) {
+        String table = alias.isEmpty() ? "cards" : alias;
+        return table + ".id = (SELECT MIN(fp.id) FROM cards fp WHERE fp.name = " + table + ".name)";
+    }
+
     /** Type lines of catalog entries that are not cards of a deck: theme and art cards, stickers, emblems, heroes. */
     public static final String NOT_GAME_TYPES = "'card', 'stickers', 'emblem', 'hero'";
 
@@ -115,7 +124,8 @@ public class CardRepository {
     }
 
     /**
-     * The printing to show for a card name: a played card with an image, newest first, avoiding list reprints. A
+     * The printing to show for a card name: a played card with an image, avoiding list reprints, and among those the
+     * first the catalog holds, which is Scryfall's own choice for the card, so adding printings changes no deck. A
      * name with " // " or "/" matches by its front face.
      */
     public Optional<CardRecord> findPlayablePrinting(String name) {
@@ -136,7 +146,7 @@ public class CardRepository {
                         + "AND LOWER(type_line) NOT LIKE '%token%' "
                         + "ORDER BY CASE WHEN image_normal IS NOT NULL AND image_normal <> '' THEN 0 ELSE 1 END, "
                         + "CASE WHEN LOWER(set_code) IN ('cmb1', 'cmb2', 'mb2', 'unk', 'plst', 'sld') THEN 1 ELSE 0 END, "
-                        + "id DESC LIMIT 1")
+                        + "id LIMIT 1")
                 .param("name", lowerName)
                 .param("front", likeEscape(lowerName) + " // %")
                 .query((rs, row) -> read(rs, ""))
@@ -162,16 +172,20 @@ public class CardRepository {
                 .list();
     }
 
-    /** Name search: case-insensitive contains. An empty query lists the newest printings first. */
+    /**
+     * Name search: case-insensitive contains, one row a card (its first printing; {@link #printingsOf} lists the
+     * rest). An empty query lists the newest cards first.
+     */
     public List<CardRecord> search(String lowerQuery, int limit, int offset) {
         if (lowerQuery.isEmpty()) {
-            return jdbc.sql("SELECT " + SELECT + " FROM cards ORDER BY id DESC LIMIT :limit OFFSET :offset")
+            return jdbc.sql("SELECT " + SELECT + " FROM cards WHERE " + firstPrinting("")
+                            + " ORDER BY id DESC LIMIT :limit OFFSET :offset")
                     .param("limit", limit)
                     .param("offset", offset)
                     .query((rs, row) -> read(rs, ""))
                     .list();
         }
-        return jdbc.sql("SELECT " + SELECT + " FROM cards WHERE " + NAME_OR_ALIAS_MATCHES
+        return jdbc.sql("SELECT " + SELECT + " FROM cards WHERE " + NAME_OR_ALIAS_MATCHES + " AND " + firstPrinting("")
                         + " ORDER BY name, id LIMIT :limit OFFSET :offset")
                 .param("pattern", containsPattern(lowerQuery))
                 .param("aliasPattern", containsPattern(aliasKey(lowerQuery)))
@@ -183,9 +197,9 @@ public class CardRepository {
 
     public long countMatching(String lowerQuery) {
         if (lowerQuery.isEmpty()) {
-            return count();
+            return jdbc.sql("SELECT COUNT(DISTINCT name) FROM cards").query(Long.class).single();
         }
-        return jdbc.sql("SELECT COUNT(*) FROM cards WHERE " + NAME_OR_ALIAS_MATCHES)
+        return jdbc.sql("SELECT COUNT(DISTINCT name) FROM cards WHERE " + NAME_OR_ALIAS_MATCHES)
                 .param("pattern", containsPattern(lowerQuery))
                 .param("aliasPattern", containsPattern(aliasKey(lowerQuery)))
                 .query(Long.class)

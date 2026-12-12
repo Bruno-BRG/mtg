@@ -35,7 +35,8 @@ and its secret on `/api/auth/mobile/finish`. A code is single use and lasts two 
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/api/cards/search?q=&page=&per_page=` | `200 { data: Card[], meta: { page, per_page, total } }` |
+| GET | `/api/cards/search?q=&page=&per_page=` | `200 { data: Card[], meta: { page, per_page, total } }`. One row a card, its first printing; `total` counts cards. A name matches the card's own name or a name a printing carries instead (flavor or printed name). |
+| GET | `/api/cards/{scryfall_id}/printings` | `200 { data: Card[] }`: every printing of that card in the catalog, for picking an art. |
 | GET | `/api/cards/{scryfall_id}` | `200 Card`, including `mana_cost`, `type_line`, `oracle_text`, `colors`. `404` if unknown. Used by the card inspector. |
 | GET | `/api/cards/{scryfall_id}/image?size=normal\|art_crop` | Image bytes, cached on disk. `404` if the card is unknown or Scryfall has no such file. `502` if Scryfall cannot be reached or answers with an error. A printing with no stored URL uses Scryfall's file for its id. |
 

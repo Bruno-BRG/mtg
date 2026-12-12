@@ -23,7 +23,7 @@ const HEADERS = { 'User-Agent': 'ManaForge-catalog/1.0', Accept: 'application/js
 
 /** Layouts and set types that are not cards a deck can hold. */
 const SKIP_LAYOUTS = new Set(['token', 'double_faced_token', 'emblem', 'art_series', 'vanguard', 'scheme', 'planar']);
-const SKIP_SET_TYPES = new Set(['alchemy', 'memorabilia', 'token', 'minigame']);
+const SKIP_SET_TYPES = new Set(['memorabilia', 'token', 'minigame']);
 
 const args = process.argv.slice(2);
 const write = args.includes('--write');

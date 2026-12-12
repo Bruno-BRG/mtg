@@ -849,7 +849,7 @@ class DeckWizardController {
             DeckProfile plan, List<BuiltEntry> out) {
         if (max <= 0) return 0;
         String sql = "SELECT " + CardRepository.prefixedColumns("c", "")
-                + " FROM cards c WHERE " + BASE_FILTER + " AND " + predicate
+                + " FROM cards c WHERE " + CardRepository.firstPrinting("c") + " AND " + BASE_FILTER + " AND " + predicate
                 + " ORDER BY CASE WHEN LOWER(rarity) IN ('rare', 'mythic') THEN 0 ELSE 1 END, id DESC LIMIT 1500";
         List<CardRecord> pool = new ArrayList<>(jdbc.sql(sql).query((rs, row) -> CardRepository.read(rs, "")).list());
         if (plan != null) {

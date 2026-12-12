@@ -32,7 +32,7 @@ manaforge:
         import-sqlite: ${MANAFORGE_CATALOG_IMPORT_SQLITE:}
         import-only: ${MANAFORGE_CATALOG_IMPORT_ONLY:false}
         # A few minutes after startup and then daily, add the cards Forge can play that the catalog lacks, from
-        # Scryfall's Oracle bulk file.
+        # Scryfall's Oracle and all-printings bulk files, and every other card Forge has a script for.
         scryfall-update: ${MANAFORGE_CATALOG_SCRYFALL_UPDATE:true}
     mobile:
         # The newest ManaForge Mobile release: its APK and manifest.json (version code, SHA-256) are what the phones

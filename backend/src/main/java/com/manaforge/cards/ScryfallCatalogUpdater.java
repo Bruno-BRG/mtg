@@ -4,10 +4,13 @@ import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonToken;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.manaforge.config.ManaForgeProperties;
 import com.manaforge.engine.api.EngineCatalog;
 import com.manaforge.engine.api.EngineTypes.CardRef;
 import com.manaforge.engine.api.EngineTypes.DeckSpec;
+import com.manaforge.engine.api.EngineTypes.ScriptedCard;
+import com.manaforge.engine.api.EngineTypes.ScriptedPrinting;
 import com.manaforge.persistence.Times;
 import java.io.BufferedInputStream;
 import java.io.IOException;
@@ -17,15 +20,20 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import java.util.zip.GZIPInputStream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -40,8 +48,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * Keeps the catalog in step with Forge: a few minutes after startup and then once a day, reads Scryfall's Oracle bulk
  * file and adds every card whose name the catalog lacks and Forge can play. A deploy that brings new Forge card
- * scripts therefore brings their cards into the catalog. Rows that exist are never changed. It also refreshes the names
- * printings carry instead of the card's own (Secret Lair flavor names), which deck imports accept. Turned off with
+ * scripts therefore brings their cards into the catalog. Rows that exist are never changed. A second pass reads
+ * Scryfall's file of every printing and adds each card Forge has a script for that the catalog still lacks: by the
+ * printing Forge lists (set and collector number), else by a name Scryfall spells differently, else from Forge's own
+ * script with no picture of its own (Arena's rebalanced "A-" cards, which no public source lists any more). It also
+ * refreshes the names printings carry instead of the card's own (Secret Lair flavor names and printed names such as
+ * the Walking Dead cards'), which search and deck imports accept. Turned off with
  * MANAFORGE_CATALOG_SCRYFALL_UPDATE=false.
  */
 @Component
@@ -49,6 +61,7 @@ public class ScryfallCatalogUpdater {
 
     private static final Logger log = LoggerFactory.getLogger(ScryfallCatalogUpdater.class);
     private static final URI BULK_INDEX = URI.create("https://api.scryfall.com/bulk-data/oracle-cards");
+    private static final URI PRINTINGS_INDEX = URI.create("https://api.scryfall.com/bulk-data/default-cards");
     private static final URI FLAVOR_NAMES =
             URI.create("https://api.scryfall.com/cards/search?q=has%3Aflavorname&unique=prints&order=name");
     private static final URI TOKENS =
@@ -60,7 +73,10 @@ public class ScryfallCatalogUpdater {
     /** Layouts and set types that are not cards a deck can hold. */
     private static final Set<String> SKIP_LAYOUTS =
             Set.of("token", "double_faced_token", "emblem", "art_series", "vanguard", "scheme", "planar");
-    private static final Set<String> SKIP_SET_TYPES = Set.of("alchemy", "memorabilia", "token", "minigame");
+    private static final Set<String> SKIP_SET_TYPES = Set.of("memorabilia", "token", "minigame");
+    /** Card types of game pieces that are not cards of a deck: Vanguard avatars, planes, schemes, dungeons. */
+    private static final Set<String> NOT_DECK_TYPES =
+            Set.of("vanguard", "plane", "phenomenon", "scheme", "dungeon", "token", "emblem");
 
     private final ObjectMapper json = new ObjectMapper();
     private final HttpClient http = HttpClient.newBuilder()
@@ -102,8 +118,14 @@ public class ScryfallCatalogUpdater {
         } catch (RuntimeException ex) {
             log.warn("Catalog update from Scryfall failed; the next try is in a day", ex);
         }
+        Map<String, String> printedNames = Map.of();
         try {
-            refreshAliases();
+            printedNames = addScripted().printedNames();
+        } catch (RuntimeException ex) {
+            log.warn("Forge's scripted cards could not be added to the catalog; the next try is in a day", ex);
+        }
+        try {
+            refreshAliases(printedNames);
         } catch (RuntimeException ex) {
             log.warn("Flavor names from Scryfall could not be read; the next try is in a day", ex);
         }
@@ -156,8 +178,11 @@ public class ScryfallCatalogUpdater {
         }
     }
 
-    /** Reads every printing that carries a flavor name and stores each as an alias of the card's name. */
-    public int refreshAliases() {
+    /**
+     * Reads every printing that carries a flavor name and stores each as an alias of the card's name, together with
+     * the printed names given (see {@link #addScripted}). A flavor name wins over a printed name that is the same.
+     */
+    public int refreshAliases(Map<String, String> printedNames) {
         Map<String, String> aliases = new LinkedHashMap<>();
         URI page = FLAVOR_NAMES;
         try {
@@ -180,8 +205,11 @@ public class ScryfallCatalogUpdater {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Interrupted while reading flavor names", ex);
         }
+        int flavorNames = aliases.size();
+        printedNames.forEach(aliases::putIfAbsent);
         storeAliases(aliases);
-        log.info("Card name aliases from Scryfall: {} flavor names", aliases.size());
+        log.info("Card name aliases from Scryfall: {} flavor names, {} in all with printed names", flavorNames,
+                aliases.size());
         return aliases.size();
     }
 
@@ -192,7 +220,8 @@ public class ScryfallCatalogUpdater {
 
     /** Adds a search page's flavor names, of the card or of each face, mapped to the card's name or face name. */
     static void collectAliases(JsonNode page, Map<String, String> aliases) {
-        for (JsonNode card : page.path("data")) {
+        for (JsonNode listed : page.path("data")) {
+            JsonNode card = oneCard(listed);
             String name = card.path("name").asText("");
             addAlias(aliases, card.path("flavor_name").asText(""), name);
             for (JsonNode face : card.path("card_faces")) {
@@ -237,7 +266,7 @@ public class ScryfallCatalogUpdater {
                 parser.nextToken();
             }
             while (parser.currentToken() == JsonToken.START_OBJECT) {
-                JsonNode card = parser.readValueAsTree();
+                JsonNode card = oneCard(parser.readValueAsTree());
                 String name = card.path("name").asText("");
                 String key = name.toLowerCase(Locale.ROOT);
                 if (playable(card) && !haveNames.contains(key) && !haveIds.contains(card.path("id").asText())) {
@@ -265,6 +294,278 @@ public class ScryfallCatalogUpdater {
         log.info("Catalog update from Scryfall: {} names the catalog lacked, {} added (Forge can play them)",
                 candidates.size(), names.size());
         return names;
+    }
+
+    /**
+     * What the printings pass did: the scripted card names it added, how many printings of cards the catalog had it
+     * added, and the printed names it read (alias to the card's name).
+     */
+    public record ScriptedPass(List<String> added, int printings, Map<String, String> printedNames) {}
+
+    /** Downloads the file of every printing and runs {@link #addScripted(InputStream)} over it. */
+    public ScriptedPass addScripted() {
+        try {
+            String download = downloadUri(json.readTree(get(PRINTINGS_INDEX)));
+            try (InputStream body = gunzipIfNeeded(get(URI.create(download)))) {
+                return addScripted(body);
+            }
+        } catch (IOException ex) {
+            throw new UncheckedIOException(ex);
+        }
+    }
+
+    /**
+     * Adds every card Forge has a script for that the catalog lacks by name. Reads Scryfall printings (a JSON array,
+     * or one object a line) and takes the first that matches, in this order: a printing Forge lists for the card (set
+     * and collector number), then a printing whose name or printed name is the card's name spelled loosely (case,
+     * accents and punctuation aside). The card's name, cost, types and text come from Forge's script, the set,
+     * artist and pictures from the printing. A card no printing matches still gets a row, from the script alone,
+     * under an id made from its name; an Arena "A-" card borrows its original card's art. Also collects the English
+     * printed names that differ from the card's name, such as "Rick, Steadfast Leader" on a Greymond printing.
+     *
+     * <p>Every other printing of a card the catalog already has is added too, as Scryfall lists it, so a deck can
+     * pick between all of a card's arts and an import by set and collector number finds its printing. Search shows
+     * one row a card; the first row of a name stays the printing a name means.
+     */
+    public ScriptedPass addScripted(InputStream printings) throws IOException {
+        Set<String> have = new HashSet<>();
+        for (String name : jdbc.sql("SELECT name FROM cards").query(String.class).list()) {
+            have.add(name.toLowerCase(Locale.ROOT));
+            have.add(frontFace(name).toLowerCase(Locale.ROOT));
+        }
+        Set<String> takenIds = new HashSet<>(jdbc.sql("SELECT scryfall_id FROM cards").query(String.class).list());
+
+        Map<String, ScriptedCard> absent = new LinkedHashMap<>();
+        for (ScriptedCard card : engine.scriptedCards()) {
+            String key = card.name().toLowerCase(Locale.ROOT);
+            if (deckCard(card.typeLine()) && !have.contains(key) && !have.contains(frontFace(key))) {
+                absent.putIfAbsent(key, card);
+            }
+        }
+        Map<String, ScriptedCard> byPrinting = new HashMap<>();
+        Map<String, ScriptedCard> byLooseName = new HashMap<>();
+        for (ScriptedCard card : absent.values()) {
+            for (ScriptedPrinting printing : card.printings()) {
+                if (realSet(printing)) {
+                    byPrinting.putIfAbsent(printingKey(printing.scryfallSetCode(), printing.collectorNumber()), card);
+                }
+            }
+            byLooseName.putIfAbsent(looseName(card.name()), card);
+        }
+
+        Map<String, String> printedNames = new LinkedHashMap<>();
+        Map<String, JsonNode> exact = new HashMap<>();
+        Map<String, JsonNode> loose = new HashMap<>();
+        LocalDateTime now = Times.utcNow();
+        List<SqlParameterSource> pending = new ArrayList<>();
+        int printingsAdded = 0;
+        try (JsonParser parser = json.getFactory().createParser(printings)) {
+            boolean array = parser.nextToken() == JsonToken.START_ARRAY;
+            if (array) {
+                parser.nextToken();
+            }
+            while (parser.currentToken() == JsonToken.START_OBJECT) {
+                JsonNode printing = oneCard(parser.readValueAsTree());
+                parser.nextToken();
+                collectPrintedNames(printing, printedNames);
+                // An art card or token can carry a scripted card's name; its picture is not that card.
+                if (!playable(printing) || takenIds.contains(printing.path("id").asText())) {
+                    continue;
+                }
+                ScriptedCard listed = byPrinting.get(printingKey(printing.path("set").asText(""),
+                        printing.path("collector_number").asText("")));
+                boolean claimed = listed != null;
+                if (listed != null) {
+                    exact.putIfAbsent(listed.name(), printing);
+                }
+                for (String name : namesOf(printing)) {
+                    ScriptedCard spelled = byLooseName.get(looseName(name));
+                    if (spelled != null) {
+                        loose.putIfAbsent(spelled.name(), printing);
+                        claimed = true;
+                    }
+                }
+                String name = printing.path("name").asText("").toLowerCase(Locale.ROOT);
+                if (!claimed && (have.contains(name) || have.contains(frontFace(name)))) {
+                    takenIds.add(printing.path("id").asText());
+                    pending.add(row(printing, now));
+                    printingsAdded++;
+                    if (pending.size() >= BATCH_SIZE) {
+                        insert(pending);
+                        pending.clear();
+                    }
+                }
+            }
+        }
+        insert(pending);
+
+        List<SqlParameterSource> rows = new ArrayList<>();
+        List<String> added = new ArrayList<>();
+        int scriptOnly = 0;
+        for (ScriptedCard card : absent.values()) {
+            JsonNode printing = exact.containsKey(card.name()) ? exact.get(card.name()) : loose.get(card.name());
+            if (printing != null && !takenIds.add(printing.path("id").asText())) {
+                printing = null; // Another absent card already took this printing.
+            }
+            SqlParameterSource row = printing != null ? scriptedRow(card, printing, now) : scriptOnlyRow(card, now);
+            String id = (String) row.getValue("scryfall_id");
+            if (printing == null && !takenIds.add(id)) {
+                continue;
+            }
+            rows.add(row);
+            added.add(card.name());
+            if (printing == null) {
+                scriptOnly++;
+            }
+        }
+        for (int from = 0; from < rows.size(); from += BATCH_SIZE) {
+            insert(rows.subList(from, Math.min(rows.size(), from + BATCH_SIZE)));
+        }
+        if (!added.isEmpty() || printingsAdded > 0) {
+            index.rebuild();
+        }
+        log.info("Catalog update from Forge's scripts: {} scripted cards the catalog lacked, {} by a Scryfall printing, "
+                        + "{} from the script alone; {} more printings of cards it had; {} printed names read",
+                absent.size(), rows.size() - scriptOnly, scriptOnly, printingsAdded, printedNames.size());
+        return new ScriptedPass(List.copyOf(added), printingsAdded, printedNames);
+    }
+
+    private void insert(List<SqlParameterSource> rows) {
+        if (!rows.isEmpty()) {
+            transactions.executeWithoutResult(status ->
+                    named.batchUpdate(SqliteCatalogImporter.INSERT, rows.toArray(SqlParameterSource[]::new)));
+        }
+    }
+
+    /** The rarity and artist of a printing in no known set, without Forge's placeholder set and number. */
+    private static ScriptedPrinting withoutSet(ScriptedPrinting printing) {
+        return new ScriptedPrinting("", "", "", "", printing.rarity(), printing.artist());
+    }
+
+    /** A printing in a set Forge knows; Forge files a card no set lists under "???". */
+    private static boolean realSet(ScriptedPrinting printing) {
+        return !printing.scryfallSetCode().isBlank() && !printing.collectorNumber().isBlank()
+                && !"???".equals(printing.setCode()) && !"???".equals(printing.scryfallSetCode());
+    }
+
+    /** False for game pieces that are not cards of a deck, such as Vanguard avatars, planes and schemes. */
+    static boolean deckCard(String typeLine) {
+        String types = typeLine.toLowerCase(Locale.ROOT).split("—", 2)[0];
+        for (String word : types.trim().split("\\s+")) {
+            if (NOT_DECK_TYPES.contains(word)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** An English printing's printed name, of the card or of a face, when it is not the card's own name. */
+    static void collectPrintedNames(JsonNode printing, Map<String, String> printedNames) {
+        if (!"en".equals(printing.path("lang").asText("en"))) {
+            return;
+        }
+        String name = printing.path("name").asText("");
+        addAlias(printedNames, printing.path("printed_name").asText(""), name);
+        for (JsonNode face : printing.path("card_faces")) {
+            addAlias(printedNames, face.path("printed_name").asText(""), face.path("name").asText(name));
+        }
+    }
+
+    private static List<String> namesOf(JsonNode printing) {
+        List<String> names = new ArrayList<>();
+        for (String field : List.of("name", "printed_name", "flavor_name")) {
+            String value = printing.path(field).asText("");
+            if (!value.isBlank()) {
+                names.add(value);
+                names.add(frontFace(value));
+            }
+        }
+        for (JsonNode face : printing.path("card_faces")) {
+            for (String field : List.of("name", "printed_name", "flavor_name")) {
+                String value = face.path(field).asText("");
+                if (!value.isBlank()) {
+                    names.add(value);
+                }
+            }
+        }
+        return names;
+    }
+
+    private static String printingKey(String set, String collectorNumber) {
+        return set.toLowerCase(Locale.ROOT) + "|" + collectorNumber.toLowerCase(Locale.ROOT);
+    }
+
+    /** A name without case, accents, spaces or punctuation: "Ratonhnhaké꞉ton" and "Ratonhnhaké:ton" agree. */
+    static String looseName(String name) {
+        String plain = Normalizer.normalize(name, Normalizer.Form.NFKD).replaceAll("\\p{M}", "");
+        return plain.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+    }
+
+    /** A catalog row for a scripted card: the rules from Forge's script, the printing and pictures from Scryfall. */
+    private static SqlParameterSource scriptedRow(ScriptedCard card, JsonNode printing, LocalDateTime now) {
+        MapSqlParameterSource row = withRules((MapSqlParameterSource) row(printing, now), card);
+        // A two-faced card keeps Scryfall's "Front // Back" name, as the rest of the catalog does.
+        String printed = printing.path("name").asText("");
+        if (frontFace(printed).equalsIgnoreCase(card.name())) {
+            row.addValue("name", printed);
+        }
+        return row;
+    }
+
+    /** A catalog row from Forge's script alone, under an id made from the card's name, so it is the same each day. */
+    private SqlParameterSource scriptOnlyRow(ScriptedCard card, LocalDateTime now) {
+        ScriptedPrinting printing = card.printings().stream()
+                .filter(ScryfallCatalogUpdater::realSet)
+                .findFirst()
+                .orElseGet(() -> card.printings().isEmpty()
+                        ? new ScriptedPrinting("", "", "", "", "", "")
+                        : withoutSet(card.printings().get(0)));
+        String art = "";
+        if (card.name().startsWith("A-")) {
+            art = cards.findPlayablePrinting(card.name().substring(2))
+                    .map(CardRecord::imageArtCrop)
+                    .orElse("");
+        }
+        MapSqlParameterSource row = new MapSqlParameterSource()
+                .addValue("scryfall_id", UUID.nameUUIDFromBytes(("forge:" + card.name()).getBytes(StandardCharsets.UTF_8))
+                        .toString())
+                .addValue("flavor_text", null)
+                .addValue("rarity", rarity(printing.rarity()))
+                .addValue("set_code", (printing.scryfallSetCode().isBlank() ? printing.setCode() : printing.scryfallSetCode())
+                        .toUpperCase(Locale.ROOT))
+                .addValue("set_name", printing.setName())
+                .addValue("collector_number", printing.collectorNumber())
+                .addValue("artist", printing.artist())
+                .addValue("keywords", "")
+                .addValue("image_art_crop", Objects.toString(art, ""))
+                .addValue("image_normal", "")
+                .addValue("created_at", now)
+                .addValue("updated_at", now);
+        return withRules(row, card);
+    }
+
+    private static MapSqlParameterSource withRules(MapSqlParameterSource row, ScriptedCard card) {
+        return row.addValue("name", card.name())
+                .addValue("mana_cost", Objects.toString(card.manaCost(), ""))
+                .addValue("cmc", card.cmc())
+                .addValue("type_line", card.typeLine())
+                .addValue("oracle_text", card.oracleText())
+                .addValue("colors", Objects.toString(card.colors(), ""))
+                .addValue("color_identity", Objects.toString(card.colorIdentity(), ""))
+                .addValue("power", card.power())
+                .addValue("toughness", card.toughness())
+                .addValue("loyalty", card.loyalty());
+    }
+
+    /** Forge's rarity letter in Scryfall's words. */
+    private static String rarity(String letter) {
+        return switch (letter.toUpperCase(Locale.ROOT)) {
+            case "U" -> "uncommon";
+            case "R" -> "rare";
+            case "M" -> "mythic";
+            case "S" -> "special";
+            default -> "common";
+        };
     }
 
     /** Scryfall offers the file as gzipped JSON Lines (jsonl_download_uri); older indexes had a JSON array. */
@@ -329,6 +630,27 @@ public class ScryfallCatalogUpdater {
     private static String frontFace(String name) {
         int split = name.indexOf(" // ");
         return split < 0 ? name : name.substring(0, split);
+    }
+
+    /**
+     * A reversible printing (a Secret Lair or Commander card with art on both sides) is one card printed twice, and
+     * Scryfall names it "Name // Name". It becomes its front face, so it is a printing of the card Forge knows by that
+     * name instead of a card of its own. Every other card is returned as it is.
+     */
+    static JsonNode oneCard(JsonNode card) {
+        JsonNode front = card.path("card_faces").path(0);
+        if (!"reversible_card".equals(card.path("layout").asText()) || !front.isObject()) {
+            return card;
+        }
+        ObjectNode one = card.deepCopy();
+        front.properties().forEach(field -> {
+            if (!one.has(field.getKey()) || "name".equals(field.getKey())) {
+                one.set(field.getKey(), field.getValue());
+            }
+        });
+        one.remove("card_faces");
+        one.put("layout", "normal");
+        return one;
     }
 
     /** One catalog row in the shape the SQLite import writes: the front face speaks for a two-faced card. */

@@ -139,4 +139,32 @@ class DeckResolverTest {
         System.out.println("TIMING catalog load: " + runtime.loadMillis().orElse(-1) + " ms");
         assertThat(runtime.loadMillis()).isPresent();
     }
+
+    @Test
+    void listsEveryScriptedCardWithItsPrintings() {
+        var cards = resolver.scriptedCards();
+        var byName = new java.util.HashMap<String, com.manaforge.engine.api.EngineTypes.ScriptedCard>();
+        cards.forEach(card -> byName.put(card.name(), card));
+
+        assertThat(cards).hasSizeGreaterThan(30_000);
+        var lotus = byName.get("Black Lotus");
+        assertThat(lotus.manaCost()).isEqualTo("{0}");
+        assertThat(lotus.typeLine()).isEqualTo("Artifact");
+        assertThat(lotus.oracleText()).isEqualTo("{T}, Sacrifice Black Lotus: Add three mana of any one color.");
+        assertThat(lotus.printings()).extracting(p -> p.scryfallSetCode()).contains("lea", "leb", "2ed");
+
+        var bolt = byName.get("Lightning Bolt");
+        assertThat(bolt.colors()).isEqualTo("R");
+        assertThat(bolt.colorIdentity()).isEqualTo("R");
+
+        assertThat(byName.get("Fire // Ice").oracleText()).contains("Fire deals 2 damage").contains("Tap target permanent");
+        var delver = byName.get("Delver of Secrets");
+        assertThat(delver.oracleText()).contains("\n—\n");
+        assertThat(delver.power()).isEqualTo("1");
+
+        // Arena's rebalanced cards and the Walking Dead names Scryfall no longer lists are scripted all the same.
+        assertThat(byName).containsKeys("A-Acererak the Archlich", "Rick, Steadfast Leader");
+        assertThat(byName.get("A-Acererak the Archlich").printings())
+                .anySatisfy(p -> assertThat(p.collectorNumber()).isEqualTo("A-87"));
+    }
 }

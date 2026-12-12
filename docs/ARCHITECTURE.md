@@ -200,7 +200,7 @@ erDiagram
 
 Migrations are in `backend/src/main/resources/db/migration` (`V1__init.sql` onwards). A schema change is always a new migration.
 
-The card catalog comes from Scryfall printings. It is imported once from `import/database.sqlite` and topped up daily by `ScryfallCatalogUpdater` with cards Forge can resolve. Card images are fetched from Scryfall on first use and cached under `data/`.
+The card catalog comes from Scryfall printings. It is imported once from `import/database.sqlite` and topped up daily by `ScryfallCatalogUpdater` with every card Forge has a script for: from Scryfall's Oracle and all-printings files where they list it, from the Forge script itself where they do not (Arena's rebalanced cards). Card images are fetched from Scryfall on first use and cached under `data/`.
 
 ## Front end
 

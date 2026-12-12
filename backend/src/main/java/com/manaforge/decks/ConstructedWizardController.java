@@ -401,7 +401,7 @@ class ConstructedWizardController {
 
     /** Legal nonland cards in the colours that match the predicate, best first, skipping the names given. */
     private List<CardRecord> candidates(String format, Set<Character> colors, int maxCmc, String predicate, Set<String> skip) {
-        String sql = "SELECT " + CardRepository.prefixedColumns("c", "") + " FROM cards c WHERE " + PLAYABLE
+        String sql = "SELECT " + CardRepository.prefixedColumns("c", "") + " FROM cards c WHERE " + CardRepository.firstPrinting("c") + " AND " + PLAYABLE
                 + " AND LOWER(type_line) NOT LIKE '%land%' AND cmc <= " + maxCmc + " AND cmc >= 1 AND (" + predicate + ")"
                 + commonsOnly(format)
                 + " ORDER BY CASE LOWER(rarity) WHEN 'mythic' THEN 0 WHEN 'rare' THEN 1 WHEN 'uncommon' THEN 2 ELSE 3 END, "
@@ -675,7 +675,7 @@ class ConstructedWizardController {
 
     private void fillLands(String format, Set<Character> colors, int need, Map<String, Integer> picked,
             Map<String, CardRecord> records, Map<String, String> roles) {
-        String sql = "SELECT " + CardRepository.prefixedColumns("c", "") + " FROM cards c WHERE " + PLAYABLE
+        String sql = "SELECT " + CardRepository.prefixedColumns("c", "") + " FROM cards c WHERE " + CardRepository.firstPrinting("c") + " AND " + PLAYABLE
                 + " AND LOWER(type_line) LIKE '%land%' AND LOWER(type_line) NOT LIKE '%basic%'" + commonsOnly(format) + " LIMIT 4000";
         List<CardRecord> pool = new ArrayList<>();
         Set<String> seen = new HashSet<>();

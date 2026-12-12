@@ -75,7 +75,8 @@ public class CardCandidates {
         }
 
         StringBuilder sql = new StringBuilder("SELECT ").append(SELECT)
-                .append(" FROM cards WHERE (").append(String.join(" OR ", any)).append(")");
+                .append(" FROM cards WHERE ").append(CardRepository.firstPrinting(""))
+                .append(" AND (").append(String.join(" OR ", any)).append(")");
         // Colour identity is stored as letters such as "W,U", so a letter outside the deck's identity is a
         // plain NOT LIKE. The letters come from a fixed set, never from the request.
         for (char color : COLORS.toCharArray()) {
@@ -137,7 +138,8 @@ public class CardCandidates {
             return List.of();
         }
         StringBuilder sql = new StringBuilder("SELECT ").append(SELECT)
-                .append(" FROM cards WHERE (").append(String.join(" OR ", any)).append(")");
+                .append(" FROM cards WHERE ").append(CardRepository.firstPrinting(""))
+                .append(" AND (").append(String.join(" OR ", any)).append(")");
         for (char color : COLORS.toCharArray()) {
             if (!filter.identity().contains(String.valueOf(color))) {
                 sql.append(" AND color_identity NOT LIKE '%").append(color).append("%'");

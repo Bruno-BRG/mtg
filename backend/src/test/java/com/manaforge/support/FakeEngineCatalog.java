@@ -7,6 +7,7 @@ import com.manaforge.engine.api.EngineTypes.DeckLines;
 import com.manaforge.engine.api.EngineTypes.DeckSpec;
 import com.manaforge.engine.api.EngineTypes.FormatReport;
 import com.manaforge.engine.api.EngineTypes.PackCard;
+import com.manaforge.engine.api.EngineTypes.ScriptedCard;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -25,6 +26,8 @@ public class FakeEngineCatalog implements EngineCatalog {
     public boolean ready = true;
     /** The cards every booster pack opens to. Empty leaves the packs empty. */
     public final List<PackCard> pack = new ArrayList<>();
+    /** The cards Forge has a script for. Empty means none beyond what tests add. */
+    public final List<ScriptedCard> scripted = new ArrayList<>();
 
     @Override
     public boolean ready() {
@@ -64,8 +67,17 @@ public class FakeEngineCatalog implements EngineCatalog {
         return List.copyOf(pack);
     }
 
+    @Override
+    public List<ScriptedCard> scriptedCards() {
+        if (!ready) {
+            throw new EngineUnavailable("The card database is still loading.");
+        }
+        return List.copyOf(scripted);
+    }
+
     public void reset() {
         pack.clear();
+        scripted.clear();
         missing.clear();
         cardProblems.clear();
         deckProblems.clear();

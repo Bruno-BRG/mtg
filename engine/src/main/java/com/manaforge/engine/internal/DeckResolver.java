@@ -8,8 +8,13 @@ import com.manaforge.engine.api.EngineTypes.DeckLines;
 import com.manaforge.engine.api.EngineTypes.DeckSpec;
 import com.manaforge.engine.api.EngineTypes.FormatReport;
 import com.manaforge.engine.api.EngineTypes.PackCard;
+import com.manaforge.engine.api.EngineTypes.ScriptedCard;
+import com.manaforge.engine.api.EngineTypes.ScriptedPrinting;
 import forge.StaticData;
 import forge.card.CardDb;
+import forge.card.CardEdition;
+import forge.card.CardRules;
+import forge.card.CardSplitType;
 import forge.deck.Deck;
 import forge.deck.DeckFormat;
 import forge.deck.DeckRule;
@@ -176,6 +181,50 @@ final class DeckResolver implements EngineCatalog {
         var cards = new ArrayList<PackCard>();
         EngineLock.runExclusive(() -> cards.addAll(boosterPack()));
         return List.copyOf(cards);
+    }
+
+    @Override
+    public List<ScriptedCard> scriptedCards() {
+        requireReady();
+        CardDb db = StaticData.instance().getCommonCards();
+        CardEdition.Collection editions = StaticData.instance().getEditions();
+        var printingsByName = new LinkedHashMap<String, List<ScriptedPrinting>>();
+        for (PaperCard printing : db.getAllCards()) {
+            CardEdition edition = editions.get(printing.getEdition());
+            printingsByName.computeIfAbsent(printing.getName(), name -> new ArrayList<>()).add(new ScriptedPrinting(
+                    printing.getEdition(),
+                    edition == null ? "" : edition.getScryfallCode(),
+                    edition == null ? "" : edition.getName(),
+                    Objects.toString(printing.getCollectorNumber(), ""),
+                    Objects.toString(printing.getRarity(), ""),
+                    Objects.toString(printing.getArtist(), "")));
+        }
+        var cards = new ArrayList<ScriptedCard>();
+        for (PaperCard unique : db.getUniqueCards()) {
+            CardRules rules = unique.getRules();
+            cards.add(new ScriptedCard(
+                    unique.getName(),
+                    ViewProjector.manaCost(rules.getManaCost()),
+                    rules.getManaCost() == null ? 0 : rules.getManaCost().getCMC(),
+                    rules.getType().toString(),
+                    oracleText(rules),
+                    ViewProjector.colors(rules.getColor()),
+                    ViewProjector.colors(rules.getColorIdentity()),
+                    rules.getPower(),
+                    rules.getToughness(),
+                    rules.getInitialLoyalty(),
+                    List.copyOf(printingsByName.getOrDefault(unique.getName(), List.of()))));
+        }
+        return List.copyOf(cards);
+    }
+
+    /** A split card's text already holds both halves; a two-faced card's back face follows a line holding "—". */
+    private static String oracleText(CardRules rules) {
+        String text = Objects.toString(rules.getOracleText(), "").replace("\\n", "\n").replace("\r\n", "\n");
+        if (rules.getOtherPart() == null || rules.getSplitType() == CardSplitType.Split) {
+            return text;
+        }
+        return text + "\n—\n" + Objects.toString(rules.getOtherPart().getOracleText(), "").replace("\\n", "\n");
     }
 
     /** One pack of a random Standard set that has a booster template. */

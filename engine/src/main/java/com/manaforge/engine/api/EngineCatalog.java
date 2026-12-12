@@ -4,6 +4,7 @@ import com.manaforge.engine.api.EngineTypes.DeckLines;
 import com.manaforge.engine.api.EngineTypes.DeckSpec;
 import com.manaforge.engine.api.EngineTypes.FormatReport;
 import com.manaforge.engine.api.EngineTypes.PackCard;
+import com.manaforge.engine.api.EngineTypes.ScriptedCard;
 
 import java.util.List;
 
@@ -35,4 +36,10 @@ public interface EngineCatalog {
      * Throws EngineUnavailable while the card database loads.
      */
     List<PackCard> openPack();
+
+    /**
+     * Every card Forge has a script for, one entry a card, with the printings Forge lists for it. Throws
+     * EngineUnavailable while the card database loads.
+     */
+    List<ScriptedCard> scriptedCards();
 }

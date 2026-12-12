@@ -2,6 +2,8 @@ package com.manaforge.cards;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.manaforge.engine.api.EngineTypes.ScriptedCard;
+import com.manaforge.engine.api.EngineTypes.ScriptedPrinting;
 import com.manaforge.support.ApiTest;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
@@ -79,6 +81,29 @@ class ScryfallCatalogUpdaterTest extends ApiTest {
     }
 
     @Test
+    void aReversiblePrintingIsItsFrontFace() throws Exception {
+        var reversible = JSON.readTree("""
+                {"id":"r1","name":"Ghalta, Primal Hunger // Ghalta, Primal Hunger","layout":"reversible_card",
+                 "set":"sld","cmc":12,"card_faces":[
+                   {"name":"Ghalta, Primal Hunger","mana_cost":"{10}{G}{G}","type_line":"Legendary Creature",
+                    "oracle_text":"Trample","image_uris":{"normal":"front.jpg"}},
+                   {"name":"Ghalta, Primal Hunger","mana_cost":"{10}{G}{G}","type_line":"Legendary Creature",
+                    "oracle_text":"Trample","image_uris":{"normal":"back.jpg"}}]}
+                """);
+
+        var card = ScryfallCatalogUpdater.oneCard(reversible);
+
+        assertThat(card.path("name").asText()).isEqualTo("Ghalta, Primal Hunger");
+        assertThat(card.path("id").asText()).isEqualTo("r1");
+        assertThat(card.path("oracle_text").asText()).isEqualTo("Trample");
+        assertThat(card.path("image_uris").path("normal").asText()).isEqualTo("front.jpg");
+        assertThat(card.has("card_faces")).isFalse();
+        var split = JSON.readTree("""
+                {"id":"s1","name":"Fire // Ice","layout":"split","card_faces":[{"name":"Fire"},{"name":"Ice"}]}""");
+        assertThat(ScryfallCatalogUpdater.oneCard(split)).isSameAs(split);
+    }
+
+    @Test
     void readsOneCardALineToo() throws Exception {
         String name = unique("Tinder Wall");
         String id = UUID.randomUUID().toString();
@@ -109,6 +134,100 @@ class ScryfallCatalogUpdaterTest extends ApiTest {
 
         assertThat(updater.addMissing(body)).containsExactly(name);
         assertThat(cards.findByScryfallId(id)).isPresent();
+    }
+
+    @Test
+    void addsArenaOnlyCardsForgeCanPlay() throws Exception {
+        String name = unique("Absorb Energy");
+        String id = UUID.randomUUID().toString();
+
+        assertThat(updater.addMissing(stream(card(id, name, "normal", "alchemy", "Instant")))).containsExactly(name);
+    }
+
+    @Test
+    void addsEveryScriptedCardTheCatalogLacksFromItsPrintingASpellingOrTheScriptAlone() throws Exception {
+        String rick = unique("Rick, Steadfast Leader");
+        String greymond = unique("Greymond, Avacyn's Stalwart");
+        String rickPrinting = UUID.randomUUID().toString();
+        String colon = unique("Ratonhnhake:ton");
+        String colonPrinting = UUID.randomUUID().toString();
+        String original = unique("Goldspan Dragon");
+        String rebalanced = "A-" + original;
+        String avatar = unique("Birds of Paradise Avatar");
+        String known = unique("Known Card");
+        String borg = unique("Borg Queen, One Who Is Many");
+        String artCard = UUID.randomUUID().toString();
+        updater.addMissing(stream(card(UUID.randomUUID().toString(), original, "normal", "expansion", "Creature")
+                + "\n" + card(UUID.randomUUID().toString(), known, "normal", "expansion", "Instant")));
+        catalog.scripted.add(scripted(rick, "Legendary Creature — Human Soldier", "sld", "1784"));
+        catalog.scripted.add(scripted(colon, "Legendary Creature — Human Assassin", "acr", "999"));
+        catalog.scripted.add(scripted(rebalanced, "Creature — Dragon", "afr", "A-139"));
+        catalog.scripted.add(scripted(avatar, "Vanguard", "pvan", "1"));
+        catalog.scripted.add(scripted(known, "Instant", "lea", "1"));
+        catalog.scripted.add(scripted(borg, "Legendary Artifact Creature — Borg Noble", "trc", "131"));
+        String printings = String.join("\n",
+                """
+                {"id":"%s","name":"%s","printed_name":"%s","lang":"en","layout":"normal","set_type":"box",
+                 "type_line":"Legendary Creature — Human Soldier","set":"sld","set_name":"Secret Lair Drop",
+                 "collector_number":"1784","rarity":"rare","artist":"Ryan Pancoast","color_identity":["W"],
+                 "image_uris":{"normal":"https://img/rick.jpg","art_crop":"https://img/rick-art.jpg"}}"""
+                        .formatted(rickPrinting, greymond, rick).replace("\n", " "),
+                card(colonPrinting, colon.replace(":", "\uA789"), "normal", "draft_innovation", "Legendary Creature")
+                        .replace("\n", " "),
+                card(artCard, borg + " // " + borg, "art_series", "memorabilia", "Card // Card").replace("\n", " "));
+
+        var pass = updater.addScripted(stream(printings));
+
+        assertThat(pass.added()).containsExactlyInAnyOrder(rick, colon, rebalanced, borg);
+        assertThat(cards.findByScryfallId(artCard)).as("an art card is not the card").isEmpty();
+        assertThat(cards.findByNameOrFrontFace(borg.toLowerCase(java.util.Locale.ROOT)).orElseThrow().setCode())
+                .isEqualTo("TRC");
+        CardRecord rickRow = cards.findByScryfallId(rickPrinting).orElseThrow();
+        assertThat(rickRow.name()).as("Forge plays it by this name").isEqualTo(rick);
+        assertThat(rickRow.oracleText()).isEqualTo("Text of " + rick);
+        assertThat(rickRow.setCode()).isEqualTo("SLD");
+        assertThat(rickRow.imageNormal()).isEqualTo("https://img/rick.jpg");
+        assertThat(cards.findByScryfallId(colonPrinting).orElseThrow().name()).isEqualTo(colon);
+        CardRecord arena = cards.findByNameOrFrontFace(rebalanced.toLowerCase(java.util.Locale.ROOT)).orElseThrow();
+        assertThat(arena.setCode()).isEqualTo("AFR");
+        assertThat(arena.collectorNumber()).isEqualTo("A-139");
+        assertThat(arena.imageArtCrop()).as("the original card's art").isEqualTo("https://img/a.jpg");
+        assertThat(arena.imageNormal()).isEmpty();
+        assertThat(cards.findByNameOrFrontFace(avatar.toLowerCase(java.util.Locale.ROOT))).isEmpty();
+        assertThat(pass.printedNames()).containsEntry(rick, greymond);
+
+        assertThat(updater.addScripted(stream(printings)).added()).as("a second run adds nothing").isEmpty();
+    }
+
+    @Test
+    void addsEveryOtherPrintingOfACardButSearchShowsTheCardOnce() throws Exception {
+        String lotus = unique("Black Lotus");
+        String first = UUID.randomUUID().toString();
+        String reprint = UUID.randomUUID().toString();
+        String artCard = UUID.randomUUID().toString();
+        updater.addMissing(stream(card(first, lotus, "normal", "masters", "Artifact")));
+        String printings = String.join("\n",
+                card(first, lotus, "normal", "masters", "Artifact").replace("\n", " "),
+                card(reprint, lotus, "normal", "core", "Artifact").replace("\n", " ").replace("\"283\"", "\"232\""),
+                card(artCard, lotus + " // " + lotus, "art_series", "memorabilia", "Card // Card").replace("\n", " "));
+
+        var pass = updater.addScripted(stream(printings));
+
+        assertThat(pass.printings()).isEqualTo(1);
+        assertThat(cards.printingsOf(lotus)).extracting(CardRecord::scryfallId).containsExactly(first, reprint);
+        assertThat(cards.findPlayablePrinting(lotus).orElseThrow().scryfallId())
+                .as("a name still means the printing it meant").isEqualTo(first);
+        assertThat(index.scryfallId("LEA", "232")).contains(reprint);
+        assertThat(cards.search(lotus.toLowerCase(java.util.Locale.ROOT), 10, 0)).extracting(CardRecord::scryfallId)
+                .containsExactly(first);
+        assertThat(cards.countMatching(lotus.toLowerCase(java.util.Locale.ROOT))).isEqualTo(1);
+        assertThat(updater.addScripted(stream(printings)).printings()).isZero();
+    }
+
+    private static ScriptedCard scripted(String name, String typeLine, String set, String number) {
+        return new ScriptedCard(name, "{2}{R}", 3, typeLine, "Text of " + name, "R", "R", "2", "2", null,
+                List.of(new ScriptedPrinting(set.toUpperCase(java.util.Locale.ROOT), set, "Set " + set, number, "R",
+                        "Artist")));
     }
 
     private static String card(String id, String name, String layout, String setType, String typeLine) {

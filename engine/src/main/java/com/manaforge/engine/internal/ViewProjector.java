@@ -649,7 +649,7 @@ final class ViewProjector {
         return state == null ? null : manaCost(state.getManaCost());
     }
 
-    private static String manaCost(ManaCost cost) {
+    static String manaCost(ManaCost cost) {
         if (cost == null || cost.isNoCost()) {
             return null;
         }
@@ -666,7 +666,7 @@ final class ViewProjector {
         return state == null ? null : colors(state.getColor());
     }
 
-    private static String colors(ColorSet color) {
+    static String colors(ColorSet color) {
         int mask = color.getColor();
         var letters = new ArrayList<String>();
         for (byte part : new byte[] {MagicColor.WHITE, MagicColor.BLUE, MagicColor.BLACK, MagicColor.RED, MagicColor.GREEN}) {
