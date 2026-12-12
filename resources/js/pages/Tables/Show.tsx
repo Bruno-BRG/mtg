@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { cardMotionStrength, motionMs } from '../../lib/cardMotion';
 import { BoardPlane, HoloField, type BoardLayout } from '../../components/tabletop/stage/HoloBoard';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router';
@@ -18,7 +18,6 @@ import { aimingArrow, fightColors, TableArrows } from '../../components/tabletop
 import { TableCard } from '../../components/tabletop/TableCard';
 import { FpsMeter } from '../../components/tabletop/FpsMeter';
 import { CombatBanner, LifeFlash, TableNotices, TurnBanner } from '../../components/tabletop/TableCues';
-import { frameColors, frameVars } from '../../components/tabletop/stage/cardColors';
 import { tableLayout, type BoardView, type StageMode } from '../../components/tabletop/stage/geometry';
 import {
     CommandZone,
@@ -53,7 +52,16 @@ import { readTableCardStyle, type TableCardStyle } from '../../lib/cardStyle';
 import { handScale, readBoardView, readHandSize, type HandSize } from '../../lib/tablePrefs';
 import { getPlaymat } from '../../lib/cosmetics';
 import { AvatarMark } from '../../components/AvatarMark';
-import { cardFromView, hiddenFace, isLandView, optionsForCard, selectionLine, toManaPool } from '../../lib/matchView';
+import {
+    cardFromView,
+    frameVarsFor,
+    hiddenFace,
+    indexCards,
+    isLandView,
+    optionsForCard,
+    selectionLine,
+    toManaPool,
+} from '../../lib/matchView';
 import { plusCounters } from '../../lib/counters';
 import { useDevice } from '../../lib/device';
 import { createLiveValue } from '../../lib/liveValue';
@@ -108,14 +116,10 @@ export default function TablesShow() {
         api.post<TableState>(`/api/tables/${encodeURIComponent(code)}/join`, {
             invite_token: invite,
         })
-            .then((detail) => {
-                setTable(detail);
-                // The match query ran before the join and was refused; ask again now that the viewer has a seat.
-                void refetchMatch();
-            })
+            .then((detail) => setTable(detail))
             .catch((failure: unknown) => setJoinError(errorMessage(failure, 'This table could not be joined.')))
             .finally(() => navigate(location.pathname, { replace: true }));
-    }, [invite, tableLoaded, seated, code, setTable, refetchMatch, navigate, location.pathname]);
+    }, [invite, tableLoaded, seated, code, setTable, navigate, location.pathname]);
 
     if (table.error) {
         if (table.error instanceof ApiError && table.error.status === 401) {
@@ -212,6 +216,86 @@ function rectOf(el: Element | null): AnchorRect | null {
     if (!el) return null;
     const r = el.getBoundingClientRect();
     return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height };
+}
+
+/** A battlefield card's frame, kept while its colours and its fight stay the same. */
+const fieldFrames = new WeakMap<CardView, { fight: string; frame: Record<string, string> }>();
+
+function fieldFrame(card: CardView, fight: string | undefined): Record<string, string> {
+    const key = fight ?? '';
+    const cached = fieldFrames.get(card);
+    if (cached && cached.fight === key) return cached.frame;
+    const frame = { ...frameVarsFor(card), ...(fight ? { '--fight': fight, '--pc': fight } : {}) };
+    fieldFrames.set(card, { fight: key, frame });
+    return frame;
+}
+
+type CardAttrs = Record<`data-${string}`, string | undefined>;
+
+/** The data-* attributes a battlefield card is styled by, kept while they stay the same. */
+const fieldAttributes = new WeakMap<CardView, { signature: string; attrs: CardAttrs }>();
+
+function fieldAttrs(
+    card: CardView,
+    look: {
+        fight: string | undefined;
+        mine: boolean;
+        canBlock: boolean;
+        canAttack: boolean;
+        aim: string | undefined;
+        autoPay: boolean;
+    },
+): CardAttrs {
+    const signature = [look.fight ?? '', look.mine, look.canBlock, look.canAttack, look.aim ?? '', look.autoPay].join(
+        '|',
+    );
+    const cached = fieldAttributes.get(card);
+    if (cached && cached.signature === signature) return cached.attrs;
+    const attrs: CardAttrs = {
+        'data-fight': look.fight ? '' : undefined,
+        'data-side': look.mine ? 'near' : 'far',
+        'data-can-block': look.canBlock ? '' : undefined,
+        'data-can-attack': look.canAttack ? '' : undefined,
+        'data-aim': look.aim,
+        'data-auto-pay': look.autoPay ? '' : undefined,
+    };
+    fieldAttributes.set(card, { signature, attrs });
+    return attrs;
+}
+
+/** The drawn face of a battlefield card, kept while what it draws stays the same. */
+const fieldFaces = new WeakMap<CardView, { signature: string; face: ReactNode }>();
+
+function fieldFace(card: CardView, signature: string, draw: () => ReactNode): ReactNode {
+    const cached = fieldFaces.get(card);
+    if (cached && cached.signature === signature) return cached.face;
+    const face = draw();
+    fieldFaces.set(card, { signature, face });
+    return face;
+}
+
+/** The tint a seat carries: the viewer red, the opponents blue, green and teal in seat order. */
+function tintFor(seat: number, mySeat: number, opponents: { seat: number }[]): string {
+    return seat === mySeat
+        ? MY_TINT
+        : SEAT_TINTS[
+              Math.max(
+                  0,
+                  opponents.findIndex((player) => player.seat === seat),
+              ) % SEAT_TINTS.length
+          ];
+}
+
+/**
+ * Restarts a timer whose id is kept in a ref: a new event replaces the old timer instead of stacking another, and the
+ * unmount clears what is left.
+ */
+function restartTimer(ref: { current: number | null }, ms: number, run: () => void) {
+    if (ref.current !== null) window.clearTimeout(ref.current);
+    ref.current = window.setTimeout(() => {
+        ref.current = null;
+        run();
+    }, ms);
 }
 
 /** How long a choice the engine refused as stale is held back before the same prompt may be answered again. */
@@ -332,9 +416,11 @@ function MatchTable({
     const stackTop = view.stack.length > 0 ? view.stack[view.stack.length - 1] : null;
     const topYieldKey = stackTop ? stackYieldKey(stackTop) : null;
     const topYielded = topYieldKey !== null && yields.has(topYieldKey);
-    /** Desktop Full Control by holding Ctrl: held down now, and locked on by Ctrl+Shift. */
-    const [ctrlHeld, setCtrlHeld] = useState(false);
+    /** Desktop Full Control by holding Ctrl: held down now, and locked on by Ctrl+Shift. Never drawn, so a ref. */
+    const ctrlHeld = useRef(false);
     const ctrlDown = useRef(false);
+    /** The latest Full-Control-follows-Ctrl handler, so the window listeners below never call a stale one. */
+    const fullControlRef = useRef<(held: boolean) => void>(() => {});
     /** Each seat's commander as last seen in its command zone, so the portrait keeps its art once it is cast. */
     const commanders = useRef(new Map<number, CardView>());
     const ctrlLocked = useRef(false);
@@ -347,6 +433,22 @@ function MatchTable({
     const [activeEmote, setActiveEmote] = useState<string | null>(null);
     /** Each opponent's emote showing right now, by seat. */
     const [opponentEmotes, setOpponentEmotes] = useState<Record<number, { text: string; key: number }>>({});
+    /** One timer per transient cue: a new event restarts it instead of stacking another. */
+    const lifeShakeTimer = useRef<number | null>(null);
+    const resolveFlashTimer = useRef<number | null>(null);
+    const emoteTimer = useRef<number | null>(null);
+    const opponentEmoteTimers = useRef(new Map<number, number>());
+    // The transient cues never outlive the table.
+    useEffect(
+        () => () => {
+            for (const timer of [lifeShakeTimer, resolveFlashTimer, emoteTimer]) {
+                if (timer.current !== null) window.clearTimeout(timer.current);
+            }
+            for (const timer of opponentEmoteTimers.current.values()) window.clearTimeout(timer);
+            opponentEmoteTimers.current.clear();
+        },
+        [],
+    );
     const [hideOpponentEmotes, setHideOpponentEmotesState] = useState(() => readHideOpponentEmotes());
     const prevSoundState = useRef<{
         turn: number;
@@ -396,9 +498,11 @@ function MatchTable({
         return card ?? commanders.current.get(seat) ?? null;
     };
     const me = view.players.find((player) => player.seat === mySeat);
-    const opponents = view.players.filter((player) => player.seat !== mySeat);
+    const opponents = useMemo(() => view.players.filter((player) => player.seat !== mySeat), [view.players, mySeat]);
     const prompt = view.prompt;
-    const optionsByCard = optionsForCard(prompt);
+    const optionsByCard = useMemo(() => optionsForCard(prompt), [prompt]);
+    /** Every card this view names, by engine id, built once per view: prompts, logs and the inspector all read it. */
+    const cardIndex = useMemo(() => indexCards(view), [view]);
     /** While paying mana: the sources Auto pay would tap, as the engine's auto-payer picked them. */
     const autoPayIds = new Set<number>(
         prompt?.kind === 'pay_mana' ? (prompt.options.find((o) => o.kind === 'auto_pay')?.uses ?? []) : [],
@@ -449,7 +553,7 @@ function MatchTable({
     );
     const blockFollowUp = prompt?.kind === 'blockers' && blockTargetIds.size > 0;
     const blockerName = blockFollowUp
-        ? ((prompt.source?.kind === 'card' ? findCard(view, prompt.source.id)?.name : null) ??
+        ? ((prompt.source?.kind === 'card' ? cardIndex.get(prompt.source.id)?.name : null) ??
           blockerNameFromTitle(prompt.title))
         : null;
     const blockerId =
@@ -511,14 +615,14 @@ function MatchTable({
         if (view.stack.length > prev.stackLen) tableSounds.spellCast();
         if (view.stack.length < prev.stackLen) {
             setResolveFlash(true);
-            window.setTimeout(() => setResolveFlash(false), 580);
+            restartTimer(resolveFlashTimer, 580, () => setResolveFlash(false));
         }
         if (view.combat.length > 0 && prev.combatLen === 0) tableSounds.attack();
         if (myLife !== null && prev.myLife !== null && myLife !== prev.myLife) {
             if (myLife < prev.myLife) {
                 tableSounds.damage();
                 setLifeShaking(true);
-                window.setTimeout(() => setLifeShaking(false), 400);
+                restartTimer(lifeShakeTimer, 400, () => setLifeShaking(false));
             } else {
                 tableSounds.lifeGain();
             }
@@ -587,7 +691,7 @@ function MatchTable({
             if (e.key === 'Control' && !e.repeat) {
                 ctrlDown.current = true;
                 ctrlLocked.current = false;
-                setCtrlHeld(true);
+                fullControlRef.current(true);
                 return;
             }
             if (e.key === 'Shift' && ctrlDown.current) {
@@ -686,16 +790,27 @@ function MatchTable({
     const fullControlOption =
         prompt?.kind === 'priority' ? prompt.options.find((o) => o.kind === 'full_control') : undefined;
     const fullControlOn = fullControlOption?.label === 'Full control: on';
-    useEffect(() => {
+    /**
+     * Full Control follows Ctrl while it is held, unless Ctrl+Shift locked it on. Turning it on and off is a choice the
+     * engine offers, so it is answered only when the prompt has one to offer.
+     */
+    function setFullControlForCtrl(held: boolean) {
+        ctrlHeld.current = held;
         if (busy || !fullControlOption) return;
-        if (ctrlHeld && !fullControlOn) {
+        if (held && !fullControlOn) {
             ctrlTurnedOn.current = true;
             void choose(fullControlOption);
-        } else if (!ctrlHeld && !ctrlLocked.current && ctrlTurnedOn.current) {
+        } else if (!held && !ctrlLocked.current && ctrlTurnedOn.current) {
             ctrlTurnedOn.current = false;
             if (fullControlOn) void choose(fullControlOption);
         }
-    }, [ctrlHeld, busy, fullControlOn, prompt]);
+    }
+    fullControlRef.current = setFullControlForCtrl;
+    // A priority prompt arriving while Ctrl is still held turns Full Control on, as the press itself would.
+    useEffect(() => {
+        setFullControlForCtrl(ctrlHeld.current);
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- the prompt and busy flag are the inputs
+    }, [busy, prompt]);
 
     /** Full control off, including a Ctrl+Shift lock, so letting go of Ctrl does not turn it back. */
     function turnFullControlOff() {
@@ -715,7 +830,7 @@ function MatchTable({
     useEffect(() => {
         const release = () => {
             ctrlDown.current = false;
-            setCtrlHeld(false);
+            fullControlRef.current(false);
         };
         const onKeyUp = (e: KeyboardEvent) => {
             if (e.key === 'Control') release();
@@ -765,7 +880,7 @@ function MatchTable({
             return;
         }
         setActiveEmote(text);
-        window.setTimeout(() => setActiveEmote((curr) => (curr === text ? null : curr)), EMOTE_MS);
+        restartTimer(emoteTimer, EMOTE_MS, () => setActiveEmote((curr) => (curr === text ? null : curr)));
     }
 
     function toggleOpponentEmotes() {
@@ -782,16 +897,20 @@ function MatchTable({
         if (!text) return;
         const { seat, key } = emote;
         setOpponentEmotes((shown) => ({ ...shown, [seat]: { text, key } }));
-        // Not cleared when the next emote comes: each bubble ends on its own, and only if it is still the one shown.
-        window.setTimeout(
-            () =>
+        // One timer per seat: the next emote from it restarts the bubble instead of stacking a second hiding.
+        const previous = opponentEmoteTimers.current.get(seat);
+        if (previous !== undefined) window.clearTimeout(previous);
+        opponentEmoteTimers.current.set(
+            seat,
+            window.setTimeout(() => {
+                opponentEmoteTimers.current.delete(seat);
                 setOpponentEmotes((shown) => {
                     if (shown[seat]?.key !== key) return shown;
                     const rest = { ...shown };
                     delete rest[seat];
                     return rest;
-                }),
-            EMOTE_MS,
+                });
+            }, EMOTE_MS),
         );
         // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once per emote received
     }, [emote?.key]);
@@ -848,7 +967,7 @@ function MatchTable({
             // Where it was dropped says whom it attacks: a planeswalker's card, or the player. The engine asks "whom?"
             // next when there is more than one choice, and that question is answered from here.
             const droppedOn = target?.closest<HTMLElement>('[data-card-id]');
-            const walker = droppedOn ? findCard(view, Number(droppedOn.dataset.cardId)) : null;
+            const walker = droppedOn ? (cardIndex.get(Number(droppedOn.dataset.cardId)) ?? null) : null;
             if (walker && walker.controller_seat !== mySeat && /planeswalker|battle/i.test(walker.type_line)) {
                 attackIntentRef.current = { card: walker.id };
                 void choose(drag.option);
@@ -1032,22 +1151,22 @@ function MatchTable({
                     { transform: 'translate(-3px, 2px)', offset: 0.7 },
                     { transform: 'translate(0, 0)' },
                 ],
-                { duration: 900, delay: index * 160 },
+                { duration: motionMs(900), delay: motionMs(index * 160) },
             );
         });
     }, [combatKey, view.phase, view.turn, view.combat]);
 
     /** Every permanent fighting in the combat under way, with its part in it. */
-    const combat = combatRoles(view);
+    const combat = useMemo(() => combatRoles(view), [view.combat]);
     /** A choice about cards the table does not show (a dig, a scry) or that places cards opens its own window. */
-    const choosingCards = prompt?.searchable ? false : needsCardChoice(prompt, (id) => findCard(view, id) !== null);
+    const choosingCards = prompt?.searchable ? false : needsCardChoice(prompt, (id) => cardIndex.has(id));
     // A decision answered by picking a card on the table (a spell resolving that asks which creature, say): the stack
     // popup would cover the cards to pick, so it shrinks to its pill at the top until the player opens it.
     const boardPick =
         !!prompt &&
         prompt.seat === mySeat &&
         prompt.kind !== 'priority' &&
-        prompt.options.some((option) => option.card_id !== null && findCard(view, option.card_id) !== null);
+        prompt.options.some((option) => option.card_id !== null && cardIndex.has(option.card_id));
     const stackCollapsed = stackMinimized || (boardPick && stackShownFor !== prompt?.prompt_id);
     /** Play or draw is answered on the opening roll screen, not in the prompt bar. */
     const choosingOpening = prompt?.kind === 'play_or_draw' && view.opening !== null;
@@ -1083,7 +1202,7 @@ function MatchTable({
         (option, index, all) => all.findIndex((o) => o.kind === option.kind && o.label === option.label) === index,
     );
     const selectedCard =
-        selectedId === null ? null : (findCard(view, selectedId) ?? selectedActions.find((o) => o.card)?.card ?? null);
+        selectedId === null ? null : (cardIndex.get(selectedId) ?? selectedActions.find((o) => o.card)?.card ?? null);
     // On a touch screen a hand card takes two taps to play while the seat holds priority (see handTap).
     const twoTapHand = coarse && prompt?.kind === 'priority';
 
@@ -1094,7 +1213,7 @@ function MatchTable({
         const refused = rejected.current;
         if (refused && refused.id === prompt.prompt_id && performance.now() - refused.at < REFUSED_HOLD_MS) return;
         if (option.kind === 'cast' || option.kind === 'activate') {
-            const source = option.card ?? (option.card_id !== null ? findCard(view, option.card_id) : null);
+            const source = option.card ?? (option.card_id !== null ? (cardIndex.get(option.card_id) ?? null) : null);
             if (source) setCastingCard(source);
         }
         setBusy(true);
@@ -1313,70 +1432,62 @@ function MatchTable({
         };
     }
 
-    if (!me) {
-        return <p className="px-6 py-16 text-sm text-ink-muted">Your seat is missing from this match.</p>;
-    }
-
-    const myCommander = me.command.find((c) => c.commander);
-    const myCommanderArt = commanderOf(mySeat, me.command);
-
-    const zoneCards =
-        zone && zone.zone !== 'deck'
-            ? (view.players.find((player) => player.seat === zone.seat)?.[zone.zone] ?? [])
-            : [];
-
     // Whole cards or art crops change only each card's picture: every size and place on the table stays the same.
     const wholeCards = cardStyle !== 'art';
     const faceMode: StageMode = wholeCards ? 'realistic' : 'compact';
-    const L = tableLayout(stage.width, stage.height, opponents.length, boardView, faceMode);
+    // The layout is rebuilt only when the table it lays out really changes, not on every render of the page.
+    const L = useMemo(
+        () => tableLayout(stage.width, stage.height, opponents.length, boardView, faceMode),
+        [stage.width, stage.height, opponents.length, boardView, faceMode],
+    );
     const W = stage.width;
-    const fights = fightColors(view.combat);
+    const fights = useMemo(() => fightColors(view.combat), [view.combat]);
     const attackedSeats = new Set(
         view.combat.filter((line) => line.defender_card_id === null).map((line) => line.defender_seat),
     );
     const seatSleeve = (seat: number) =>
         seat === mySeat ? sleeveId : (seats.find((s) => s.seat === seat)?.sleeve ?? null);
     const seatBot = (seat: number) => seats.find((s) => s.seat === seat)?.is_bot ?? false;
-    const tintOf = (seat: number) =>
-        seat === mySeat
-            ? MY_TINT
-            : SEAT_TINTS[
-                  Math.max(
-                      0,
-                      opponents.findIndex((player) => player.seat === seat),
-                  ) % SEAT_TINTS.length
-              ];
-    const actionable = (card: CardView) => (optionsByCard.get(card.id)?.length ?? 0) > 0;
+    const tintOf = (seat: number) => tintFor(seat, mySeat, opponents);
+    const actionable = useCallback((card: CardView) => (optionsByCard.get(card.id)?.length ?? 0) > 0, [optionsByCard]);
 
-    // A short heading over the dock when blocking: who the fight is with, and what to click.
-    const dockHeading =
-        prompt?.kind === 'blockers'
-            ? blockFollowUp
-                ? { title: `Block with ${blockerName ?? 'your creature'}`, detail: 'Click an attacking creature' }
-                : {
-                      title: 'Choose blockers',
-                      // The engine says what is wrong with the declaration, or that Auto-block found nothing worth it,
-                      // after the " · " of its title.
-                      detail:
-                          blockProblem(prompt.title) ??
-                          `${attackersFacingMe.length} attacker${attackersFacingMe.length === 1 ? '' : 's'} · ${blockedCount} assigned · click a creature, then an attacker`,
-                  }
-            : null;
-    const actionHint =
-        dockHeading?.detail ??
-        (prompt?.kind === 'pay_mana'
-            ? payManaHint(prompt, (id) => me?.battlefield.find((c) => c.id === id)?.name ?? null)
-            : prompt && plainOptions.length === 0 && optionsByCard.size > 0
-              ? selectedId === null
-                  ? 'Tap a highlighted card to select it. Hold it for details.'
-                  : prompt.kind === 'choose_card'
-                    ? 'Tap the selected card again to choose it.'
-                    : 'Tap the selected card again to play it.'
-              : null);
-    // On a choice made one pick at a time, the count comes first: how many are chosen and how many are still owed.
-    const progress = selectionLine(prompt);
-    const dockHint = progress && actionHint ? `${progress}. ${actionHint}` : (progress ?? actionHint);
-    const dockShown = !finished && !choosingCards && !(prompt?.searchable ?? false) && !choosingOpening;
+    // A battlefield card keeps the callbacks the table handed it when it first appeared: they look the card up by id
+    // and run the latest action, so a card that re-renders for another reason never goes stale and a card that does
+    // not re-render still acts on the current prompt.
+    const fieldActions = useRef<{
+        tap: (card: CardView) => void;
+        block: (card: CardView) => void;
+        opponent: (card: CardView) => void;
+        target: (card: CardView) => void;
+        hold: (card: CardView) => void;
+        holdEnd: (card: CardView) => void;
+        details: (card: CardView) => void;
+    }>({
+        tap: () => {},
+        block: () => {},
+        opponent: () => {},
+        target: () => {},
+        hold: () => {},
+        holdEnd: () => {},
+        details: () => {},
+    });
+    const cardById = useRef<Map<number, CardView>>(cardIndex);
+    const fieldHandlerCache = useRef(new Map<string, () => void>());
+    const fieldCardRef = useRef<(args: FieldCardArgs, seat: number) => ReactNode>(() => null);
+    const fieldRenderers = useRef(new Map<number, (args: FieldCardArgs) => ReactNode>());
+
+    function fieldHandler(kind: keyof typeof fieldActions.current, cardId: number): () => void {
+        const key = `${kind}:${cardId}`;
+        let handler = fieldHandlerCache.current.get(key);
+        if (!handler) {
+            handler = () => {
+                const card = cardById.current.get(cardId);
+                if (card) fieldActions.current[kind](card);
+            };
+            fieldHandlerCache.current.set(key, handler);
+        }
+        return handler;
+    }
 
     /** A permanent on the stage: the prototype's face on a TableCard, which keeps every action of the old table. */
     function fieldCard({ card, w, h, row, role, under }: FieldCardArgs, seat: number) {
@@ -1390,11 +1501,22 @@ function MatchTable({
         const fight = fights.get(card.id);
         const onTap = mine
             ? canBlock
-                ? () => blockWith(card)
-                : () => tapCard(card)
+                ? fieldHandler('block', card.id)
+                : fieldHandler('tap', card.id)
             : isTarget
-              ? () => targetCard(card)
-              : () => opponentCardAction(card);
+              ? fieldHandler('target', card.id)
+              : fieldHandler('opponent', card.id);
+        const sleeveId = seatSleeve(seat);
+        const hit = blockerDamageById.get(card.id) || undefined;
+        const faceSignature = [
+            faceMode,
+            row,
+            mine ? 'near' : L.multi ? 'small' : 'far',
+            role ?? '',
+            aim ?? '',
+            hit ?? '',
+            sleeveId ?? '',
+        ].join('|');
         return (
             <div
                 onPointerDown={
@@ -1429,20 +1551,20 @@ function MatchTable({
                     selected={selectedId === card.id}
                     title={card.name}
                     onClick={onTap}
-                    onHold={() => holdZoom(card, 'board')}
-                    onHoldEnd={() => releaseZoom(card)}
-                    onDetails={() => setInspected(card)}
+                    onHold={fieldHandler('hold', card.id)}
+                    onHoldEnd={fieldHandler('holdEnd', card.id)}
+                    onDetails={fieldHandler('details', card.id)}
                     combat={role}
-                    frame={{ ...frameVars(frameColors(card)), ...(fight ? { '--fight': fight, '--pc': fight } : {}) }}
-                    attrs={{
-                        'data-fight': fight ? '' : undefined,
-                        'data-side': mine ? 'near' : 'far',
-                        'data-can-block': canBlock ? '' : undefined,
-                        'data-can-attack': canAttack ? '' : undefined,
-                        'data-aim': aim,
-                        'data-auto-pay': autoPayIds.has(card.id) ? '' : undefined,
-                    }}
-                    face={
+                    frame={fieldFrame(card, fight)}
+                    attrs={fieldAttrs(card, {
+                        fight,
+                        mine,
+                        canBlock,
+                        canAttack,
+                        aim,
+                        autoPay: autoPayIds.has(card.id),
+                    })}
+                    face={fieldFace(card, faceSignature, () => (
                         <StageFace
                             card={card}
                             mode={faceMode}
@@ -1450,14 +1572,26 @@ function MatchTable({
                             small={!mine && L.multi}
                             combat={role}
                             aim={aim}
-                            hit={blockerDamageById.get(card.id) || undefined}
-                            sleeveId={seatSleeve(seat)}
+                            hit={hit}
+                            sleeveId={sleeveId}
                         />
-                    }
+                    ))}
                 />
             </div>
         );
     }
+
+    fieldCardRef.current = fieldCard;
+    cardById.current = cardIndex;
+    fieldActions.current = {
+        tap: tapCard,
+        block: blockWith,
+        opponent: opponentCardAction,
+        target: targetCard,
+        hold: (card) => holdZoom(card, 'board'),
+        holdEnd: releaseZoom,
+        details: (card) => setInspected(card),
+    };
 
     /** A commander in its zone: the card with a foil sweep. It can still be cast from there. */
     function commanderCard(card: CardView, seat: number, w: number, h: number) {
@@ -1488,7 +1622,7 @@ function MatchTable({
                     onHold={() => holdZoom(card, 'command')}
                     onHoldEnd={() => releaseZoom(card)}
                     onDetails={() => setInspected(card)}
-                    frame={frameVars(frameColors(card))}
+                    frame={frameVarsFor(card)}
                     face={
                         <>
                             <StageFace card={card} mode={faceMode} sleeveId={seatSleeve(seat)} bare={w < 60} />
@@ -1500,12 +1634,273 @@ function MatchTable({
         );
     }
 
+    // The mats, the piles and the plane: laid out once per table size and layout, not once per render.
+    const {
+        shift,
+        pileCard,
+        myField,
+        myFrame,
+        myRowWidth,
+        opponentRowWidth,
+        myPiles,
+        myPileCard,
+        myCommanderAt,
+        opponentPiles,
+        PLATE_COMMANDER,
+        myRowCx,
+        opponentRowShift,
+        boardLayout,
+        stageBackground,
+        fieldX,
+        fieldW,
+        myFieldW,
+    } = useMemo(() => {
+        // The opponent's side is laid out from the top of the stage, then pushed up the tilted plane by this much.
+        const shift = L.opponent.shift;
+        // Library, graveyard and exile are the size of a card on the battlefield, as on a real table.
+        const pileCard: [number, number] = L.pile;
+        const [pileW, pileH] = pileCard;
+        const PILE_GAP = 20;
+        /** The least open ground between the two sides' mats. */
+        const FRAME_GAP = 24;
+        // Each field frame is a playmat and holds only its cards. Toward the seam it takes at most half the open
+        // ground between the two sides' rows, so the frames never meet. Its outer edge is fixed by the layout: the
+        // viewer's mat ends above the viewer's portrait, commander and hand, and the opponent's begins below the
+        // opponent's portrait, so nothing but cards ever stands on a mat.
+        const opponentRowsBottom = Math.max(
+            L.opponent.landY + L.opponent.land[1],
+            L.opponent.creatureY + L.opponent.creature[1],
+        );
+        const rowsGap = Math.min(L.me.landY, L.me.creatureY) - (opponentRowsBottom - shift);
+        const seamPad = Math.max(10, Math.min(30, Math.floor((rowsGap - 2 * FRAME_GAP) / 2)));
+        const rowsOf = (
+            side: typeof L.me | typeof L.opponent,
+            x: number,
+            w: number,
+            toSeam: 'up' | 'down',
+            lift = 0,
+        ) => {
+            const rowsBottom = Math.max(side.landY + side.land[1], side.creatureY + side.creature[1]);
+            // The viewer's mat begins at its nameplate, which runs along its top edge.
+            const top =
+                toSeam === 'up' ? (side as typeof L.me).plateTop - 6 : (side as typeof L.opponent).matTop - lift;
+            const bottom = toSeam === 'down' ? rowsBottom + seamPad - lift : (side as typeof L.me).matBottom;
+            return { x, y: top, w, h: bottom - top };
+        };
+        // With one opponent both mats are one shape: centred, as wide as the stage allows with a pile column on each
+        // side, the same height, each with its nameplate inside along its top edge and its piles beside it in the same
+        // places.
+        const oneVsOneW = Math.min(1240, W - 2 * (24 + pileW + PILE_GAP));
+        // On the four-player table the viewer's piles are a two-by-two block outside its mat on the left, mirrored by
+        // as much open table on the right, under the dock.
+        const [myPileW, myPileH] = [62, 86];
+        const PILE_CELL_GAP = 10;
+        const myPileBlock = myPileW + PILE_CELL_GAP + myPileW;
+        // On the four-player table the viewer's mat reaches down beside the action dock, so it stops short of the
+        // dock, and leaves as much table on its left, so it stays centred under the opponents and the stack.
+        const multiInset = Math.max(20 + myPileBlock + 18, W - (L.dock.x - 16));
+        const fieldW = L.multi ? W - 2 * multiInset : oneVsOneW;
+        const fieldX = Math.round((W - fieldW) / 2);
+        const myFieldW = fieldW;
+        // One opponent: each mat runs from just above its nameplate to past its last row, the same height for both.
+        const matHeight = L.me.matBottom - (L.me.plateTop - 6);
+        // The hologram's frames sit exactly where each side's cards are played.
+        const myField = { x: fieldX, y: L.seam + 10, w: myFieldW, h: Math.max(0, L.me.matBottom - L.seam - 10) };
+        const nearFrame = L.multi
+            ? rowsOf(L.me, fieldX, myFieldW, 'up')
+            : { x: fieldX, y: L.me.plateTop - 6, w: fieldW, h: matHeight };
+        const farFrames = L.multi
+            ? L.opponent.panels
+                  .slice(0, opponents.length)
+                  .map((panel) => rowsOf(L.opponent, panel.x + 12, panel.width - 24, 'down'))
+            : [{ x: fieldX, y: L.opponent.portraitTop - 6 - shift, w: fieldW, h: matHeight }];
+        // The two sides' mats never meet: where their pads would cross, both stop short of the line halfway between
+        // them.
+        const farBottom = Math.max(...farFrames.map((f) => f.y + f.h));
+        const framesMeet = farBottom + FRAME_GAP > nearFrame.y;
+        const between = (farBottom + nearFrame.y) / 2;
+        const myFrame = framesMeet
+            ? {
+                  ...nearFrame,
+                  y: Math.round(between + FRAME_GAP / 2),
+                  h: nearFrame.y + nearFrame.h - Math.round(between + FRAME_GAP / 2),
+              }
+            : nearFrame;
+        const opponentFrames = framesMeet
+            ? farFrames.map((f) => ({ ...f, h: Math.min(f.h, Math.round(between - FRAME_GAP / 2) - f.y) }))
+            : farFrames;
+        // On the four-player table every mat spans the table's width and holds its own piles in two columns at one
+        // end: the viewer's at the left (the dock takes the right), each opponent's at the right of its panel.
+        // The rows fill their frame, short of its rounded corners.
+        // With one opponent both sides' rows share one width, centred, and stop short of the action dock on the right,
+        // so no card of the viewer's lies under the dock while the mat runs on beneath it.
+        const oneVsOneRows = Math.min(fieldW - 40, 2 * (L.dock.x - 16 - L.cx));
+        const myRowWidth = L.multi ? myFieldW - 40 : oneVsOneRows;
+        const opponentRowWidth = L.multi ? L.opponent.rowWidth : oneVsOneRows;
+        // With one opponent the piles lie beside the mat, so it holds only the cards in play. Both sides place them
+        // alike, in one column on the left from the mat's top edge down: library, graveyard, exile. The right side
+        // stays open: the tilted plane widens toward the viewer, and there the action dock stands over it. The
+        // commander rides on the nameplate. A four-player table has no room beside its fields, so there they lie in
+        // the field's corner.
+        const pileSlot = pileH + 12;
+        const pilePlaces = (
+            frame: { x: number; w: number },
+            side: typeof L.me | typeof L.opponent,
+            libraryOn: 'right' | 'left',
+            top = 0,
+        ) => {
+            const land = side.landY + (side.land[1] - pileH) / 2;
+            const creature = side.creatureY + (side.creature[1] - pileH) / 2;
+            if (L.multi) {
+                const step = (pileW + 16) * (libraryOn === 'right' ? 1 : -1);
+                const inner = libraryOn === 'right' ? frame.x + frame.w - 20 - pileW : frame.x + 20;
+                return {
+                    library: [inner, land] as [number, number],
+                    graveyard: [inner, creature] as [number, number],
+                    exile: [inner - step, creature] as [number, number],
+                };
+            }
+            const left = frame.x - PILE_GAP - pileW;
+            return {
+                library: [left, top] as [number, number],
+                graveyard: [left, top + pileSlot] as [number, number],
+                exile: [left, top + 2 * pileSlot] as [number, number],
+            };
+        };
+        // With several opponents the viewer's block stands outside its mat on the left, halfway down it: library and
+        // graveyard over exile.
+        const myPiles = L.multi
+            ? (() => {
+                  const middle =
+                      (Math.min(L.me.creatureY, L.me.landY) +
+                          Math.max(L.me.landY + L.me.land[1], L.me.creatureY + L.me.creature[1])) /
+                      2;
+                  const top = Math.round(middle - myPileH - PILE_CELL_GAP / 2);
+                  const inner = fieldX - 18 - myPileW;
+                  const outer = inner - PILE_CELL_GAP - myPileW;
+                  return {
+                      library: [inner, top] as [number, number],
+                      graveyard: [outer, top] as [number, number],
+                      exile: [inner, top + myPileH + PILE_CELL_GAP] as [number, number],
+                  };
+              })()
+            : pilePlaces(myFrame, L.me, 'right', L.me.plateTop);
+        const myPileCard: [number, number] = L.multi ? [myPileW, myPileH] : pileCard;
+        // On the four-player table the viewer's commander fills the free cell of its pile block, under the graveyard.
+        const myCommanderAt: [number, number] = [myPiles.graveyard[0], myPiles.exile[1]];
+        // The opponent's are placed in its own coordinates, before the shift up the plane.
+        const opponentPiles = pilePlaces(
+            opponentFrames[0],
+            L.opponent,
+            L.multi ? 'left' : 'right',
+            L.opponent.portraitTop,
+        );
+        // With one opponent each commander is a small card on its owner's nameplate, the same for both sides.
+        const PLATE_COMMANDER: [number, number] = [34, 47];
+        // On the four-player table the viewer's rows make room for the piles in the corner.
+        const myRowCx = fieldX + myFieldW / 2;
+        const opponentRowShift = 0;
+        const opponentBottom = Math.max(...opponentFrames.map((f) => f.y + f.h));
+        const boardLayout: BoardLayout = {
+            width: W,
+            height: stage.height,
+            seam: Math.round((opponentBottom + myFrame.y) / 2),
+            cx: L.cx,
+            // The near edge of the viewer's mat stays put, so it lines up with the hand drawn over the plane.
+            pivot: L.me.matBottom,
+            fields: [myFrame, ...opponentFrames],
+        };
+        const stageBackground = L.multi
+            ? [
+                  ...L.opponent.panels.map(
+                      (panel, i) =>
+                          `radial-gradient(40% 50% at ${((panel.cx / W) * 100).toFixed(1)}% -6%, ${tintFor(opponents[i].seat, mySeat, opponents)}66, transparent 70%)`,
+                  ),
+                  'radial-gradient(110% 60% at 50% 106%, rgb(255 90 61 / 0.42), rgb(255 90 61 / 0) 62%)',
+                  'radial-gradient(ellipse at 50% 50%, #1b1f33 0%, #0d0f1a 70%, #07080d 100%)',
+              ].join(', ')
+            : undefined;
+        return {
+            shift,
+            pileCard,
+            myField,
+            myFrame,
+            myRowWidth,
+            opponentRowWidth,
+            myPiles,
+            myPileCard,
+            myCommanderAt,
+            opponentPiles,
+            PLATE_COMMANDER,
+            myRowCx,
+            opponentRowShift,
+            boardLayout,
+            stageBackground,
+            fieldX,
+            fieldW,
+            myFieldW,
+        };
+    }, [L, W, stage.height, mySeat, opponents]);
+
+    // One renderer object per seat, so a memoized seat keeps seeing the same function while the latest fieldCard
+    // behind it reads the current prompt.
+    function renderFieldFor(seat: number): (args: FieldCardArgs) => ReactNode {
+        const cached = fieldRenderers.current.get(seat);
+        if (cached) return cached;
+        const render = (args: FieldCardArgs) => fieldCardRef.current(args, seat);
+        fieldRenderers.current.set(seat, render);
+        return render;
+    }
+    /** What the cards show beyond the layout: the picked card, the picked targets and the prompt they belong to. */
+    const fieldToken = `${selectedId ?? ''}|${pickedTargetIds.join(',')}|${prompt?.prompt_id ?? ''}`;
     const fieldProps = (seat: number) => ({
         combat,
         actionable,
-        renderCard: (args: FieldCardArgs) => fieldCard(args, seat),
+        renderCard: renderFieldFor(seat),
+        token: fieldToken,
     });
 
+    if (!me) {
+        return <p className="px-6 py-16 text-sm text-ink-muted">Your seat is missing from this match.</p>;
+    }
+
+    const myCommander = me.command.find((c) => c.commander);
+    const myCommanderArt = commanderOf(mySeat, me.command);
+
+    const zoneCards =
+        zone && zone.zone !== 'deck'
+            ? (view.players.find((player) => player.seat === zone.seat)?.[zone.zone] ?? [])
+            : [];
+
+    // A short heading over the dock when blocking: who the fight is with, and what to click.
+    const dockHeading =
+        prompt?.kind === 'blockers'
+            ? blockFollowUp
+                ? { title: `Block with ${blockerName ?? 'your creature'}`, detail: 'Click an attacking creature' }
+                : {
+                      title: 'Choose blockers',
+                      // The engine says what is wrong with the declaration, or that Auto-block found nothing worth it,
+                      // after the " · " of its title.
+                      detail:
+                          blockProblem(prompt.title) ??
+                          `${attackersFacingMe.length} attacker${attackersFacingMe.length === 1 ? '' : 's'} · ${blockedCount} assigned · click a creature, then an attacker`,
+                  }
+            : null;
+    const actionHint =
+        dockHeading?.detail ??
+        (prompt?.kind === 'pay_mana'
+            ? payManaHint(prompt, (id) => me?.battlefield.find((c) => c.id === id)?.name ?? null)
+            : prompt && plainOptions.length === 0 && optionsByCard.size > 0
+              ? selectedId === null
+                  ? 'Tap a highlighted card to select it. Hold it for details.'
+                  : prompt.kind === 'choose_card'
+                    ? 'Tap the selected card again to choose it.'
+                    : 'Tap the selected card again to play it.'
+              : null);
+    // On a choice made one pick at a time, the count comes first: how many are chosen and how many are still owed.
+    const progress = selectionLine(prompt);
+    const dockHint = progress && actionHint ? `${progress}. ${actionHint}` : (progress ?? actionHint);
+    const dockShown = !finished && !choosingCards && !(prompt?.searchable ?? false) && !choosingOpening;
     // The hand fans out over the bottom edge; with many cards the step shrinks so it keeps clear of the dock.
     const hand = me.hand;
     const handRoom = W - 2 * 262;
@@ -1519,158 +1914,6 @@ function MatchTable({
     const handStep =
         hand.length > 1 ? Math.min(handBox.step, (handRoom - handBox.width) / (hand.length - 1)) : handBox.step;
     const handLeft = L.cx - (handBox.width + handStep * (hand.length - 1)) / 2;
-
-    // The opponent's side is laid out from the top of the stage, then pushed up the tilted plane by this much.
-    const shift = L.opponent.shift;
-    // Library, graveyard and exile are the size of a card on the battlefield, as on a real table.
-    const pileCard: [number, number] = L.pile;
-    const [pileW, pileH] = pileCard;
-    const PILE_GAP = 20;
-    /** The least open ground between the two sides' mats. */
-    const FRAME_GAP = 24;
-    // Each field frame is a playmat and holds only its cards. Toward the seam it takes at most half the open ground
-    // between the two sides' rows, so the frames never meet. Its outer edge is fixed by the layout: the viewer's mat
-    // ends above the viewer's portrait, commander and hand, and the opponent's begins below the opponent's portrait,
-    // so nothing but cards ever stands on a mat.
-    const opponentRowsBottom = Math.max(
-        L.opponent.landY + L.opponent.land[1],
-        L.opponent.creatureY + L.opponent.creature[1],
-    );
-    const rowsGap = Math.min(L.me.landY, L.me.creatureY) - (opponentRowsBottom - shift);
-    const seamPad = Math.max(10, Math.min(30, Math.floor((rowsGap - 2 * FRAME_GAP) / 2)));
-    const rowsOf = (side: typeof L.me | typeof L.opponent, x: number, w: number, toSeam: 'up' | 'down', lift = 0) => {
-        const rowsBottom = Math.max(side.landY + side.land[1], side.creatureY + side.creature[1]);
-        // The viewer's mat begins at its nameplate, which runs along its top edge.
-        const top = toSeam === 'up' ? (side as typeof L.me).plateTop - 6 : (side as typeof L.opponent).matTop - lift;
-        const bottom = toSeam === 'down' ? rowsBottom + seamPad - lift : (side as typeof L.me).matBottom;
-        return { x, y: top, w, h: bottom - top };
-    };
-    // With one opponent both mats are one shape: centred, as wide as the stage allows with a pile column on each
-    // side, the same height, each with its nameplate inside along its top edge and its piles beside it in the same
-    // places.
-    const oneVsOneW = Math.min(1240, W - 2 * (24 + pileW + PILE_GAP));
-    // On the four-player table the viewer's piles are a two-by-two block outside its mat on the left, mirrored by as
-    // much open table on the right, under the dock.
-    const [myPileW, myPileH] = [62, 86];
-    const PILE_CELL_GAP = 10;
-    const myPileBlock = myPileW + PILE_CELL_GAP + myPileW;
-    // On the four-player table the viewer's mat reaches down beside the action dock, so it stops short of the dock,
-    // and leaves as much table on its left, so it stays centred under the opponents and the stack.
-    const multiInset = Math.max(20 + myPileBlock + 18, W - (L.dock.x - 16));
-    const fieldW = L.multi ? W - 2 * multiInset : oneVsOneW;
-    const fieldX = Math.round((W - fieldW) / 2);
-    const myFieldW = fieldW;
-    // One opponent: each mat runs from just above its nameplate to past its last row, the same height for both.
-    const matHeight = L.me.matBottom - (L.me.plateTop - 6);
-    // The hologram's frames sit exactly where each side's cards are played.
-    const myField = { x: fieldX, y: L.seam + 10, w: myFieldW, h: Math.max(0, L.me.matBottom - L.seam - 10) };
-    const nearFrame = L.multi
-        ? rowsOf(L.me, fieldX, myFieldW, 'up')
-        : { x: fieldX, y: L.me.plateTop - 6, w: fieldW, h: matHeight };
-    const farFrames = L.multi
-        ? L.opponent.panels
-              .slice(0, opponents.length)
-              .map((panel) => rowsOf(L.opponent, panel.x + 12, panel.width - 24, 'down'))
-        : [{ x: fieldX, y: L.opponent.portraitTop - 6 - shift, w: fieldW, h: matHeight }];
-    // The two sides' mats never meet: where their pads would cross, both stop short of the line halfway between them.
-    const farBottom = Math.max(...farFrames.map((f) => f.y + f.h));
-    const framesMeet = farBottom + FRAME_GAP > nearFrame.y;
-    const between = (farBottom + nearFrame.y) / 2;
-    const myFrame = framesMeet
-        ? {
-              ...nearFrame,
-              y: Math.round(between + FRAME_GAP / 2),
-              h: nearFrame.y + nearFrame.h - Math.round(between + FRAME_GAP / 2),
-          }
-        : nearFrame;
-    const opponentFrames = framesMeet
-        ? farFrames.map((f) => ({ ...f, h: Math.min(f.h, Math.round(between - FRAME_GAP / 2) - f.y) }))
-        : farFrames;
-    // On the four-player table every mat spans the table's width and holds its own piles in two columns at one end:
-    // the viewer's at the left (the dock takes the right), each opponent's at the right of its panel.
-    // The rows fill their frame, short of its rounded corners.
-    // With one opponent both sides' rows share one width, centred, and stop short of the action dock on the right, so
-    // no card of the viewer's lies under the dock while the mat runs on beneath it.
-    const oneVsOneRows = Math.min(fieldW - 40, 2 * (L.dock.x - 16 - L.cx));
-    const myRowWidth = L.multi ? myFieldW - 40 : oneVsOneRows;
-    const opponentRowWidth = L.multi ? L.opponent.rowWidth : oneVsOneRows;
-    // With one opponent the piles lie beside the mat, so it holds only the cards in play. Both sides place them alike,
-    // in one column on the left from the mat's top edge down: library, graveyard, exile. The right side stays open: the
-    // tilted plane widens toward the viewer, and there the action dock stands over it. The commander rides on the
-    // nameplate. A four-player table has no room beside its fields, so there they lie in the field's corner.
-    const pileSlot = pileH + 12;
-    const pilePlaces = (
-        frame: { x: number; w: number },
-        side: typeof L.me | typeof L.opponent,
-        libraryOn: 'right' | 'left',
-        top = 0,
-    ) => {
-        const land = side.landY + (side.land[1] - pileH) / 2;
-        const creature = side.creatureY + (side.creature[1] - pileH) / 2;
-        if (L.multi) {
-            const step = (pileW + 16) * (libraryOn === 'right' ? 1 : -1);
-            const inner = libraryOn === 'right' ? frame.x + frame.w - 20 - pileW : frame.x + 20;
-            return {
-                library: [inner, land] as [number, number],
-                graveyard: [inner, creature] as [number, number],
-                exile: [inner - step, creature] as [number, number],
-            };
-        }
-        const left = frame.x - PILE_GAP - pileW;
-        return {
-            library: [left, top] as [number, number],
-            graveyard: [left, top + pileSlot] as [number, number],
-            exile: [left, top + 2 * pileSlot] as [number, number],
-        };
-    };
-    // With several opponents the viewer's block stands outside its mat on the left, halfway down it: library and
-    // graveyard over exile.
-    const myPiles = L.multi
-        ? (() => {
-              const middle =
-                  (Math.min(L.me.creatureY, L.me.landY) +
-                      Math.max(L.me.landY + L.me.land[1], L.me.creatureY + L.me.creature[1])) /
-                  2;
-              const top = Math.round(middle - myPileH - PILE_CELL_GAP / 2);
-              const inner = fieldX - 18 - myPileW;
-              const outer = inner - PILE_CELL_GAP - myPileW;
-              return {
-                  library: [inner, top] as [number, number],
-                  graveyard: [outer, top] as [number, number],
-                  exile: [inner, top + myPileH + PILE_CELL_GAP] as [number, number],
-              };
-          })()
-        : pilePlaces(myFrame, L.me, 'right', L.me.plateTop);
-    const myPileCard: [number, number] = L.multi ? [myPileW, myPileH] : pileCard;
-    // On the four-player table the viewer's commander fills the free cell of its pile block, under the graveyard.
-    const myCommanderAt: [number, number] = [myPiles.graveyard[0], myPiles.exile[1]];
-    // The opponent's are placed in its own coordinates, before the shift up the plane.
-    const opponentPiles = pilePlaces(opponentFrames[0], L.opponent, L.multi ? 'left' : 'right', L.opponent.portraitTop);
-    // With one opponent each commander is a small card on its owner's nameplate, the same for both sides.
-    const PLATE_COMMANDER: [number, number] = [34, 47];
-    // On the four-player table the viewer's rows make room for the piles in the corner.
-    const myRowCx = fieldX + myFieldW / 2;
-    const opponentRowShift = 0;
-    const opponentBottom = Math.max(...opponentFrames.map((f) => f.y + f.h));
-    const boardLayout: BoardLayout = {
-        width: W,
-        height: stage.height,
-        seam: Math.round((opponentBottom + myFrame.y) / 2),
-        cx: L.cx,
-        // The near edge of the viewer's mat stays put, so it lines up with the hand drawn over the plane.
-        pivot: L.me.matBottom,
-        fields: [myFrame, ...opponentFrames],
-    };
-    const stageBackground = L.multi
-        ? [
-              ...L.opponent.panels.map(
-                  (panel, i) =>
-                      `radial-gradient(40% 50% at ${((panel.cx / W) * 100).toFixed(1)}% -6%, ${tintOf(opponents[i].seat)}66, transparent 70%)`,
-              ),
-              'radial-gradient(110% 60% at 50% 106%, rgb(255 90 61 / 0.42), rgb(255 90 61 / 0) 62%)',
-              'radial-gradient(ellipse at 50% 50%, #1b1f33 0%, #0d0f1a 70%, #07080d 100%)',
-          ].join(', ')
-        : undefined;
 
     return (
         <div
@@ -2004,7 +2247,7 @@ function MatchTable({
                         right={L.settings.x + 44}
                         y={L.settings.y + 52}
                         lines={view.log ?? []}
-                        cardOf={(id) => findCard(view, id)}
+                        cardIndex={cardIndex}
                         onShowCard={(card) => setInspected(card)}
                         onClose={closeLog}
                     />
@@ -2368,17 +2611,6 @@ function combatRoles(view: MatchView): Map<number, CombatRole> {
 function HoverPreview({ hidden, sleeveOf }: { hidden: boolean; sleeveOf: (seat: number) => string | null }) {
     const hovered = hoveredCardValue.use();
     return <FloatingCardHover hovered={hovered} hidden={hidden} sleeveOf={sleeveOf} />;
-}
-
-/** The card with this engine id, wherever it sits on the table. */
-function findCard(view: MatchView, id: number): CardView | null {
-    for (const player of view.players) {
-        for (const cards of [player.hand, player.battlefield, player.graveyard, player.exile, player.command]) {
-            const found = cards.find((card) => card.id === id);
-            if (found) return found;
-        }
-    }
-    return null;
 }
 
 /** The blocker of "Block with X: which attacker?", as the engine words the follow-up prompt. */

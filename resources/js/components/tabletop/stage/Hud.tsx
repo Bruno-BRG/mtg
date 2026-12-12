@@ -14,26 +14,6 @@ export const SEAT_TINTS = ['#4fa3ff', '#3fd08a', '#3fd6e0'];
 export const MY_TINT = '#ff5a3d';
 const GOLD = '#f2c46d';
 
-interface PortraitProps {
-    cx: number;
-    top: number;
-    size: number;
-    seat: number;
-    name: string;
-    life: number;
-    tint: string;
-    active: boolean;
-    /** The art behind the portrait: the seat's commander, when it has one. */
-    art: CardView | null;
-    bot: boolean;
-    icon?: ReactNode;
-    targetable: boolean;
-    onTarget: () => void;
-    shaking?: boolean;
-    /** The frame's clock snapshot; the bank shows under the life plate when the table has a clock. */
-    clock?: ClockView | null;
-}
-
 interface ZonesProps {
     x: number;
     y: number;
@@ -181,47 +161,6 @@ export function CommandZone({
         <div className="stage-cmdz" style={{ left: x, top: y }} title={label ? undefined : 'Commander'}>
             {label && <div className="stage-cmdl">Commander</div>}
             {children}
-        </div>
-    );
-}
-
-/** An opponent's hand as a small fan of sleeves with the count (oppHandFan() in the prototype). */
-export function OpponentHand({
-    cx,
-    top,
-    count,
-    sleeveId,
-    seat,
-}: {
-    cx: number;
-    top: number;
-    count: number;
-    sleeveId: string | null;
-    seat: number;
-}) {
-    const shown = Math.min(count, 7);
-    return (
-        <div
-            className="stage-hud stage-opp-hand"
-            style={{ left: cx - 70, top }}
-            title={`Hand: ${count} cards`}
-            data-hand-seat={seat}
-        >
-            {Array.from({ length: shown }, (_, i) => (
-                <div
-                    key={i}
-                    className="stage-opp-hand-card"
-                    style={{
-                        left: 50 + (i - (shown - 1) / 2) * 14,
-                        transform: `rotate(${(i - (shown - 1) / 2) * 7}deg)`,
-                    }}
-                >
-                    <SleeveBack sleeveId={sleeveId} compact />
-                </div>
-            ))}
-            <span className="stage-zc" style={{ left: 58, top: 44, bottom: 'auto', transform: 'none' }}>
-                {count}
-            </span>
         </div>
     );
 }
@@ -409,31 +348,6 @@ export function PlatePiles({
     );
 }
 
-/** Name and a line or two about a seat (the .who block in the prototype). */
-export function SeatLabel({
-    x,
-    y,
-    name,
-    lines,
-    handSeat,
-}: {
-    x: number;
-    y: number;
-    name: string;
-    lines: string[];
-    /** The seat whose hand this label stands for, so a drawn card can fly to it. */
-    handSeat?: number;
-}) {
-    return (
-        <div className="stage-hud stage-who" style={{ left: x, top: y }} data-hand-seat={handSeat}>
-            <b>{name}</b>
-            {lines.map((line) => (
-                <span key={line}>{line}</span>
-            ))}
-        </div>
-    );
-}
-
 /**
  * The game log, opened from the table settings menu: a panel under the settings button with every line, newest at the
  * bottom. A line about a card still on the table shows that card on hover and opens it on click.
@@ -442,7 +356,7 @@ export function GameLog({
     right,
     y,
     lines,
-    cardOf,
+    cardIndex,
     onShowCard,
     onClose,
 }: {
@@ -450,8 +364,8 @@ export function GameLog({
     right: number;
     y: number;
     lines: LogLine[];
-    /** The card a log line is about, still on the table, for a hover that shows it; null when it has gone. */
-    cardOf?: (cardId: number) => CardView | null;
+    /** Every card on the table by engine id: a log line about one still there can show it on hover. */
+    cardIndex?: Map<number, CardView>;
     /** Opens a card, when a log line's card is clicked. */
     onShowCard?: (card: CardView) => void;
     onClose: () => void;
@@ -479,11 +393,13 @@ export function GameLog({
             <ol className="stage-logpanel" aria-label="Game log">
                 {lines.length === 0 && <li className="stage-log">Nothing has happened yet.</li>}
                 {lines.map((line, i) => {
-                    const card = line.card_id != null && cardOf ? cardOf(line.card_id) : null;
+                    const card = line.card_id != null && cardIndex ? (cardIndex.get(line.card_id) ?? null) : null;
                     const count = line.count ?? 1;
+                    // The view keeps only the newest groups, so the list is not append-only: the position counted from
+                    // the end and the line itself identify it, and a line keeps its element as older ones fall away.
                     return (
                         <li
-                            key={i}
+                            key={`${lines.length - i}:${line.type}:${line.text}:${count}`}
                             className={`stage-log stage-log-${line.type}`}
                             ref={i === lines.length - 1 ? end : undefined}
                         >
@@ -589,43 +505,6 @@ export function EffectsChip({
                 <span aria-hidden="true">{effects.length}</span>
             </button>
             {!up && panel}
-        </div>
-    );
-}
-
-/**
- * The card under the pointer, whole, at the left of the table (preview() in the prototype). This is where a card is
- * read; clicking it opens the card large.
- */
-export function CardPreview({
-    x,
-    y,
-    w,
-    h,
-    card,
-    name,
-    onEnlarge,
-}: {
-    x: number;
-    y: number;
-    w: number;
-    h: number;
-    card: ReactNode;
-    name: string;
-    onEnlarge: () => void;
-}) {
-    return (
-        <div className="stage-preview" style={{ left: x, top: y, width: w }}>
-            <button
-                type="button"
-                className="stage-preview-card"
-                style={{ width: w, height: h }}
-                aria-label={`Enlarge ${name}`}
-                onClick={onEnlarge}
-            >
-                {card}
-            </button>
-            <div className="stage-preview-hint">Click to enlarge</div>
         </div>
     );
 }

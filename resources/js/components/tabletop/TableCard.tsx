@@ -77,7 +77,7 @@ function dropZoneAt(x: number, y: number, card: HTMLElement): Element | null {
  * driven by CSS variables written in requestAnimationFrame, so moving the
  * pointer over a full board never re-renders React.
  */
-export function TableCard({
+function TableCardBase({
     card,
     finish = 'standard',
     sleeveId,
@@ -410,3 +410,10 @@ export function TableCard({
         </div>
     );
 }
+
+/**
+ * A card keeps its DOM, its pointer wiring and its animations while its props stay the same, so a table render that
+ * changes nothing about this card (a notice, a busy flag) does not re-render it. The table passes stable callbacks,
+ * a memoized face and a memoized frame for exactly this.
+ */
+export const TableCard = React.memo(TableCardBase);
