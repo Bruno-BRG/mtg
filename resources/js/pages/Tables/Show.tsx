@@ -1554,10 +1554,12 @@ function MatchTable({
     const [myPileW, myPileH] = [62, 86];
     const PILE_CELL_GAP = 10;
     const myPileBlock = myPileW + PILE_CELL_GAP + myPileW;
-    const fieldW = L.multi ? W - 2 * (20 + myPileBlock + 18) : oneVsOneW;
+    // On the four-player table the viewer's mat reaches down beside the action dock, so it stops short of the dock,
+    // and leaves as much table on its left, so it stays centred under the opponents and the stack.
+    const multiInset = Math.max(20 + myPileBlock + 18, W - (L.dock.x - 16));
+    const fieldW = L.multi ? W - 2 * multiInset : oneVsOneW;
     const fieldX = Math.round((W - fieldW) / 2);
-    // On the four-player table the viewer's mat reaches down beside the action dock, so it stops short of the dock.
-    const myFieldW = L.multi ? Math.min(fieldX + fieldW, L.dock.x - 16) - fieldX : fieldW;
+    const myFieldW = fieldW;
     // One opponent: each mat runs from just above its nameplate to past its last row, the same height for both.
     const matHeight = L.me.matBottom - (L.me.plateTop - 6);
     // The hologram's frames sit exactly where each side's cards are played.

@@ -580,15 +580,13 @@ export function EffectsChip({
                 className="stage-logbtn stage-effectsbtn"
                 onClick={() => setOpen((o) => !o)}
                 aria-expanded={open}
+                aria-label={`${effects.length} effect${effects.length === 1 ? '' : 's'} in force`}
                 title="Cards whose abilities change the game right now"
             >
                 <span className="stage-effects-mark" aria-hidden="true">
                     !
                 </span>
-                <span>
-                    {effects.length} effect{effects.length === 1 ? '' : 's'}
-                </span>
-                <span className="stage-logtoggle">{open ? 'Close' : 'Show'}</span>
+                <span aria-hidden="true">{effects.length}</span>
             </button>
             {!up && panel}
         </div>

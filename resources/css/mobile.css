@@ -232,10 +232,9 @@ html[data-device='tablet'][data-orientation='landscape'] .stage-effectschip {
     overflow-y: auto;
 }
 
-/* The menu ends above the bottom of the screen and scrolls; its rows keep their height instead of squeezing. */
+/* The menu ends above the bottom of the screen and scrolls (StageMenu measures where it opens); its rows keep their height instead of squeezing. */
 html[data-device='phone'][data-orientation='landscape'] .stage-menu,
 html[data-device='tablet'][data-orientation='landscape'] .stage-menu {
-    max-height: calc(100dvh / (var(--hud-k, 1) * var(--stage-scale, 1)) - 72px);
     overflow-y: auto;
     overscroll-behavior: contain;
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { EMOTES, type EmoteId } from '../../../lib/emotes';
 
@@ -33,6 +33,26 @@ interface StageMenuProps {
 export function StageMenu(props: StageMenuProps) {
     const [open, setOpen] = useState(false);
     const root = useRef<HTMLDivElement>(null);
+    const menu = useRef<HTMLDivElement>(null);
+    // The menu opens under a button that can sit halfway down the screen (four players): it ends a little above the
+    // screen's bottom edge and scrolls, whatever scale the stage and the touch chrome draw it at.
+    useLayoutEffect(() => {
+        const el = menu.current;
+        if (!open || !el || props.up) return;
+        el.style.maxHeight = '';
+        const fit = () => {
+            el.style.maxHeight = '';
+            const rect = el.getBoundingClientRect();
+            const scale = el.offsetHeight > 0 ? rect.height / el.offsetHeight : 1;
+            const room = window.innerHeight - 12 - rect.top;
+            if (rect.bottom > window.innerHeight - 12 && scale > 0) {
+                el.style.maxHeight = `${Math.max(120, Math.floor(room / scale))}px`;
+            }
+        };
+        fit();
+        window.addEventListener('resize', fit);
+        return () => window.removeEventListener('resize', fit);
+    }, [open, props.up]);
     useEffect(() => {
         if (!open) return;
         const close = (event: PointerEvent) => {
@@ -71,6 +91,7 @@ export function StageMenu(props: StageMenuProps) {
             </button>
             {open && (
                 <div
+                    ref={menu}
                     className="stage-menu"
                     role="menu"
                     style={

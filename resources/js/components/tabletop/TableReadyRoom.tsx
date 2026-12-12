@@ -738,6 +738,8 @@ function DeckSelect({
     return (
         <CustomSelect
             compact
+            // Deck names run long: the select takes its own line in the seat and cuts the name short there.
+            className="w-full min-w-0"
             label={label}
             value={value === null ? '' : String(value)}
             placeholder="Choose a deck"
