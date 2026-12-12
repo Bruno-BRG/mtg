@@ -18,6 +18,7 @@ import java.util.function.BiFunction;
 final class ReplayDriver {
 
     static final Duration WAIT = Duration.ofSeconds(60);
+    private static final String ABANDONED = "abandoned";
 
     private final MatchJournal journal;
     private final BiFunction<MatchRecord, ArrayDeque<JournalEntry>, MatchRuntime> start;
@@ -32,6 +33,9 @@ final class ReplayDriver {
         MatchRecord record = journal.find(matchId).orElseThrow(() -> new MatchNotFound(matchId));
         if (MatchRuntime.ERROR.equals(record.status())) {
             throw new EngineUnavailable("This match stopped after an engine error.");
+        }
+        if (ABANDONED.equals(record.status())) {
+            throw new EngineUnavailable("This match was abandoned with its table.");
         }
         var replay = new ArrayDeque<>(journal.entries(matchId));
         MatchRuntime match = start.apply(record, replay);

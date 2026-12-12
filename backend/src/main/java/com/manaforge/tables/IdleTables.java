@@ -1,6 +1,7 @@
 package com.manaforge.tables;
 
 import com.manaforge.config.ManaForgeProperties;
+import com.manaforge.engine.api.MatchEngine;
 import com.manaforge.engine.api.MatchJournal;
 import com.manaforge.persistence.Times;
 import java.time.Duration;
@@ -23,16 +24,18 @@ class IdleTables {
 
     private final TableRepository tables;
     private final MatchJournal journal;
+    private final MatchEngine engine;
     private final TransactionTemplate transactions;
     private final Duration idleClose;
 
     private final TableEvents events;
 
-    IdleTables(TableRepository tables, MatchJournal journal, TransactionTemplate transactions,
+    IdleTables(TableRepository tables, MatchJournal journal, MatchEngine engine, TransactionTemplate transactions,
             ManaForgeProperties properties, TableEvents events) {
         this.events = events;
         this.tables = tables;
         this.journal = journal;
+        this.engine = engine;
         this.transactions = transactions;
         this.idleClose = properties.tables().idleClose();
     }
@@ -63,7 +66,11 @@ class IdleTables {
                 || !Times.toUtc(table.updatedAt()).isBefore(cutoff)) {
             return false;
         }
-        journal.findOpenByTable(table.code()).ifPresent(match -> journal.setStatus(match.matchId(), "abandoned"));
+        journal.findOpenByTable(table.code()).ifPresent(match -> {
+            journal.setStatus(match.matchId(), "abandoned");
+            // No one will touch the abandoned match again: end its thread and drop its Forge game now.
+            engine.release(match.matchId());
+        });
         tables.close(tableId);
         events.changed(table.code());
         return true;

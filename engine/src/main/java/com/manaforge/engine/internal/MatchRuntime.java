@@ -14,6 +14,7 @@ import com.manaforge.engine.api.EngineTypes.OptionView;
 import com.manaforge.engine.api.EngineTypes.Opening;
 import com.manaforge.engine.api.EngineTypes.PromptView;
 import com.manaforge.engine.api.EngineTypes.Selection;
+import com.manaforge.engine.api.EngineTypes.TableState;
 import com.manaforge.engine.api.MatchJournal;
 import forge.deck.Deck;
 import forge.game.Game;
@@ -126,11 +127,12 @@ final class MatchRuntime {
     }
 
     private final String matchId;
+    private final String forgeRevision;
     private final long seed;
     private final List<SeatSpec> seats;
     private final GameFixture fixture;
     private final DeckResolver resolver;
-    private final ViewProjector projector;
+    private ViewProjector projector;
     private final MatchJournal journal;
 
     // Match thread only, under EngineLock.
@@ -138,6 +140,10 @@ final class MatchRuntime {
     private Game game;
     private int promptCounter;
     private ArrayDeque<JournalEntry> replay;
+
+    // Monitor: release() asked for the runtime to be dropped, and the match thread has left run().
+    private boolean released;
+    private boolean runEnded;
 
     private final ReentrantLock monitor = new ReentrantLock();
     private final Condition changed = monitor.newCondition();
@@ -149,7 +155,12 @@ final class MatchRuntime {
     private RuntimeException failure;
     // Monitor: every published view set, newest last, so a watcher sees each step of a bot's turn in order.
     private record Frame(long number, MatchView[] views) {}
-    private static final int FRAMES_KEPT = 64;
+    /** A watcher reads a step at a time; sixteen frames cover a slow one and cost a fraction of the game's memory. */
+    private static final int FRAMES_KEPT = 16;
+    /** Wait between attempts to journal a flag-fall the journal refused, so a zero bank cannot spin the match thread. */
+    private static final long TIMEOUT_RETRY_NANOS = TimeUnit.MILLISECONDS.toNanos(100);
+    /** How many refused flag-falls are tolerated before the match is stopped instead of retrying forever. */
+    private static final int TIMEOUT_RETRIES = 20;
     private final ArrayDeque<Frame> frames = new ArrayDeque<>();
     private long frame;
     // Match thread only: the last combat damage step a frame was shown for, so a damage burst shows once.
@@ -171,16 +182,17 @@ final class MatchRuntime {
     private long engineNanos;
     private String budgetStop;
 
-    MatchRuntime(String matchId, long seed, List<SeatSpec> seats, GameFixture fixture, DeckResolver resolver,
-                 ViewProjector projector, MatchJournal journal, ArrayDeque<JournalEntry> replay) {
-        this(matchId, seed, seats, fixture, resolver, projector, journal, replay, null, ClockBank.GRACE_NANOS,
-                System::nanoTime);
+    MatchRuntime(String matchId, String forgeRevision, long seed, List<SeatSpec> seats, GameFixture fixture,
+                 DeckResolver resolver, ViewProjector projector, MatchJournal journal, ArrayDeque<JournalEntry> replay) {
+        this(matchId, forgeRevision, seed, seats, fixture, resolver, projector, journal, replay, null,
+                ClockBank.GRACE_NANOS, System::nanoTime);
     }
 
-    MatchRuntime(String matchId, long seed, List<SeatSpec> seats, GameFixture fixture, DeckResolver resolver,
-                 ViewProjector projector, MatchJournal journal, ArrayDeque<JournalEntry> replay,
+    MatchRuntime(String matchId, String forgeRevision, long seed, List<SeatSpec> seats, GameFixture fixture,
+                 DeckResolver resolver, ViewProjector projector, MatchJournal journal, ArrayDeque<JournalEntry> replay,
                  Integer clockSeconds, long clockGraceNanos, LongSupplier clockNanos) {
         this.matchId = matchId;
+        this.forgeRevision = forgeRevision;
         this.seed = seed;
         this.seats = List.copyOf(seats);
         this.settled = new MatchView[seats.size()];
@@ -373,6 +385,20 @@ final class MatchRuntime {
             fail(budgetStop != null ? new IllegalStateException(budgetStop) : cause);
         } finally {
             EngineLock.leave();
+            boolean dropAll;
+            monitor.lock();
+            try {
+                runEnded = true;
+                dropAll = released;
+            } finally {
+                monitor.unlock();
+            }
+            // The match thread is the only Forge caller; at its end the game and the frames are only kept for a
+            // finished match's views and log, which live outside them.
+            dropForge();
+            if (dropAll) {
+                dropViews();
+            }
         }
     }
 
@@ -492,8 +518,9 @@ final class MatchRuntime {
      * Publishes the prompt and parks the match thread until a choice, or a concession, wakes it. A timed seat
      * waits at most grace plus its bank; on expiry the flag-fall is journaled first (as accept() journals a
      * choice) and only then is the match thread woken, so no timer thread ever touches Forge and no loss is
-     * ever applied unrecorded. A failed journal write retries after a slice; the prompt stays pending meanwhile,
-     * so a client answer can still win the race under the monitor.
+     * ever applied unrecorded. A failed journal write retries after a slice while the prompt stays pending, so a
+     * client answer can still win the race under the monitor; a seat whose bank is already spent does not spin on
+     * get(0), and a journal that keeps refusing stops the match instead of retrying forever.
      */
     private int awaitChoice(int seat, long promptId, String kind, String title, List<OptionView> options,
             List<OptionView> allOptions, boolean searchable, CardView sourceCard, Selection selection,
@@ -512,8 +539,13 @@ final class MatchRuntime {
             if (!timedSeat) {
                 return answer.get();
             }
+            int refused = 0;
             while (true) {
                 long wait = clockWaitNanos(startedNanos, bankAtStart);
+                if (refused > 0) {
+                    // Back off even when the bank is spent: get(0) would otherwise spin while the journal refuses.
+                    wait = Math.max(wait, TIMEOUT_RETRY_NANOS);
+                }
                 try {
                     return answer.get(wait, TimeUnit.NANOSECONDS);
                 } catch (TimeoutException expired) {
@@ -525,6 +557,10 @@ final class MatchRuntime {
                     // and let ask() re-read the state, as a concession wake does.
                     if (!stillPending(promptId)) {
                         return WAKE;
+                    }
+                    if (refused++ >= TIMEOUT_RETRIES) {
+                        fail(new EngineUnavailable("The clock could not record this seat's flag-fall."));
+                        throw new MatchAborted();
                     }
                 }
             }
@@ -580,7 +616,8 @@ final class MatchRuntime {
         return Math.max(0L, wait);
     }
 
-    private long bankAt(int seat) {
+    /** The seat's bank as last written, for the clock a prompt starts with and for the clock tests. Under the monitor. */
+    long bankAt(int seat) {
         monitor.lock();
         try {
             return bankNanos != null && seat >= 0 && seat < bankNanos.length ? Math.max(0L, bankNanos[seat]) : 0L;
@@ -759,15 +796,19 @@ final class MatchRuntime {
                 throw new IllegalChoice("That option was not offered.");
             }
             Long bankAfterMs = null;
+            long bankAfter = 0L;
             if (timedLocked(seat)) {
                 long elapsed = pending.startedNanos() >= 0
                         ? Math.max(0L, clockNanos.getAsLong() - pending.startedNanos()) : 0L;
-                long after = ClockBank.remaining(elapsed, pending.bankAtStartNanos(), clockGraceNanos);
-                bankAfterMs = TimeUnit.NANOSECONDS.toMillis(after);
-                setBank(seat, after);
+                bankAfter = ClockBank.remaining(elapsed, pending.bankAtStartNanos(), clockGraceNanos);
+                bankAfterMs = TimeUnit.NANOSECONDS.toMillis(bankAfter);
             }
             writer.write(new JournalEntry(Math.toIntExact(accepted + 1), seat, promptId, optionId,
                     optionKey(options.get(optionId)), bankAfterMs));
+            // Only a written choice moves the clock: a failed write leaves the bank where it was.
+            if (timedLocked(seat)) {
+                setBank(seat, bankAfter);
+            }
             accepted++;
             answer = pending.answer();
             pending = null;
@@ -862,7 +903,8 @@ final class MatchRuntime {
         CompletableFuture<Integer> waiting = null;
         monitor.lock();
         try {
-            if (failure != null) {
+            // A released match was stopped on purpose, with its journal status already written by the owner.
+            if (released || failure != null) {
                 return;
             }
             failure = cause instanceof RuntimeException runtime ? runtime : new IllegalStateException(cause);
@@ -879,6 +921,10 @@ final class MatchRuntime {
             }
             if (settled[0] != null) {
                 System.arraycopy(addFrame(settled.clone()), 0, settled, 0, settled.length);
+            } else {
+                // A match stopped before its first decision still answers an error view, so a poll never waits.
+                settledRevision = accepted;
+                System.arraycopy(addFrame(stoppedViews()), 0, settled, 0, settled.length);
             }
             changed.signalAll();
         } finally {
@@ -890,12 +936,95 @@ final class MatchRuntime {
         LOG.log(System.Logger.Level.ERROR, "Match " + matchId + " stopped", failure);
     }
 
+    /** One error view per seat, for a match that stopped before projecting a board. Called under the monitor. */
+    private MatchView[] stoppedViews() {
+        var views = new MatchView[seats.size()];
+        for (int seat = 0; seat < views.length; seat++) {
+            views[seat] = new MatchView(matchId, seat, accepted, 0, "", 0, false, null, ERROR,
+                    List.of(), List.of(), null, forgeRevision, null, List.of(), List.of(), null,
+                    new TableState(null, null, null), List.of(), List.of(), 0L);
+        }
+        return views;
+    }
+
     /** Recorded under the monitor, before the stop is visible, so a reader that sees the stop finds it in the journal. */
     private void recordStopped() {
         try {
             journal.setStatus(matchId, ERROR);
         } catch (RuntimeException journalFailure) {
             LOG.log(System.Logger.Level.ERROR, "Could not record match {0} as stopped", matchId, journalFailure);
+        }
+    }
+
+    /**
+     * Drops the runtime for good, as an abandoned match. A parked prompt is failed so the match thread unwinds; its
+     * run() then drops the Forge game and views. When the thread has already ended, this call drops them itself.
+     * The journal is left as its owner wrote it: a release is not an engine error. Idempotent.
+     */
+    void release() {
+        CompletableFuture<Integer> waiting = null;
+        boolean dropNow = false;
+        monitor.lock();
+        try {
+            if (released) {
+                return;
+            }
+            released = true;
+            if (runEnded) {
+                dropNow = true;
+            } else {
+                if (failure == null) {
+                    failure = new MatchAborted();
+                }
+                if (pending != null) {
+                    waiting = pending.answer();
+                    pending = null;
+                }
+                changed.signalAll();
+            }
+        } finally {
+            monitor.unlock();
+        }
+        if (waiting != null) {
+            waiting.completeExceptionally(new MatchAborted());
+        }
+        if (dropNow) {
+            dropForge();
+            dropViews();
+        }
+    }
+
+    /** Drops the Forge game and the frames kept for watchers. Called by the match thread when its run ends. */
+    private void dropForge() {
+        game = null;
+        replay = null;
+        projector = null;
+        monitor.lock();
+        try {
+            frames.clear();
+        } finally {
+            monitor.unlock();
+        }
+    }
+
+    /** Drops a released match's views and log; a later request rebuilds the match from its journal. */
+    private void dropViews() {
+        monitor.lock();
+        try {
+            java.util.Arrays.fill(settled, null);
+            transcripts = null;
+        } finally {
+            monitor.unlock();
+        }
+    }
+
+    /** Whether the Forge game has been dropped. Read under the monitor, which dropForge releases after clearing. */
+    boolean forgeReleased() {
+        monitor.lock();
+        try {
+            return game == null;
+        } finally {
+            monitor.unlock();
         }
     }
 
@@ -994,7 +1123,8 @@ final class MatchRuntime {
 
     /**
      * Waits for the first published view after the given frame: a settled one or a step of the engine's work. Each
-     * frame is returned once, in order, so a bot's turn plays out step by step. Empty on timeout.
+     * frame is returned once, in order, so a bot's turn plays out step by step. Empty on timeout. Once the match is
+     * over the settled view answers even when its frame was dropped with the rest, so a stream always sees the end.
      */
     Optional<MatchView> awaitFrameAfter(int seat, long sinceFrame, Duration timeout) {
         long nanos = timeout.toNanos();
@@ -1006,31 +1136,15 @@ final class MatchRuntime {
                         return Optional.of(published.views()[seat]);
                     }
                 }
+                MatchView settledView = settled[seat];
+                if (settledView != null && !RUNNING.equals(status) && settledView.frame() > sinceFrame) {
+                    return Optional.of(settledView);
+                }
                 if (nanos <= 0) {
                     return Optional.empty();
                 }
                 nanos = changed.awaitNanos(nanos);
             }
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            return Optional.empty();
-        } finally {
-            monitor.unlock();
-        }
-    }
-
-    /** Waits for a settled view newer than sinceRevision. Empty on timeout. */
-    Optional<MatchView> awaitRevisionAfter(int seat, long sinceRevision, Duration timeout) {
-        long nanos = timeout.toNanos();
-        monitor.lock();
-        try {
-            while (!(settled[seat] != null && !RUNNING.equals(status) && settledRevision > sinceRevision)) {
-                if (nanos <= 0) {
-                    return Optional.empty();
-                }
-                nanos = changed.awaitNanos(nanos);
-            }
-            return Optional.of(settled[seat]);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             return Optional.empty();

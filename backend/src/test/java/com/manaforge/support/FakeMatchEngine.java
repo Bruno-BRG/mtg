@@ -125,6 +125,11 @@ public class FakeMatchEngine implements MatchEngine {
         return changeOnWait.map(view -> withSeat(view, seat));
     }
 
+    @Override
+    public void release(String matchId) {
+        views.remove(matchId);
+    }
+
     public void reset() {
         started.clear();
         submittedSeats.clear();

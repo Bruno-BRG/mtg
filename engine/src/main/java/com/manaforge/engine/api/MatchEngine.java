@@ -66,4 +66,12 @@ public interface MatchEngine {
      * work), or until timeout. Empty on timeout. Used by the event stream; it never advances the engine.
      */
     Optional<MatchView> awaitChange(String matchId, int seat, long sinceFrame, Duration timeout);
+
+    /**
+     * Frees a match nobody holds any more, such as one abandoned with its table. A match still waiting on a person has
+     * its prompt closed, so its thread ends and its Forge game is dropped; the runtime is removed from memory. A match
+     * that is not in memory is ignored. A finished match answers its later views and log from memory or, once released,
+     * is rebuilt from its journal like any match after a restart.
+     */
+    void release(String matchId);
 }

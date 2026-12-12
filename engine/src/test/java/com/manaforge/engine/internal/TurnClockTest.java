@@ -18,6 +18,7 @@ import static com.manaforge.engine.internal.EngineTestKit.matchSeats;
 import static com.manaforge.engine.internal.EngineTestKit.person;
 import static com.manaforge.engine.internal.EngineTestKit.bot;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * The chess clock end to end, through MatchEngine only: a timed prompt, a debit journaled with the answer, a
@@ -156,6 +157,52 @@ class TurnClockTest {
         assertThat(journal.entries("clock-off")).allSatisfy(
                 e -> assertThat(e.bankAfterMs()).isNull());
         assertThat(answered.prompt()).isNotNull();
+    }
+
+    @Test
+    void aFailedJournalWriteLeavesTheBankUntouched() {
+        var journal = new EngineTestKit.InMemoryJournal();
+        var time = new ManualTime();
+        var testEngine = clockEngine(journal, time, 0);
+        MatchView view = awaitPrompt(testEngine, "clock-write", testEngine.start(clocked("clock-write", 20)));
+        MatchRuntime runtime = testEngine.runtime("clock-write");
+        assertThat(runtime.bankAt(0)).isEqualTo(TimeUnit.SECONDS.toNanos(20));
+
+        time.advanceMillis(2_500);
+        journal.failNextAppends(1);
+        assertThatThrownBy(() -> testEngine.submit("clock-write", 0, view.revision(), view.prompt().promptId(), 0))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(runtime.bankAt(0)).as("a choice that was not journaled did not move the clock")
+                .isEqualTo(TimeUnit.SECONDS.toNanos(20));
+
+        testEngine.submit("clock-write", 0, view.revision(), view.prompt().promptId(), 0);
+        assertThat(runtime.bankAt(0)).isBetween(TimeUnit.SECONDS.toNanos(17), TimeUnit.SECONDS.toNanos(17_600));
+    }
+
+    @Test
+    void aFlagFallThatCannotBeJournaledStopsTheMatchInsteadOfSpinning() throws Exception {
+        var journal = new EngineTestKit.InMemoryJournal();
+        var time = new ManualTime();
+        var testEngine = clockEngine(journal, time, 0);
+        MatchView view = testEngine.start(clocked("clock-stuck", 1));
+        // Every flag-fall write is refused from here on. With a spent bank the wait must not spin on get(0).
+        journal.failNextAppends(10_000);
+        view = awaitPrompt(testEngine, "clock-stuck", view);
+        time.advanceMillis(5_000);
+
+        MatchView stopped = view;
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+        while (!"error".equals(stopped.status()) && System.nanoTime() < deadline) {
+            stopped = testEngine.awaitChange("clock-stuck", 0, stopped.frame(), Duration.ofSeconds(5)).orElse(stopped);
+            if (!"error".equals(stopped.status())) {
+                Thread.sleep(50);
+            }
+        }
+
+        assertThat(stopped.status()).isEqualTo("error");
+        assertThat(journal.status("clock-stuck")).isEqualTo("error");
+        assertThat(journal.entries("clock-stuck")).as("nothing unjournaled was applied")
+                .noneMatch(entry -> "__timeout__".equals(entry.optionKey()));
     }
 
     private MatchView untilSettled(ForgeMatchEngine testEngine, String id, MatchView from) {
