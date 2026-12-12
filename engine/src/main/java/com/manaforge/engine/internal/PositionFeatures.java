@@ -33,6 +33,12 @@ final class PositionFeatures {
 
     static final List<String> NAMES = names();
 
+    /**
+     * One evaluator for every leaf: it keeps no state between calls (its debugging flag stays off and its creature
+     * evaluator is stateless), so reusing it changes no feature value, and the rollouts are single-threaded.
+     */
+    private static final GameStateEvaluator EVALUATOR = new GameStateEvaluator();
+
     private PositionFeatures() {}
 
     /** The features of the position for me, in the order of {@link #NAMES}. */
@@ -49,7 +55,7 @@ final class PositionFeatures {
         double oppPower = f[SIDE.length + 8];
         f[at++] = game.getPhaseHandler().getTurn();
         f[at++] = game.getPhaseHandler().isPlayerTurn(me) ? 1 : 0;
-        f[at++] = new GameStateEvaluator().getScoreForGameState(game, me).value / 100.0;
+        f[at++] = EVALUATOR.getScoreForGameState(game, me).value / 100.0;
         f[at++] = turns(oppLife, myPower);
         f[at++] = turns(myLife, oppPower);
         f[at++] = myLife - oppLife;

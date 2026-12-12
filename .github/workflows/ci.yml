@@ -25,6 +25,9 @@ jobs:
                   java-version: '21'
                   cache: maven
 
+            - name: Android engine guard
+              run: node tools/check-android-engine.mjs
+
             - name: Build and test
               run: mvn -B -ntp verify
 

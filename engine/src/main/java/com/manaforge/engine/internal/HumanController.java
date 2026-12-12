@@ -2608,6 +2608,8 @@ final class HumanController extends PlayerControllerAi {
             return super.chooseCardName(sa, cpp, valid, message);
         }
         Predicate<ICardFace> allowed = cpp == null ? face -> true : cpp;
+        // With lazy card loading (the phone) only the cards read so far are loaded; the legal names are the whole database.
+        StaticData.instance().ensureAllCardsLoaded();
         var legal = new TreeSet<String>();
         StaticData.instance().getCommonCards().streamAllFaces()
                 .filter(allowed)

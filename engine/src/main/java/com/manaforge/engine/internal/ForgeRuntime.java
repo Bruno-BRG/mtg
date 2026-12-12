@@ -78,7 +78,9 @@ final class ForgeRuntime {
                 GuiBase.setInterface(new HeadlessGui(assets + File.separator));
                 FModel.initialize(null, preferences -> {
                     preferences.setPref(FPref.UI_LANGUAGE, "en-US");
-                    preferences.setPref(FPref.LOAD_CARD_SCRIPTS_LAZILY, false);
+                    // The Android app sets this: the phone boots faster and with a smaller heap. The server stays eager.
+                    preferences.setPref(FPref.LOAD_CARD_SCRIPTS_LAZILY,
+                            Boolean.getBoolean("manaforge.forge.lazyCards"));
                     preferences.setPref(FPref.DECKGEN_CARDBASED, false);
                     return null;
                 });

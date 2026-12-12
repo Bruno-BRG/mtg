@@ -186,6 +186,8 @@ final class DeckResolver implements EngineCatalog {
     @Override
     public List<ScriptedCard> scriptedCards() {
         requireReady();
+        // With lazy card loading (the phone) the cards not read yet are missing from the database until it is complete.
+        StaticData.instance().ensureAllCardsLoaded();
         CardDb db = StaticData.instance().getCommonCards();
         CardEdition.Collection editions = StaticData.instance().getEditions();
         var printingsByName = new LinkedHashMap<String, List<ScriptedPrinting>>();
