@@ -70,11 +70,6 @@ export function readDeviceSetting(): DeviceSetting {
 
 let setting: DeviceSetting = readDeviceSetting();
 
-/** The saved choice, `auto` when the player has not picked one. */
-export function deviceSetting(): DeviceSetting {
-    return setting;
-}
-
 /** The class the page draws at now: the saved choice, or the detected one under `auto`. */
 export function deviceClass(): DeviceClass {
     return setting !== 'auto' ? setting : detectDeviceClass();
@@ -121,12 +116,10 @@ function applyDataset() {
 
 function refresh() {
     const next = makeSnapshot();
-    const changed =
-        next.device !== snapshot.device ||
-        next.orientation !== snapshot.orientation ||
-        next.setting !== snapshot.setting;
+    const layoutChanged = next.device !== snapshot.device || next.orientation !== snapshot.orientation;
+    const changed = layoutChanged || next.setting !== snapshot.setting;
     snapshot = next;
-    applyDataset();
+    if (layoutChanged) applyDataset();
     if (changed) emit();
 }
 

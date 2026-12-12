@@ -5,26 +5,12 @@ import { errorMessage } from '../../lib/api';
 import { useApi, usePageTitle } from '../../lib/useApi';
 import { AppLayout } from '../../layouts/AppLayout';
 import { CustomSelect } from '../../components/CustomSelect';
-import { ManaCost, ManaPip } from '../../components/ManaSymbols';
+import { ManaCost } from '../../components/ManaSymbols';
+import { renderOracleText } from '../../lib/oracleText';
 import { ProxyCard, type ProxyCardArtMode } from '../../components/ProxyCard';
 import { useCardArtMode } from '../../lib/cardArt';
 import { FINISH_OPTIONS } from '../../lib/cosmetics';
 import type { Card, CardFinish } from '../../types/mtg';
-
-function renderOracleText(text: string): React.ReactNode {
-    if (!text) return null;
-    const parts = text.split(/(\{[^}]+\})/g);
-    return parts.map((part, idx) => {
-        if (part.startsWith('{') && part.endsWith('}')) {
-            return (
-                <span key={idx} className="inline-flex align-middle mx-0.5 -translate-y-[1px]">
-                    <ManaPip symbol={part.slice(1, -1)} size="sm" />
-                </span>
-            );
-        }
-        return <React.Fragment key={idx}>{part}</React.Fragment>;
-    });
-}
 
 /** What the catalog shows before anyone searches. */
 const DEFAULT_QUERY = 'is:commander order:edhrec';

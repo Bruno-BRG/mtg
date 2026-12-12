@@ -7,6 +7,7 @@ import {
     type DeckRole,
     type HealthSeverity,
     type ManaColor,
+    useKnownCombos,
 } from '../lib/deckAnalytics';
 import type { DeckCardWithCard } from '../types/mtg';
 import { ManaPip } from './ManaSymbols';
@@ -223,7 +224,13 @@ const DeckAnalyticsPanelView: React.FC<DeckAnalyticsPanelProps> = ({
     sections = ALL_SECTIONS,
 }) => {
     const show = (section: DeckAnalyticsSection) => sections.includes(section);
-    const analytics = useMemo(() => precomputed ?? analyzeDeck(cards, format), [precomputed, cards, format]);
+    const combos = useKnownCombos();
+    const analytics = useMemo(() => {
+        if (precomputed) return precomputed;
+        // Recompute with the combo list once its chunk has loaded.
+        void combos;
+        return analyzeDeck(cards, format);
+    }, [precomputed, cards, format, combos]);
 
     const hasAlerts = analytics.completeCombos.length > 0 || analytics.tuningTips.some((tip) => tip.severity !== 'ok');
 
