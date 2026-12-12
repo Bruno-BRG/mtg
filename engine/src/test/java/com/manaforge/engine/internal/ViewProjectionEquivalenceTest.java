@@ -79,8 +79,8 @@ class ViewProjectionEquivalenceTest {
         }
         compared += compare(matchId, runtime, projector, view);
 
+        // A finished match drops its Forge game, so the last compare may find nothing; the frames before it count.
         assertThat(compared).as("frames compared in %s", matchId).isPositive();
-        assertThat(runtime.game()).isNotNull();
     }
 
     /** Compares every seat's optimized view with the straightforward recompute at the current, stable game state. */
