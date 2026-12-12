@@ -15,7 +15,6 @@ import Login from './pages/Auth/Login';
 import Register from './pages/Auth/Register';
 import ErrorPage from './pages/Error';
 import LobbyIndex from './pages/Lobby/Index';
-import Welcome from './pages/Welcome';
 
 const BrawlIndex = lazy(() => import('./pages/Brawl/Index'));
 const CardsIndex = lazy(() => import('./pages/Cards/Index'));
@@ -71,7 +70,6 @@ createRoot(root).render(
                         <Route path="decks/wizard" element={<DeckWizard />} />
                         <Route path="decks/:id" element={<DeckShow />} />
                         <Route path="tables/:code" element={<TablesShow />} />
-                        <Route path="welcome" element={<Welcome />} />
                         <Route path="*" element={<ErrorPage status={404} message="Page not found" />} />
                     </Routes>
                 </Suspense>

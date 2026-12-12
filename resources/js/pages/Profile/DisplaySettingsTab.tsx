@@ -24,7 +24,7 @@ import {
     useShowFps,
     type PerformanceMode,
 } from '../../lib/performance';
-import { STARTER_COMMANDER_DECK } from '../../lib/starterDeck';
+import { STARTER_PREVIEW_CARD } from '../../lib/starterDeck';
 import {
     HAND_SIZES,
     HOVER_CARD_MAX,
@@ -314,7 +314,7 @@ export const DisplaySettingsTab: React.FC<DisplaySettingsTabProps> = ({
                             className="transition-[width] duration-150"
                         >
                             <ProxyCard
-                                card={STARTER_COMMANDER_DECK[0].card}
+                                card={STARTER_PREVIEW_CARD}
                                 artMode={cardArtMode}
                                 size="xl"
                                 interactive={motion !== 'off'}

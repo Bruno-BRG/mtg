@@ -1,6 +1,6 @@
 // ManaForge offline shell. It keeps the app shell and the hashed build assets on the device.
 // API calls, including the live match stream, never pass through this worker.
-const CACHE = 'manaforge-shell-v1';
+const CACHE = 'manaforge-shell-v2';
 const PRECACHE = [
     '/',
     '/manifest.webmanifest',
@@ -12,6 +12,7 @@ const PRECACHE = [
 ];
 
 self.addEventListener('install', (event) => {
+    self.skipWaiting();
     event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE)));
 });
 

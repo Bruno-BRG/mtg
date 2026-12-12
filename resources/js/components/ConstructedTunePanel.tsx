@@ -139,10 +139,15 @@ export const ConstructedTunePanel: React.FC<Props> = ({ deck, cards, canEdit, on
         if (!METAGAME_FORMATS.includes(format)) return;
         api.get<{ archetypes: Archetype[] }>(`/api/decks/wizard/constructed/archetypes?format=${format}`)
             .then((r) => setArchetypes(r.archetypes ?? []))
-            .catch(() => undefined);
-    }, [format]);
+            .catch((err) => onToast(errorMessage(err, 'The archetypes could not be loaded.')));
+    }, [format, onToast]);
 
-    const archetypeBody = archetype ? { archetype_id: archetype.id, meta: archetype.meta } : {};
+    const archetypeId = archetype?.id;
+    const archetypeMeta = archetype?.meta;
+    const archetypeBody = useMemo(
+        () => (archetypeId !== undefined ? { archetype_id: archetypeId, meta: archetypeMeta } : {}),
+        [archetypeId, archetypeMeta],
+    );
 
     // Baseline counts, re-read after every change to the deck or the archetype.
     useEffect(() => {
@@ -154,12 +159,13 @@ export const ConstructedTunePanel: React.FC<Props> = ({ deck, cards, canEdit, on
                 setTargets({});
                 setProposal(null);
             })
-            .catch(() => undefined);
+            .catch((err) => {
+                if (!cancelled) onToast(errorMessage(err, 'The deck could not be read.'));
+            });
         return () => {
             cancelled = true;
         };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [format, deckPayload, archetype?.id]);
+    }, [format, deckPayload, archetypeBody, onToast]);
 
     const current = (g: Goal) => baseline?.current[g.role] ?? 0;
     const value = (g: Goal) => targets[g.key] ?? current(g);
@@ -187,7 +193,7 @@ export const ConstructedTunePanel: React.FC<Props> = ({ deck, cards, canEdit, on
         }, 550);
         return () => window.clearTimeout(timer);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [targets, baseline]);
+    }, [targets, baseline, archetypeBody]);
 
     async function apply(p: TuneResponse) {
         if (applying) return;

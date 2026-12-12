@@ -100,12 +100,6 @@ export function setPerformanceMode(value: PerformanceMode) {
     emit();
 }
 
-/** The next mode in the list, for a control that cycles. */
-export function nextPerformanceMode(value: PerformanceMode): PerformanceMode {
-    const index = PERFORMANCE_MODES.findIndex((entry) => entry.id === value);
-    return PERFORMANCE_MODES[(index + 1) % PERFORMANCE_MODES.length].id;
-}
-
 export function usePerformanceMode(): PerformanceMode {
     return useSyncExternalStore(
         subscribe,

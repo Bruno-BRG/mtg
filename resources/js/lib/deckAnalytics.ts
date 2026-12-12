@@ -1,6 +1,6 @@
+import { useEffect, useSyncExternalStore } from 'react';
 import type { Card, DeckCardWithCard } from '../types/mtg';
 import { isLandType } from './cardType';
-import twoCardWins from '../../../backend/src/main/resources/bracket/two-card-wins.txt?raw';
 
 export type ManaColor = 'W' | 'U' | 'B' | 'R' | 'G' | 'C';
 
@@ -177,21 +177,41 @@ const EXTRA_TURN_NAMES: readonly string[] = [
 ];
 
 /**
- * Two-card combos that win or lose the game outright, one "A | B | results" line each. Shared with the backend
- * through backend/src/main/resources/bracket/two-card-wins.txt, generated from Commander Spellbook by
- * tools/bracket/build-two-card-wins.mjs.
+ * Two-card combos that win or lose the game outright. The list (98 KB, shared with the backend through
+ * backend/src/main/resources/bracket/two-card-wins.txt) is fetched on first use, in its own chunk, so a page that
+ * never looks at combos does not carry it.
  */
-export const KNOWN_COMBOS: readonly ComboDefinition[] = twoCardWins
-    .split(/\r?\n/)
-    .filter((line) => line.trim() !== '')
-    .map((line) => {
-        const [a = '', b = '', results = ''] = line.split(' | ');
-        return {
-            name: `${a.trim()} + ${b.trim()}`,
-            cards: [a.trim(), b.trim()],
-            description: results.trim() || 'Wins the game.',
-        };
+let knownCombos: readonly ComboDefinition[] = [];
+let comboLoad: Promise<void> | null = null;
+const comboListeners = new Set<() => void>();
+
+export function loadCombos(): Promise<void> {
+    comboLoad ??= import('./twoCardWins').then(({ parseTwoCardWins }) => {
+        knownCombos = parseTwoCardWins();
+        comboListeners.forEach((listener) => listener());
     });
+    return comboLoad;
+}
+
+function subscribeCombos(listener: () => void): () => void {
+    comboListeners.add(listener);
+    return () => {
+        comboListeners.delete(listener);
+    };
+}
+
+/** The combos once their chunk has loaded; the caller re-renders when it arrives. */
+export function useKnownCombos(): readonly ComboDefinition[] {
+    const combos = useSyncExternalStore(
+        subscribeCombos,
+        () => knownCombos,
+        () => knownCombos,
+    );
+    useEffect(() => {
+        void loadCombos();
+    }, []);
+    return combos;
+}
 
 const GAME_CHANGER_SET = new Set(GAME_CHANGERS.map((n) => normalizeName(n)));
 const FAST_MANA_SET = new Set(FAST_MANA.map((n) => normalizeName(n)));
@@ -558,7 +578,9 @@ export function analyzeDeck(cards: DeckCardWithCard[], format: string): DeckAnal
     const completeCombos: DetectedCombo[] = [];
     const nearCombos: DetectedCombo[] = [];
 
-    for (const combo of KNOWN_COMBOS) {
+    // Any deck that reaches this point needs combos, so make sure the chunk is on its way.
+    void loadCombos();
+    for (const combo of knownCombos) {
         const presentCards: string[] = [];
         const missingCards: string[] = [];
         for (const reqCard of combo.cards) {

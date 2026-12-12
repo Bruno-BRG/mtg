@@ -7,6 +7,7 @@ import { SxPips, ringStyle } from '../../components/SxPips';
 import { SleeveBack } from '../../components/SleeveBack';
 import { api, errorMessage } from '../../lib/api';
 import { cardArtUrl, catalogImageUrl, fallBackToScryfallImage } from '../../lib/cardArt';
+import { ROMAN } from '../../lib/bracketGoal';
 import { useSession } from '../../lib/session';
 import { useForm } from '../../lib/useForm';
 import { useApi, usePageTitle } from '../../lib/useApi';
@@ -46,8 +47,6 @@ Deck
 4 Island
 4 Plains
 4 Swamp`;
-
-const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 
 function coverArt(item: DeckSummary): string | null {
     if (item.cover) return catalogImageUrl(item.cover.scryfall_id, 'art_crop');

@@ -16,7 +16,8 @@ export interface BracketGoal {
     tier: SubTier;
 }
 
-export const ROMAN: Record<BracketNumber, string> = { 1: 'I', 2: 'II', 3: 'III', 4: 'IV', 5: 'V' };
+/** Bracket numerals, index 0 for Bracket I. */
+export const ROMAN = ['I', 'II', 'III', 'IV', 'V'];
 const TIER_RANK: Record<SubTier, number> = { low: 0, mid: 1, high: 2 };
 
 /** Score span each bracket usually lands in; thirds of it give low, mid and high. */

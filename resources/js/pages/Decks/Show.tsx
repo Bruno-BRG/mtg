@@ -30,11 +30,12 @@ import { TiltCard } from '../../components/TiltCard';
 import { DeckProfilePanel, deckRevision } from '../../components/DeckProfilePanel';
 import { deckStrategyCoverage } from '../../lib/bracketGoal';
 import { frontFace, isLandType } from '../../lib/cardType';
-import { ManaCost, ManaPip } from '../../components/ManaSymbols';
+import { ManaCost } from '../../components/ManaSymbols';
+import { renderOracleText } from '../../lib/oracleText';
 import { SxPips } from '../../components/SxPips';
 import { SleeveBack } from '../../components/SleeveBack';
 import { BracketSummaryCard, DeckAnalyticsPanel } from '../../components/DeckAnalyticsPanel';
-import { analyzeDeck, type DeckRole } from '../../lib/deckAnalytics';
+import { analyzeDeck, useKnownCombos, type DeckRole } from '../../lib/deckAnalytics';
 import { FINISH_OPTIONS, PLAYMAT_OPTIONS, SLEEVE_OPTIONS } from '../../lib/cosmetics';
 import { playmatStyle } from '../../lib/cosmeticArt';
 import { DeckWizardPanel } from '../../components/DeckWizardPanel';
@@ -46,21 +47,6 @@ import { useForm } from '../../lib/useForm';
 import { useApi, usePageTitle } from '../../lib/useApi';
 import ErrorPage from '../Error';
 import type { Card, CardFinish, Deck, DeckCardWithCard, DeckDetail, DeckLegality, GameTable } from '../../types/mtg';
-
-function renderOracleText(text: string): React.ReactNode {
-    if (!text) return null;
-    const parts = text.split(/(\{[^}]+\})/g);
-    return parts.map((part, idx) => {
-        if (part.startsWith('{') && part.endsWith('}')) {
-            return (
-                <span key={idx} className="inline-flex align-middle mx-0.5 -translate-y-[1px]">
-                    <ManaPip symbol={part.slice(1, -1)} size="sm" />
-                </span>
-            );
-        }
-        return <React.Fragment key={idx}>{part}</React.Fragment>;
-    });
-}
 
 const DECK_ZONES: DeckCardWithCard['zone'][] = ['commander', 'mainboard', 'sideboard', 'maybeboard'];
 
@@ -217,7 +203,12 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
     }, [inspectedName]);
     const inspectedPrintings = printings && printings.name === inspectedName ? printings.cards : [];
 
-    const analytics = useMemo(() => analyzeDeck(cards, deck.format), [cards, deck.format]);
+    const combos = useKnownCombos();
+    const analytics = useMemo(() => {
+        // Recompute once the combo list chunk has loaded.
+        void combos;
+        return analyzeDeck(cards, deck.format);
+    }, [cards, deck.format, combos]);
 
     // Quick Scryfall Search to Add Cards
     const [searchQuery, setSearchQuery] = useState('');

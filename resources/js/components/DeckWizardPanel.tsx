@@ -151,8 +151,8 @@ export const DeckWizardPanel: React.FC<DeckWizardPanelProps> = ({ deck, cards, c
                 setThemes(info.themes ?? []);
                 if (info.themes?.[0]) setActiveThemes([info.themes[0].slug]);
             })
-            .catch(() => undefined);
-    }, [commander?.id]);
+            .catch((err) => onToast(errorMessage(err, 'The commander themes could not be loaded.')));
+    }, [commander?.id, onToast]);
 
     const callTune = useCallback(
         async (body: Record<string, unknown>) => {
@@ -189,12 +189,13 @@ export const DeckWizardPanel: React.FC<DeckWizardPanelProps> = ({ deck, cards, c
                 setBracket(b);
                 setSettledBracket(b);
             })
-            .catch(() => undefined);
+            .catch((err) => {
+                if (!cancelled) onToast(errorMessage(err, 'The deck could not be read.'));
+            });
         return () => {
             cancelled = true;
         };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [commander?.id, deckPayload]);
+    }, [commander?.id, deckPayload, activeThemes, onToast]);
 
     const current = (g: Goal) => baseline?.current[g.role] ?? 0;
     const value = (g: Goal) => targets[g.key] ?? current(g);

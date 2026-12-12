@@ -1,5 +1,6 @@
 import type { SyntheticEvent } from 'react';
 import type { CardArtMode } from '../types/mtg';
+import { performanceLevel } from './performance';
 import { useSession } from './session';
 
 export const CARD_ART_MODES: { id: CardArtMode; name: string; description: string }[] = [
@@ -50,6 +51,18 @@ const preloaded = new Set<string>();
 const preloadQueue: string[] = [];
 let preloading = 0;
 const PRELOAD_AT_ONCE = 4;
+const PRELOAD_LIMIT = 200;
+
+/** Large images are a luxury: skip them under data saver, on a touch pointer, or below the top performance level. */
+function preloadAllowed(): boolean {
+    if (typeof navigator === 'undefined') return false;
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (connection?.saveData) return false;
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+        if (window.matchMedia('(pointer: coarse)').matches) return false;
+    }
+    return performanceLevel() === 'high';
+}
 
 function preloadNext(): void {
     while (preloading < PRELOAD_AT_ONCE && preloadQueue.length > 0) {
@@ -70,7 +83,9 @@ function preloadNext(): void {
  * Each file is asked for once per page load.
  */
 export function preloadLargeImages(scryfallIds: Iterable<string | null | undefined>): void {
+    if (!preloadAllowed()) return;
     for (const id of scryfallIds) {
+        if (preloaded.size >= PRELOAD_LIMIT) break;
         const url = id ? scryfallLargeImageUrl(id) : null;
         if (!url || preloaded.has(url)) continue;
         preloaded.add(url);
@@ -92,11 +107,7 @@ export function fallBackToScryfallImage(
     image.src = direct;
 }
 
-/** Scryfall-hosted art for a card name, for backdrops before a deck has a catalog cover. */
+/** Card art by name, served from the backend's cache, for backdrops before a deck has a catalog cover. */
 export function cardArtUrl(cardName: string): string {
-    return `https://api.scryfall.com/cards/named?format=image&version=art_crop&exact=${encodeURIComponent(cardName)}`;
-}
-
-export function cardImageUrl(cardName: string): string {
-    return `https://api.scryfall.com/cards/named?format=image&version=small&exact=${encodeURIComponent(cardName)}`;
+    return `/api/cards/image?name=${encodeURIComponent(cardName)}&size=art_crop`;
 }

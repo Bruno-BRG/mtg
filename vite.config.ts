@@ -1,5 +1,4 @@
 import tailwindcss from '@tailwindcss/vite';
-import { wgslVitePlugin } from '@vgpu/wgsl/loader-vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 
@@ -14,10 +13,19 @@ export default defineConfig({
         singleQuote: true,
         ignorePatterns: ['**/*.md', 'dist/**'],
     },
-    plugins: lazyPlugins(() => [react(), tailwindcss(), wgslVitePlugin()]),
+    plugins: lazyPlugins(() => [react(), tailwindcss()]),
     build: {
         outDir: 'dist',
         emptyOutDir: true,
+        rollupOptions: {
+            output: {
+                // Keep the framework and the 3D engine in their own chunks, shared by every page.
+                manualChunks(id: string) {
+                    if (/[\\/]node_modules[\\/](three)[\\/]/.test(id)) return 'three';
+                    if (/[\\/]node_modules[\\/](react|react-dom|react-router|scheduler)[\\/]/.test(id)) return 'react';
+                },
+            },
+        },
     },
     server: {
         host: 'localhost',
