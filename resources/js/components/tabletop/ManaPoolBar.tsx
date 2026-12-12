@@ -1,6 +1,5 @@
 import React from 'react';
 import { RotateCcw } from 'lucide-react';
-import type { Card } from '../../types/mtg';
 import { ManaPip } from '../ManaSymbols';
 
 export type ManaColor = 'W' | 'U' | 'B' | 'R' | 'G' | 'C';
@@ -26,93 +25,6 @@ const COLOR_LABELS: Record<ManaColor, string> = {
     G: 'Green',
     C: 'Colorless',
 };
-
-const BASIC_LAND_MAP: Array<[string, ManaColor]> = [
-    ['plains', 'W'],
-    ['island', 'U'],
-    ['swamp', 'B'],
-    ['mountain', 'R'],
-    ['forest', 'G'],
-    ['wastes', 'C'],
-];
-
-function firstColorFromIdentity(identity?: string | null): ManaColor {
-    if (!identity) return 'C';
-    const tokens = identity
-        .split(',')
-        .map((c) => c.trim().toUpperCase())
-        .filter((c): c is ManaColor => c === 'W' || c === 'U' || c === 'B' || c === 'R' || c === 'G');
-    return tokens[0] ?? 'C';
-}
-
-export function getManaForPermanent(card: Card, commanderColorIdentity?: string | null): Partial<ManaPool> {
-    const nameLower = (card.name || '').toLowerCase();
-    const typeLower = (card.type_line || '').toLowerCase();
-    const oracleLower = (card.oracle_text || '').toLowerCase();
-
-    const isLand = typeLower.includes('land');
-    const isManaRockOrDork =
-        oracleLower.includes('add ') ||
-        oracleLower.includes('adicione ') ||
-        nameLower.includes('sol ring') ||
-        nameLower.includes('signet') ||
-        nameLower.includes('talisman') ||
-        nameLower.includes('tesouro') ||
-        nameLower.includes('treasure') ||
-        nameLower.includes('birds of paradise');
-
-    if (!isLand && !isManaRockOrDork) {
-        return {};
-    }
-
-    if (nameLower.includes('sol ring') || oracleLower.includes('{c}{c}')) {
-        return { C: 2 };
-    }
-
-    for (const [landName, color] of BASIC_LAND_MAP) {
-        if (nameLower.includes(landName)) {
-            return { [color]: 1 };
-        }
-    }
-
-    if (
-        nameLower.includes('command tower') ||
-        nameLower.includes('arcane signet') ||
-        nameLower.includes('birds of paradise') ||
-        nameLower.includes('tesouro') ||
-        nameLower.includes('treasure') ||
-        oracleLower.includes('any color') ||
-        oracleLower.includes('qualquer cor')
-    ) {
-        const chosen = firstColorFromIdentity(commanderColorIdentity || card.color_identity);
-        return { [chosen]: 1 };
-    }
-
-    const addMatch = card.oracle_text?.match(/(?:Add|Adicione)\s+([^\n.]+)/i);
-    if (addMatch) {
-        const symbols = addMatch[1].match(/\{(W|U|B|R|G|C)\}/gi);
-        if (symbols && symbols.length > 0) {
-            // If oracle offers an "or" choice, grant 1 of the first listed color
-            if (/\bor\b|\bou\b/i.test(addMatch[1])) {
-                const sym = symbols[0].slice(1, -1).toUpperCase() as ManaColor;
-                return { [sym]: 1 };
-            }
-            const poolDelta: Partial<ManaPool> = {};
-            for (const raw of symbols) {
-                const sym = raw.slice(1, -1).toUpperCase() as ManaColor;
-                poolDelta[sym] = (poolDelta[sym] ?? 0) + 1;
-            }
-            return poolDelta;
-        }
-    }
-
-    const fallback = firstColorFromIdentity(card.color_identity || card.colors);
-    if (fallback !== 'C') {
-        return { [fallback]: 1 };
-    }
-
-    return isLand ? { C: 1 } : {};
-}
 
 interface ManaPoolBarProps {
     manaPool: ManaPool;

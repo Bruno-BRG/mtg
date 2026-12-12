@@ -27,9 +27,14 @@ export default function MatchReplayPage() {
 
     useEffect(() => {
         if (!playing) return;
-        const timer = window.setInterval(() => setShown((n) => Math.min(n + 1, total)), STEP_MS);
-        return () => window.clearInterval(timer);
-    }, [playing, total]);
+        // At the end there is nothing left to play: stop, so the button reads Play and no timer keeps waking the page.
+        if (shown >= total) {
+            setPlaying(false);
+            return;
+        }
+        const timer = window.setTimeout(() => setShown((n) => Math.min(n + 1, total)), STEP_MS);
+        return () => window.clearTimeout(timer);
+    }, [playing, shown, total]);
 
     useEffect(() => {
         newest.current?.scrollIntoView({ block: 'nearest' });

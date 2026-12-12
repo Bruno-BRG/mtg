@@ -51,7 +51,14 @@ export function useMatch(code: string, enabled = true): MatchState {
 
     const show = useCallback((view: MatchView, sameRevision: boolean) => {
         const last = seen.current;
-        if (last && last.matchId === view.match_id) {
+        if (last && last.matchId !== view.match_id) {
+            // A new match at the same table: the frames queued for the old one, and their pacing, no longer apply.
+            queue.current = [];
+            window.clearTimeout(drainTimer.current);
+            drainTimer.current = undefined;
+            holdUntil.current = 0;
+            ownFrame.current = 0;
+        } else if (last) {
             if (view.revision < last.revision) return;
             // A step of the same revision is new only when it was published later.
             if (!sameRevision && view.revision === last.revision && view.frame <= last.frame) return;
@@ -117,8 +124,10 @@ export function useMatch(code: string, enabled = true): MatchState {
     /** A view from the stream waits its turn behind the ones before it, and before the seat's own answer if it is later. */
     const enqueue = useCallback(
         (view: MatchView) => {
+            // Frames of another match are dropped: a new match numbers its own views from the start.
+            queue.current = queue.current.filter((queued) => queued.match_id === view.match_id);
             queue.current.push(view);
-            queue.current.sort((a, b) => (a.match_id === b.match_id ? a.frame - b.frame : 0));
+            queue.current.sort((a, b) => a.frame - b.frame);
             schedule();
         },
         [schedule],
@@ -148,6 +157,7 @@ export function useMatch(code: string, enabled = true): MatchState {
     }, [refetch]);
 
     const streaming = match !== null;
+    const matchId = match?.match_id ?? '';
 
     useEffect(() => {
         if (!streaming) return;
@@ -155,9 +165,14 @@ export function useMatch(code: string, enabled = true): MatchState {
         let timer: number | undefined;
         let attempt = 0;
         let closed = false;
+        // The first open for a match asks from revision 0, since a new match numbers its revisions afresh; a reconnect
+        // of the same match resumes after the last revision seen.
+        let first = true;
 
         const connect = () => {
-            const since = seen.current?.revision ?? 0;
+            const last = seen.current;
+            const since = first ? 0 : last && last.matchId === matchId ? last.revision : 0;
+            first = false;
             const url = `/api/tables/${encodeURIComponent(code)}/match/stream?since=${since}`;
             source = new EventSource(url);
             source.onopen = () => {
@@ -198,7 +213,7 @@ export function useMatch(code: string, enabled = true): MatchState {
             source?.close();
             setLive(false);
         };
-    }, [code, streaming, enqueue]);
+    }, [code, streaming, matchId, enqueue]);
 
     return { match, loaded, loadError, live, apply, refetch, emote };
 }

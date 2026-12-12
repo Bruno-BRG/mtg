@@ -22,6 +22,8 @@ export const aimingArrow = createLiveValue<AimingArrow | null>(null);
 export const ATTACK_RED = '#ff4d6a';
 export const TARGET_VIOLET = '#a78bff';
 const FIGHT_COLORS = ['#5ee1ff', '#ffb547', '#c084fc', '#a3e635', '#f472b6', '#facc15'];
+/** How long the arrows keep measuring after something moved, so a card in flight stays followed. */
+const ARROW_BURST_MS = 600;
 
 /**
  * The colour of each blocked fight, by the id of every creature in it: the attacker and its blockers share it. An
@@ -225,16 +227,22 @@ export const TableArrows: React.FC<TableArrowsProps> = React.memo(({ combat, sta
     const stackKey = stack.length > 0 ? `${stack.length}:${stack[stack.length - 1].targets.join(',')}` : '';
     const hasStaticArrows = combat.length > 0 || (stack.length > 0 && stack[stack.length - 1].targets.length > 0);
 
-    // The arrows hang on the cards, not on where the cards were: while any is shown, measure the cards every frame, so
-    // an arrow follows a card through its attack step, its tap, a resize or a reflow of the row.
+    // The arrows hang on the cards, not on where the cards were: measure them while something can still move. A change
+    // of combat or stack, a resize, a transition or animation on the table and a short burst after each of those are
+    // the moments a card can be on its way; otherwise the two cards are still and the last measurement stands. On a
+    // phone this keeps the measuring off every frame of every turn.
     useEffect(() => {
         if (!hasStaticArrows) {
             setSegments([]);
             return;
         }
         let raf = 0;
-        let last = '';
-        const frame = () => {
+        let running = false;
+        // A sentinel, so the first measurement always lands even when it comes back empty.
+        let last = '\u0000';
+        let burstUntil = 0;
+
+        const frame = (now: number) => {
             const next = measure(latest.current.combat, latest.current.stack, latest.current.players);
             const signature = next
                 .map((seg) => `${seg.key}:${seg.from.map(Math.round).join(' ')},${seg.to.map(Math.round).join(' ')}`)
@@ -243,10 +251,38 @@ export const TableArrows: React.FC<TableArrowsProps> = React.memo(({ combat, sta
                 last = signature;
                 setSegments(next);
             }
+            if (!document.hidden && now < burstUntil) {
+                raf = requestAnimationFrame(frame);
+            } else {
+                running = false;
+                raf = 0;
+            }
+        };
+        // Measures at once, and keeps measuring for a short burst while whatever moved settles.
+        const poke = () => {
+            if (document.hidden) return;
+            burstUntil = Math.max(burstUntil, performance.now() + ARROW_BURST_MS);
+            if (running) return;
+            running = true;
             raf = requestAnimationFrame(frame);
         };
-        frame();
-        return () => cancelAnimationFrame(raf);
+
+        poke();
+        const onResize = () => poke();
+        const onMotion = () => poke();
+        const onVisibility = () => poke();
+        window.addEventListener('resize', onResize);
+        // Transitions and animations bubble, so the table's own are caught from here without knowing the stage element.
+        document.addEventListener('transitionend', onMotion, true);
+        document.addEventListener('animationend', onMotion, true);
+        document.addEventListener('visibilitychange', onVisibility);
+        return () => {
+            cancelAnimationFrame(raf);
+            window.removeEventListener('resize', onResize);
+            document.removeEventListener('transitionend', onMotion, true);
+            document.removeEventListener('animationend', onMotion, true);
+            document.removeEventListener('visibilitychange', onVisibility);
+        };
     }, [combatKey, stackKey, hasStaticArrows]);
 
     const all: ArrowSegment[] = aiming
