@@ -47,7 +47,7 @@ and its secret on `/api/auth/mobile/finish`. A code is single use and lasts two 
 | Method | Path | Body | Response |
 | --- | --- | --- | --- |
 | GET | `/api/decks` | — | `200 { decks: DeckSummary[] }`: the caller's own decks |
-| GET | `/api/decks?scope=public` | — | `200 { decks: DeckSummary[] }`: public decks of all users (`is_public = true`) |
+| GET | `/api/decks?scope=public` | — | `200 { decks: DeckSummary[] }`: public decks of all users (`is_public = true`), newest first, at most 200 |
 | POST | `/api/decks` | `{ name, format, description? }` | `201 { deck: Deck }`. The deck starts private (`is_public: false`). `422` for a format ManaForge does not offer. |
 | POST | `/api/decks/import` | `{ name, format, text, list_format? }` (`list_format`: `text` (default), `moxfield`, `archidekt`, `mtggoldfish`, `arena`; MTGGoldfish reads a blank line as the start of the sideboard) | `201 { deck, imported: number, unresolved: string[] }`. The deck starts private (`is_public: false`). `422` with `errors.cards` when a card breaks the format; nothing is saved. |
 | GET | `/api/decks/{id}` | — | `200 { deck, cards: DeckCardWithCard[], power: DeckPower, owner_name, can_edit, legality, value, cover }` |

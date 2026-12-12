@@ -7,7 +7,9 @@ import com.manaforge.prices.CardPrices;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -30,12 +32,15 @@ class ArchetypeCards {
 
     private static final Logger log = LoggerFactory.getLogger(ArchetypeCards.class);
     private static final Duration RETRY_AFTER = Duration.ofMinutes(5);
+    /** Caps on what is kept, so a long-lived process does not grow a map for every archetype it ever saw. */
+    private static final int KNOWN_LIMIT = 500;
+    private static final int FAILED_LIMIT = 1000;
 
     private final MetagameClient meta;
     private final CardRepository cards;
     private final CardPrices prices;
-    private final Map<String, CardView> known = new ConcurrentHashMap<>();
-    private final Map<String, Instant> failed = new ConcurrentHashMap<>();
+    private final Map<String, CardView> known = bounded(KNOWN_LIMIT);
+    private final Map<String, Instant> failed = bounded(FAILED_LIMIT);
     private final Set<String> queued = ConcurrentHashMap.newKeySet();
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "archetype-cards");
@@ -112,5 +117,15 @@ class ArchetypeCards {
 
     private static String key(String format, long archetypeId) {
         return format + ":" + archetypeId;
+    }
+
+    /** A map that keeps at most limit entries, dropping the least recently used one. */
+    private static <V> Map<String, V> bounded(int limit) {
+        return Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<String, V> eldest) {
+                return size() > limit;
+            }
+        });
     }
 }

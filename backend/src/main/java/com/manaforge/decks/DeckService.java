@@ -21,6 +21,7 @@ import com.manaforge.prices.CardPrices;
 import com.manaforge.web.ApiException;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -35,11 +36,25 @@ public class DeckService {
 
     private static final List<String> COLOR_ORDER = List.of("W", "U", "B", "R", "G");
     private static final String DEFAULT_OWNER = "Planeswalker";
+    /** How many decks' legality results are kept; a deck is re-checked once its cards or format change. */
+    private static final int LEGALITY_CACHE_SIZE = 2000;
 
     private final DeckRepository decks;
     private final CardRepository cards;
     private final EngineCatalog catalog;
     private final CardPrices prices;
+
+    /**
+     * Format checks are Forge work, serialized by the engine lock, so the same unchanged deck must not be checked again
+     * on every list load. The key is the deck, its update stamp and its format; the least recently used entry leaves
+     * past the cap. Null results (the card database still loading) are never kept.
+     */
+    private final Map<String, DeckViews.Legality> legalityByDeck = new LinkedHashMap<>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, DeckViews.Legality> eldest) {
+            return size() > LEGALITY_CACHE_SIZE;
+        }
+    };
 
     public DeckService(DeckRepository decks, CardRepository cards, EngineCatalog catalog, CardPrices prices) {
         this.decks = decks;
@@ -162,10 +177,8 @@ public class DeckService {
         if (lines.isEmpty()) {
             throw ApiException.invalid("text", "No cards found. Check that the list matches the chosen list format.");
         }
-        Map<String, Optional<CardRecord>> resolved = new HashMap<>();
-        for (DeckParser.Line line : lines) {
-            resolved.computeIfAbsent(lower(line.name()), cards::findByNameOrFrontFace);
-        }
+        Map<String, CardRecord> resolved =
+                cards.findByNamesOrFrontFaces(lines.stream().map(line -> lower(line.name())).toList());
 
         Cosmetics cosmetics = decks.defaultCosmetics(principal.id());
         long deckId = decks.insert(
@@ -182,12 +195,11 @@ public class DeckService {
         String commander = null;
         int imported = 0;
         for (DeckParser.Line line : lines) {
-            Optional<CardRecord> match = resolved.get(lower(line.name()));
-            if (match.isEmpty()) {
+            CardRecord card = resolved.get(lower(line.name()));
+            if (card == null) {
                 unresolved.add(line.name());
                 continue;
             }
-            CardRecord card = match.get();
             colors.addAll(colorsOf(card));
             if (line.zone().equals("commander") && commander == null) {
                 commander = card.name();
@@ -324,7 +336,18 @@ public class DeckService {
         if (!catalog.ready() && !DeckFormats.CASUAL.equals(deck.format())) {
             return null;
         }
-        return DeckViews.Legality.of(catalog.formatReport(deck.format(), DeckFormats.lines(rows)));
+        String key = deck.id() + "|" + deck.updatedAt() + "|" + deck.format();
+        synchronized (legalityByDeck) {
+            DeckViews.Legality cached = legalityByDeck.get(key);
+            if (cached != null) {
+                return cached;
+            }
+        }
+        DeckViews.Legality checked = DeckViews.Legality.of(catalog.formatReport(deck.format(), DeckFormats.lines(rows)));
+        synchronized (legalityByDeck) {
+            legalityByDeck.put(key, checked);
+        }
+        return checked;
     }
 
     private DeckRecord owned(AuthPrincipal principal, long deckId) {

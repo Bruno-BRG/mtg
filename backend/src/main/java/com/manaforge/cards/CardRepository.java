@@ -5,6 +5,10 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.text.Normalizer;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -99,6 +103,9 @@ public class CardRepository {
     /** Type lines of catalog entries that are not cards of a deck: theme and art cards, stickers, emblems, heroes. */
     public static final String NOT_GAME_TYPES = "'card', 'stickers', 'emblem', 'hero'";
 
+    /** The same type lines as {@link #NOT_GAME_TYPES}, for comparisons in Java. */
+    private static final Set<String> GAME_PIECE_TYPES = Set.of("card", "stickers", "emblem", "hero");
+
     /**
      * The printing a deck import means by a name: the full name, the front face of a double-faced card, or a name a
      * printing carries instead of the card's own (see {@link #aliasedName}). Oldest printing first, so the choice is
@@ -110,6 +117,72 @@ public class CardRepository {
             return card;
         }
         return aliasedName(lowerName).flatMap(name -> findByOwnNameOrFrontFace(name.toLowerCase(Locale.ROOT)));
+    }
+
+    /**
+     * Resolves many names at once, each the way {@link #findByNameOrFrontFace} resolves one: the card's own name, a
+     * double-faced card's front face, or a name a printing carries instead. Keys are the lower-case names the caller
+     * asks by; a name the catalog cannot resolve is absent from the map. One query reads the names and front faces,
+     * and only the names still unresolved pay for the alias fallback, so a whole decklist costs two queries at most.
+     */
+    public Map<String, CardRecord> findByNamesOrFrontFaces(Collection<String> lowerNames) {
+        Map<String, CardRecord> found = new HashMap<>();
+        List<String> names = lowerNames.stream().distinct().toList();
+        if (names.isEmpty()) {
+            return found;
+        }
+        List<CardRecord> direct = jdbc.sql("SELECT " + SELECT + " FROM cards "
+                        + "WHERE LOWER(name) IN (:names) "
+                        + "OR (POSITION(' // ' IN name) > 0 AND LOWER(SUBSTRING(name FROM 1 FOR POSITION(' // ' IN name) "
+                        + "- 1)) IN (:names))")
+                .param("names", names)
+                .query((rs, row) -> read(rs, ""))
+                .list();
+        List<String> unresolved = new ArrayList<>();
+        for (String name : names) {
+            Optional<CardRecord> card = best(direct.stream().filter(candidate -> matches(candidate, name)));
+            card.ifPresentOrElse(record -> found.put(name, record), () -> unresolved.add(aliasKey(name)));
+        }
+        if (unresolved.isEmpty()) {
+            return found;
+        }
+        Map<String, List<CardRecord>> byAlias = new HashMap<>();
+        jdbc.sql("SELECT " + prefixedColumns("c", "c_") + ", a.lower_alias AS alias_key"
+                        + " FROM card_name_aliases a JOIN cards c ON LOWER(c.name) = LOWER(a.name) "
+                        + "OR (POSITION(' // ' IN c.name) > 0 AND LOWER(SUBSTRING(c.name FROM 1 FOR POSITION(' // ' IN c.name) "
+                        + "- 1)) = LOWER(a.name))"
+                        + " WHERE a.lower_alias IN (:keys)")
+                .param("keys", unresolved)
+                .query((rs, row) -> Map.entry(rs.getString("alias_key"), read(rs, "c_")))
+                .list()
+                .forEach(entry -> byAlias.computeIfAbsent(entry.getKey(), k -> new ArrayList<>()).add(entry.getValue()));
+        for (String name : names) {
+            if (found.containsKey(name)) {
+                continue;
+            }
+            List<CardRecord> aliased = byAlias.get(aliasKey(name));
+            if (aliased != null) {
+                best(aliased.stream()).ifPresent(card -> found.put(name, card));
+            }
+        }
+        return found;
+    }
+
+    /** The printing a name means, in the order the one-name lookup prefers: a played card first, then the oldest. */
+    private static Optional<CardRecord> best(java.util.stream.Stream<CardRecord> candidates) {
+        return candidates.min(Comparator
+                .comparingInt((CardRecord card) -> gamePiece(card) ? 1 : 0)
+                .thenComparingLong(CardRecord::id));
+    }
+
+    private static boolean matches(CardRecord card, String lowerName) {
+        String name = card.name().toLowerCase(Locale.ROOT);
+        return name.equals(lowerName) || name.startsWith(lowerName + " // ");
+    }
+
+    /** A theme card, art card or emblem can share a real card's name; the printing that is played comes first. */
+    private static boolean gamePiece(CardRecord card) {
+        return GAME_PIECE_TYPES.contains(card.typeLine().toLowerCase(Locale.ROOT));
     }
 
     private Optional<CardRecord> findByOwnNameOrFrontFace(String lowerName) {
