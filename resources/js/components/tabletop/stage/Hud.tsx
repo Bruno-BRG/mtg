@@ -434,90 +434,82 @@ export function SeatLabel({
     );
 }
 
-/** The game log as a chip with the latest line; it opens downward into the whole log (logChip() in the prototype). */
-export function LogChip({
-    x,
+/**
+ * The game log, opened from the table settings menu: a panel under the settings button with every line, newest at the
+ * bottom. A line about a card still on the table shows that card on hover and opens it on click.
+ */
+export function GameLog({
+    right,
     y,
     lines,
-    up = false,
     cardOf,
     onShowCard,
+    onClose,
 }: {
-    x: number;
+    /** The panel's right edge and top, in stage pixels. */
+    right: number;
     y: number;
     lines: LogLine[];
-    up?: boolean;
     /** The card a log line is about, still on the table, for a hover that shows it; null when it has gone. */
     cardOf?: (cardId: number) => CardView | null;
-    /** Opens a card, when a hovered log line's card is clicked; null keeps the hover only. */
-    onShowCard?: ((card: CardView) => void) | null;
+    /** Opens a card, when a log line's card is clicked. */
+    onShowCard?: (card: CardView) => void;
+    onClose: () => void;
 }) {
-    const [open, setOpen] = useState(false);
     const [hovered, setHovered] = useState<CardView | null>(null);
     const end = useRef<HTMLLIElement | null>(null);
     useEffect(() => {
-        if (open) end.current?.scrollIntoView({ block: 'end' });
-    }, [open, lines.length]);
-    const latest = lines.length > 0 ? lines[lines.length - 1].text : 'Nothing has happened yet.';
-    const panel = open && (
-        <ol className="stage-logpanel" aria-label="Game log">
-            {lines.length === 0 && <li className="stage-log">Nothing has happened yet.</li>}
-            {lines.map((line, i) => {
-                const card = line.card_id != null && cardOf ? cardOf(line.card_id) : null;
-                const count = line.count ?? 1;
-                return (
-                    <li
-                        key={i}
-                        className={`stage-log stage-log-${line.type}`}
-                        ref={i === lines.length - 1 ? end : undefined}
-                    >
-                        {card ? (
-                            <button
-                                type="button"
-                                className="stage-log-card"
-                                aria-label={`Show ${card.name}`}
-                                onMouseEnter={() => setHovered(card)}
-                                onMouseLeave={() => setHovered(null)}
-                                onFocus={() => setHovered(card)}
-                                onBlur={() => setHovered(null)}
-                                onClick={() => onShowCard?.(card)}
-                            >
-                                {line.text}
-                            </button>
-                        ) : (
-                            line.text
-                        )}
-                        {count > 1 && <span className="stage-log-count"> (×{count})</span>}
-                    </li>
-                );
-            })}
-        </ol>
-    );
+        end.current?.scrollIntoView({ block: 'end' });
+    }, [lines.length]);
+    useEffect(() => {
+        const onKey = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') onClose();
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [onClose]);
     return (
-        <div className={`stage-hud stage-logchip${open ? ' stage-hud-live' : ''}`} style={{ left: x, top: y }}>
-            {up && panel}
-            <button type="button" className="stage-logbtn" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-                <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    aria-hidden="true"
-                    className="stage-logicon"
-                >
-                    <path d="M4 6h16M4 12h16M4 18h10" />
-                </svg>
-                <span className="stage-loglatest">{latest}</span>
-                <span className="stage-logtoggle">{open ? 'Close' : 'Log'}</span>
-            </button>
-            {!up && panel}
+        <div className="stage-hud stage-hud-live stage-logbox" style={{ left: right - LOG_WIDTH, top: y }}>
+            <div className="stage-logbox-head">
+                <span>Game log</span>
+                <button type="button" className="stage-logbox-close" onClick={onClose} aria-label="Close the game log">
+                    Close
+                </button>
+            </div>
+            <ol className="stage-logpanel" aria-label="Game log">
+                {lines.length === 0 && <li className="stage-log">Nothing has happened yet.</li>}
+                {lines.map((line, i) => {
+                    const card = line.card_id != null && cardOf ? cardOf(line.card_id) : null;
+                    const count = line.count ?? 1;
+                    return (
+                        <li
+                            key={i}
+                            className={`stage-log stage-log-${line.type}`}
+                            ref={i === lines.length - 1 ? end : undefined}
+                        >
+                            {card ? (
+                                <button
+                                    type="button"
+                                    className="stage-log-card"
+                                    aria-label={`Show ${card.name}`}
+                                    onMouseEnter={() => setHovered(card)}
+                                    onMouseLeave={() => setHovered(null)}
+                                    onFocus={() => setHovered(card)}
+                                    onBlur={() => setHovered(null)}
+                                    onClick={() => onShowCard?.(card)}
+                                >
+                                    {line.text}
+                                </button>
+                            ) : (
+                                line.text
+                            )}
+                            {count > 1 && <span className="stage-log-count"> (×{count})</span>}
+                        </li>
+                    );
+                })}
+            </ol>
             {hovered && (
-                <div
-                    className="stage-log-hover"
-                    role="img"
-                    aria-label={hovered.name}
-                    style={{ left: x + 336, top: Math.max(12, y - 8) }}
-                >
+                <div className="stage-log-hover" role="img" aria-label={hovered.name}>
                     <ProxyCard card={cardFromView(hovered)} size="lg" interactive={false} />
                 </div>
             )}
@@ -525,12 +517,15 @@ export function LogChip({
     );
 }
 
+const LOG_WIDTH = 380;
+const EFFECTS_WIDTH = 300;
+
 /**
  * What changes the game right now (Master Duel's "!" list): each card whose abilities are in force, by whom, and what
  * they do. Shown only while there is something to list. A card on the table opens in the inspector when clicked.
  */
 export function EffectsChip({
-    x,
+    right,
     y,
     up = false,
     effects,
@@ -538,7 +533,8 @@ export function EffectsChip({
     seatName,
     onShow,
 }: {
-    x: number;
+    /** The chip's right edge and top, in stage pixels: it stands in the right column, under the settings button. */
+    right: number;
     y: number;
     up?: boolean;
     effects: EffectView[];
@@ -574,7 +570,10 @@ export function EffectsChip({
         </ul>
     );
     return (
-        <div className={'stage-hud stage-effectschip' + (open ? ' stage-hud-live' : '')} style={{ left: x, top: y }}>
+        <div
+            className={'stage-hud stage-effectschip' + (open ? ' stage-hud-live' : '')}
+            style={{ left: right - EFFECTS_WIDTH, top: y }}
+        >
             {up && panel}
             <button
                 type="button"

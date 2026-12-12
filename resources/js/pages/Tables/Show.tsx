@@ -23,7 +23,7 @@ import { tableLayout, type BoardView, type StageMode } from '../../components/ta
 import {
     CommandZone,
     EffectsChip,
-    LogChip,
+    GameLog,
     MY_TINT,
     SEAT_TINTS,
     PlatePiles,
@@ -252,7 +252,6 @@ function MatchTable({
     } | null>(null);
     const [zone, setZone] = useState<ZoneRef | null>(null);
     /** The card a finger is holding: a small preview that closes when the hold ends. */
-    const [peek, setPeek] = useState<CardView | null>(null);
     /** PlayManafold-style ACTIVATE popover anchored next to a clicked permanent with multiple actions. */
     const [activatePopover, setActivatePopover] = useState<ActivatePopoverState | null>(null);
     /** Whether the centered Stack / Resolve popup is minimized to the top pill. */
@@ -263,6 +262,8 @@ function MatchTable({
     }, [topStackKey]);
     /** Desktop hover card preview on the side of the screen (MTG Arena style). Not state here: see hoveredCardValue. */
     const setHoveredCard = hoveredCardValue.set;
+    const [logOpen, setLogOpen] = useState(false);
+    const closeLog = useCallback(() => setLogOpen(false), []);
     useEffect(() => () => hoveredCardValue.set(null), []);
     // A card that leaves the place its zoom opened from (a hand card played, a permanent gone) never fires a pointer
     // leave, so its zoom closes here instead of staying over the table.
@@ -1254,13 +1255,35 @@ function MatchTable({
         tapCard(card);
     }
 
+    /**
+     * A finger has no hover: holding a card opens the same zoom the mouse gets, grown out of the card where it sits,
+     * and letting go closes it.
+     */
+    function holdZoom(card: CardView, source: 'board' | 'command') {
+        const hand = document.querySelector<HTMLElement>(`[data-hand-card="${card.id}"]`);
+        const el = hand ?? document.querySelector<HTMLElement>(`[data-card-id="${card.id}"]`);
+        const rect = rectOf(el);
+        if (!rect) return;
+        if (hand) {
+            const i = me ? me.hand.findIndex((c) => c.id === card.id) : -1;
+            const mid = ((me?.hand.length ?? 1) - 1) / 2;
+            setHoveredCard({ card, rect, source: 'hand', from: { rotate: (i - mid) * 4, width: rect.width } });
+            return;
+        }
+        setHoveredCard({ card, rect, source });
+    }
+
+    function releaseZoom(card: CardView) {
+        setHoveredCard((c) => (c?.card.id === card.id ? null : c));
+    }
+
     function boardProps(card: CardView) {
         return {
             options: optionsByCard.get(card.id) ?? [],
             selected: selectedId === card.id,
             onTap: () => tapCard(card),
-            onHold: () => setPeek(card),
-            onHoldEnd: () => setPeek(null),
+            onHold: () => holdZoom(card, 'board'),
+            onHoldEnd: () => releaseZoom(card),
             onDetails: () => setInspected(card),
         };
     }
@@ -1378,8 +1401,8 @@ function MatchTable({
                     selected={selectedId === card.id}
                     title={card.name}
                     onClick={onTap}
-                    onHold={() => setPeek(card)}
-                    onHoldEnd={() => setPeek(null)}
+                    onHold={() => holdZoom(card, 'board')}
+                    onHoldEnd={() => releaseZoom(card)}
                     onDetails={() => setInspected(card)}
                     combat={role}
                     frame={{ ...frameVars(frameColors(card)), ...(fight ? { '--fight': fight, '--pc': fight } : {}) }}
@@ -1431,13 +1454,13 @@ function MatchTable({
                     selected={selectedId === card.id}
                     title={`Commander: ${card.name}`}
                     onClick={() => (seat === mySeat ? tapCard(card) : opponentCardAction(card))}
-                    onHold={() => setPeek(card)}
-                    onHoldEnd={() => setPeek(null)}
+                    onHold={() => holdZoom(card, 'command')}
+                    onHoldEnd={() => releaseZoom(card)}
                     onDetails={() => setInspected(card)}
                     frame={frameVars(frameColors(card))}
                     face={
                         <>
-                            <StageFace card={card} mode={faceMode} sleeveId={seatSleeve(seat)} />
+                            <StageFace card={card} mode={faceMode} sleeveId={seatSleeve(seat)} bare={w < 60} />
                             <span className="stage-foil" aria-hidden="true" />
                         </>
                     }
@@ -1939,18 +1962,19 @@ function MatchTable({
                     );
                 })}
 
-                <LogChip
-                    x={L.log.x}
-                    y={L.log.y}
-                    lines={view.log ?? []}
-                    up={L.multi}
-                    cardOf={(id) => findCard(view, id)}
-                    onShowCard={(card) => setInspected(card)}
-                />
+                {logOpen && (
+                    <GameLog
+                        right={L.settings.x + 44}
+                        y={L.settings.y + 52}
+                        lines={view.log ?? []}
+                        cardOf={(id) => findCard(view, id)}
+                        onShowCard={(card) => setInspected(card)}
+                        onClose={closeLog}
+                    />
+                )}
                 <EffectsChip
-                    x={L.log.x + 332}
-                    y={L.log.y}
-                    up={L.multi}
+                    right={L.settings.x + 44}
+                    y={L.settings.y + 60}
                     effects={view.effects ?? []}
                     mySeat={mySeat}
                     seatName={seatName}
@@ -1979,6 +2003,7 @@ function MatchTable({
                     hideOpponentEmotes={hideOpponentEmotes}
                     onToggleOpponentEmotes={toggleOpponentEmotes}
                     onEmote={(id) => void sendEmote(id)}
+                    onShowLog={() => setLogOpen(true)}
                 />
                 {isTargetingPrompt && !choosingCards && targetSource && (
                     <div
@@ -2155,12 +2180,7 @@ function MatchTable({
                 />
             )}
 
-            {peek && <CardPeek card={peek} />}
-
-            <HoverPreview
-                hidden={inspected !== null || activatePopover !== null || peek !== null}
-                sleeveOf={seatSleeve}
-            />
+            <HoverPreview hidden={inspected !== null || activatePopover !== null} sleeveOf={seatSleeve} />
 
             {!choosingCards && !isTargetingPrompt && !finished && (
                 <CenterStackOverlay
@@ -2295,23 +2315,6 @@ function combatRoles(view: MatchView): Map<number, CombatRole> {
 function HoverPreview({ hidden, sleeveOf }: { hidden: boolean; sleeveOf: (seat: number) => string | null }) {
     const hovered = hoveredCardValue.use();
     return <FloatingCardHover hovered={hovered} hidden={hidden} sleeveOf={sleeveOf} />;
-}
-
-/** The card, large, while a finger holds it. It takes no pointer events, so a drag passes straight through it. */
-function CardPeek({ card }: { card: CardView }) {
-    const { isMobile } = useDevice();
-    return (
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center">
-            <ProxyCard
-                card={cardFromView(card)}
-                size="xl"
-                interactive={false}
-                faceDown={hiddenFace(card)}
-                counters={plusCounters(card.counters)}
-                className={isMobile ? 'card-peek-card' : '!w-[min(280px,64vw)]'}
-            />
-        </div>
-    );
 }
 
 /** The card with this engine id, wherever it sits on the table. */

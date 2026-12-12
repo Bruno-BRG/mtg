@@ -85,6 +85,9 @@ Each page keeps the sections and data of the live page. The design only changes 
 - One gold primary action per view.
 - Table text is in English. The table is landscape only; phones are asked to rotate.
 - Table decisions (compact and realistic modes, tapped cards, arrows, combat, action dock) are listed in the [prototype README](design/table-prototype/README.md#decisions).
+- The table's chrome keeps to the corners: the settings button top right, with the game log (opened from its menu) and the effects in force under it; the action dock bottom right; the piles on the left. The prototype's log chip at the top left is gone.
+- A card under the mouse grows into a large zoom; on a touch screen holding the card opens the same zoom, and letting go closes it.
+- The phone app (ManaForge Mobile) shows these same pages. Phone and tablet differences are sizes and touch only, in `mobile.css`; see "Mobile app" in `AGENTS.md`.
 
 ## Responsive
 

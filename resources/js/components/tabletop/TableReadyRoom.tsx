@@ -14,6 +14,7 @@ import { TuneDeckModal } from './TuneDeckModal';
 import { CustomSelect } from '../CustomSelect';
 import { DeckProfilePanel, deckRevision } from '../DeckProfilePanel';
 import { TiltCard } from '../TiltCard';
+import { shareOrigin } from '../../lib/origin';
 
 const CURVE_LABELS = ['0', '1', '2', '3', '4', '5', '6', '7+'];
 const MANA_TYPES = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green', C: 'Colorless' } as const;
@@ -227,7 +228,7 @@ export function TableReadyRoom({
     }, [seats, defaultDeckId, viewerSeatNumber, isHost]);
 
     const inviteUrl = inviteToken
-        ? `${window.location.origin}/tables/${table.code}?invite=${encodeURIComponent(inviteToken)}`
+        ? `${shareOrigin()}/tables/${table.code}?invite=${encodeURIComponent(inviteToken)}`
         : null;
 
     async function copyInvite() {

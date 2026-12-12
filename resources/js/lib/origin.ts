@@ -1,0 +1,15 @@
+declare global {
+    interface Window {
+        /** Set by the phone app's page before the UI loads: the ManaForge server this app plays against. */
+        __manaforgeServer?: string | null;
+    }
+}
+
+/**
+ * The address a link meant for someone else starts with, such as a table invite. In a browser it is this page's own
+ * origin. In the phone app the page is served from the phone's loopback, so the app tells the page the server's.
+ */
+export function shareOrigin(): string {
+    const server = window.__manaforgeServer;
+    return server ? server.replace(/\/+$/, '') : window.location.origin;
+}

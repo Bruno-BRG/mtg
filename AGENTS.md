@@ -1,6 +1,6 @@
 # ManaForge: notes for coding agents
 
-ManaForge is a browser Magic: The Gathering table. Forge is the only rules engine. A Spring Boot backend runs it in-process, serves the JSON API and the built React app, and keeps the match journal in PostgreSQL (H2 locally).
+ManaForge is a browser Magic: The Gathering table, also played on Android through ManaForge Mobile (see "Mobile app"). Forge is the only rules engine. A Spring Boot backend runs it in-process, serves the JSON API and the built React app, and keeps the match journal in PostgreSQL (H2 locally).
 
 The Rust engine and the Laravel/Inertia server were removed. Git keeps them at tag `rust-laravel-final`. Do not restore them, and do not add rules work to the TypeScript client.
 
@@ -8,7 +8,7 @@ The Rust engine and the Laravel/Inertia server were removed. Git keeps them at t
 
 - `forge/`: vendored Forge at `b1eebd8c` (GPL-3.0). Four modules: `forge-core`, `forge-game`, `forge-ai` and `forge-gui`, with the resources they load. The pin and the trim list are in `forge/README.md`.
 - `engine/`: Maven module `com.manaforge.engine`, the Forge host. `engine/src/main/java/com/manaforge/engine/api/` is the contract the backend calls (`MatchEngine`, `EngineCatalog`, `EngineExceptions`, `EngineTypes`). `.../internal/` holds the match runtime, the seat view projection, the engine lock and the Forge wiring.
-- `backend/`: Spring Boot 3.5, Java 21, Maven. Packages: `auth`, `cards`, `config`, `decks`, `persistence` (the JDBC match journal), `tables` (tables and matches), `web` (shared API types and error mapping). Flyway migrations are in `src/main/resources/db/migration`. `src/main/resources/static` is filled from `dist/` only during the Docker build. Do not commit built assets there.
+- `backend/`: Spring Boot 3.5, Java 21, Maven. Packages: `auth`, `cards`, `config`, `decks`, `mobile` (what the phone app reads: its newest release and the card catalog), `persistence` (the JDBC match journal), `tables` (tables and matches), `web` (shared API types and error mapping). Flyway migrations are in `src/main/resources/db/migration`. `src/main/resources/static` is filled from `dist/` only during the Docker build. Do not commit built assets there.
 - `resources/js/`: React and TypeScript front end, with react-router and `fetch`. `resources/css/` and `resources/images/` hold the styles and images. `index.html`, `public/`, `vite.config.ts`, `tsconfig.json` and `package.json` sit at the root.
 - `docs/`: `ARCHITECTURE.md` explains the system with diagrams. `DESIGN.md` maps the design canvas in `docs/design/` to the CSS and pages. `API.md` is the HTTP contract and the source for JSON shapes. `FORGE-JAVA-MIGRATION.md` holds the architecture, the Forge trim policy, the verification gates and the open items.
 - `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `.env.example`: the image and the local stack. `.github/workflows/ci.yml` runs `mvn verify`, `npm run types:check`, `npm run build` and a Docker build on pushes to `main`, `master` and `0.x`, and on pull requests.
@@ -75,6 +75,22 @@ Check these before assuming a rule is enforced:
 - The Forge resource directory comes from `MANAFORGE_FORGE_RES_DIR`. It defaults to `../forge/forge-gui`, which is relative to the working directory. Start the backend from `backend/`, or set the variable to an absolute path.
 - Never commit `.env`, real passwords, the SQLite catalog or card images.
 - Do not print secrets in logs, tests or chat.
+
+## Mobile app
+
+ManaForge Mobile is the Android app in the sibling repository `../mtg-mobile`. It is this web UI and this engine on a phone, not a second app:
+
+- The APK carries this repo's `dist/` build and the `engine/` sources, copied from `../mtg` at build time. `gradle.properties` (`manaforge.commit`) records the commit it was last verified against; `patches/engine-android.patch` makes the engine run on Android (no virtual threads, no `System.Logger`, no `Stream.toList`).
+- A WebView loads the UI from a small server inside the app on `127.0.0.1` (`LocalServer`). Online, `/api` is passed on to the ManaForge server (`RemoteProxy`). Offline, or for a table made on the phone, the phone answers `/api` itself (`OfflineApi`) with Forge running on the device and a SQLite journal, under the same contract as `docs/API.md`. `/api/mobile/*` on the phone is the app's own (connection, sync, images, updates), drawn by `shell.js` as a chip and a panel over the page.
+- `SyncService` copies the account's profile, decks and the public decks (for the offline bots) to the phone, and the catalog through `GET /api/mobile/catalog`. Google sign-in runs in the phone's browser (`/api/auth/mobile/google` and `/finish`), since Google refuses a web view.
+- The page knows it is in the app by `html[data-mobile-app]` and gets the server's address in `window.__manaforgeServer`; links for other people (table invites) use `shareOrigin()` in `resources/js/lib/origin.ts`, never `window.location.origin`, which is the phone's loopback there.
+
+**Web and mobile are one UI.** What changes on the web changes on the phone, and the reverse:
+
+- Make every table, page and style change here, in `resources/js` and `resources/css`. Never fork a component or a page for the phone, and never put UI in `mtg-mobile` beyond its shell.
+- What differs on a phone or tablet is size and touch, not features: `html[data-device='phone'|'tablet'][data-orientation]` rules in `resources/css/mobile.css` (larger tap targets through `--hud-k`, the menu and panels grown from the settings button), and touch gestures that stand in for the mouse (holding a card opens the same zoom a mouse hover opens).
+- The game is played in landscape on phones and tablets. Check every UI change on the desktop and in landscape at a phone size (844×390) and a tablet size (1280×800), with the device forced in `localStorage['manaforge.device']` when the browser has a mouse, in both board views (tilted and top-down).
+- A change to the engine, to `docs/API.md` or to anything the phone answers offline needs the same change in `OfflineApi`. Build and test the app from `../mtg-mobile` (`gradlew :core:test`, `gradlew :app:assembleDebug`), then bump `manaforge.commit`. Its `PLAN.md` holds the phases, the build, the emulator notes and `release.sh`; publishing a release is a deliberate step, never a side effect.
 
 ## Docs
 

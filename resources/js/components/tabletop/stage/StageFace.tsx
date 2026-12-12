@@ -84,6 +84,8 @@ interface StageFaceProps {
     /** The damage its blockers will deal this attacker, as the engine predicts it. */
     hit?: number;
     sleeveId?: string | null;
+    /** The picture alone, for a card drawn thumbnail-small (a commander in a nameplate): no stats, icons or counters. */
+    bare?: boolean;
 }
 
 /**
@@ -91,7 +93,17 @@ interface StageFaceProps {
  * card in Realistic, keyword icons and the power/toughness plate. Only the picture differs between the two. The frame, the tilt and the glow come from
  * the CSS of .table-card[data-look='stage'].
  */
-export function StageFace({ card, mode, land = false, small = false, combat, aim, hit, sleeveId }: StageFaceProps) {
+export function StageFace({
+    card,
+    mode,
+    land = false,
+    small = false,
+    combat,
+    aim,
+    hit,
+    sleeveId,
+    bare = false,
+}: StageFaceProps) {
     const [failed, setFailed] = useState(false);
     if (hiddenFace(card)) return <SleeveBack sleeveId={sleeveId} compact className="stage-sleeve" />;
     const real = mode === 'realistic';
@@ -104,12 +116,6 @@ export function StageFace({ card, mode, land = false, small = false, combat, aim
         const name = kw.names.find((n) => held.includes(n)) ?? kw.names[0];
         return KEYWORD_LABEL[name] ?? kw.label;
     };
-    const net = plusCounters(card.counters);
-    const loyalty = loyaltyCounters(card.counters);
-    const others = otherCounters(card.counters);
-    const stats = card.stats;
-    const raised = net > 0;
-
     return (
         <>
             {card.scryfall_id && !failed ? (
@@ -130,6 +136,55 @@ export function StageFace({ card, mode, land = false, small = false, combat, aim
             ) : (
                 <TokenArt card={card} className="stage-art" />
             )}
+            {bare ? null : (
+                <StageMarks
+                    card={card}
+                    real={real}
+                    land={land}
+                    small={small}
+                    combat={combat}
+                    aim={aim}
+                    hit={hit}
+                    icons={icons}
+                    overflow={overflow}
+                    labelOf={labelOf}
+                />
+            )}
+        </>
+    );
+}
+
+/** What StageFace draws over the picture: the name, keyword and status icons, combat flags, stats and counters. */
+function StageMarks({
+    card,
+    real,
+    land,
+    small,
+    combat,
+    aim,
+    hit,
+    icons,
+    overflow,
+    labelOf,
+}: {
+    card: CardView;
+    real: boolean;
+    land: boolean;
+    small: boolean;
+    combat?: 'attacking' | 'blocking';
+    aim?: 'targetable' | 'targeted';
+    hit?: number;
+    icons: (typeof KEYWORD_ICONS)[number][];
+    overflow: (typeof KEYWORD_ICONS)[number][];
+    labelOf: (kw: (typeof KEYWORD_ICONS)[number]) => string;
+}) {
+    const net = plusCounters(card.counters);
+    const loyalty = loyaltyCounters(card.counters);
+    const others = otherCounters(card.counters);
+    const stats = card.stats;
+    const raised = net > 0;
+    return (
+        <>
             {!real && !land && <span className="stage-name">{card.name}</span>}
             {/* Keywords run down the left edge, under the name, so a card with many never covers its stats. */}
             {icons.length > 0 && (

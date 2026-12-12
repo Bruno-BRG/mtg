@@ -89,7 +89,6 @@ export interface TableLayout {
     /** A library or graveyard pile: portrait in both modes, as the cards in it are. */
     pile: [number, number];
     hand: { top: number; width: number; height: number; step: number };
-    log: { x: number; y: number };
     settings: { x: number; y: number };
     preview: { x: number; y: number; w: number; h: number };
     dock: { x: number; bottom: number };
@@ -128,7 +127,7 @@ export function tableLayout(
         const rowGap = 16;
         // The opponent's mat begins under the foot of its nameplate, near the top of the screen. The viewer's mat runs
         // down to just above the hand, its nameplate along its top edge over the creatures.
-        const oppPortraitTop = flat ? 8 : 4;
+        const oppPortraitTop = flat ? 56 : 4;
         const oppPortraitSize = PLATE_HEIGHT;
         const oppMatTop = oppPortraitTop + PLATE_HEIGHT - PLATE_FOOT;
         const myMatBottom = hand.top - 8;
@@ -176,7 +175,6 @@ export function tableLayout(
                 shift,
             },
             hand,
-            log: { x: 20, y: 18 },
             settings: { x: width - 64, y: 16 },
             preview: { x: 20, y: height - 486, w: 264, h: 368 },
             dock,
@@ -249,7 +247,6 @@ export function tableLayout(
             shift: 0,
         },
         hand,
-        log: { x: 20, y: height - 54 },
         // Under the seam, beside the viewer's mat, clear of the widened panels above.
         settings: { x: width - 56, y: seam + 64 },
         preview: { x: 20, y: height - 472, w: 252, h: 351 },

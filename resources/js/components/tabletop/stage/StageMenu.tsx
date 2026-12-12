@@ -24,6 +24,7 @@ interface StageMenuProps {
     hideOpponentEmotes: boolean;
     onToggleOpponentEmotes: () => void;
     onEmote: (emote: EmoteId) => void;
+    onShowLog: () => void;
 }
 
 /** The table settings button (settings() in the prototype) and what it opens: the table's switches and exits. */
@@ -76,6 +77,9 @@ export function StageMenu(props: StageMenuProps) {
                             : { left: props.x + 44 - 240, top: props.y + 52 }
                     }
                 >
+                    <button type="button" role="menuitem" onClick={run(props.onShowLog)}>
+                        Game log
+                    </button>
                     <Link to="/" role="menuitem">
                         Lobby
                     </Link>
