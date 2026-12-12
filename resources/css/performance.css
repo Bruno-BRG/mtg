@@ -37,7 +37,9 @@
         .stack-resolve,
         .arcane-ring-cw,
         .arcane-ring-ccw,
-        .arcane-mote
+        .arcane-mote,
+        .wiz-glow,
+        .wiz-shimmer
     ) {
     animation-play-state: paused !important;
     animation-delay: -0.7s !important;

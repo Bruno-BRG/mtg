@@ -1,0 +1,1856 @@
+/*
+ * Table-only styles. Imported from the lazily loaded table route (pages/Tables/Show.tsx), so every other page
+ * skips this chunk. stage.css comes first so the moved rules keep the order they had in app.css.
+ */
+@import './stage.css';
+@reference './app.css';
+
+/* Cards on the play table (see components/tabletop/TableCard.tsx) */
+/* A creature that can attack or block is dragged onto its target. A finger's drag would otherwise pan the page and cancel
+   the pointer, so a draggable creature takes the whole gesture (touch-action beats the card's inline value). */
+.table-card[data-can-attack],
+.table-card[data-can-block] {
+    touch-action: none !important;
+}
+.table-card {
+    position: relative;
+    flex-shrink: 0;
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    transform: translate(var(--dx, 0px), calc(var(--dy, 0px) + var(--hover-lift, 0px))) perspective(900px)
+        rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(var(--lift, 1));
+    transition:
+        transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1),
+        margin 0.35s ease;
+}
+.table-card[data-tilting] {
+    --hover-lift: -4px;
+    z-index: 20;
+    transition: transform 0.08s linear;
+}
+.table-card[data-dragging] {
+    --lift: 1.16;
+    z-index: 60;
+    cursor: grabbing;
+    transition: transform 0.05s linear;
+}
+.table-card[data-dragging] .table-card-body {
+    filter: drop-shadow(0 26px 22px rgb(0 0 0 / 0.75));
+}
+.table-card-body {
+    position: relative;
+    border-radius: 4.8% / 3.4%;
+    transform-style: preserve-3d;
+    transition: transform 0.5s cubic-bezier(0.3, 1.35, 0.5, 1);
+}
+.table-card[data-tapped] {
+    margin-inline: calc(var(--w) * 0.2);
+}
+.table-card[data-tapped] .table-card-body {
+    transform: rotate(90deg);
+    animation: card-tap 0.7s ease;
+    filter: brightness(0.82);
+}
+.table-card[data-selected] {
+    --hover-lift: -12px;
+    z-index: 25;
+}
+.table-card[data-selected] .table-card-body {
+    box-shadow:
+        0 0 0 2.5px var(--color-gold),
+        0 0 0 6px rgb(217 178 106 / 0.22),
+        0 16px 26px rgb(0 0 0 / 0.55);
+}
+.table-card[data-playable] .table-card-body {
+    box-shadow:
+        0 0 0 1.5px var(--color-gold-soft),
+        0 0 14px rgb(217 178 106 / 0.35);
+}
+@keyframes cardPlayablePulse {
+    0%,
+    100% {
+        box-shadow:
+            0 0 0 1.5px var(--color-gold-soft),
+            0 0 12px rgb(217 178 106 / 0.3);
+    }
+    50% {
+        box-shadow:
+            0 0 0 1.5px #f4dfb0,
+            0 0 20px rgb(217 178 106 / 0.55);
+    }
+}
+/* While paying mana: the sources Auto pay would tap, in blue so they read apart from what can be played. */
+.table-card[data-auto-pay] .table-card-body {
+    box-shadow:
+        0 0 0 2.5px #7fd0ff,
+        0 0 16px rgb(127 208 255 / 0.55) !important;
+    animation: none !important;
+}
+/* A soft pulse on what can be played; selected, tapped and combat cards keep their own animation. */
+.table-card[data-playable]:not([data-selected]):not([data-combat]):not([data-tapped]) .table-card-body {
+    animation: cardPlayablePulse 2.2s ease-in-out infinite;
+}
+/* A permanent whose counters or stats changed takes a quick hit: shake and a red flash. */
+@keyframes cardHitShake {
+    0%,
+    100% {
+        translate: 0 0;
+    }
+    20% {
+        translate: -3px 0;
+    }
+    40% {
+        translate: 3px 0;
+    }
+    60% {
+        translate: -2px 0;
+    }
+    80% {
+        translate: 2px 0;
+    }
+}
+@keyframes cardHitFlash {
+    0% {
+        opacity: 0.85;
+    }
+    100% {
+        opacity: 0;
+    }
+}
+.table-card[data-hit] .table-card-body {
+    animation: cardHitShake 0.72s ease-in-out;
+}
+.table-card[data-hit]::after {
+    position: absolute;
+    inset: -4%;
+    z-index: 45;
+    border-radius: inherit;
+    background: radial-gradient(circle, rgb(239 123 134 / 0.5), transparent 72%);
+    animation: cardHitFlash 0.72s ease-out forwards;
+    content: '';
+    pointer-events: none;
+}
+/* Arena-style permanents: art only (see components/tabletop/ArtPermanent.tsx). */
+/* Landscape, the shape of the art crop, so the whole picture shows as in Arena. */
+.table-card[data-card-style='art'] .table-card-body {
+    aspect-ratio: 11 / 8;
+    border-radius: 4.6% / 6.3%;
+    background: #0c0c0e;
+}
+/* Compact mode taps the Arena way: a slight turn, drained colour and the tap mark (.tap-mark), because a landscape card
+   turned a full quarter stands upright and reads as untapped. Battlefield's ART_TILT_* give the tilt its room. */
+.table-card[data-card-style='art'][data-tapped] {
+    margin-inline: calc(var(--w) * 0.07);
+}
+.table-card[data-card-style='art'][data-tapped] .table-card-body {
+    transform: rotate(14deg);
+    animation: card-tap-tilt 0.45s ease;
+}
+.table-card[data-card-style='art'][data-tapped]:not([data-dragging]) .table-card-body,
+.table-card[data-card-style='art'][data-tapped][data-summoning-sick]:not([data-dragging]) .table-card-body {
+    filter: grayscale(0.7) brightness(0.7);
+}
+@keyframes card-tap-tilt {
+    0% {
+        transform: rotate(0deg);
+    }
+    60% {
+        transform: rotate(18deg) scale(1.04);
+    }
+    100% {
+        transform: rotate(14deg);
+    }
+}
+.tap-mark {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: 34;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: clamp(1.6rem, calc(var(--w) * 0.26), 3rem);
+    aspect-ratio: 1;
+    border: 1.5px solid rgb(255 255 255 / 0.75);
+    border-radius: 999px;
+    color: #fff;
+    background: rgb(12 12 14 / 0.62);
+    box-shadow: 0 2px 10px #000c;
+    translate: -50% -50%;
+    pointer-events: none;
+}
+.tap-mark svg {
+    width: 58%;
+    height: 58%;
+}
+.art-permanent {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    background: #0c0c0e;
+}
+/* A thin frame: a dark keyline inside a soft gold edge, so the art reads as a card rather than a loose picture. */
+.art-permanent::after {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    border: 1.5px solid rgb(217 178 106 / 0.6);
+    border-radius: inherit;
+    box-shadow:
+        inset 0 0 0 1.5px rgb(8 8 10 / 0.9),
+        inset 0 0 10px rgb(0 0 0 / 0.45);
+    content: '';
+    pointer-events: none;
+}
+.art-permanent img {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    width: 100%;
+    object-fit: cover;
+    object-position: center;
+    user-select: none;
+}
+.art-permanent-fallback {
+    position: absolute;
+    inset: 0;
+}
+.art-permanent-scrim {
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(180deg, #08080b80 0%, transparent 24%, transparent 72%, #08080bcc 100%),
+        radial-gradient(ellipse at 50% 45%, transparent 55%, #08080b59 100%);
+}
+.art-permanent-name {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    padding: max(2px, calc(var(--w) * 0.028)) calc(var(--w) * 0.14) max(2px, calc(var(--w) * 0.028))
+        max(3px, calc(var(--w) * 0.045));
+    overflow: hidden;
+    border-bottom: 1px solid #ffffff1a;
+    background: linear-gradient(180deg, #0a0a0de6, #0a0a0d99);
+    color: #f7f3e9;
+    font-family: var(--font-card);
+    font-size: clamp(7px, calc(var(--w) * 0.072), 17px);
+    font-weight: 700;
+    line-height: 1.12;
+    text-overflow: ellipsis;
+    text-shadow:
+        0 1px 2px #000,
+        0 0 5px #000;
+    white-space: nowrap;
+}
+.art-permanent-type {
+    position: absolute;
+    right: calc(var(--w) * 0.26);
+    bottom: max(2px, calc(var(--w) * 0.03));
+    left: max(3px, calc(var(--w) * 0.04));
+    overflow: hidden;
+    border-radius: 9999px;
+    background: #0a0a0dcc;
+    padding: 1px max(3px, calc(var(--w) * 0.035));
+    color: #ddd6c9;
+    font-size: clamp(6px, calc(var(--w) * 0.052), 12px);
+    font-weight: 600;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    text-shadow: 0 1px 2px #000;
+    white-space: nowrap;
+}
+.art-permanent-type--wide {
+    right: max(3px, calc(var(--w) * 0.04));
+}
+.art-permanent-pt {
+    position: absolute;
+    right: max(2px, calc(var(--w) * 0.03));
+    bottom: max(2px, calc(var(--w) * 0.028));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: calc(var(--w) * 0.19);
+    border: 1px solid #d9b26a99;
+    border-radius: 3px;
+    background: #121110;
+    padding: max(1px, calc(var(--w) * 0.014)) calc(var(--w) * 0.032);
+    box-shadow: 0 1px 3px #000a;
+    color: #f5e7c6;
+    font-family: var(--font-card);
+    font-size: clamp(7px, calc(var(--w) * 0.08), 19px);
+    font-weight: 700;
+    line-height: 1;
+}
+.art-permanent-pt--loyalty {
+    color: var(--color-gold);
+}
+.art-permanent-counters {
+    position: absolute;
+    top: max(2px, calc(var(--w) * 0.025));
+    right: max(2px, calc(var(--w) * 0.025));
+    z-index: 2;
+    display: flex;
+    min-width: calc(var(--w) * 0.15);
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgb(52 211 153 / 0.7);
+    border-radius: 9999px;
+    background: rgb(2 44 34 / 0.95);
+    padding: 1px calc(var(--w) * 0.03);
+    color: #a7f3d0;
+    font-size: clamp(6px, calc(var(--w) * 0.06), 13px);
+    font-weight: 700;
+    line-height: 1.2;
+}
+@media (prefers-reduced-motion: reduce) {
+    .table-card[data-playable]:not([data-selected]):not([data-combat]):not([data-tapped]) .table-card-body,
+    .table-card[data-hit] .table-card-body,
+    .table-card[data-hit]::after {
+        animation: none;
+    }
+}
+:root[data-card-motion='off']
+    .table-card[data-playable]:not([data-selected]):not([data-combat]):not([data-tapped])
+    .table-card-body,
+:root[data-card-motion='off'] .table-card[data-hit] .table-card-body,
+:root[data-card-motion='off'] .table-card[data-hit]::after {
+    animation: none;
+}
+@keyframes card-tap {
+    0% {
+        transform: rotate(0deg) translateZ(0) rotateY(0deg);
+    }
+    45% {
+        transform: rotate(50deg) translateZ(24px) rotateY(-18deg) scale(1.08);
+    }
+    100% {
+        transform: rotate(90deg);
+    }
+}
+
+/* One short line per event on the table (see TableNotices in components/tabletop/TableCues.tsx). */
+.table-notice {
+    animation: notice-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes notice-in {
+    from {
+        opacity: 0;
+        transform: translateY(-8px) scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .table-notice {
+        animation: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .table-card,
+    .table-card-body {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+
+/* Table cues: a life change and the turn banner. They fade out on their own. */
+.life-float {
+    position: absolute;
+    right: 0.5rem;
+    top: 0.25rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+    animation: life-float 1.1s ease-out both;
+}
+.life-loss {
+    color: #f87171;
+}
+.life-gain {
+    color: #86efac;
+}
+@keyframes life-float {
+    0% {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    15% {
+        opacity: 1;
+        transform: translateY(0);
+    }
+    100% {
+        opacity: 0;
+        transform: translateY(-22px);
+    }
+}
+.turn-banner {
+    position: fixed;
+    left: 50%;
+    top: 40%;
+    z-index: 45;
+    font-size: 2.5rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-gold-soft);
+    text-shadow: 0 4px 24px rgb(0 0 0 / 0.8);
+    pointer-events: none;
+    animation: turn-banner 1.6s ease-out both;
+}
+@keyframes turn-banner {
+    0% {
+        opacity: 0;
+        transform: translate(-50%, -50%) translateX(-10%) scale(0.94);
+    }
+    18%,
+    72% {
+        opacity: 1;
+        transform: translate(-50%, -50%) translateX(0) scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: translate(-50%, -50%) translateX(8%) scale(1.04);
+    }
+}
+:root[data-card-motion='off'] .life-float,
+:root[data-card-motion='off'] .turn-banner {
+    display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+    .life-float,
+    .turn-banner {
+        display: none;
+    }
+}
+
+/* A player's permanents (see components/tabletop/Battlefield.tsx). Forward is toward the middle of the table. */
+.battlefield-near {
+    --forward: -1;
+}
+.battlefield-far {
+    --forward: 1;
+}
+.battlefield-pile {
+    padding-inline-end: 0.35rem;
+}
+/* Combat: attackers glow red and blockers blue. A combat card never moves its body: where it stands is set by the
+   layout (an attacker takes one step, footprint and all), and any lunge moves the whole card object (see
+   components/tabletop/stage/SeatField.tsx and pages/Tables/Show.tsx). */
+.table-card[data-combat='attacking'] .table-card-body {
+    box-shadow:
+        0 0 0 2px #e0524a,
+        0 0 18px rgb(224 82 74 / 0.6);
+}
+.table-card[data-combat='blocking'] .table-card-body {
+    box-shadow:
+        0 0 0 2px #5aa0e6,
+        0 0 16px rgb(90 160 230 / 0.55);
+}
+/* An attacker is tapped but busy: it keeps its colour, as in Arena. */
+.table-card[data-card-style='art'][data-tapped][data-combat]:not([data-dragging]) .table-card-body {
+    filter: none;
+}
+.combat-badge {
+    position: absolute;
+    top: -0.4rem;
+    right: -0.4rem;
+    z-index: 35;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.35rem;
+    height: 1.35rem;
+    border-radius: 999px;
+    color: #fff;
+    background: #c2413a;
+    box-shadow: 0 2px 6px #000b;
+    pointer-events: none;
+}
+.table-card[data-combat='blocking'] .combat-badge {
+    background: #3b7fc4;
+}
+
+/* Summoning sickness: a quiet sleeping swirl and drained colour, the way Arena marks a creature that cannot attack
+   or tap yet. The badge sits opposite the combat badge, and the filter steps aside while a card is dragged. */
+.table-card[data-summoning-sick]:not([data-dragging]) .table-card-body {
+    filter: saturate(0.5) brightness(0.88);
+    transition: filter 0.3s ease;
+}
+.table-card[data-summoning-sick][data-tapped]:not([data-dragging]) .table-card-body {
+    filter: saturate(0.5) brightness(0.78);
+}
+.summoning-sick-badge {
+    position: absolute;
+    top: -0.4rem;
+    left: -0.4rem;
+    z-index: 35;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.35rem;
+    height: 1.35rem;
+    border: 1px solid rgb(160 190 220 / 0.35);
+    border-radius: 999px;
+    color: #cfe2f3;
+    background: linear-gradient(160deg, #2a3a4d, #141c26);
+    box-shadow:
+        0 2px 6px #000b,
+        0 0 10px rgb(140 180 220 / 0.25);
+    pointer-events: none;
+}
+.summoning-sick-badge svg {
+    width: 0.85rem;
+    height: 0.85rem;
+    animation: sick-swirl 9s linear infinite;
+}
+@keyframes sick-swirl {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .summoning-sick-badge svg {
+        animation: none;
+    }
+}
+.combat-banner {
+    position: fixed;
+    left: 50%;
+    top: 42%;
+    z-index: 45;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.2rem;
+    padding: 0.6rem 1.6rem;
+    border-block: 1px solid #e0524a99;
+    background: linear-gradient(90deg, transparent, rgb(60 12 10 / 0.85) 20%, rgb(60 12 10 / 0.85) 80%, transparent);
+    pointer-events: none;
+    animation: turn-banner 1.8s ease-out both;
+}
+.combat-banner-title {
+    font-size: 2rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #ffd7cf;
+    text-shadow: 0 4px 24px rgb(0 0 0 / 0.8);
+}
+.combat-banner-detail {
+    font-family: var(--font-sans, inherit);
+    font-size: 0.85rem;
+    color: #f3c3ba;
+}
+:root[data-card-motion='off'] .combat-banner {
+    animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+    .combat-banner {
+        display: none;
+    }
+}
+
+.ready-room {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+    background: #100f0e;
+}
+.ready-header,
+.ready-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem clamp(1rem, 4vw, 3rem);
+    background: #151311;
+}
+.ready-header {
+    border-bottom: 1px solid #373029;
+}
+.ready-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 15;
+    border-top: 1px solid #594632;
+}
+.ready-main {
+    flex: 1;
+    width: 100%;
+    max-width: 76rem;
+    margin-inline: auto;
+    padding: clamp(1rem, 4vw, 3rem);
+}
+.ready-seats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: 0.5rem;
+    margin-block: 0 1.25rem;
+    padding: 0;
+    list-style: none;
+}
+.ready-seats li {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    border: 1px solid #3d342b;
+    border-radius: 5px;
+    padding: 0.6rem 0.75rem;
+    font-size: 0.85rem;
+}
+.ready-seats li:first-child {
+    border-color: #80663e;
+}
+.ready-seats small {
+    display: block;
+    color: var(--color-ink-muted);
+}
+.ready-deck {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    border: 1px solid #5f4b34;
+    border-radius: 10px;
+    overflow: clip;
+    background: #171413;
+}
+.ready-cover {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+    min-width: 0;
+    padding: 1.5rem;
+    background: radial-gradient(ellipse at 0 0, #52402c 0%, #211911 77%);
+}
+.ready-commander {
+    flex-shrink: 0;
+    box-shadow: 0 18px 24px -10px #000;
+}
+.ready-analysis {
+    min-width: 0;
+    padding: 1.25rem;
+}
+.ready-stats {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.75rem 1.5rem;
+    border-bottom: 1px solid #3d342b;
+    padding-bottom: 0.85rem;
+}
+.ready-stats dt {
+    color: var(--color-ink-muted);
+    font-size: 0.75rem;
+}
+.ready-stats dd {
+    font:
+        1.55rem var(--font-display),
+        serif;
+}
+.ready-charts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: 1.5rem;
+    padding-top: 1rem;
+}
+.ready-curve {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 2px;
+    height: 6rem;
+    border-bottom: 1px solid #665342;
+    margin-top: 1.25rem;
+}
+.ready-curve li {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+}
+.ready-bar {
+    width: 100%;
+    background: #bb8b45;
+    border-radius: 4px 4px 0 0;
+}
+.ready-bar-label,
+.ready-bar-tip {
+    position: absolute;
+    inset-inline: 0;
+    text-align: center;
+    font-size: 0.7rem;
+}
+.ready-bar-label {
+    top: 100%;
+}
+.ready-bar-tip {
+    bottom: 100%;
+    display: none;
+}
+.ready-curve li:is(:hover, :focus-visible) .ready-bar-tip {
+    display: block;
+}
+.ready-roles {
+    margin-top: 0.4rem;
+}
+.ready-roles div {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.5rem;
+    border-bottom: 1px solid #393129;
+    padding: 0.3rem 0;
+    font-size: 0.8rem;
+}
+.ready-roles dt {
+    color: var(--color-ink-muted);
+}
+.ready-roles dd {
+    font-variant-numeric: tabular-nums;
+}
+@media (min-width: 760px) {
+    .ready-deck {
+        grid-template-columns: minmax(13rem, 1fr) minmax(0, 2.7fr);
+    }
+    .ready-cover {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+
+:root[data-card-motion='off'] :is(.table-card, .table-card-body) {
+    animation: none;
+    transition: none;
+}
+:root[data-card-motion='off'] .table-card[data-dragging] {
+    transform: translate(var(--dx, 0px), var(--dy, 0px));
+}
+
+/* Drops a panel in where it stands. Its position (right edge, or centred by Tailwind's translate) stays its own. */
+@keyframes stack-window-drop {
+    from {
+        opacity: 0;
+        transform: translateY(-14px) scale(0.94);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* ---- Opening roll: a d20 per seat. ---- */
+.opening-roll {
+    animation: fade-in 0.25s ease both;
+}
+.opening-card {
+    animation: opening-card-in 0.45s cubic-bezier(0.2, 0.9, 0.25, 1.1) both;
+}
+.opening-die {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 104px;
+    height: 104px;
+    color: var(--color-gold-soft);
+}
+.opening-die-shape {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    fill: var(--color-surface-2, #1c1a17);
+    stroke: var(--color-gold-deep);
+    stroke-width: 2;
+    stroke-linejoin: round;
+    filter: drop-shadow(0 8px 14px rgb(0 0 0 / 0.55));
+}
+.opening-die-shape polyline {
+    fill: none;
+    stroke-width: 1;
+    opacity: 0.55;
+}
+.opening-die-number {
+    position: relative;
+    font-size: 34px;
+    line-height: 1;
+}
+.opening-die-name {
+    position: absolute;
+    bottom: -22px;
+    max-width: 130px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11px;
+    color: var(--color-ink-muted, #a8a39a);
+}
+.opening-die.is-rolling .opening-die-shape {
+    animation: die-throw 0.55s linear infinite;
+}
+.opening-die.is-winner {
+    animation: die-win 0.6s cubic-bezier(0.2, 0.9, 0.25, 1.2) both;
+}
+.opening-die.is-winner .opening-die-shape {
+    stroke: var(--color-gold);
+    stroke-width: 3;
+    filter: drop-shadow(0 0 14px rgb(217 178 106 / 0.75));
+}
+.opening-verdict {
+    animation: fade-in 0.4s ease both;
+    opacity: 0;
+    animation-fill-mode: both;
+}
+@keyframes die-throw {
+    from {
+        transform: rotate(0deg) scale(1);
+    }
+    50% {
+        transform: rotate(180deg) scale(1.1);
+    }
+    to {
+        transform: rotate(360deg) scale(1);
+    }
+}
+@keyframes die-win {
+    0% {
+        transform: scale(1);
+    }
+    55% {
+        transform: scale(1.22);
+    }
+    100% {
+        transform: scale(1.12);
+    }
+}
+@keyframes opening-card-in {
+    from {
+        opacity: 0;
+        transform: translateY(18px) scale(0.94);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+@keyframes fade-in {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+/* ---- Victory, defeat, draw. ---- */
+.result-screen {
+    animation: fade-in 0.5s ease both;
+    background: radial-gradient(ellipse at center, rgb(20 16 10 / 0.88), rgb(0 0 0 / 0.94));
+}
+.result-victory {
+    background: radial-gradient(ellipse at 50% 38%, rgb(217 178 106 / 0.35), rgb(10 8 4 / 0.94) 62%);
+}
+.result-defeat {
+    background: radial-gradient(ellipse at 50% 40%, rgb(120 24 40 / 0.4), rgb(6 2 3 / 0.95) 64%);
+}
+.result-panel {
+    background: rgb(18 16 13 / 0.92);
+    border: 1px solid rgb(217 178 106 / 0.45);
+    box-shadow: 0 30px 80px rgb(0 0 0 / 0.65);
+    animation: result-panel-in 0.7s cubic-bezier(0.2, 0.9, 0.25, 1.1) 0.15s both;
+}
+.result-victory .result-panel {
+    box-shadow:
+        0 30px 80px rgb(0 0 0 / 0.65),
+        0 0 70px rgb(217 178 106 / 0.35);
+}
+.result-defeat .result-panel {
+    border-color: rgb(184 56 74 / 0.55);
+    box-shadow:
+        0 30px 80px rgb(0 0 0 / 0.7),
+        0 0 60px rgb(184 56 74 / 0.25);
+}
+.result-title {
+    animation: result-title-in 0.9s cubic-bezier(0.2, 0.9, 0.25, 1) 0.3s both;
+}
+.result-victory .result-title {
+    color: var(--color-gold-soft);
+    text-shadow: 0 0 28px rgb(217 178 106 / 0.7);
+}
+.result-defeat .result-title {
+    color: var(--color-danger);
+    text-shadow: 0 0 28px rgb(184 56 74 / 0.55);
+}
+.result-icon {
+    display: grid;
+    place-items: center;
+    width: 72px;
+    height: 72px;
+    border-radius: 999px;
+    animation: result-icon-in 0.8s cubic-bezier(0.2, 0.9, 0.25, 1.2) 0.2s both;
+}
+.result-victory .result-icon {
+    color: var(--color-gold-ink);
+    background: var(--color-gold);
+    box-shadow: 0 0 40px rgb(217 178 106 / 0.6);
+}
+.result-defeat .result-icon {
+    color: #1f1014;
+    background: var(--color-danger);
+}
+.result-draw .result-icon {
+    color: var(--color-ink);
+    background: var(--color-surface-3, #2a2722);
+}
+.result-bar {
+    background: rgb(18 16 13 / 0.95);
+    border-color: rgb(217 178 106 / 0.5);
+    color: var(--color-gold-soft);
+    animation: stack-window-drop 0.3s ease both;
+}
+.result-bar.result-defeat {
+    border-color: rgb(184 56 74 / 0.6);
+    color: var(--color-danger);
+}
+.result-confetti {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+}
+.result-confetti i {
+    position: absolute;
+    top: -16px;
+    width: 8px;
+    height: 14px;
+    border-radius: 2px;
+    opacity: 0;
+    animation: confetti-fall linear infinite;
+}
+@keyframes confetti-fall {
+    0% {
+        opacity: 1;
+        transform: translate3d(0, 0, 0) rotate(0deg);
+    }
+    100% {
+        opacity: 0.9;
+        transform: translate3d(var(--drift, 0px), 105vh, 0) rotate(540deg);
+    }
+}
+@keyframes result-panel-in {
+    from {
+        opacity: 0;
+        transform: translateY(26px) scale(0.92);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+@keyframes result-title-in {
+    from {
+        opacity: 0;
+        letter-spacing: 0.4em;
+        transform: scale(1.25);
+    }
+    to {
+        opacity: 1;
+        letter-spacing: 0.04em;
+        transform: none;
+    }
+}
+@keyframes result-icon-in {
+    from {
+        opacity: 0;
+        transform: scale(0.3) rotate(-30deg);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* ---- A hit on my life: the edges of the screen flash. ---- */
+.life-flash {
+    position: fixed;
+    inset: 0;
+    z-index: 35;
+    pointer-events: none;
+    animation: life-flash 1.2s ease-out both;
+}
+.life-flash.is-loss {
+    box-shadow: inset 0 0 90px 18px rgb(210 40 60 / 0.55);
+}
+.life-flash.is-gain {
+    box-shadow: inset 0 0 90px 14px rgb(90 200 130 / 0.4);
+}
+@keyframes life-flash {
+    from {
+        opacity: 1;
+    }
+    to {
+        opacity: 0;
+    }
+}
+
+/* ---- Table performance: touch screens skip the 3D card layers. ---- */
+@media (hover: none) {
+    .table-card-body {
+        transform-style: flat;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .opening-die.is-rolling .opening-die-shape,
+    .result-confetti i,
+    .life-flash {
+        animation: none;
+    }
+}
+:root[data-card-motion='off'] :is(.result-confetti i, .life-flash) {
+    animation: none;
+}
+
+/* ---- Bot seats and Tune deck ---------------------------------------------------------------------------------- */
+.ready-bot-sleeve {
+    position: relative;
+    display: inline-block;
+    width: 22px;
+    flex-shrink: 0;
+}
+.ready-bot-badge {
+    position: absolute;
+    right: -5px;
+    bottom: -4px;
+    border-radius: 999px;
+    background: var(--color-surface-1, #14121a);
+    padding: 1px;
+    color: var(--color-gold, #d4af37);
+}
+
+.tune-backdrop {
+    background: rgb(4 3 8 / 0.72);
+    backdrop-filter: blur(3px);
+    animation: tune-fade 160ms ease-out;
+}
+.tune-dialog {
+    animation: tune-rise 220ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.tune-fit {
+    border-radius: 0.5rem;
+    border: 1px solid var(--color-line, #2a2633);
+    background: rgb(255 255 255 / 0.02);
+    padding: 0.75rem 0.9rem;
+}
+.tune-fit.is-off {
+    border-color: rgb(243 163 163 / 0.35);
+    background: linear-gradient(160deg, rgb(120 30 40 / 0.18), transparent 70%);
+}
+.tune-fit.is-ok {
+    border-color: rgb(110 231 183 / 0.35);
+    background: linear-gradient(160deg, rgb(16 120 80 / 0.18), transparent 70%);
+}
+.tune-swap {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-items: center;
+    column-gap: 0.5rem;
+    row-gap: 0.25rem;
+    border-radius: 0.375rem;
+    border: 1px solid var(--color-line, #2a2633);
+    background: rgb(255 255 255 / 0.02);
+    padding: 0.4rem 0.5rem;
+    animation: tune-row 260ms ease-out both;
+}
+.tune-card {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.5rem;
+}
+.tune-thumb {
+    height: 28px;
+    width: 40px;
+    flex-shrink: 0;
+    border-radius: 3px;
+    object-fit: cover;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5);
+}
+.tune-thumb-empty {
+    display: inline-block;
+    background: rgb(255 255 255 / 0.06);
+}
+.tune-out .tune-thumb {
+    filter: grayscale(0.7) brightness(0.7);
+}
+.tune-reason {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 10px;
+    color: var(--color-ink-faint, #8a8494);
+}
+.tune-fit-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    border-radius: 999px;
+    border: 1px solid rgb(212 175 95 / 0.35);
+    background: rgb(212 175 95 / 0.08);
+    padding: 1px 8px;
+    color: var(--color-gold-soft, #e6cf9a);
+}
+.tune-fit-chip.is-off {
+    border-color: rgb(255 255 255 / 0.12);
+    background: transparent;
+    color: var(--color-ink-muted, #b5aebf);
+}
+
+@keyframes tune-fade {
+    from {
+        opacity: 0;
+    }
+}
+@keyframes tune-rise {
+    from {
+        opacity: 0;
+        transform: translateY(12px) scale(0.97);
+    }
+}
+@keyframes tune-row {
+    from {
+        opacity: 0;
+        transform: translateX(-8px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tune-backdrop,
+    .tune-dialog,
+    .tune-swap {
+        animation: none;
+    }
+}
+
+.turn-banner-mine {
+    color: #fde68a;
+    border: 1px solid rgb(217 178 106 / 0.7);
+    background: linear-gradient(90deg, transparent, rgb(34 29 20 / 0.92) 20%, rgb(34 29 20 / 0.92) 80%, transparent);
+    text-shadow: 0 0 24px rgb(217 178 106 / 0.85);
+    padding: 0.75rem 3rem;
+}
+
+.turn-banner-opp {
+    color: #fca5a5;
+    border: 1px solid rgb(239 123 134 / 0.7);
+    background: linear-gradient(90deg, transparent, rgb(38 18 23 / 0.92) 20%, rgb(38 18 23 / 0.92) 80%, transparent);
+    text-shadow: 0 0 24px rgb(239 123 134 / 0.8);
+    padding: 0.75rem 3rem;
+}
+
+/* --- Combat lunge, life-hit shake, and spell resolution flash --- */
+
+@keyframes lifeHitShake {
+    0%,
+    100% {
+        transform: translateX(0);
+    }
+    20% {
+        transform: translateX(-5px);
+    }
+    40% {
+        transform: translateX(5px);
+    }
+    60% {
+        transform: translateX(-3px);
+    }
+    80% {
+        transform: translateX(3px);
+    }
+}
+
+.life-hit-shake {
+    animation: lifeHitShake 0.36s ease-out;
+    box-shadow:
+        0 0 0 2px rgb(239 68 68 / 0.8),
+        0 0 22px rgb(239 68 68 / 0.55);
+}
+
+@keyframes spellResolveRipple {
+    0% {
+        transform: scale(0.75);
+        opacity: 0.85;
+    }
+    100% {
+        transform: scale(1.65);
+        opacity: 0;
+    }
+}
+
+.spell-resolve-flash {
+    animation: spellResolveRipple 0.55s ease-out forwards;
+}
+
+/* ---- Arena flourishes: damage numbers, token shimmer, cast reveal, counters, target reticle ---- */
+.damage-float {
+    position: fixed;
+    z-index: 46;
+    transform: translate(-50%, -50%);
+    font-family: var(--font-display, inherit);
+    font-size: 1.35rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    pointer-events: none;
+    text-shadow: 0 2px 10px rgb(0 0 0 / 0.8);
+    animation: damage-float 1.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.damage-loss {
+    color: #f87171;
+}
+.damage-gain {
+    color: #86efac;
+}
+@keyframes damage-float {
+    0% {
+        opacity: 0;
+        transform: translate(-50%, -30%) scale(0.7);
+    }
+    18% {
+        opacity: 1;
+        transform: translate(-50%, -60%) scale(1.08);
+    }
+    100% {
+        opacity: 0;
+        transform: translate(-50%, -140%) scale(0.95);
+    }
+}
+
+/* The opponent's spell, big in the middle before it flies to the stack. */
+.cast-reveal {
+    transform: translate(-50%, -50%);
+    filter: drop-shadow(0 18px 40px rgb(0 0 0 / 0.6));
+    will-change: transform, opacity;
+}
+
+/* Cards looked at in a library, laid out to be dragged into order (LibraryArrange). */
+.library-arrange-zone {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px;
+    border: 1px solid var(--color-line);
+    border-radius: 6px;
+    background: var(--color-surface-2);
+}
+.library-arrange-zone[data-away] {
+    border-style: dashed;
+}
+.library-arrange-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-ink-muted);
+}
+.library-arrange-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    min-height: 60px;
+}
+.library-arrange-card {
+    position: relative;
+    touch-action: none;
+    cursor: grab;
+    border-radius: 4.8% / 3.4%;
+    transition: transform 0.15s ease;
+}
+/* The card's picture must not start the browser's own image drag, which would cancel the pointer drag. */
+.library-arrange-card img {
+    pointer-events: none;
+    -webkit-user-drag: none;
+    user-select: none;
+}
+.library-arrange-card:hover:not(:disabled) {
+    transform: translateY(-4px);
+}
+.library-arrange-card[data-dragging] {
+    cursor: grabbing;
+    transform: translateY(-8px) scale(1.04);
+    box-shadow: 0 0 0 2px var(--color-gold);
+    z-index: 2;
+}
+.library-arrange-place {
+    position: absolute;
+    top: -8px;
+    left: -8px;
+    z-index: 1;
+    width: 22px;
+    height: 22px;
+    border-radius: 11px;
+    background: var(--color-gold);
+    color: var(--color-gold-ink);
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 22px;
+    text-align: center;
+}
+.library-arrange-empty {
+    align-self: center;
+    font-size: 12px;
+    color: var(--color-ink-faint);
+}
+
+/* A piece of a pile hurled at a seat (TableFlourishes hurlPile): the card's art, flying. */
+.token-hurl {
+    position: fixed;
+    z-index: 46;
+    pointer-events: none;
+    overflow: hidden;
+    border-radius: 10px;
+    box-shadow:
+        0 0 0 2px #07080d,
+        0 0 16px rgb(255 77 106 / 0.75);
+}
+.token-hurl > img,
+.token-hurl > svg {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.token-hurl-burst {
+    position: fixed;
+    z-index: 46;
+    width: 140px;
+    height: 140px;
+    margin: -70px 0 0 -70px;
+    pointer-events: none;
+    border-radius: 50%;
+    border: 3px solid #ff4d6a;
+    box-shadow: 0 0 30px #ff4d6a;
+    animation: token-hurl-burst 0.6s ease-out both;
+}
+@keyframes token-hurl-burst {
+    0% {
+        opacity: 1;
+        transform: scale(0.3);
+    }
+    100% {
+        opacity: 0;
+        transform: scale(1.4);
+    }
+}
+
+/* A ring of warm sparks where a token appeared. */
+.token-shimmer {
+    position: fixed;
+    z-index: 45;
+    pointer-events: none;
+    border-radius: 6px;
+    background:
+        radial-gradient(circle at 30% 20%, rgb(255 241 200 / 0.55), transparent 55%),
+        radial-gradient(circle at 70% 62%, rgb(217 178 106 / 0.35), transparent 60%);
+    box-shadow: 0 0 22px rgb(236 209 156 / 0.5);
+    transform-origin: center;
+    animation: token-shimmer 1s ease-out both;
+}
+@keyframes token-shimmer {
+    0% {
+        opacity: 0;
+        transform: scale(0.86);
+    }
+    30% {
+        opacity: 0.95;
+        transform: scale(1.02);
+    }
+    100% {
+        opacity: 0;
+        transform: scale(1.06);
+    }
+}
+
+/* A short cyan ring over the permanent that activated an ability. */
+.ability-source-ring {
+    position: fixed;
+    z-index: 45;
+    pointer-events: none;
+    border-radius: 7px;
+    border: 2px solid rgb(125 211 252 / 0.9);
+    box-shadow:
+        0 0 20px rgb(56 189 248 / 0.7),
+        inset 0 0 14px rgb(56 189 248 / 0.35);
+}
+
+/* A +N/+N popping off the counter badge when counters are added. */
+.counter-pop {
+    position: absolute;
+    top: -2px;
+    right: 2px;
+    z-index: 46;
+    border-radius: 999px;
+    padding: 1px 5px;
+    background: linear-gradient(135deg, #ecd19c, #d9b26a);
+    box-shadow: 0 0 12px rgb(217 178 106 / 0.7);
+    color: #17120a;
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 1.2;
+    white-space: nowrap;
+    pointer-events: none;
+    animation: counter-pop 1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes counter-pop {
+    0% {
+        opacity: 0;
+        transform: translateY(4px) scale(0.7);
+    }
+    25% {
+        opacity: 1;
+        transform: translateY(0) scale(1.15);
+    }
+    60% {
+        opacity: 1;
+        transform: translateY(-6px) scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: translateY(-16px) scale(0.9);
+    }
+}
+
+/* Ash and embers left by a permanent that died (see dissolve in lib/tableMotion.ts). */
+.table-ash,
+.table-ember {
+    display: block;
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    opacity: 0;
+    pointer-events: none;
+}
+.table-ash {
+    background: #b9b4aa;
+}
+.table-ember {
+    background: #f0a24a;
+    box-shadow: 0 0 6px rgb(240 162 74 / 0.9);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .damage-float,
+    .token-shimmer,
+    .counter-pop {
+        animation: none;
+        display: none;
+    }
+}
+:root[data-card-motion='off'] :is(.damage-float, .token-shimmer, .counter-pop, .cast-reveal, .ability-source-ring) {
+    display: none;
+}
+
+/* The dungeon raised over the table (DungeonMap): a tilted floor of room tiles, turned by drag and zoomed by pinch. */
+.dungeon-emblem {
+    position: fixed;
+    top: 56px;
+    left: 16px;
+    z-index: 40;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border: 1px solid var(--color-gold-deep);
+    border-radius: 20px;
+    background: radial-gradient(circle at 35% 30%, var(--color-gold-dim), var(--color-surface-1));
+    color: var(--color-gold-soft);
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.5);
+    transition: transform 0.15s ease;
+}
+.dungeon-emblem:hover {
+    transform: translateY(-2px) scale(1.05);
+}
+.dungeon-emblem-asking {
+    animation: dungeon-call 1.4s ease-in-out infinite;
+}
+@keyframes dungeon-call {
+    50% {
+        box-shadow:
+            0 0 0 6px rgb(217 178 106 / 0.25),
+            0 4px 16px rgb(0 0 0 / 0.5);
+    }
+}
+.dungeon-overlay {
+    position: fixed;
+    inset: 4% 6%;
+    z-index: 45;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid rgb(217 178 106 / 0.45);
+    border-radius: 8px;
+    background: radial-gradient(ellipse at 50% 70%, rgb(34 29 20 / 0.92), rgb(10 10 12 / 0.94));
+    box-shadow: 0 24px 80px rgb(0 0 0 / 0.7);
+    animation: dungeon-rise 0.55s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes dungeon-rise {
+    from {
+        opacity: 0;
+        transform: translateY(40px) scale(0.94);
+    }
+}
+.dungeon-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px 0;
+}
+.dungeon-stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    cursor: grab;
+    /* The 3D view draws opaque: bloom leaves its alpha below 1. */
+    background: #0a0806;
+}
+.dungeon-stage:active {
+    cursor: grabbing;
+}
+.dungeon-tip {
+    position: absolute;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-width: 240px;
+    padding: 8px 10px;
+    border: 1px solid var(--color-gold-deep);
+    border-radius: 6px;
+    background: rgb(15 13 10 / 0.94);
+    font-size: 12px;
+    color: var(--color-ink);
+    pointer-events: none;
+}
+.dungeon-tip strong {
+    font-family: var(--font-display);
+    color: var(--color-gold-soft);
+}
+.dungeon-tip em {
+    font-style: normal;
+    color: var(--color-ink-faint);
+}
+.dungeon-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 0 16px 8px;
+    font-size: 12px;
+}
+.dungeon-list button:not(:disabled) {
+    color: var(--color-gold-soft);
+    text-decoration: underline;
+}
+.dungeon-foot {
+    padding: 0 16px 12px;
+    font-size: 12px;
+    color: var(--color-ink-muted);
+    text-align: center;
+}
+
+/* ---- Phone and tablet rules for the table stage (moved from mobile.css). ---- */
+/*
+ * The table is the desktop table, drawn on the scaled stage. At phone sizes the stage scale is well below 1, so
+ * the dock, the effects chip and the settings button (the whole .stage-hud chrome) render tiny. Enlarging them with a
+ * transform anchored at their own corner keeps every board element exactly where it was and only grows the
+ * chrome into the empty screen edges, where no card stands.
+ *
+ * --stage-scale is screen px per design px. The dock's primary button is 56 design px tall, so on screen it is
+ * 56 * s CSS px; to reach 44 CSS px needs k = 44 / (56 * s) = 0.786 / s (k = 1.81 at 844x390, s = 0.433). The
+ * same k now sizes the Stops button, the settings menu rows and the counters on the inspector in the dock's turn
+ * line, so they land at the same tap size as the primary button.
+ *
+ * The caps keep the grown dock out of its board neighbours. The dock is anchored bottom right and so grows up
+ * and left:
+ *  - Upward it meets no pile: the viewer's library stands 132 design px from the dock's right edge and its
+ *    bottom edge is 20 design px above the dock's bottom inset, but at the grown size the dock's top stays
+ *    below the library's bottom (176 CSS px of dock against a library bottom 222 CSS px up at 844x390), and
+ *    the empty band to the right of the centred narrow board is (W - 1440) / 2 design px, about 254 design px
+ *    at 844x390, wider than the dock itself. So leftward growth is bounded by that band, not by the hand: the
+ *    hand's rightmost card ends 113 CSS px left of the grown dock's (measured hand right edge 629, dock left
+ *    edge 680), and the library's corner stays clear because the dock's top edge is below its bottom edge.
+ *  - The screen-height term caps a tall dock (many answers) so it grows up rather than into the piles; 100dvh
+ *    is the window height, so 0.5 * 900 / (s * 100dvh) is the factor at which a 900 design px stage fills half
+ *    the screen.
+ * The band term 1 + band / 200px keeps the dock's own 220 design px width from growing past the empty band by
+ * more than the pile column it already overlaps in the unscaled layout.
+ *
+ * The Stops popover sits just again to the left of the dock and is bottom-aligned with it, so it grows up from
+ * the dock's bottom edge, over the empty band and the board edge. Its rows are 62 design px tall, which at the
+ * dock's k are at least 44 CSS px on phone and tablet landscape; the popover's height is capped so its top stays
+ * on screen, and it scrolls internally if needed.
+ *
+ * The settings menu takes the same k from its top-right corner, so its rows reach the same tap size as the dock's
+ * primary button. At that size the menu is taller than the screen, so its max-height is capped to the screen and
+ * it scrolls internally.
+ */
+html[data-device='phone'][data-orientation='landscape'] .stage,
+html[data-device='tablet'][data-orientation='landscape'] .stage {
+    --hud-band: max(0px, calc((100dvw / var(--stage-scale, 1) - 1440px) / 2));
+    --hud-k: min(
+        max(0.786 / var(--stage-scale, 1), 1),
+        calc(1 + var(--hud-band) / 200px),
+        calc(0.5 * 900px / (var(--stage-scale, 1) * 100dvh)),
+        2.6
+    );
+    /* The opponent's nameplate is 58 design px tall and, foreshortened on the tilted board, about 20 CSS px on a
+       phone. This grows it from its foot toward 40 CSS px so its name, life and hand can be read. */
+    --plate-k: min(max(0.9 / var(--stage-scale, 1), 1), 2.2);
+}
+
+/* A tablet has the height a phone lacks, so its controls are not held to half the screen as a phone's are: they are
+   drawn at their full design size on screen (1 / scale), at least 1.1 and at most 1.6. The primary button is then
+   about 56 CSS px tall, the settings icon 56 and the secondary answers over 48. */
+html[data-device='tablet'][data-orientation='landscape'] .stage {
+    --hud-k: min(max(1 / var(--stage-scale, 1), 1.1), 1.6);
+}
+
+/* The dock's answers and the settings button reach 44 CSS px: 56 design px at the dock's k. The primary
+   button and the stops rows are already 56 and 62 design px; the secondary answers (46) and the icon
+   (44) are raised here. */
+html[data-device='phone'][data-orientation='landscape'] .stage-dock .stage-secondary,
+html[data-device='tablet'][data-orientation='landscape'] .stage-dock .stage-secondary {
+    min-height: 56px;
+}
+
+html[data-device='phone'][data-orientation='landscape'] .stage-icon,
+html[data-device='tablet'][data-orientation='landscape'] .stage-icon {
+    width: 56px;
+    height: 56px;
+}
+
+/* The nameplate keeps its foot on the mat and grows up the screen, on the tilted board and the flat one. */
+html[data-device='phone'][data-orientation='landscape'] .stage-plate:not(.stage-plate-strip),
+html[data-device='tablet'][data-orientation='landscape'] .stage-plate:not(.stage-plate-strip) {
+    transform: translateX(-50%) scale(var(--plate-k, 1));
+}
+
+html[data-device='phone'][data-orientation='landscape'] .stage-dock,
+html[data-device='tablet'][data-orientation='landscape'] .stage-dock {
+    transform: scale(var(--hud-k, 1));
+    transform-origin: 100% 100%;
+    /* Tighter rows: at the 44 CSS px tap size the dock would otherwise reach the viewer's library pile above it. */
+    gap: 6px;
+}
+
+html[data-device='phone'][data-orientation='landscape'] .stage-icon,
+html[data-device='tablet'][data-orientation='landscape'] .stage-icon {
+    transform: scale(var(--hud-k, 1));
+    transform-origin: 100% 0;
+}
+
+/* The Stops button in the dock's turn line, and the popover it opens to the left of the dock. */
+html[data-device='phone'][data-orientation='landscape'] .stage-dock-turnline,
+html[data-device='tablet'][data-orientation='landscape'] .stage-dock-turnline {
+    align-items: center;
+}
+
+html[data-device='phone'][data-orientation='landscape'] .stage-stops-btn,
+html[data-device='tablet'][data-orientation='landscape'] .stage-stops-btn {
+    /* 56 design px: at the dock's k this is the same height as the primary button, at least 40 CSS px at 844x390. */
+    min-height: 56px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 20px;
+    background: rgb(9 10 16 / 0.85);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
+    color: #ffffff;
+    font:
+        600 13px/1 Inter,
+        sans-serif;
+    cursor: pointer;
+}
+
+/* The dock's transform makes it a stacking context, so while the popover is open the whole dock must sit above
+   the hand, or the hand's cards cover the popover's lower rows. */
+html[data-device='phone'][data-orientation='landscape'] .stage-dock:has(.stage-stops-pop),
+html[data-device='tablet'][data-orientation='landscape'] .stage-dock:has(.stage-stops-pop) {
+    z-index: 90;
+}
+
+html[data-device='phone'][data-orientation='landscape'] .stage-stops-pop,
+html[data-device='tablet'][data-orientation='landscape'] .stage-stops-pop {
+    position: absolute;
+    right: calc(100% + 8px);
+    bottom: 0;
+    /* Two columns: the nine stops and auto-pass fit in five rows, so nothing hides behind a scroll. */
+    width: 360px;
+    max-height: calc(100dvh / (var(--hud-k, 1) * var(--stage-scale, 1)) - 16px);
+    overflow-y: auto;
+    padding: 8px;
+    border-radius: 14px;
+    background: rgb(9 10 16 / 0.96);
+    box-shadow:
+        0 0 0 1px rgb(255 255 255 / 0.12),
+        0 18px 40px rgb(0 0 0 / 0.65);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+    z-index: 70;
+}
+
+html[data-device='phone'][data-orientation='landscape'] .stage-stops-row,
+html[data-device='tablet'][data-orientation='landscape'] .stage-stops-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    /* 62 design px so the grown row is at least 44 CSS px at any landscape phone size (62 * 0.4333 * 1.65 = 44.3). */
+    min-height: 62px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: #e6e8f0;
+    font:
+        500 14px/18px Inter,
+        sans-serif;
+    text-align: left;
+    cursor: pointer;
+    flex: none;
+}
+
+html[data-device='phone'][data-orientation='landscape'] .stage-stops-row svg,
+html[data-device='tablet'][data-orientation='landscape'] .stage-stops-row svg {
+    flex: none;
+    stroke: #d6d8e3;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+html[data-device='phone'][data-orientation='landscape'] .stage-stops-row.stage-stops-now,
+html[data-device='tablet'][data-orientation='landscape'] .stage-stops-row.stage-stops-now {
+    background: #f2c46d;
+    color: #1f1505;
+}
+
+html[data-device='phone'][data-orientation='landscape'] .stage-stops-row.stage-stops-now svg,
+html[data-device='tablet'][data-orientation='landscape'] .stage-stops-row.stage-stops-now svg {
+    stroke: #1f1505;
+}
+
+html[data-device='phone'][data-orientation='landscape'] .stage-stops-name,
+html[data-device='tablet'][data-orientation='landscape'] .stage-stops-name {
+    flex: 1;
+    min-width: 0;
+}
+
+html[data-device='phone'][data-orientation='landscape'] .stage-stops-state,
+html[data-device='tablet'][data-orientation='landscape'] .stage-stops-state {
+    color: #f2c46d;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+html[data-device='phone'][data-orientation='landscape'] .stage-stops-row.stage-stops-now .stage-stops-state,
+html[data-device='tablet'][data-orientation='landscape'] .stage-stops-row.stage-stops-now .stage-stops-state {
+    color: #1f1505;
+}
+
+/* The settings dropdown and the game log open 52 design px under the settings button's top, right edges aligned.
+   They take the dock's factor from the button's top-right corner (52px above their own), so they still open just
+   under the grown button, capped to the screen so they scroll internally rather than run off the bottom. The inline
+   transform for the up-opening case is overridden here by the stronger rule; the menu then opens downward. */
+html[data-device='phone'][data-orientation='landscape'] .stage-menu,
+html[data-device='tablet'][data-orientation='landscape'] .stage-menu,
+html[data-device='phone'][data-orientation='landscape'] .stage-logbox,
+html[data-device='tablet'][data-orientation='landscape'] .stage-logbox {
+    transform: scale(var(--hud-k, 1));
+    transform-origin: 100% -52px;
+}
+
+/* The effects chip stands 60 design px under the settings button's top, in the same corner; it grows the same way. */
+html[data-device='phone'][data-orientation='landscape'] .stage-effectschip,
+html[data-device='tablet'][data-orientation='landscape'] .stage-effectschip {
+    transform: scale(var(--hud-k, 1));
+    transform-origin: 100% -60px;
+    max-height: calc(100dvh / (var(--hud-k, 1) * var(--stage-scale, 1)) - 80px);
+    overflow-y: auto;
+}
+
+/* The menu ends above the bottom of the screen and scrolls (StageMenu measures where it opens); its rows keep their height instead of squeezing. */
+html[data-device='phone'][data-orientation='landscape'] .stage-menu,
+html[data-device='tablet'][data-orientation='landscape'] .stage-menu {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+html[data-device='phone'][data-orientation='landscape'] .stage-menu > *,
+html[data-device='tablet'][data-orientation='landscape'] .stage-menu > * {
+    flex-shrink: 0;
+}
+
+html[data-device='phone'][data-orientation='landscape'] .stage-menu button,
+html[data-device='phone'][data-orientation='landscape'] .stage-menu a,
+html[data-device='tablet'][data-orientation='landscape'] .stage-menu button,
+html[data-device='tablet'][data-orientation='landscape'] .stage-menu a {
+    /* 56 design px rows: at the dock's k these are at least 40 CSS px at 844x390, the same as the primary button. */
+    min-height: 56px;
+}
+
+/* The stack panel sits in the same right column as the dock, under the settings button. It is chrome, not board,
+   so it takes the same factor from its top-right corner; the settings button above it is already in that corner. */
+
+/* ---- Card inspector and finger peek on a phone (moved from mobile.css). ---- */
+/*
+ * The card inspector on a phone in landscape: the card takes (almost) the full height of the screen and its
+ * actions stand in a column to its right, each a full tap target. The overlay has no scrolling. The portrait
+ * class names are the ones Show.tsx renders; on desktop this block never applies.
+ */
+html[data-device='phone'][data-orientation='landscape'] .card-inspector-overlay {
+    overflow: hidden;
+    padding: 0;
+}
+
+html[data-device='phone'][data-orientation='landscape'] .card-inspector {
+    flex-direction: row;
+    align-items: stretch;
+    gap: 12px;
+    max-height: none;
+    height: calc(100dvh - 24px);
+}
+
+/* Sized by the screen, not by its parent: the parent has no height of its own, so a percentage left the card with no
+   height and, through its aspect ratio, no width either. Only the close button showed. */
+html[data-device='phone'][data-orientation='landscape'] .card-inspector .card-inspector-card {
+    height: calc(100dvh - 24px);
+    width: auto;
+    aspect-ratio: 63 / 88;
+    flex: none;
+}
+
+html[data-device='phone'][data-orientation='landscape'] .card-inspector .card-inspector-actions {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    justify-content: center;
+    min-width: 132px;
+}
+
+html[data-device='phone'][data-orientation='landscape'] .card-inspector .card-inspector-actions button {
+    min-height: 44px;
+}
+
+/* The finger-held card peek: sized by height as well, so it never runs past the screen. */
+html[data-device='phone'][data-orientation='landscape'] .card-peek-card {
+    height: calc(100dvh - 48px);
+    width: auto;
+    aspect-ratio: 63 / 88;
+}
