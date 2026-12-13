@@ -50,7 +50,6 @@ export default function BrawlIndex() {
     const pool = useApi<PoolView>('/api/brawl/pool');
     const [opened, setOpened] = useState<PackCard[][]>([]);
     const [busy, setBusy] = useState<Busy | null>(null);
-    const [deckName, setDeckName] = useState('Brawl deck');
     const [commander, setCommander] = useState('');
     const [built, setBuilt] = useState<{ id: number; name: string } | null>(null);
 
@@ -72,7 +71,10 @@ export default function BrawlIndex() {
 
     const buildDeck = () => {
         setBusy('build');
-        api.post<BuiltDeck>('/api/brawl/decks', { name: deckName, commander: commander || null })
+        api.post<BuiltDeck>('/api/brawl/decks', {
+            name: commander ? `Brawl · ${commander}` : 'Brawl deck',
+            commander: commander || null,
+        })
             .then((result) => {
                 setBuilt({ id: result.deck.id, name: result.deck.name });
                 showToast(`${result.deck.name} is ready.`);
@@ -107,11 +109,11 @@ export default function BrawlIndex() {
                         </p>
                     </div>
 
-                    <div className="sx-stats3 sx-brawl-stats">
-                        <Stat label="Packs" value={pool.data?.packs_opened ?? 0} />
-                        <Stat label="Cards" value={cardCount} />
-                        <Stat label="Commanders" value={commanders.length} />
-                    </div>
+                    <p className="sx-brawl-stats">
+                        <Stat label="packs" value={pool.data?.packs_opened ?? 0} />
+                        <Stat label="cards" value={cardCount} />
+                        <Stat label="commanders" value={commanders.length} />
+                    </p>
 
                     <div className="sx-row">
                         <button
@@ -134,16 +136,8 @@ export default function BrawlIndex() {
 
                     <section className="sx-col sx-brawl-build">
                         <h2 className="sx-h4">Build a deck</h2>
-                        <label className="sx-field">
-                            <span>Deck name</span>
-                            <input
-                                value={deckName}
-                                maxLength={100}
-                                onChange={(event) => setDeckName(event.target.value)}
-                            />
-                        </label>
-                        <div className="sx-field">
-                            <span>Commander</span>
+                        <div className="sx-col" style={{ gap: 4 }}>
+                            <span className="sx-small sx-muted">Commander</span>
                             <CustomSelect
                                 label="Commander"
                                 value={commander}
@@ -221,10 +215,9 @@ export default function BrawlIndex() {
 
 function Stat({ label, value }: { label: string; value: number }) {
     return (
-        <div>
-            <span>{label}</span>
-            <b>{value}</b>
-        </div>
+        <span>
+            <b>{value}</b> {label}
+        </span>
     );
 }
 

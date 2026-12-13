@@ -201,7 +201,7 @@ export default function DecksIndex() {
         <AppLayout>
             {/* The tabs name the page and count its decks, so no title row repeats them. */}
             <h1 className="sr-only">Decks</h1>
-            <div className="sx-tabs">
+            <div className="sx-tabs tools">
                 {tabs.map((t) => (
                     <button
                         key={t.id}

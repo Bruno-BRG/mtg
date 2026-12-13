@@ -6,7 +6,6 @@ import { useApi, usePageTitle } from '../../lib/useApi';
 import { AppLayout } from '../../layouts/AppLayout';
 import { CustomSelect } from '../../components/CustomSelect';
 import { ManaCost } from '../../components/ManaSymbols';
-import { renderOracleText } from '../../lib/oracleText';
 import { ProxyCard, type ProxyCardArtMode } from '../../components/ProxyCard';
 import { useCardArtMode } from '../../lib/cardArt';
 import { FINISH_OPTIONS } from '../../lib/cosmetics';
@@ -220,21 +219,6 @@ export default function CardsIndex() {
                                             </span>
                                         ) : null}
                                     </div>
-                                </div>
-
-                                <div className="sx-oracle">
-                                    {selectedCard.oracle_text ? (
-                                        <p className="font-card text-[15.5px] leading-relaxed text-ink whitespace-pre-line sm:text-base">
-                                            {renderOracleText(selectedCard.oracle_text)}
-                                        </p>
-                                    ) : (
-                                        <p className="font-card text-sm italic text-ink-faint">No oracle text.</p>
-                                    )}
-                                    {selectedCard.flavor_text && (
-                                        <p className="font-card mt-4 border-t border-line pt-3 text-sm italic leading-relaxed text-ink-muted">
-                                            &ldquo;{selectedCard.flavor_text}&rdquo;
-                                        </p>
-                                    )}
                                 </div>
                             </div>
 

@@ -149,20 +149,9 @@ html[data-device='phone'][data-orientation='landscape'] .sx-brawl-side .sx-h1 {
 html[data-device='phone'][data-orientation='landscape'] .sx-brawl-side > .sx-col > .sx-small {
     display: none;
 }
-html[data-device='phone'][data-orientation='landscape'] .sx-brawl-stats > div {
-    padding: 4px 8px;
-}
-html[data-device='phone'][data-orientation='landscape'] .sx-brawl-stats span {
-    font-size: 9px;
-    line-height: 12px;
-}
-html[data-device='phone'][data-orientation='landscape'] .sx-brawl-stats b {
-    margin-top: 0;
-    font-size: 17px;
-    line-height: 20px;
-}
 html[data-device='phone'][data-orientation='landscape'] .sx-brawl-build {
     gap: 6px;
+    padding-top: 8px;
 }
 html[data-device='phone'][data-orientation='landscape'] .sx-brawl-build .sx-h4 {
     display: none;

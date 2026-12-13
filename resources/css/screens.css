@@ -840,6 +840,11 @@
     height: 44px;
     flex: none;
 }
+/* A tab bar that also holds the search and buttons draws no rule: it would run through them. */
+.sx-tabs.tools {
+    border-bottom: 0;
+    gap: 16px 22px;
+}
 .sx-tab {
     position: relative;
     height: 44px;
@@ -1738,15 +1743,23 @@
     flex-direction: column;
     gap: 12px;
 }
-.sx-brawl-stats > div {
-    padding: 8px 10px;
+/* The pool's numbers on one line of text, not three boxes. */
+.sx-brawl-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    margin: 0;
+    font: 500 13px/18px Inter;
+    color: #b9bccb;
 }
 .sx-brawl-stats b {
-    font-size: 20px;
-    line-height: 24px;
+    font: 600 15px/18px Inter;
+    color: #fff;
 }
 .sx-brawl-build {
     gap: 10px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 .sx-brawl-pool {
     display: flex;

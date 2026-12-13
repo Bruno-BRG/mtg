@@ -31,7 +31,6 @@ import { DeckProfilePanel, deckRevision } from '../../components/DeckProfilePane
 import { deckStrategyCoverage } from '../../lib/bracketGoal';
 import { frontFace, isLandType } from '../../lib/cardType';
 import { ManaCost } from '../../components/ManaSymbols';
-import { renderOracleText } from '../../lib/oracleText';
 import { SxPips } from '../../components/SxPips';
 import { SleeveBack } from '../../components/SleeveBack';
 import { BracketSummaryCard, DeckAnalyticsPanel } from '../../components/DeckAnalyticsPanel';
@@ -1376,21 +1375,6 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                             </span>
                                         ) : null}
                                     </div>
-                                </div>
-
-                                <div className="rounded-md border border-line bg-void p-5">
-                                    {selectedItem.card.oracle_text ? (
-                                        <p className="font-card text-[15px] leading-relaxed whitespace-pre-line text-ink">
-                                            {renderOracleText(selectedItem.card.oracle_text)}
-                                        </p>
-                                    ) : (
-                                        <p className="font-card text-sm italic text-ink-faint">No oracle text.</p>
-                                    )}
-                                    {selectedItem.card.flavor_text && (
-                                        <p className="font-card mt-4 border-t border-line pt-3 text-sm italic leading-relaxed text-ink-muted">
-                                            &ldquo;{selectedItem.card.flavor_text}&rdquo;
-                                        </p>
-                                    )}
                                 </div>
 
                                 {selectedItem.card.artist && (

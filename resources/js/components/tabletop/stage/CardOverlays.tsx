@@ -374,7 +374,8 @@ export const CenterStackOverlay: React.FC<{
                         </span>
                     </div>
 
-                    {top.description && top.kind !== 'spell' && (
+                    {/* The card image already prints its text; the words show only when there is no image. */}
+                    {top.description && top.kind !== 'spell' && !imgSrc && (
                         <p className="rounded-lg bg-white/[0.04] px-2.5 py-2 text-xs leading-relaxed text-white/80">
                             {plainStackText(top.description)}
                         </p>
