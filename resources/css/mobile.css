@@ -38,3 +38,89 @@ html[data-device='tablet'] .sx-main .sx-btn-p,
 html[data-device='tablet'] .sx-main .sx-btn-s {
     min-height: var(--tap-min);
 }
+
+/*
+ * No visible scrollbars on touch screens: content still scrolls with a swipe, but a bar along the edge of a game
+ * screen only takes room and looks like a web page.
+ */
+html[data-device='phone'],
+html[data-device='tablet'],
+html[data-device='phone'] *,
+html[data-device='tablet'] * {
+    scrollbar-width: none;
+}
+html[data-device='phone'] ::-webkit-scrollbar,
+html[data-device='tablet'] ::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+}
+
+/*
+ * A phone held sideways is about 390 tall: the desktop's 64px header, 40px titles and 24-48px margins would leave
+ * room for little else, so pages scroll for content that would otherwise fit. Here they shrink to fit the height.
+ */
+html[data-device='phone'][data-orientation='landscape'] .sx-top {
+    height: 48px;
+}
+html[data-device='phone'][data-orientation='landscape'] .sx-nav {
+    height: 48px;
+}
+html[data-device='phone'][data-orientation='landscape'] .sx-nav a,
+html[data-device='phone'][data-orientation='landscape'] .sx-top .sx-iconbtn,
+html[data-device='phone'][data-orientation='landscape'] .sx-top .sx-btn-p,
+html[data-device='phone'][data-orientation='landscape'] .sx-top .sx-btn-s {
+    min-height: 40px;
+}
+html[data-device='phone'][data-orientation='landscape'] .sx-main {
+    padding: 12px 18px;
+    gap: 12px;
+    min-height: calc(100dvh - 48px);
+}
+html[data-device='phone'][data-orientation='landscape'] .sx-h1,
+html[data-device='phone'][data-orientation='landscape'] .sx-rtitle {
+    font-size: 26px;
+    line-height: 30px;
+}
+
+/* Table ready room: the title, the table's limits, the invite and the seats fit above the footer. */
+html[data-device='phone'][data-orientation='landscape'] .ready-header,
+html[data-device='phone'][data-orientation='landscape'] .ready-footer {
+    padding: 6px 18px;
+}
+html[data-device='phone'][data-orientation='landscape'] .ready-footer > span {
+    font-size: 12px;
+    line-height: 16px;
+}
+html[data-device='phone'][data-orientation='landscape'] .ready-footer .sx-btn-p,
+html[data-device='phone'][data-orientation='landscape'] .ready-footer .sx-btn-s {
+    min-height: 40px;
+    padding-block: 0;
+}
+html[data-device='phone'][data-orientation='landscape'] .ready-main {
+    padding: 10px 18px 14px;
+}
+html[data-device='phone'][data-orientation='landscape'] .ready-main > .mb-5 {
+    margin-bottom: 8px;
+}
+html[data-device='phone'][data-orientation='landscape'] .ready-main > .sx-col {
+    gap: 2px;
+}
+html[data-device='phone'][data-orientation='landscape'] .ready-main .sx-bar2 {
+    padding: 6px 12px;
+    gap: 8px 12px;
+}
+html[data-device='phone'][data-orientation='landscape'] .ready-main .sx-bar2 .sx-small {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+html[data-device='phone'][data-orientation='landscape'] .ready-main .sx-linkbox {
+    padding: 8px 12px;
+}
+html[data-device='phone'][data-orientation='landscape'] .ready-seats {
+    margin-bottom: 10px;
+}
+html[data-device='phone'][data-orientation='landscape'] .ready-seats li {
+    padding: 6px 10px;
+}

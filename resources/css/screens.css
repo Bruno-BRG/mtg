@@ -2962,6 +2962,39 @@ button.sx-sleeve {
     flex-wrap: wrap;
 }
 @media (max-width: 1100px) {
+    /* Phones held sideways land here (about 800 to 950 wide): the header tightens to fit one row, and the nav
+       scrolls sideways before anything runs off the screen. */
+    .sx-top {
+        gap: 16px;
+        padding: 0 16px;
+    }
+    .sx-logo {
+        display: none;
+    }
+    .sx-nav {
+        min-width: 0;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+    .sx-nav::-webkit-scrollbar {
+        display: none;
+    }
+    .sx-nav a {
+        flex: none;
+        padding: 0 9px;
+    }
+    .sx-right {
+        flex: none;
+    }
+    /* One column of banners: each takes the height of its content instead of sharing the two-column height. */
+    .sx-banners {
+        height: auto;
+    }
+    /* Narrower table cards wrap their lines: they grow instead of cutting off the seats and the join button. */
+    .sx-tcard {
+        height: auto;
+        min-height: 196px;
+    }
     .sx-banners,
     .sx-split,
     .sx-prof,
