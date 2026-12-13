@@ -41,8 +41,6 @@ manaforge:
         revision: ${MANAFORGE_FORGE_REVISION:b1eebd8c}
     images:
         cache-dir: ${MANAFORGE_IMAGES_CACHE_DIR:data/card-images}
-        # The disk cache is trimmed to this many megabytes, dropping the least recently used images.
-        cache-max-mb: ${MANAFORGE_IMAGES_CACHE_MAX_MB:2048}
     catalog:
         import-sqlite: ${MANAFORGE_CATALOG_IMPORT_SQLITE:}
         import-only: ${MANAFORGE_CATALOG_IMPORT_ONLY:false}

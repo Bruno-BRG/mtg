@@ -11,12 +11,8 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.nio.file.attribute.FileTime;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
@@ -24,18 +20,13 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 /** Serves printing images from a disk cache, fetching from Scryfall on the first request. */
 @Service
 public class CardImageService {
 
-    private static final Logger log = LoggerFactory.getLogger(CardImageService.class);
     private static final Pattern SCRYFALL_ID = Pattern.compile("[A-Za-z0-9-]{1,64}");
     private static final String USER_AGENT = "ManaForge/1.0";
     /** A Scryfall 404 is remembered for this long, so a card with no image is not asked for on every request. */
@@ -43,7 +34,6 @@ public class CardImageService {
 
     private final CardRepository cards;
     private final Path cacheDir;
-    private final long cacheMaxBytes;
     /** Downloads in flight, so concurrent requests for one printing share a single fetch. */
     private final ConcurrentHashMap<String, CompletableFuture<byte[]>> inFlight = new ConcurrentHashMap<>();
     /** Printings Scryfall has no image for, and when that answer may be asked again. */
@@ -56,7 +46,6 @@ public class CardImageService {
     public CardImageService(CardRepository cards, ManaForgeProperties properties) {
         this.cards = cards;
         this.cacheDir = Path.of(properties.images().cacheDir());
-        this.cacheMaxBytes = properties.images().cacheMaxMb() * 1024L * 1024L;
     }
 
     public byte[] image(String scryfallId, String size) {
@@ -117,19 +106,13 @@ public class CardImageService {
         return "\"" + scryfallId + "-" + kind(size) + "\"";
     }
 
-    /** A cache hit also marks the file as used now, so the cleanup below drops the least recently used images. */
+    /** The cache keeps every image it fetched: nothing evicts them, so no printing is downloaded twice. */
     private byte[] readCache(Path cached) {
         try {
             if (!Files.isRegularFile(cached)) {
                 return null;
             }
-            byte[] bytes = Files.readAllBytes(cached);
-            try {
-                Files.setLastModifiedTime(cached, FileTime.from(Instant.now()));
-            } catch (IOException ignored) {
-                // A cache that cannot be touched still serves its bytes; the cleanup may drop it early.
-            }
-            return bytes;
+            return Files.readAllBytes(cached);
         } catch (IOException ex) {
             throw ApiException.of(HttpStatus.INTERNAL_SERVER_ERROR, "The image cache could not be read.");
         }
@@ -185,46 +168,6 @@ public class CardImageService {
             }
         } catch (IOException ex) {
             throw ApiException.of(HttpStatus.INTERNAL_SERVER_ERROR, "The image could not be cached.");
-        }
-    }
-
-    /** Keeps the disk cache under {@code manaforge.images.cache-max-mb}, dropping the least recently used files. */
-    @Scheduled(initialDelayString = "PT1M", fixedDelayString = "PT10M")
-    void trimCache() {
-        if (cacheMaxBytes <= 0 || !Files.isDirectory(cacheDir)) {
-            return;
-        }
-        record Entry(Path path, long bytes, FileTime modified) {}
-        List<Entry> entries = new ArrayList<>();
-        long total = 0;
-        try (Stream<Path> walk = Files.walk(cacheDir)) {
-            for (Path path : (Iterable<Path>) walk::iterator) {
-                if (!Files.isRegularFile(path)) {
-                    continue;
-                }
-                long bytes = Files.size(path);
-                entries.add(new Entry(path, bytes, Files.getLastModifiedTime(path)));
-                total += bytes;
-            }
-        } catch (IOException ex) {
-            log.warn("The card image cache could not be measured: {}", ex.getMessage());
-            return;
-        }
-        if (total <= cacheMaxBytes) {
-            return;
-        }
-        entries.sort(Comparator.comparing(Entry::modified));
-        for (Entry entry : entries) {
-            if (total <= cacheMaxBytes) {
-                break;
-            }
-            try {
-                if (Files.deleteIfExists(entry.path())) {
-                    total -= entry.bytes();
-                }
-            } catch (IOException ex) {
-                log.warn("Could not delete cached image {}: {}", entry.path(), ex.getMessage());
-            }
         }
     }
 
