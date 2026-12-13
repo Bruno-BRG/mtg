@@ -124,3 +124,105 @@ html[data-device='phone'][data-orientation='landscape'] .ready-seats {
 html[data-device='phone'][data-orientation='landscape'] .ready-seats li {
     padding: 6px 10px;
 }
+
+/* Brawl on a phone or tablet: the controls and the pool share the screen, and only the pool scrolls. */
+html[data-device='phone'][data-orientation='landscape'] .sx-fit > .sx-brawl,
+html[data-device='tablet'][data-orientation='landscape'] .sx-fit > .sx-brawl {
+    flex: 1 1 auto;
+    min-height: 0;
+    align-items: stretch;
+}
+html[data-device='phone'][data-orientation='landscape'] {
+    --sx-top-h: 48px;
+}
+html[data-device='phone'][data-orientation='landscape'] .sx-brawl {
+    grid-template-columns: 240px minmax(0, 1fr);
+    gap: 12px;
+}
+html[data-device='phone'][data-orientation='landscape'] .sx-brawl-side {
+    gap: 8px;
+}
+html[data-device='phone'][data-orientation='landscape'] .sx-brawl-side .sx-h1 {
+    font-size: 22px;
+    line-height: 26px;
+}
+html[data-device='phone'][data-orientation='landscape'] .sx-brawl-side > .sx-col > .sx-small {
+    display: none;
+}
+html[data-device='phone'][data-orientation='landscape'] .sx-brawl-stats > div {
+    padding: 4px 8px;
+}
+html[data-device='phone'][data-orientation='landscape'] .sx-brawl-stats span {
+    font-size: 9px;
+    line-height: 12px;
+}
+html[data-device='phone'][data-orientation='landscape'] .sx-brawl-stats b {
+    margin-top: 0;
+    font-size: 17px;
+    line-height: 20px;
+}
+html[data-device='phone'][data-orientation='landscape'] .sx-brawl-build {
+    gap: 6px;
+}
+html[data-device='phone'][data-orientation='landscape'] .sx-brawl-build .sx-h4 {
+    display: none;
+}
+html[data-device='phone'][data-orientation='landscape'] .sx-brawl-pool,
+html[data-device='tablet'][data-orientation='landscape'] .sx-brawl-pool {
+    min-height: 0;
+    overflow-y: auto;
+}
+html[data-device='phone'][data-orientation='landscape'] .sx-brawl-pool {
+    padding: 12px;
+}
+
+/* Pages with a fit layout (the lobby, Brawl) fill the screen below the header: their controls stay put and only
+   the list marked .sx-scroll scrolls, under a header that never moves. */
+html[data-device='phone'][data-orientation='landscape'] .sx-main.sx-fit,
+html[data-device='tablet'][data-orientation='landscape'] .sx-main.sx-fit {
+    height: calc(100dvh - var(--sx-top-h, 64px));
+    min-height: 0;
+    overflow: hidden;
+}
+html[data-device='phone'][data-orientation='landscape'] .sx-fit > *,
+html[data-device='tablet'][data-orientation='landscape'] .sx-fit > * {
+    flex: none;
+}
+html[data-device='phone'][data-orientation='landscape'] .sx-fit > .sx-scroll,
+html[data-device='tablet'][data-orientation='landscape'] .sx-fit > .sx-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    align-content: start;
+    /* Rows keep their content's height; a grid of fixed height would otherwise squeeze them to nothing. */
+    grid-auto-rows: max-content;
+}
+
+/* The lobby on a phone: smaller title and controls, and each table a compact row with its buttons on the right. */
+html[data-device='phone'][data-orientation='landscape'] .sx-fit .sx-h1 {
+    font-size: 22px;
+    line-height: 26px;
+}
+html[data-device='phone'][data-orientation='landscape'] .sx-lobby-search {
+    width: 150px;
+}
+html[data-device='phone'][data-orientation='landscape'] .sx-fit .sx-row .sx-btn-s,
+html[data-device='phone'][data-orientation='landscape'] .sx-fit .sx-row .sx-btn-p {
+    width: auto !important;
+    padding: 0 14px;
+}
+html[data-device='phone'][data-orientation='landscape'] .sx-tables {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 8px;
+}
+html[data-device='phone'][data-orientation='landscape'] .sx-tcard {
+    gap: 4px;
+    padding: 10px 12px;
+}
+html[data-device='phone'][data-orientation='landscape'] .sx-tcard .sx-h3 {
+    font-size: 16px;
+    line-height: 20px;
+}
+html[data-device='phone'][data-orientation='landscape'] .sx-tcard .sx-tfoot {
+    padding-top: 6px;
+}

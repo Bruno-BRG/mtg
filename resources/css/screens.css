@@ -279,7 +279,7 @@
 }
 .sx-chip.on,
 .sx-chip.gold {
-    background: rgba(242, 196, 109, 0.12);
+    background: color-mix(in srgb, var(--color-gold) 12%, transparent);
     box-shadow: inset 0 0 0 1px var(--color-gold);
     color: var(--color-gold-soft);
 }
@@ -310,8 +310,8 @@
     color: #9be3bd;
 }
 .sx-pill.warn {
-    background: rgba(242, 196, 109, 0.12);
-    box-shadow: inset 0 0 0 1px rgba(242, 196, 109, 0.6);
+    background: color-mix(in srgb, var(--color-gold) 12%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-gold) 60%, transparent);
     color: var(--color-gold-soft);
 }
 .sx-pill.danger {
@@ -334,7 +334,7 @@
     font: 700 14px/1 Inter;
     box-shadow:
         inset 0 0 0 1px rgba(255, 255, 255, 0.35),
-        0 0 0 1px #7a5a1c,
+        0 0 0 1px var(--color-gold-deep),
         0 10px 22px rgba(0, 0, 0, 0.55);
     white-space: nowrap;
 }
@@ -689,54 +689,6 @@
     gap: 8px;
 }
 /* Home */
-.sx-banners {
-    display: grid;
-    grid-template-columns: 3fr 2fr;
-    gap: 16px;
-    height: 176px;
-    flex: none;
-}
-.sx-feature {
-    padding: 0;
-    display: flex;
-}
-.sx-feature-art {
-    position: absolute;
-    right: 0;
-    top: 0;
-    width: 60%;
-    height: 100%;
-    object-fit: cover;
-}
-.sx-feature-fade {
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(90deg, rgba(9, 10, 16, 0.96) 40%, rgba(9, 10, 16, 0));
-}
-.sx-feature-body {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    gap: 10px;
-    padding: 22px 28px;
-    height: 100%;
-    box-sizing: border-box;
-}
-.sx-solo {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 22px 26px;
-}
-.sx-seal {
-    width: 100px;
-    height: 100px;
-    color: var(--color-gold);
-    opacity: 0.5;
-    flex: none;
-}
 .sx-tables {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -745,8 +697,54 @@
 .sx-tcard {
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    height: 196px;
+    gap: 8px;
+}
+/* A card's art behind each table, faded toward the text so it stays readable. */
+.sx-tcard-art {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 30%;
+    opacity: 0.85;
+    pointer-events: none;
+}
+.sx-tcard-fade {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(9, 10, 16, 0.5) 0%, rgba(9, 10, 16, 0.62) 45%, rgba(9, 10, 16, 0.92) 100%);
+    pointer-events: none;
+}
+.sx-tcard > :not(.sx-tcard-art, .sx-tcard-fade) {
+    position: relative;
+}
+/* The seated players as avatars, a bot as the bot mark; the name shows on hover. */
+.sx-seatavs {
+    gap: 6px;
+    min-height: 28px;
+}
+.sx-seatav {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.08);
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14);
+    color: var(--color-gold-soft);
+    flex: none;
+}
+.sx-seatav.bot {
+    color: #b9bccb;
+}
+.sx-danger-icon {
+    color: var(--color-danger);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-danger) 40%, transparent);
+}
+.sx-danger-icon:hover {
+    background: color-mix(in srgb, var(--color-danger) 14%, transparent);
 }
 .sx-seatchip {
     display: inline-flex;
@@ -765,7 +763,7 @@
     justify-content: space-between;
     gap: 8px;
     border-top: 1px solid rgba(255, 255, 255, 0.08);
-    padding-top: 12px;
+    padding-top: 10px;
 }
 /* Ready room */
 .sx-seats {
@@ -852,6 +850,7 @@
     letter-spacing: 0.1em;
     text-transform: uppercase;
     color: #8f93a6;
+    white-space: nowrap;
 }
 .sx-tab i {
     font-style: normal;
@@ -1727,23 +1726,32 @@
     gap: 6px;
     margin-top: 4px;
 }
-.sx-brawl-row {
+/* Brawl: the controls in a column on the left, the pool beside them. */
+.sx-brawl {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: 300px minmax(0, 1fr);
     gap: 16px;
-    flex: none;
+    align-items: start;
 }
-.sx-brawl-row > .sx-panel {
+.sx-brawl-side {
     display: flex;
     flex-direction: column;
     gap: 12px;
 }
-.sx-pool-panel {
+.sx-brawl-stats > div {
+    padding: 8px 10px;
+}
+.sx-brawl-stats b {
+    font-size: 20px;
+    line-height: 24px;
+}
+.sx-brawl-build {
+    gap: 10px;
+}
+.sx-brawl-pool {
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    flex: 1;
-    min-height: 0;
+    gap: 16px;
 }
 .sx-poolgrid {
     display: grid;
@@ -1976,7 +1984,7 @@
     padding: 8px 6px;
     border-radius: 8px;
     background: #11141f;
-    box-shadow: inset 0 0 0 1px rgba(242, 196, 109, 0.3);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-gold) 30%, transparent);
 }
 .sx-htile span {
     font: 400 12px/16px Inter;
@@ -2021,8 +2029,8 @@
     box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.4);
 }
 .sx-tip.ok {
-    background: rgba(242, 196, 109, 0.1);
-    box-shadow: inset 0 0 0 1px rgba(242, 196, 109, 0.4);
+    background: color-mix(in srgb, var(--color-gold) 10%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-gold) 40%, transparent);
     color: var(--color-gold-soft);
 }
 .sx-btn-danger {
@@ -2585,10 +2593,6 @@
     gap: 14px 12px;
     justify-items: center;
 }
-.sx-pool-panel {
-    flex: none;
-    min-height: 0;
-}
 .sx-tiles {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -2724,26 +2728,21 @@ button.sx-playbtn {
     cursor: pointer;
 }
 :focus-visible {
-    outline: 2px solid #f2c46d;
+    outline: 2px solid var(--color-gold);
     outline-offset: 2px;
 }
 /* Skin: the shared components inside the app screens (deck panels, wizard, forms) take the prototype's
    palette, type and panel frame through the theme tokens they already use. */
 .sx-root {
-    --color-void: #07080d;
-    --color-surface-1: #0b0c13;
-    --color-surface-2: #11131c;
-    --color-surface-3: #232a3d;
-    --color-line: #24262f;
-    --color-line-strong: #3a3d4a;
+    --color-void: var(--theme-void, #07080d);
+    --color-surface-1: var(--theme-surface-1, #0b0c13);
+    --color-surface-2: var(--theme-surface-2, #11131c);
+    --color-surface-3: var(--theme-surface-3, #232a3d);
+    --color-line: var(--theme-line, #24262f);
+    --color-line-strong: var(--theme-line-strong, #3a3d4a);
     --color-ink: #fff;
     --color-ink-muted: #b9bccb;
     --color-ink-faint: #8f93a6;
-    --color-gold: #f2c46d;
-    --color-gold-soft: #ffe2a3;
-    --color-gold-deep: #a98543;
-    --color-gold-dim: rgba(242, 196, 109, 0.12);
-    --color-gold-ink: #1f1505;
     --color-danger: #ff8a9b;
     --font-sans: Inter, system-ui, sans-serif;
     --font-display: Spectral, Georgia, serif;
@@ -2775,7 +2774,7 @@ button.sx-playbtn {
     font: 700 14px/1 Inter;
     box-shadow:
         inset 0 0 0 1px rgba(255, 255, 255, 0.35),
-        0 0 0 1px #7a5a1c,
+        0 0 0 1px var(--color-gold-deep),
         0 10px 22px rgba(0, 0, 0, 0.55);
 }
 .sx-root .btn-secondary {
@@ -2986,16 +2985,6 @@ button.sx-sleeve {
     .sx-right {
         flex: none;
     }
-    /* One column of banners: each takes the height of its content instead of sharing the two-column height. */
-    .sx-banners {
-        height: auto;
-    }
-    /* Narrower table cards wrap their lines: they grow instead of cutting off the seats and the join button. */
-    .sx-tcard {
-        height: auto;
-        min-height: 196px;
-    }
-    .sx-banners,
     .sx-split,
     .sx-prof,
     .sx-dcols {
@@ -3009,7 +2998,10 @@ button.sx-sleeve {
         grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
     }
     .sx-poolgrid {
-        grid-template-columns: repeat(6, minmax(0, 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+    }
+    .sx-brawl {
+        grid-template-columns: 260px minmax(0, 1fr);
     }
     .sx-sleeves {
         grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -3031,6 +3023,9 @@ button.sx-sleeve {
     }
     .sx-poolgrid {
         grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .sx-brawl {
+        grid-template-columns: 1fr;
     }
     .sx-modal {
         grid-template-columns: 1fr;
@@ -3096,9 +3091,6 @@ button.sx-sleeve {
     .sx-seg::-webkit-scrollbar {
         display: none;
     }
-    .sx-banners {
-        height: auto;
-    }
 }
 
 /* Table ready room on the design's look (TableReadyRoom keeps its ready-* layout). */
@@ -3111,7 +3103,7 @@ button.sx-sleeve {
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 .ready-room.sx-root .ready-footer {
-    border-top: 1px solid rgba(242, 196, 109, 0.28);
+    border-top: 1px solid color-mix(in srgb, var(--color-gold) 28%, transparent);
 }
 .ready-room.sx-root .ready-seats li {
     border: 0;
@@ -3120,7 +3112,7 @@ button.sx-sleeve {
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
 }
 .ready-room.sx-root .ready-seats li:first-child {
-    box-shadow: inset 0 0 0 1px rgba(242, 196, 109, 0.6);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-gold) 60%, transparent);
 }
 .ready-room.sx-root .ready-seats strong {
     font: 600 14px/18px Inter;
@@ -3130,9 +3122,12 @@ button.sx-sleeve {
     border: 0;
     border-radius: 14px;
     background: rgba(9, 10, 16, 0.82);
-    box-shadow: inset 0 0 0 1px rgba(242, 196, 109, 0.35);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-gold) 35%, transparent);
 }
 .ready-room.sx-root .ready-deck select,
 .ready-room.sx-root .ready-seats select {
     border-radius: 10px;
+}
+.sx-lobby-search {
+    width: 220px;
 }

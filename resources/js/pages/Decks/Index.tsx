@@ -199,37 +199,8 @@ export default function DecksIndex() {
 
     return (
         <AppLayout>
-            <div className="sx-row sx-between">
-                <div className="sx-col">
-                    <h1 className="sx-h1">{tab === 'mine' ? 'My decks' : 'Community'}</h1>
-                    <span className="sx-muted">
-                        {tab === 'mine'
-                            ? `${myDecks.length} ${myDecks.length === 1 ? 'deck' : 'decks'}`
-                            : 'Decks shared by other players'}
-                    </span>
-                </div>
-
-                {user ? (
-                    <div className="sx-row">
-                        <Link to="/decks/wizard" className="sx-btn-p" style={{ width: 120 }}>
-                            + New deck
-                        </Link>
-                        <button
-                            type="button"
-                            onClick={() => setShowImport(true)}
-                            className="sx-btn-s"
-                            style={{ width: 120 }}
-                        >
-                            Import list
-                        </button>
-                    </div>
-                ) : (
-                    <Link to="/register" className="sx-btn-p">
-                        Create account to import decks
-                    </Link>
-                )}
-            </div>
-
+            {/* The tabs name the page and count its decks, so no title row repeats them. */}
+            <h1 className="sr-only">Decks</h1>
             <div className="sx-tabs">
                 {tabs.map((t) => (
                     <button
@@ -258,6 +229,25 @@ export default function DecksIndex() {
                         aria-label="Search decks or commanders"
                     />
                 </label>
+                {user ? (
+                    <div className="sx-row">
+                        <Link to="/decks/wizard" className="sx-btn-p" style={{ width: 120 }}>
+                            + New deck
+                        </Link>
+                        <button
+                            type="button"
+                            onClick={() => setShowImport(true)}
+                            className="sx-btn-s"
+                            style={{ width: 120 }}
+                        >
+                            Import list
+                        </button>
+                    </div>
+                ) : (
+                    <Link to="/register" className="sx-btn-p">
+                        Create account to import decks
+                    </Link>
+                )}
             </div>
 
             <div className="sx-row sx-fmtrow">
@@ -272,9 +262,11 @@ export default function DecksIndex() {
                     </button>
                 ))}
                 <span className="sx-grow" />
-                <span className="sx-small sx-faint">
-                    {visible.length} {visible.length === 1 ? 'deck' : 'decks'}
-                </span>
+                {visible.length !== source.length && (
+                    <span className="sx-small sx-faint">
+                        {visible.length} of {source.length}
+                    </span>
+                )}
                 <div className="sx-sortsel w-44">
                     <CustomSelect
                         compact

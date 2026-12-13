@@ -1,14 +1,13 @@
 import { CustomSelect } from '../../components/CustomSelect';
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Archive, Bot, Play, Plus, Search, X, Scale } from 'lucide-react';
+import { Bot, Play, Plus, Search, Trash2, X, Scale } from 'lucide-react';
 import { AppLayout } from '../../layouts/AppLayout';
-import { SxPips } from '../../components/SxPips';
+import { AvatarMark } from '../../components/AvatarMark';
 import { ColorIdentityPips } from '../../components/ManaSymbols';
 import { api, errorMessage } from '../../lib/api';
-import { deckLimits, hasLimits, limitsLine } from '../../lib/tableRules';
-import { SleeveBack } from '../../components/SleeveBack';
 import { cardArtUrl } from '../../lib/cardArt';
+import { deckLimits, hasLimits, limitsLine } from '../../lib/tableRules';
 import { useSession } from '../../lib/session';
 import { useForm } from '../../lib/useForm';
 import { useApi, usePageTitle } from '../../lib/useApi';
@@ -19,6 +18,8 @@ import type { Deck, DeckSummary, GameTable } from '../../types/mtg';
 interface Seat {
     name: string;
     isBot: boolean;
+    avatarIcon: string | null;
+    avatarColor: string | null;
 }
 
 interface TableSummary {
@@ -36,8 +37,36 @@ function summarize(table: GameTable): TableSummary {
     const seats = (table.seats ?? []).filter(seatFilled).map((seat) => ({
         name: seat.is_bot ? (seat.owner_name ?? 'Bot') : (seat.owner_name ?? 'Player'),
         isBot: seat.is_bot,
+        avatarIcon: seat.avatar_icon ?? null,
+        avatarColor: seat.avatar_color ?? null,
     }));
     return { table, seats };
+}
+
+/** Art for the table cards' backdrops; each table keeps the same one, picked from its code. */
+const TABLE_ART = [
+    'Lightning Bolt',
+    'Counterspell',
+    'Llanowar Elves',
+    'Swords to Plowshares',
+    'Dark Ritual',
+    'Serra Angel',
+    'Shivan Dragon',
+    'Birds of Paradise',
+    'Wrath of God',
+    'Cultivate',
+    'Rhystic Study',
+    'Cyclonic Rift',
+    'Demonic Tutor',
+    'Craterhoof Behemoth',
+    'Sol Ring',
+    'Command Tower',
+];
+
+function tableArt(code: string): string {
+    let hash = 0;
+    for (const char of code) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+    return cardArtUrl(TABLE_ART[hash % TABLE_ART.length]);
 }
 
 const BRACKET_CHOICES: [string, string][] = [
@@ -121,9 +150,8 @@ export default function LobbyIndex() {
         });
     };
 
-    /** Opens a table for a deck. With no deck given, the last deck played; null opens one with no deck of the person's. */
-    const launchQuickPlaytest = (deck?: Deck | null, formatOverride?: string) => {
-        const selectedDeck = deck === undefined ? (myDecks.find((d) => d.id === bladeDeckId) ?? myDecks[0]) : deck;
+    /** Opens a table in a format and seats the person with the deck, when they have one of that format. */
+    const launchPlay = (selectedDeck: Deck | null, tableFormat: string) => {
         if (selectedDeck) {
             try {
                 localStorage.setItem('manaforge:last_deck_id', String(selectedDeck.id));
@@ -132,8 +160,8 @@ export default function LobbyIndex() {
             }
         }
         api.post<{ table: GameTable }>('/api/tables', {
-            name: selectedDeck ? `Play · ${selectedDeck.name}` : 'Instant Playtest',
-            format: formatOverride ?? selectedDeck?.format ?? 'commander',
+            name: selectedDeck ? `Play · ${selectedDeck.name}` : 'Quick game',
+            format: tableFormat,
         })
             .then(({ table }) =>
                 navigate(`/tables/${table.code}`, { state: { playerDeckId: selectedDeck?.id ?? null } }),
@@ -153,17 +181,22 @@ export default function LobbyIndex() {
         return true;
     });
 
-    const featuredDeck = myDecks.find((d) => d.commander_name) ?? myDecks[0];
-
     return (
-        <AppLayout>
+        <AppLayout fit>
             {/* Title row */}
             <div className="sx-row sx-between">
+                <h1 className="sx-h1">Find a table</h1>
                 <div className="sx-row">
-                    <h1 className="sx-h1">Find a table</h1>
-                    <span className="sx-muted">{tableList.length} open</span>
-                </div>
-                <div className="sx-row">
+                    <label className="sx-search sx-lobby-search">
+                        <Search className="h-[13px] w-[13px] shrink-0" />
+                        <input
+                            type="text"
+                            value={query}
+                            onChange={(e) => setQuery(e.target.value)}
+                            placeholder="Name or code"
+                            aria-label="Name or code"
+                        />
+                    </label>
                     <button type="button" onClick={openHostModal} className="sx-btn-s" style={{ width: 150 }}>
                         <Plus className="h-3.5 w-3.5" strokeWidth={2} />
                         Host a table
@@ -195,18 +228,8 @@ export default function LobbyIndex() {
                     ))}
                 </div>
 
-                <label className="sx-search" style={{ width: 220 }}>
-                    <Search className="h-[13px] w-[13px] shrink-0" />
-                    <input
-                        type="text"
-                        value={query}
-                        onChange={(e) => setQuery(e.target.value)}
-                        placeholder="Name or code"
-                        aria-label="Name or code"
-                    />
-                </label>
-
                 <span className="sx-grow" />
+                {tables.data && <span className="sx-small sx-faint">{tableList.length} open</span>}
 
                 {user && (
                     <label className="sx-row sx-toggle-row">
@@ -224,109 +247,7 @@ export default function LobbyIndex() {
                 )}
             </div>
 
-            {/* Quick start banners */}
-            <div className="sx-banners">
-                {featuredDeck ? (
-                    <div className="sx-panel sx-feature">
-                        {featuredDeck.commander_name && (
-                            <img className="sx-feature-art" src={cardArtUrl(featuredDeck.commander_name)} alt="" />
-                        )}
-                        <div className="sx-feature-fade" />
-                        <div className="sx-feature-body">
-                            <span className="sx-kick">Continue with</span>
-                            <div>
-                                <h2 className="sx-h2">{featuredDeck.name}</h2>
-                                <div className="sx-row">
-                                    <SxPips identity={featuredDeck.color_identity} />
-                                    <span className="sx-muted">
-                                        {featuredDeck.commander_name ?? featuredDeck.format}
-                                    </span>
-                                </div>
-                            </div>
-                            <div className="sx-row">
-                                <button
-                                    type="button"
-                                    onClick={() => launchQuickPlaytest(featuredDeck)}
-                                    className="sx-btn-p"
-                                    style={{ width: 128 }}
-                                >
-                                    <Play className="h-3.5 w-3.5 fill-current" />
-                                    Playtest
-                                </button>
-                                <Link to={`/decks/${featuredDeck.id}`} className="sx-link">
-                                    Edit deck
-                                </Link>
-                            </div>
-                        </div>
-                    </div>
-                ) : (
-                    <div className="sx-panel sx-feature group">
-                        <div className="sx-feature-body">
-                            <span className="sx-kick">Bring your deck</span>
-                            <h2 className="sx-h2">Import a deck to start</h2>
-                            <div className="sx-row">
-                                <Link to="/decks" className="sx-btn-p" style={{ width: 128 }}>
-                                    Import a deck
-                                </Link>
-                            </div>
-                        </div>
-                        {/* Fanned 3-card sleeve stack on the right */}
-                        <div
-                            aria-hidden="true"
-                            className="pointer-events-none absolute bottom-4 right-6 hidden h-28 w-36 sm:block"
-                        >
-                            <div className="absolute right-10 bottom-0 w-16 -rotate-12">
-                                <SleeveBack sleeveId="izzet-foundry" compact />
-                            </div>
-                            <div className="absolute right-5 bottom-1 w-16">
-                                <SleeveBack sleeveId="mana-halo" compact />
-                            </div>
-                            <div className="absolute right-0 bottom-0 w-16 rotate-12">
-                                <SleeveBack sleeveId="arcane-gold" compact />
-                            </div>
-                        </div>
-                    </div>
-                )}
-
-                <div className="sx-panel sx-solo">
-                    <div className="sx-col">
-                        <h2 className="sx-h2">Solo Playtest</h2>
-                        <div>
-                            <button
-                                type="button"
-                                onClick={() => launchQuickPlaytest()}
-                                className="sx-btn-s"
-                                style={{ width: 140 }}
-                            >
-                                Start solo
-                            </button>
-                        </div>
-                    </div>
-                    <svg viewBox="0 0 120 120" aria-hidden="true" className="sx-seal">
-                        <circle
-                            cx="60"
-                            cy="60"
-                            r="48"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="1.2"
-                            strokeDasharray="6 6"
-                        />
-                        <circle cx="60" cy="60" r="34" fill="none" stroke="currentColor" strokeWidth="1" />
-                        <polygon
-                            points="60,14 68,52 106,60 68,68 60,106 52,68 14,60 52,52"
-                            fill="currentColor"
-                            fillOpacity="0.14"
-                            stroke="currentColor"
-                            strokeWidth="1.1"
-                        />
-                        <circle cx="60" cy="60" r="5" fill="currentColor" />
-                    </svg>
-                </div>
-            </div>
-
-            {/* Tables */}
-            <span className="sx-section">Open tables</span>
+            {/* Tables: on a phone or tablet the one part of the page that scrolls. */}
 
             {tables.error ? (
                 <p role="alert" className="sx-muted">
@@ -340,12 +261,19 @@ export default function LobbyIndex() {
                     <p className="sx-muted">Clear the filters or host one yourself.</p>
                 </div>
             ) : (
-                <div className="sx-tables">
+                <div className="sx-tables sx-scroll">
                     {visible.map(({ table, seats }) => {
                         const openSeats = Math.max(0, table.max_players - seats.length);
-                        const botSeats = seats.filter((s) => s.isBot).length;
                         return (
                             <div key={table.id} className="sx-panel sx-tcard">
+                                <img
+                                    className="sx-tcard-art"
+                                    src={tableArt(table.code)}
+                                    alt=""
+                                    loading="lazy"
+                                    onError={(event) => (event.currentTarget.style.display = 'none')}
+                                />
+                                <div className="sx-tcard-fade" />
                                 <div className="sx-row sx-between">
                                     <span className="sx-kick capitalize">
                                         {table.format} · {table.starting_life} life
@@ -361,22 +289,29 @@ export default function LobbyIndex() {
 
                                 <h3 className="sx-h3 clip">{table.name}</h3>
 
-                                <div className="sx-row wrap">
+                                {/* Who sits, as avatars: the name is in the tooltip and for screen readers. */}
+                                <div className="sx-row sx-seatavs">
                                     {seats.map((seat, idx) => (
-                                        <span key={idx} className="sx-seatchip">
+                                        <span
+                                            key={idx}
+                                            className={`sx-seatav${seat.isBot ? ' bot' : ''}`}
+                                            title={seat.name}
+                                            aria-label={seat.name}
+                                            role="img"
+                                            style={
+                                                seat.avatarColor
+                                                    ? { boxShadow: `0 0 0 2px ${seat.avatarColor}` }
+                                                    : undefined
+                                            }
+                                        >
                                             {seat.isBot ? (
-                                                <Bot className="h-[13px] w-[13px]" />
+                                                <Bot className="h-4 w-4" />
                                             ) : (
-                                                <span className="sx-av sm">{seat.name.charAt(0)}</span>
+                                                <AvatarMark id={seat.avatarIcon} className="h-4 w-4" />
                                             )}
-                                            {seat.name}
                                         </span>
                                     ))}
-                                    {openSeats > 0 && (
-                                        <span className="sx-muted sx-small">
-                                            +{openSeats} open {openSeats === 1 ? 'seat' : 'seats'}
-                                        </span>
-                                    )}
+                                    {openSeats > 0 && <span className="sx-muted sx-small">+{openSeats} open</span>}
                                 </div>
 
                                 {hasLimits(deckLimits(table)) && (
@@ -387,10 +322,7 @@ export default function LobbyIndex() {
                                 )}
 
                                 <div className="sx-tfoot">
-                                    <span className="sx-mono">
-                                        {table.code}
-                                        {botSeats > 0 ? ` · ${botSeats} ${botSeats === 1 ? 'bot' : 'bots'}` : ''}
-                                    </span>
+                                    <span className="sx-mono">{table.code}</span>
                                     <span className="sx-row">
                                         {table.host_user_id === user?.id && (
                                             <button
@@ -411,10 +343,10 @@ export default function LobbyIndex() {
                                                             ),
                                                         );
                                                 }}
-                                                className="sx-btn-s"
+                                                title="Close table"
+                                                className="sx-iconbtn sx-danger-icon"
                                             >
-                                                <Archive className="h-[13px] w-[13px]" />
-                                                Close
+                                                <Trash2 className="h-4 w-4" />
                                             </button>
                                         )}
                                         <Link to={`/tables/${table.code}`} className="sx-btn-s">
@@ -499,7 +431,7 @@ export default function LobbyIndex() {
                                                     onClick={() => setBladeDeckId(deck.id)}
                                                     className={`relative flex items-center gap-3 overflow-hidden rounded-lg border p-3 text-left transition ${
                                                         active
-                                                            ? 'border-gold bg-gold-dim/70 shadow-[0_0_18px_rgba(217,178,106,0.2)]'
+                                                            ? 'border-gold bg-gold-dim/70 shadow-[0_0_18px_color-mix(in_srgb,var(--color-gold)_20%,transparent)]'
                                                             : 'border-line bg-surface-2/80 hover:border-line-strong'
                                                     }`}
                                                 >
@@ -530,9 +462,9 @@ export default function LobbyIndex() {
                                 type="button"
                                 onClick={() => {
                                     setShowPlayBlade(false);
-                                    launchQuickPlaytest(bladeDeck, bladeFormat);
+                                    launchPlay(bladeDeck, bladeFormat);
                                 }}
-                                className="btn-primary flex w-full items-center justify-center gap-2 rounded-md py-3 text-sm font-bold uppercase tracking-wider shadow-[0_6px_24px_rgba(217,178,106,0.35)]"
+                                className="btn-primary flex w-full items-center justify-center gap-2 rounded-md py-3 text-sm font-bold uppercase tracking-wider shadow-[0_6px_24px_color-mix(in_srgb,var(--color-gold)_35%,transparent)]"
                             >
                                 <Play className="h-4 w-4 fill-current" />
                                 Play {bladeFormat}

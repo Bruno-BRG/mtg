@@ -240,7 +240,7 @@ class TableRepository {
             return byTable;
         }
         jdbc.sql("SELECT s.table_id, s.seat, s.user_id, s.bot, s.bot_level, s.deck_id, d.name AS deck_name, "
-                        + "u.name AS user_name, s.bot_name, s.bot_sleeve, d.sleeve_style AS deck_sleeve "
+                        + "u.name AS user_name, u.avatar_icon, u.avatar_color, s.bot_name, s.bot_sleeve, d.sleeve_style AS deck_sleeve "
                         + "FROM table_seats s LEFT JOIN decks d ON d.id = s.deck_id "
                         + "LEFT JOIN users u ON u.id = s.user_id WHERE s.table_id IN (:tableIds) "
                         + "ORDER BY s.table_id, s.seat")
@@ -254,6 +254,8 @@ class TableRepository {
                             rs.getObject("deck_id") == null ? null : rs.getLong("deck_id"),
                             rs.getString("deck_name"),
                             rs.getString("user_name"),
+                            rs.getString("avatar_icon"),
+                            rs.getString("avatar_color"),
                             rs.getString("bot_name"),
                             rs.getString("bot_sleeve"),
                             rs.getString("deck_sleeve"));
@@ -266,7 +268,7 @@ class TableRepository {
 
     /** One seat as the table's rows hold it: who sits there, if anyone, and the deck. */
     record SeatRow(int seat, Long userId, boolean bot, String botLevel, Long deckId, String deckName, String userName,
-            String botName, String botSleeve, String deckSleeve) {
+            String avatarIcon, String avatarColor, String botName, String botSleeve, String deckSleeve) {
 
         /** The name the table shows for the bot in this seat: its own, or the plain bot name for a bot seated before names. */
         String botDisplayName() {
@@ -275,7 +277,7 @@ class TableRepository {
 
         Seat view() {
             return new Seat(seat, userId, deckId, deckName, bot ? botDisplayName() : userName, bot, bot ? botLevel : null,
-                    bot && botSleeve != null ? botSleeve : deckSleeve);
+                    bot && botSleeve != null ? botSleeve : deckSleeve, bot ? null : avatarIcon, bot ? null : avatarColor);
         }
     }
 

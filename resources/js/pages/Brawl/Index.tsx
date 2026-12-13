@@ -95,125 +95,126 @@ export default function BrawlIndex() {
     };
 
     return (
-        <AppLayout>
-            <div className="sx-col sx-mb" style={{ gap: 6 }}>
-                <h1 className="sx-h1">Brawl</h1>
-                <p className="sx-muted" style={{ maxWidth: 720 }}>
-                    Open booster packs from Standard sets, then build a 99-card deck and a legendary commander from what
-                    you pulled. Basic lands are free, so they fill whatever the packs did not give you.
-                </p>
-            </div>
+        <AppLayout fit>
+            {/* Controls on the left stay in view; the pool on the right is the one part that scrolls. */}
+            <div className="sx-brawl">
+                <aside className="sx-brawl-side">
+                    <div className="sx-col" style={{ gap: 4 }}>
+                        <h1 className="sx-h1">Brawl</h1>
+                        <p className="sx-muted sx-small">
+                            Open Standard packs, then build a 99-card deck and a commander from what you pulled. Basic
+                            lands are free.
+                        </p>
+                    </div>
 
-            <div className="sx-stats3 wide sx-mb">
-                <Stat label="Packs opened" value={pool.data?.packs_opened ?? 0} />
-                <Stat label="Cards in pool" value={cardCount} />
-                <Stat label="Possible commanders" value={commanders.length} />
-            </div>
+                    <div className="sx-stats3 sx-brawl-stats">
+                        <Stat label="Packs" value={pool.data?.packs_opened ?? 0} />
+                        <Stat label="Cards" value={cardCount} />
+                        <Stat label="Commanders" value={commanders.length} />
+                    </div>
 
-            <section className="sx-panel sx-col sx-mb">
-                <h2 className="sx-h4">Open packs</h2>
-                <div className="sx-row">
-                    <button
-                        type="button"
-                        className="sx-btn-p"
-                        style={{ width: 150 }}
-                        disabled={busy !== null}
-                        onClick={() => openPacks(1)}
-                    >
-                        Open a pack
-                    </button>
-                    <button
-                        type="button"
-                        className="sx-btn-s"
-                        style={{ width: 150 }}
-                        disabled={busy !== null}
-                        onClick={() => openPacks(6)}
-                    >
-                        Open 6 packs
-                    </button>
-                </div>
-                {opened.length > 0 && (
-                    <div className="sx-col" style={{ gap: 14, marginTop: 6 }}>
-                        {opened.map((pack, index) => (
-                            <div key={index} className="sx-col" style={{ gap: 6 }}>
-                                <p className="sx-small sx-muted">Pack {opened.length - index}</p>
-                                <div className="sx-packrow">
+                    <div className="sx-row">
+                        <button
+                            type="button"
+                            className="sx-btn-p sx-grow"
+                            disabled={busy !== null}
+                            onClick={() => openPacks(1)}
+                        >
+                            Open a pack
+                        </button>
+                        <button
+                            type="button"
+                            className="sx-btn-s sx-grow"
+                            disabled={busy !== null}
+                            onClick={() => openPacks(6)}
+                        >
+                            Open 6
+                        </button>
+                    </div>
+
+                    <section className="sx-col sx-brawl-build">
+                        <h2 className="sx-h4">Build a deck</h2>
+                        <label className="sx-field">
+                            <span>Deck name</span>
+                            <input
+                                value={deckName}
+                                maxLength={100}
+                                onChange={(event) => setDeckName(event.target.value)}
+                            />
+                        </label>
+                        <div className="sx-field">
+                            <span>Commander</span>
+                            <CustomSelect
+                                label="Commander"
+                                value={commander}
+                                onChange={setCommander}
+                                options={[
+                                    { value: '', label: 'Choose for me' },
+                                    ...commanders.map((name) => ({ value: name, label: name })),
+                                ]}
+                            />
+                        </div>
+                        <div className="sx-row">
+                            <button
+                                type="button"
+                                className="sx-btn-p sx-grow"
+                                disabled={busy !== null || commanders.length === 0}
+                                title={
+                                    commanders.length === 0
+                                        ? 'Open packs until one gives you a legendary creature.'
+                                        : undefined
+                                }
+                                onClick={buildDeck}
+                            >
+                                Build deck
+                            </button>
+                            {built && (
+                                <button
+                                    type="button"
+                                    className="sx-btn-s sx-grow"
+                                    disabled={busy !== null}
+                                    onClick={playBot}
+                                >
+                                    Play a bot
+                                </button>
+                            )}
+                        </div>
+                        {built && <p className="sx-muted sx-small">{built.name} is saved to your decks.</p>}
+                    </section>
+                </aside>
+
+                <div className="sx-panel sx-brawl-pool">
+                    {opened.length > 0 && (
+                        <section className="sx-col" style={{ gap: 10 }}>
+                            <h2 className="sx-h4">Just opened</h2>
+                            {opened.map((pack, index) => (
+                                <div key={index} className="sx-packrow">
                                     {pack.map((card, slot) => (
                                         <CardTile key={`${card.name}-${slot}`} name={card.name} width={72} />
                                     ))}
                                 </div>
-                            </div>
-                        ))}
-                    </div>
-                )}
-            </section>
-
-            <section className="sx-panel sx-col sx-mb">
-                <h2 className="sx-h4">Pool</h2>
-                {cards.length === 0 ? (
-                    <p className="sx-muted">Your pool is empty. Open a pack to start it.</p>
-                ) : (
-                    <div className="sx-poolgrid">
-                        {cards.map((entry) => (
-                            <CardTile key={entry.name} name={entry.name} copies={entry.copies} />
-                        ))}
-                    </div>
-                )}
-            </section>
-
-            <section className="sx-panel sx-col">
-                <h2 className="sx-h4">Build a deck</h2>
-                <p className="sx-muted sx-small">
-                    {commanders.length > 0
-                        ? `${commanders.length} legendary creatures in your pool can command a deck.`
-                        : 'No legendary creature in your pool yet. Keep opening packs.'}
-                </p>
-                <div className="sx-fields">
-                    <label className="sx-field">
-                        <span>Deck name</span>
-                        <input value={deckName} maxLength={100} onChange={(event) => setDeckName(event.target.value)} />
-                    </label>
-                    <div className="sx-field">
-                        <span>Commander</span>
-                        <CustomSelect
-                            label="Commander"
-                            value={commander}
-                            onChange={setCommander}
-                            options={[
-                                { value: '', label: 'Choose for me' },
-                                ...commanders.map((name) => ({ value: name, label: name })),
-                            ]}
-                        />
-                    </div>
-                </div>
-                <div className="sx-row">
-                    <button
-                        type="button"
-                        className="sx-btn-p"
-                        style={{ width: 150 }}
-                        disabled={busy !== null || commanders.length === 0}
-                        onClick={buildDeck}
-                    >
-                        Build deck
-                    </button>
-                    {built && (
-                        <button
-                            type="button"
-                            className="sx-btn-s"
-                            style={{ width: 180 }}
-                            disabled={busy !== null}
-                            onClick={playBot}
-                        >
-                            Play against a bot
-                        </button>
+                            ))}
+                        </section>
                     )}
+                    <section className="sx-col" style={{ gap: 10 }}>
+                        <h2 className="sx-h4">
+                            Pool
+                            {commanders.length === 0 && cards.length > 0 && (
+                                <span className="sx-muted sx-small"> · no legendary creature yet</span>
+                            )}
+                        </h2>
+                        {cards.length === 0 ? (
+                            <p className="sx-muted">Your pool is empty. Open a pack to start it.</p>
+                        ) : (
+                            <div className="sx-poolgrid">
+                                {cards.map((entry) => (
+                                    <CardTile key={entry.name} name={entry.name} copies={entry.copies} />
+                                ))}
+                            </div>
+                        )}
+                    </section>
                 </div>
-                {built && (
-                    <p className="sx-muted">
-                        {built.name} is saved to your decks. The bot will sit down with its own Brawl deck.
-                    </p>
-                )}
-            </section>
+            </div>
         </AppLayout>
     );
 }

@@ -381,6 +381,9 @@ export interface Seat {
     bot_level: BotLevel | null;
     /** The sleeve its cards show: a bot's own, or the seated deck's. */
     sleeve: string | null;
+    /** The seated person's avatar; null for a bot or an open seat. Older servers leave these out. */
+    avatar_icon?: string | null;
+    avatar_color?: string | null;
 }
 
 /** A seat is filled when a person or the bot holds it. A match needs every seat filled and given a deck. */

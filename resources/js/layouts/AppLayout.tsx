@@ -10,11 +10,13 @@ import { applyTheme, COMMANDER_THEMES, getSavedThemeId } from '../lib/themes';
 
 interface AppLayoutProps {
     children: React.ReactNode;
+    /** On a phone or tablet the page fills the screen below the header and only its .sx-scroll part scrolls. */
+    fit?: boolean;
 }
 
 const LOGO_DOTS = ['#f5e6c8', '#4fa3d1', '#7c6f8a', '#d45d48', '#4fa36b'];
 
-export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
+export const AppLayout: React.FC<AppLayoutProps> = ({ children, fit = false }) => {
     const { user, toast, logout, showToast } = useSession();
     const navigate = useNavigate();
     const currentPath = useLocation().pathname;
@@ -343,7 +345,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
                 </div>
             )}
 
-            <main className="sx-main">{children}</main>
+            <main className={fit ? 'sx-main sx-fit' : 'sx-main'}>{children}</main>
         </div>
     );
 };

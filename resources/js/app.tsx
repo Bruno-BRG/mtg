@@ -9,6 +9,7 @@ import { BrowserRouter, Route, Routes } from 'react-router';
 import { readCardMotion, setCardMotion } from './lib/cardMotion';
 import { applyDevice } from './lib/device';
 import { applyPerformance } from './lib/performance';
+import { applyTheme, getSavedThemeId } from './lib/themes';
 import { registerServiceWorker } from './lib/pwa';
 import { RequireUser, SessionProvider } from './lib/session';
 import Login from './pages/Auth/Login';
@@ -28,6 +29,8 @@ const TablesShow = lazy(() => import('./pages/Tables/Show'));
 setCardMotion(readCardMotion());
 applyPerformance();
 applyDevice();
+// Pages outside the app layout, such as the table, take the saved theme too.
+applyTheme(getSavedThemeId());
 registerServiceWorker();
 
 const root = document.getElementById('root');

@@ -17,14 +17,14 @@ export const COMMANDER_THEMES: CommanderTheme[] = [
         id: 'arcana',
         name: 'Arcana Gold',
         subtitle: 'Antique Brass & Obsidian',
-        swatch: ['#d9b26a', '#8c6b32'],
+        swatch: ['#f2c46d', '#a98543'],
         vars: {
-            '--color-gold': '#d9b26a',
-            '--color-gold-soft': '#f0d7a2',
-            '--color-gold-deep': '#9c7838',
-            '--color-gold-dim': '#231d12',
-            '--color-gold-ink': '#17120a',
-            '--theme-accent-2': '#8c6b32',
+            '--color-gold': '#f2c46d',
+            '--color-gold-soft': '#ffe2a3',
+            '--color-gold-deep': '#a98543',
+            '--color-gold-dim': 'rgba(242, 196, 109, 0.12)',
+            '--color-gold-ink': '#1f1505',
+            '--theme-accent-2': '#a98543',
         },
     },
     {
@@ -36,7 +36,7 @@ export const COMMANDER_THEMES: CommanderTheme[] = [
             '--color-gold': '#5bb2e0',
             '--color-gold-soft': '#c2e4f7',
             '--color-gold-deep': '#2b769e',
-            '--color-gold-dim': '#12222e',
+            '--color-gold-dim': 'rgba(91, 178, 224, 0.12)',
             '--color-gold-ink': '#07131c',
             '--theme-accent-2': '#c84b3e',
         },
@@ -50,7 +50,7 @@ export const COMMANDER_THEMES: CommanderTheme[] = [
             '--color-gold': '#5ec293',
             '--color-gold-soft': '#c7eedb',
             '--color-gold-deep': '#2d7a58',
-            '--color-gold-dim': '#11261d',
+            '--color-gold-dim': 'rgba(94, 194, 147, 0.12)',
             '--color-gold-ink': '#06140e',
             '--theme-accent-2': '#b7a97a',
         },
@@ -64,7 +64,7 @@ export const COMMANDER_THEMES: CommanderTheme[] = [
             '--color-gold': '#e07a52',
             '--color-gold-soft': '#f7cfc0',
             '--color-gold-deep': '#9e4323',
-            '--color-gold-dim': '#291510',
+            '--color-gold-dim': 'rgba(224, 122, 82, 0.12)',
             '--color-gold-ink': '#170a07',
             '--theme-accent-2': '#9e2a2b',
         },
@@ -78,7 +78,7 @@ export const COMMANDER_THEMES: CommanderTheme[] = [
             '--color-gold': '#8b9ee0',
             '--color-gold-soft': '#dce3fa',
             '--color-gold-deep': '#4b5ea6',
-            '--color-gold-dim': '#161b2e',
+            '--color-gold-dim': 'rgba(139, 158, 224, 0.12)',
             '--color-gold-ink': '#0a0d1a',
             '--theme-accent-2': '#cbd5e1',
         },
@@ -95,10 +95,17 @@ export const COMMANDER_THEMES: CommanderTheme[] = [
             '--color-surface-3': '#202026',
             '--color-line': '#26262e',
             '--color-line-strong': '#383844',
+            // The app screens read their surfaces through these, so the black reaches them too.
+            '--theme-void': '#000000',
+            '--theme-surface-1': '#08080a',
+            '--theme-surface-2': '#0f0f12',
+            '--theme-surface-3': '#1c1c22',
+            '--theme-line': '#22222a',
+            '--theme-line-strong': '#34343e',
             '--color-gold': '#d9b26a',
             '--color-gold-soft': '#f0d7a2',
             '--color-gold-deep': '#9c7838',
-            '--color-gold-dim': '#231d12',
+            '--color-gold-dim': 'rgba(217, 178, 106, 0.12)',
             '--color-gold-ink': '#17120a',
             '--theme-accent-2': '#8c6b32',
         },
@@ -112,7 +119,7 @@ export const COMMANDER_THEMES: CommanderTheme[] = [
             '--color-gold': '#46b8b8',
             '--color-gold-soft': '#bfeaea',
             '--color-gold-deep': '#237575',
-            '--color-gold-dim': '#102626',
+            '--color-gold-dim': 'rgba(70, 184, 184, 0.12)',
             '--color-gold-ink': '#061414',
             '--theme-accent-2': '#52b788',
         },
@@ -137,6 +144,9 @@ export function applyTheme(id: string): void {
     root.style.removeProperty('--color-surface-3');
     root.style.removeProperty('--color-line');
     root.style.removeProperty('--color-line-strong');
+    for (const name of ['void', 'surface-1', 'surface-2', 'surface-3', 'line', 'line-strong']) {
+        root.style.removeProperty(`--theme-${name}`);
+    }
     for (const [prop, value] of Object.entries(theme.vars)) {
         root.style.setProperty(prop, value);
     }
