@@ -1,7 +1,10 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 import { bigAnimationFor, cardMotionStrength, motionMs } from './cardMotion';
 import { performanceLevel } from './performance';
-import type { MatchView } from '../types/match';
+import { tableSounds } from './tableSounds';
+import { indexCards } from './matchView';
+import { boardWipe, exileVortex, landFall, manaOf, shatterCard, summon, type Mana } from './spellFx';
+import type { CardView, MatchView } from '../types/match';
 
 const FLIGHT_MS = 700;
 const SLIDE_MS = 320;
@@ -29,7 +32,21 @@ interface Snapshot {
     hands: Map<number, number>;
     /** Where each card the view knows about sits, so a card that vanishes can be told apart from one that died. */
     locations: Map<number, string>;
+    /** What each visible card is, for the colours and weight of its effects. */
+    views: Map<number, CardView>;
 }
+
+/** At most this many arrivals or departures get a full effect in one update; the rest just move. */
+const FX_PER_UPDATE = 6;
+/** This many permanents leaving at once reads as a board wipe. */
+const WIPE_AT = 3;
+
+function power(card: CardView | undefined): number {
+    const match = card?.stats?.match(/^\s*(-?\d+)/);
+    return match ? Number(match[1]) : 0;
+}
+
+const isType = (card: CardView | undefined, type: string) => card?.type_line.toLowerCase().includes(type) ?? false;
 
 const BATTLEFIELD_ZONES = new Set(['battlefield', 'creatures', 'lands', 'other']);
 
@@ -69,6 +86,7 @@ export function useTableMotion(rootRef: RefObject<HTMLElement | null>, view: Mat
             libraries: new Map(view.players.map((player) => [player.seat, player.library_size] as const)),
             hands: new Map(view.players.map((player) => [player.seat, player.hand_size] as const)),
             locations: zoneLocations(view),
+            views: indexCards(view),
         };
         last.current = now;
 
@@ -117,18 +135,35 @@ function animateChange(root: HTMLElement, before: Snapshot, now: Snapshot, view:
     // The hand only slides when it gained or lost a card; other updates leave it where it is.
     const handChanged = (now.hands.get(mySeat) ?? 0) !== (before.hands.get(mySeat) ?? 0);
     let drawn = 0;
+    let discarded = 0;
+    const graveyard = zoneOf(mySeat, 'graveyard');
+    // Departures are collected first: several at once are a board wipe, drawn as one sweep.
+    const leaving: { was: Placed; card: CardView | undefined; exiled: boolean }[] = [];
+    const arrivals: { el: HTMLElement; rect: DOMRect; card: CardView | undefined; delay: number }[] = [];
 
     for (const [id, card] of now.cards) {
         const was = before.cards.get(id);
         if (was) {
             if (was.zone !== card.zone) {
-                if (onBattlefield(was.zone) && goneToGraveyardOrExile(card.zone)) {
-                    // A permanent going to the graveyard or exile burns away where it stood.
-                    dissolve(was);
+                if (was.zone === hand && card.zone === graveyard) {
+                    discard(root, was, mySeat, discarded++);
+                } else if (onBattlefield(was.zone) && goneToGraveyardOrExile(card.zone)) {
+                    leaving.push({ was, card: before.views.get(id), exiled: zoneName(card.zone) === 'exile' });
                 } else if (was.zone.endsWith(':hand') && big('play', id)) {
                     played(card.el, was.rect, card.rect);
+                    if (onBattlefield(card.zone)) {
+                        arrivals.push({ el: card.el, rect: card.rect, card: now.views.get(id), delay: PLAY_MS * 0.82 });
+                    }
                 } else {
                     flight(card.el, was.rect, card.rect);
+                    if (was.zone.endsWith(':hand') && onBattlefield(card.zone)) {
+                        arrivals.push({
+                            el: card.el,
+                            rect: card.rect,
+                            card: now.views.get(id),
+                            delay: FLIGHT_MS * 0.8,
+                        });
+                    }
                 }
             } else if (card.zone === hand && handChanged && card.el.getAnimations().length === 0) {
                 slide(card.el, was.rect, card.rect);
@@ -142,21 +177,42 @@ function animateChange(root: HTMLElement, before: Snapshot, now: Snapshot, view:
         } else if (pile) {
             draw(card.el, pile, card.rect, drawn * DRAW_STAGGER_MS);
             drawn += 1;
+        } else if (
+            onBattlefield(card.zone) &&
+            isType(now.views.get(id), 'creature') &&
+            arrivals.length < FX_PER_UPDATE
+        ) {
+            const delay = arrivals.length * 110;
+            arrive(card.el, delay);
+            arrivals.push({ el: card.el, rect: card.rect, card: now.views.get(id), delay });
         } else {
             enter(card.el);
+            if (onBattlefield(card.zone))
+                arrivals.push({ el: card.el, rect: card.rect, card: now.views.get(id), delay: 0 });
         }
     }
 
     for (const [id, was] of before.cards) {
         if (now.cards.has(id)) continue;
         const destination = now.locations.get(id);
-        if (destination && onBattlefield(was.zone) && goneToGraveyardOrExile(destination)) {
-            dissolve(was);
+        const card = before.views.get(id);
+        if (was.zone === hand && destination === graveyard) {
+            discard(root, was, mySeat, discarded++);
+        } else if (destination && onBattlefield(was.zone) && goneToGraveyardOrExile(destination)) {
+            leaving.push({ was, card, exiled: zoneName(destination) === 'exile' });
+        } else if (!destination && onBattlefield(was.zone) && card && card.set_code === null) {
+            // A token that died stops existing, so it has no destination.
+            leaving.push({ was, card, exiled: false });
         } else {
             fadeOut(was);
         }
     }
 
+    departures(leaving);
+    arrivalEffects(arrivals);
+
+    if (drawn) tableSounds.cardPlay();
+    if (discarded) tableSounds.discard();
     for (const [seat, count] of now.hands) {
         if (seat !== mySeat && count > (before.hands.get(seat) ?? 0) && drew(seat)) {
             flyToHand(root, seat);
@@ -250,37 +306,59 @@ function slide(el: HTMLElement, from: DOMRect, to: DOMRect): void {
     });
 }
 
-const SHOWCASE_MS = 1250;
-const SHOWCASE_STAGGER_MS = 420;
+const SHOWCASE_MS = 1050;
+const SHOWCASE_STAGGER_MS = 300;
 
 /**
  * A card drawn during the game, as Arena shows it: it leaves the library, grows in the middle of the table, holds there
  * long enough to read, then drops into its place in the hand.
  */
 function showcaseDraw(el: HTMLElement, from: DOMRect, to: DOMRect, delay: number): void {
-    const k = screenScale(el, to);
-    const cx = to.left + to.width / 2;
-    const cy = to.top + to.height / 2;
-    const fromX = (from.left + from.width / 2 - cx) / k;
-    const fromY = (from.top + from.height / 2 - cy) / k;
-    const midX = (window.innerWidth / 2 - cx) / k;
-    const midY = (window.innerHeight * 0.48 - cy) / k;
-    const grow = Math.min(2.2, (window.innerHeight * 0.34) / Math.max(1, to.height));
-    el.animate(
+    const slot = el.closest<HTMLElement>('[data-hand-card]');
+    if (!slot || cardMotionStrength() < 1) return draw(el, from, to, delay);
+    // Animate the fan slot, not its rotated child: the draw stays upright across the entire hand.
+    const scale = Number(getComputedStyle(slot).getPropertyValue('--stage-scale')) || 1;
+    const cx = slot.offsetLeft + slot.offsetWidth / 2;
+    const cy = slot.offsetTop + slot.offsetHeight / 2;
+    const start = `translate(${(from.left + from.width / 2) / scale - cx}px, ${(from.top + from.height / 2) / scale - cy}px)`;
+    const middle = `translate(${window.innerWidth / 2 / scale - cx}px, ${(window.innerHeight * 0.46) / scale - cy}px)`;
+    const grow = Math.min(2.3, (window.innerHeight * 0.49) / (slot.offsetHeight * scale));
+    const duration = motionMs(SHOWCASE_MS);
+    const wait = motionMs(Math.min(delay, 1200));
+    slot.animate(
         [
-            { opacity: 0, transform: `translate(${fromX}px, ${fromY}px) scale(0.45) rotate(-8deg)`, offset: 0 },
-            { opacity: 1, transform: `translate(${midX}px, ${midY}px) scale(${grow}) rotate(0deg)`, offset: 0.32 },
-            { opacity: 1, transform: `translate(${midX}px, ${midY}px) scale(${grow}) rotate(0deg)`, offset: 0.62 },
-            { opacity: 1, transform: 'translate(0px, 0px) scale(1) rotate(0deg)', offset: 1 },
+            {
+                opacity: 0,
+                transform: `${start} perspective(800px) rotateY(-84deg) rotate(-12deg) scale(0.55)`,
+                easing: EASE_OUT,
+            },
+            {
+                opacity: 1,
+                transform: `${middle} perspective(800px) rotateY(5deg) rotate(2deg) scale(${grow * 1.04})`,
+                offset: 0.34,
+            },
+            {
+                opacity: 1,
+                transform: `${middle} perspective(800px) rotateY(0deg) rotate(0deg) scale(${grow})`,
+                offset: 0.61,
+                easing: 'cubic-bezier(.55,0,.24,1)',
+            },
+            { opacity: 1, transform: `rotate(${slot.dataset.angle}deg)` },
         ],
-        {
-            duration: motionMs(SHOWCASE_MS),
-            delay: motionMs(delay),
-            easing: 'cubic-bezier(.2,.8,.2,1)',
-            fill: 'backwards',
-        },
+        { duration, delay: wait, fill: 'backwards' },
     );
-    el.animate([{ zIndex: 60 }, { zIndex: 60 }], { duration: motionMs(SHOWCASE_MS + delay), fill: 'none' });
+    slot.animate(
+        [
+            { transformOrigin: 'center', zIndex: 60 },
+            { transformOrigin: 'center', zIndex: 60, offset: 0.61 },
+            { transformOrigin: '50% 100%', zIndex: 60 },
+        ],
+        { duration, delay: wait, fill: 'backwards' },
+    );
+    el.animate([{ filter: 'none' }, { filter: 'drop-shadow(0 0 18px #efbc62)', offset: 0.37 }, { filter: 'none' }], {
+        duration,
+        delay: wait,
+    });
 }
 
 function draw(el: HTMLElement, from: DOMRect, to: DOMRect, delay: number): void {
@@ -316,6 +394,48 @@ function enter(el: HTMLElement): void {
         ],
         { duration: motionMs(850), easing: 'ease-out' },
     );
+}
+
+/** Only animate a discard once the view actually moves that hand card into its graveyard. */
+function discard(root: HTMLElement, was: Placed, seat: number, index: number) {
+    const pile = root.querySelector<HTMLElement>(`[data-graveyard-seat="${seat}"]`);
+    if (!pile) return fadeOut(was);
+    const to = pile.getBoundingClientRect();
+    const from = was.rect;
+    const dx = to.left + to.width / 2 - from.left - from.width / 2;
+    const dy = to.top + to.height / 2 - from.top - from.height / 2;
+    const lift = Math.min(window.innerHeight * 0.24, from.height * 0.85) * cardMotionStrength();
+    const ghost = was.el.cloneNode(true) as HTMLElement;
+    ghost.removeAttribute('data-card-id');
+    ghost.inert = true;
+    place(ghost, from);
+    document.body.append(ghost);
+    const delay = motionMs(Math.min(index, 5) * 90);
+    const duration = motionMs(630);
+    const flight = ghost.animate(
+        [
+            { opacity: 1, transform: 'translate(0,0) rotate(0deg) scale(1)', easing: EASE_OUT },
+            {
+                opacity: 1,
+                transform: `translate(${dx * 0.08}px,${-lift}px) rotate(-8deg) scale(1.05)`,
+                filter: 'drop-shadow(0 0 14px #d98968)',
+                offset: 0.32,
+                easing: 'cubic-bezier(.52,0,.24,1)',
+            },
+            {
+                opacity: 0.95,
+                transform: `translate(${dx}px,${dy}px) rotate(3deg) scale(${to.width / from.width})`,
+                offset: 0.88,
+            },
+            { opacity: 0, transform: `translate(${dx}px,${dy}px) rotate(0deg) scale(${to.width / from.width})` },
+        ],
+        { duration, delay, fill: 'both' },
+    );
+    flight.onfinish = flight.oncancel = () => ghost.remove();
+    pile.animate([{ filter: 'brightness(1.8)' }, { filter: 'brightness(1)' }], {
+        duration: motionMs(300),
+        delay: delay + duration * 0.86,
+    });
 }
 
 /** A copy of a card that just left the field, shown fading where it stood. */
@@ -358,6 +478,88 @@ function dissolve(was: Placed): void {
     );
     animation.onfinish = () => ghost.remove();
     ashMotes(was.rect);
+}
+
+/**
+ * Permanents leaving the field. A dying one cracks and breaks apart, an exiled one is pulled into a portal; when several
+ * go at once a sweep of light crosses the table first.
+ */
+function departures(leaving: { was: Placed; card: CardView | undefined; exiled: boolean }[]): void {
+    if (leaving.length === 0) return;
+    const wipe = leaving.length >= WIPE_AT;
+    if (wipe) {
+        const counts = new Map<Mana, number>();
+        for (const { card } of leaving) for (const c of manaOf(card)) counts.set(c, (counts.get(c) ?? 0) + 1);
+        boardWipe([[...counts].sort((a, b) => b[1] - a[1])[0][0]]);
+        tableSounds.wipe();
+    }
+    leaving.forEach(({ was, card, exiled }, index) => {
+        if (exiled) exileGhost(was);
+        else dissolve(was);
+        if (index >= FX_PER_UPDATE) return;
+        if (exiled) exileVortex(was.rect);
+        else shatterCard(was.rect, manaOf(card));
+    });
+    if (!wipe && leaving.some((l) => l.exiled)) tableSounds.exile();
+    if (!wipe && leaving.some((l) => !l.exiled)) tableSounds.destroy();
+}
+
+/** A creature lands with a portal and a shockwave; a land or another permanent settles with a puff of its colours. */
+function arrivalEffects(
+    arrivals: { el: HTMLElement; rect: DOMRect; card: CardView | undefined; delay: number }[],
+): void {
+    let heaviest = -1;
+    let lands = 0;
+    for (const { el, card, delay } of arrivals.slice(0, FX_PER_UPDATE)) {
+        if (isType(card, 'creature')) {
+            summon(el, manaOf(card), isType(card, 'legendary'), delay);
+            heaviest = Math.max(heaviest, power(card));
+        } else {
+            landFall(el, manaOf(card), delay);
+            if (isType(card, 'land')) lands += 1;
+        }
+    }
+    if (heaviest >= 0) tableSounds.summon(heaviest);
+    else if (lands) tableSounds.landDrop();
+}
+
+/** A creature coming down onto the mat: it drops from above the table, lands a little squashed and settles. */
+function arrive(el: HTMLElement, delay: number): void {
+    el.animate(
+        [
+            // Transform and opacity only, so the compositor runs it without repainting the card.
+            {
+                opacity: 0,
+                transform: 'translateZ(50px) translateY(-14px) scale(1.15)',
+                easing: 'cubic-bezier(.5,0,.9,.5)',
+            },
+            { opacity: 1, transform: 'translateZ(0px) translateY(0px) scale(0.98)', offset: 0.76 },
+            { opacity: 1, transform: 'translateZ(0px) translateY(0px) scale(1)' },
+        ],
+        { duration: motionMs(420), delay: motionMs(delay), easing: EASE_OUT, fill: 'backwards' },
+    );
+}
+
+/** A copy of an exiled permanent spins down into the portal's centre and flares out. */
+function exileGhost(was: Placed): void {
+    const ghost = was.el.cloneNode(true) as HTMLElement;
+    ghost.removeAttribute('data-card-id');
+    place(ghost, was.rect);
+    document.body.append(ghost);
+    const animation = ghost.animate(
+        [
+            { opacity: 1, transform: 'rotate(0deg) scale(1)', filter: 'brightness(1)' },
+            {
+                opacity: 1,
+                transform: 'rotate(-12deg) scale(0.92)',
+                filter: 'brightness(1.6) saturate(0.6)',
+                offset: 0.35,
+            },
+            { opacity: 0, transform: 'rotate(160deg) scale(0.05)', filter: 'brightness(3) saturate(0)' },
+        ],
+        { duration: motionMs(820), easing: 'cubic-bezier(0.5, 0, 0.8, 0.4)', fill: 'forwards' },
+    );
+    animation.onfinish = animation.oncancel = () => ghost.remove();
 }
 
 /** Small warm flecks that float up out of a dissolving permanent, then go out. */

@@ -24,8 +24,6 @@
         .stage-holo-lines,
         .stage-holo-sigil,
         .stage-holo-runes,
-        .stage-foil,
-        .finish-ghost,
         .playable-mana-aura,
         .summoning-sick-badge svg,
         .arena-player-active,
@@ -46,14 +44,14 @@
 }
 /* A pseudo-element cannot sit inside :is(), so the glows drawn on one are listed on their own. */
 :root:is([data-perf='balanced'], [data-perf='light']) .targeted-reticle::after,
-:root:is([data-perf='balanced'], [data-perf='light']) .finish-foil::before,
-:root:is([data-perf='balanced'], [data-perf='light']) .finish-gilded::before,
-:root:is([data-perf='balanced'], [data-perf='light']) .finish-nebula::before {
+:root:is([data-perf='balanced'], [data-perf='light']) .card-finish::before {
     animation-play-state: paused !important;
     animation-delay: -0.7s !important;
 }
 /* The ripple under a blocker fades in and out around an invisible rest, so parked it would hang in the air. */
-:root:is([data-perf='balanced'], [data-perf='light']) .table-card[data-look='stage'][data-combat='blocking']::before {
+:root:is([data-perf='balanced'], [data-perf='light'])
+    .table-card[data-look='stage'][data-combat='blocking']
+    .combat-anchor::before {
     animation: none !important;
 }
 :root:is([data-perf='balanced'], [data-perf='light']) :is(.tune-backdrop, .ready-room.sx-root .ready-footer) {
@@ -64,8 +62,16 @@
     filter: none !important;
     mix-blend-mode: normal;
 }
-:root[data-perf='light']
-    :is(.stage-foil, .finish-foil, .finish-gilded, .finish-prismatic, .finish-ghost, .finish-nebula) {
+/* Keyword auras: the ward ring and the glints repaint, so they hold still below High; Light drops the overlays. */
+:root:is([data-perf='balanced'], [data-perf='light']) .table-card[data-aura],
+:root:is([data-perf='balanced'], [data-perf='light']) .table-card[data-aura]::before,
+:root:is([data-perf='balanced'], [data-perf='light']) .table-card[data-aura]::after {
+    animation-play-state: paused !important;
+}
+:root[data-perf='light'] .table-card[data-aura]::after {
+    display: none;
+}
+:root[data-perf='light'] .card-finish {
     display: none !important;
 }
 /* A permanent arriving on the field drops in with the 3D animation only at higher levels. */

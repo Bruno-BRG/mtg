@@ -5,10 +5,18 @@ import type { TableCardStyle } from '../../lib/cardStyle';
 import { heldByFinger } from '../../lib/useCoarsePointer';
 import type { Card, CardFinish } from '../../types/mtg';
 import { ProxyCard } from '../ProxyCard';
+import { FinishLayer, reflective, useCardFinish } from '../CardFinish';
 import { SleeveBack } from '../SleeveBack';
 import { ArtPermanent } from './ArtPermanent';
 
 export const DROP_ZONE_ATTR = 'data-drop-zone';
+
+export interface HandDrag {
+    scale: number;
+    /** True while the hand owns the drop, even if there is a playmat behind it. */
+    move: (dx: number, clientY: number, commit: boolean) => boolean;
+    cancel: () => void;
+}
 
 interface TableCardProps {
     card: Card;
@@ -29,6 +37,7 @@ interface TableCardProps {
     zone?: string;
     /** Enables drag; called with the drop zone id under the pointer when released. */
     onDrop?: (zone: string) => void;
+    handDrag?: HandDrag;
     onClick?: () => void;
     onDoubleClick?: () => void;
     /** Called when a finger holds the card still for a moment. Paired with onHoldEnd. */
@@ -79,7 +88,7 @@ function dropZoneAt(x: number, y: number, card: HTMLElement): Element | null {
  */
 function TableCardBase({
     card,
-    finish = 'standard',
+    finish: explicitFinish,
     sleeveId,
     width,
     tapped = false,
@@ -92,6 +101,7 @@ function TableCardBase({
     cardId,
     zone,
     onDrop,
+    handDrag,
     onClick,
     onDoubleClick,
     onHold,
@@ -108,6 +118,8 @@ function TableCardBase({
     children,
 }: TableCardProps) {
     const ref = useRef<HTMLDivElement>(null);
+    const finish = useCardFinish(card, explicitFinish) ?? (zone?.endsWith('command') ? 'foil' : 'standard');
+    const shiny = !faceDown && reflective(finish);
     const rafId = useRef(0);
     const drag = useRef<{
         x: number;
@@ -175,9 +187,14 @@ function TableCardBase({
     };
 
     const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+        if (!e.isPrimary || e.button !== 0) return;
+        if (shiny && cardMotionStrength()) {
+            const rect = e.currentTarget.getBoundingClientRect();
+            e.currentTarget.style.setProperty('--shine-x', `${(100 * (e.clientX - rect.left)) / rect.width}%`);
+            e.currentTarget.style.setProperty('--shine-y', `${(100 * (e.clientY - rect.top)) / rect.height}%`);
+        }
         endHold();
         suppressClick.current = false;
-        if (e.button !== 0) return;
         // Touch and pen only: on desktop a slow mouse click should select, and right click opens the details.
         if (onHold && e.pointerType !== 'mouse') {
             cancelPress();
@@ -199,19 +216,19 @@ function TableCardBase({
             press.current = { x: e.clientX, y: e.clientY, timer };
         }
         if (!onDrop) return;
-        const el = ref.current;
-        const box = el?.getBoundingClientRect();
+        e.currentTarget.setPointerCapture(e.pointerId);
         drag.current = {
             x: e.clientX,
             y: e.clientY,
             lastX: e.clientX,
             active: false,
             pointerId: e.pointerId,
-            k: el && box && el.offsetWidth > 0 ? box.width / el.offsetWidth : 1,
+            k: handDrag?.scale ?? 1,
         };
     };
 
     const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+        if (!e.isPrimary) return;
         // A card that is not dragged keeps its zoom while the held finger slides; lifting it closes the zoom.
         if (held.current && !onDrop) return;
         const p = press.current;
@@ -225,10 +242,10 @@ function TableCardBase({
                 d.active = true;
                 // A preview opened by holding gives way to the drag.
                 endHold();
-                ref.current?.setPointerCapture(d.pointerId);
             }
             if (d.active) {
-                const sway = Math.max(-14, Math.min(14, (e.clientX - d.lastX) * 1.2));
+                const strength = cardMotionStrength();
+                const sway = Math.max(-14, Math.min(14, (e.clientX - d.lastX) * 1.2)) * strength;
                 d.lastX = e.clientX;
                 write((el) => {
                     el.dataset.dragging = '';
@@ -236,8 +253,13 @@ function TableCardBase({
                     el.style.setProperty('--dx', `${dx / d.k}px`);
                     el.style.setProperty('--dy', `${dy / d.k}px`);
                     el.style.setProperty('--ry', `${sway.toFixed(1)}deg`);
-                    el.style.setProperty('--rx', '8deg');
-                    const zone = dropZoneAt(e.clientX, e.clientY, el);
+                    el.style.setProperty('--rx', `${8 * strength}deg`);
+                    if (shiny && strength) {
+                        el.style.setProperty('--shine-x', `${50 + sway * 3}%`);
+                        el.style.setProperty('--shine-y', `${50 + Math.max(-45, Math.min(45, dy / 3))}%`);
+                    }
+                    const inHand = handDrag?.move(dx / d.k, e.clientY, false);
+                    const zone = inHand ? null : dropZoneAt(e.clientX, e.clientY, el);
                     document.querySelectorAll('[data-drop-hover]').forEach((z) => z.removeAttribute('data-drop-hover'));
                     zone?.setAttribute('data-drop-hover', '');
                 });
@@ -253,6 +275,10 @@ function TableCardBase({
             const rect = el.getBoundingClientRect();
             const px = (clientX - rect.left) / rect.width;
             const py = (clientY - rect.top) / rect.height;
+            if (shiny) {
+                el.style.setProperty('--shine-x', `${px * 100}%`);
+                el.style.setProperty('--shine-y', `${py * 100}%`);
+            }
             el.style.setProperty('--rx', `${((0.5 - py) * 8 * strength).toFixed(2)}deg`);
             el.style.setProperty('--ry', `${((px - 0.5) * 8 * strength).toFixed(2)}deg`);
             el.dataset.tilting = '';
@@ -263,13 +289,14 @@ function TableCardBase({
         cancelAnimationFrame(rafId.current);
         const el = ref.current;
         if (!el) return;
-        for (const v of ['--dx', '--dy', '--rx', '--ry']) el.style.removeProperty(v);
+        for (const v of ['--dx', '--dy', '--rx', '--ry', '--shine-x', '--shine-y']) el.style.removeProperty(v);
         delete el.dataset.tilting;
         delete el.dataset.dragging;
         document.querySelectorAll('[data-drop-hover]').forEach((z) => z.removeAttribute('data-drop-hover'));
     };
 
     const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+        if (!e.isPrimary) return;
         cancelPress();
         endHold();
         const d = drag.current;
@@ -277,9 +304,19 @@ function TableCardBase({
         if (!d?.active) return;
         suppressClick.current = true;
         const el = ref.current;
-        const zone = el ? dropZoneAt(e.clientX, e.clientY, el)?.getAttribute(DROP_ZONE_ATTR) : null;
+        const inHand = handDrag?.move((e.clientX - d.x) / d.k, e.clientY, true);
+        const zone = el && !inHand ? dropZoneAt(e.clientX, e.clientY, el)?.getAttribute(DROP_ZONE_ATTR) : null;
         reset();
         if (zone) onDrop?.(zone);
+    };
+
+    const cancelGesture = (e: React.PointerEvent) => {
+        if (!e.isPrimary) return;
+        cancelPress();
+        endHold();
+        if (drag.current?.active) handDrag?.cancel();
+        drag.current = null;
+        reset();
     };
 
     const handleClick = () => {
@@ -317,9 +354,7 @@ function TableCardBase({
             className={`table-card ${className}`}
             style={{
                 width,
-                // A draggable card leaves vertical moves to the drag and keeps sideways moves, so the hand still scrolls.
-                // A card that can be held keeps the finger to itself, so sliding while it reads is not a page pan.
-                touchAction: onDrop ? 'pan-x' : onHold ? 'none' : 'manipulation',
+                touchAction: onDrop || onHold ? 'none' : 'manipulation',
                 ['--w' as string]: `${width}px`,
                 ...(height !== undefined ? { height, ['--h' as string]: `${height}px` } : {}),
                 ...frame,
@@ -338,11 +373,10 @@ function TableCardBase({
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
-            onPointerCancel={() => {
-                cancelPress();
-                endHold();
-                drag.current = null;
-                reset();
+            onDragStart={onDrop ? (e) => e.preventDefault() : undefined}
+            onPointerCancel={cancelGesture}
+            onLostPointerCapture={(e) => {
+                if (drag.current?.pointerId === e.pointerId) cancelGesture(e);
             }}
             onPointerLeave={() => {
                 if (held.current && !onDrop) return;
@@ -355,6 +389,7 @@ function TableCardBase({
             onContextMenu={handleContextMenu}
         >
             <div className="table-card-body">
+                {look === 'stage' && combat && <span className="combat-anchor" aria-hidden="true" />}
                 {look === 'stage' ? (
                     face
                 ) : faceDown ? (
@@ -372,6 +407,7 @@ function TableCardBase({
                         className="!w-full"
                     />
                 )}
+                {shiny && (look === 'stage' || styleMode === 'art') && <FinishLayer finish={finish} seed={card.id} />}
             </div>
             {look !== 'stage' && tapped && styleMode === 'art' && !faceDown && !combat && (
                 <span className="tap-mark" role="img" aria-label="Tapped" title="Tapped">

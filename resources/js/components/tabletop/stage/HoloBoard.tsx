@@ -1,5 +1,5 @@
 import { memo, type ReactNode } from 'react';
-import { playmatStyle } from '../../../lib/cosmeticArt';
+import { opponentMat, playmatStyle } from '../../../lib/cosmeticArt';
 
 export interface BoardRect {
     x: number;
@@ -94,12 +94,6 @@ function sameBoardLayout(a: BoardLayout, b: BoardLayout): boolean {
     );
 }
 
-/** The largest side of one mat tile, in stage pixels. Kept small enough to stay under 4096 device pixels on a phone. */
-const MAT_TILE = 640;
-/** Darkens the mat toward its edges so the field in the middle reads first. */
-const MAT_VIGNETTE =
-    'radial-gradient(38% 34% at 50% 52%, rgb(0 0 0 / 0) 0%, rgb(0 0 0 / 0.25) 60%, rgb(0 0 0 / 0.72) 100%)';
-
 /** The five points of the sigil's star, drawn as one stroke from point to every second point. */
 function starPath(cx: number, cy: number, r: number): string {
     return Array.from({ length: 6 }, (_, i) => {
@@ -116,14 +110,14 @@ function HoloFieldBase({
     layout,
     playmatId,
     glow,
-    angle = BOARD_TILT.angle,
+    sleeves,
     detail = 1,
 }: {
     layout: BoardLayout;
     playmatId: string | null;
     glow: string;
-    /** The plane's tilt in degrees (0 when flat), so the mat can be sized to cover the screen exactly. */
-    angle?: number;
+    /** Same order as the field rectangles: the viewer, then each opponent. */
+    sleeves: (string | null)[];
     /**
      * Screen pixels per stage pixel (the stage's scale, at most 1). Under perspective the browser rasterizes a layer
      * at the full device pixel ratio per CSS pixel and ignores the stage's own scale, so on a phone the mat and the
@@ -135,48 +129,7 @@ function HoloFieldBase({
 }) {
     const k = Math.min(1, Math.max(0.25, detail));
     const { width: w, height: h, seam, cx, fields } = layout;
-    // The mat element must cover the whole screen once the plane is tilted, but no larger: an oversized element
-    // overflowed the phone GPU texture and the print vanished from part of the screen, while one sized by the flat
-    // stage showed its projected edge as a diagonal seam. Invert the projection instead: screen rows depend only on
-    // the plane row, so solve for the plane rows seen at the top and bottom of the screen, then widen enough for
-    // the corners at those rows (the perspective factor there says how far a plane pixel lands from the centre).
-    const theta = (angle * Math.PI) / 180;
-    const P = BOARD_TILT.perspective;
-    const A = layout.pivot - h / 2;
-    const uFor = (screenY: number) => {
-        const dy = screenY - h / 2;
-        return (P * (dy - A)) / (dy * Math.sin(theta) + P * Math.cos(theta));
-    };
-    const uTop = uFor(0);
-    const uBottom = uFor(h);
-    const sFor = (u: number) => P / (P - u * Math.sin(theta));
-    const halfW = Math.max(w / 2 / sFor(uTop), w / 2 / sFor(uBottom)) + 48;
-    const matX = w / 2 - halfW;
-    const matY = layout.pivot + uTop - 48;
-    const matW = halfW * 2;
-    const matH = layout.pivot + uBottom + 48 - matY;
-    // The print and its vignette keep the box they always had (2.4w x 2.9h from -0.7w, -1.6h), so the mat looks the
-    // same whatever part of it the screen shows.
-    const printW = w * 2.4;
-    const printH = h * 2.9;
-    const printX = -w * 0.7;
-    const printY = -h * 1.6;
-    const mat = playmatStyle(playmatId);
-    // A phone's web view draws each element on the tilted plane as one texture of at most 4096 device pixels, and
-    // leaves the rest of a larger one blank: that was the half of the screen without a mat. The mat is cut into tiles
-    // well under that limit, each drawing its part of the one print. Neighbours overlap by a pixel, so no seam shows.
-    const cols = Math.max(1, Math.ceil(matW / MAT_TILE));
-    const rows = Math.max(1, Math.ceil(matH / MAT_TILE));
-    const tileW = matW / cols;
-    const tileH = matH / rows;
-    // Each tile is laid out at k of its size (print included) and enlarged by 1/k from its top left corner.
-    const tiles = Array.from({ length: cols * rows }, (_, i) => {
-        const x = matX + (i % cols) * tileW - 1;
-        const y = matY + Math.floor(i / cols) * tileH - 1;
-        const at = `${(printX - x) * k}px ${(printY - y) * k}px`;
-        return { key: i, x, y, at };
-    });
-    const R = Math.min(92, h * 0.11);
+    const R = Math.min(34, h * 0.04);
     const left = Math.min(...fields.map((f) => f.x));
     const right = Math.max(...fields.map((f) => f.x + f.w));
     const knots = [-1, 1].flatMap((dir) => {
@@ -186,21 +139,19 @@ function HoloFieldBase({
     });
     return (
         <>
-            {tiles.map((tile) => (
+            {fields.map((field, i) => (
                 <div
-                    key={tile.key}
+                    key={i}
+                    aria-hidden
                     className="stage-mat"
                     style={{
-                        left: tile.x,
-                        top: tile.y,
-                        width: (tileW + 2) * k,
-                        height: (tileH + 2) * k,
+                        left: field.x,
+                        top: field.y,
+                        width: field.w * k,
+                        height: field.h * k,
+                        borderRadius: 20 * k,
                         transform: `scale(${1 / k})`,
-                        backgroundColor: mat.backgroundColor,
-                        backgroundImage: `${MAT_VIGNETTE}, ${String(mat.backgroundImage)}`,
-                        backgroundSize: `${printW * k}px ${printH * k}px`,
-                        backgroundPosition: `${tile.at}, ${tile.at}`,
-                        backgroundRepeat: 'no-repeat',
+                        ...(i === 0 ? playmatStyle(playmatId, sleeves[i]) : opponentMat(sleeves[i])),
                     }}
                 />
             ))}
@@ -227,17 +178,6 @@ function HoloFieldBase({
                         <stop offset="1" stopColor={glow} stopOpacity="0" />
                     </linearGradient>
                 </defs>
-                {fields.map((f, i) => (
-                    <rect
-                        key={`fill${i}`}
-                        className="stage-holo-fill"
-                        x={f.x}
-                        y={f.y}
-                        width={f.w}
-                        height={f.h}
-                        rx={22}
-                    />
-                ))}
                 <g className="stage-holo-lines" filter="url(#holo-glow)">
                     <line x1={left - 40} y1={seam} x2={cx - R * 1.3} y2={seam} stroke="url(#holo-seam)" />
                     <line x1={cx + R * 1.3} y1={seam} x2={right + 40} y2={seam} stroke="url(#holo-seam)" />
@@ -273,14 +213,15 @@ function HoloFieldBase({
     );
 }
 
-/** The mat, the hologram and its tiles are drawn again only when the plane they print on really moved. */
+/** Keep the prints stable while the cards on top change. */
 export const HoloField = memo(
     HoloFieldBase,
     (prev, next) =>
         sameBoardLayout(prev.layout, next.layout) &&
         prev.playmatId === next.playmatId &&
         prev.glow === next.glow &&
-        prev.angle === next.angle &&
+        prev.sleeves.length === next.sleeves.length &&
+        prev.sleeves.every((id, i) => id === next.sleeves[i]) &&
         prev.detail === next.detail,
 );
 

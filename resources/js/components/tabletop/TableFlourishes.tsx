@@ -327,7 +327,7 @@ function flipUp(cardId: number, index: number): void {
  * At most a dozen fly, however big the pile.
  */
 function hurlPile(attackerIds: number[], seat: number): void {
-    const target = document.querySelector<HTMLElement>(`[data-seat-target="${seat}"]`)?.getBoundingClientRect();
+    const target = document.querySelector<HTMLElement>(`[data-avatar-seat="${seat}"]`)?.getBoundingClientRect();
     if (!target) return;
     const toX = target.left + target.width / 2;
     const toY = target.top + target.height / 2;

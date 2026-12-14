@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
+import { FinishLayer, reflective, useCardFinish } from './CardFinish';
 import type { Card, CardArtMode } from '../types/mtg';
 import { cardMotionStrength } from '../lib/cardMotion';
 import { plusLabel } from '../lib/counters';
@@ -185,9 +186,6 @@ export function renderOracleWithSymbols(text: string, pipSize: 'xs' | 'sm' = 'xs
     });
 }
 
-/** Finishes whose overlay animates (see app.css). Static finishes have no overlay animation to pause. */
-const ANIMATED_FINISHES: ReadonlySet<string> = new Set(['foil', 'gilded', 'ghost', 'nebula']);
-
 const SIZE_CLASSES: Record<NonNullable<ProxyCardProps['size']>, string> = {
     xs: 'w-[104px]',
     sm: 'w-[154px]',
@@ -198,7 +196,7 @@ const SIZE_CLASSES: Record<NonNullable<ProxyCardProps['size']>, string> = {
 
 const ProxyCardBase: React.FC<ProxyCardProps> = ({
     card,
-    finish = 'standard',
+    finish: explicitFinish,
     artMode: artModeProp,
     sleeveId,
     size = 'md',
@@ -223,20 +221,7 @@ const ProxyCardBase: React.FC<ProxyCardProps> = ({
     });
     const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
     const [failedUrls, setFailedUrls] = useState<ReadonlySet<string>>(() => new Set());
-    // A finish overlay sweeps forever, so it only runs while its card is near the viewport. The sweep resumes
-    // where it stopped, so nothing visible changes; off-screen cards just stop costing frames.
-    const finishOverlay = useRef<HTMLDivElement>(null);
-    const [nearViewport, setNearViewport] = useState(true);
-    const animatesFinish = ANIMATED_FINISHES.has(finish) && !faceDown;
-    useEffect(() => {
-        const el = finishOverlay.current;
-        if (!animatesFinish || !el || typeof IntersectionObserver === 'undefined') return;
-        const observer = new IntersectionObserver(([entry]) => setNearViewport(entry.isIntersecting), {
-            rootMargin: '160px',
-        });
-        observer.observe(el);
-        return () => observer.disconnect();
-    }, [animatesFinish]);
+    const finish = useCardFinish(card, explicitFinish);
 
     const palette = useMemo(() => getPalette(card), [card]);
     const seed = useMemo(() => hashString(`${card.name}:${card.scryfall_id}`), [card.name, card.scryfall_id]);
@@ -264,7 +249,7 @@ const ProxyCardBase: React.FC<ProxyCardProps> = ({
     const fullImageShown = artMode === 'full' && showRealArt && imgLoaded;
     const frameless = artMode === 'framed';
 
-    const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const handleMouseMove = (e: React.PointerEvent<HTMLDivElement>) => {
         if (!interactive || cardMotionStrength() < 1) return;
         const rect = e.currentTarget.getBoundingClientRect();
         const px = (e.clientX - rect.left) / rect.width;
@@ -311,33 +296,28 @@ const ProxyCardBase: React.FC<ProxyCardProps> = ({
         };
     });
 
-    const finishClass =
-        finish === 'foil'
-            ? 'finish-foil'
-            : finish === 'gilded'
-              ? 'finish-gilded'
-              : finish === 'prismatic'
-                ? 'finish-prismatic'
-                : finish === 'ghost'
-                  ? 'finish-ghost'
-                  : finish === 'nebula'
-                    ? 'finish-nebula'
-                    : '';
-
     const setCodeLabel = (card.set_code || 'MNF').toUpperCase();
 
     return (
         <div
-            onMouseMove={handleMouseMove}
-            onMouseLeave={handleMouseLeave}
+            onPointerMove={handleMouseMove}
+            onPointerDown={handleMouseMove}
+            onPointerLeave={handleMouseLeave}
+            onPointerCancel={handleMouseLeave}
+            onPointerUp={(event) => {
+                if (event.pointerType !== 'mouse') handleMouseLeave();
+            }}
             onClick={onClick}
             onDoubleClick={onDoubleClick}
             className={`relative select-none ${SIZE_CLASSES[size]} transition-transform duration-200 ease-out ${
                 interactive ? 'cursor-pointer' : ''
             } ${className}`}
             style={{
+                ['--shine-x' as string]: tilt.hovering ? `${tilt.gx}%` : undefined,
+                ['--shine-strength' as string]: tilt.hovering ? 1 : undefined,
+                ['--shine-y' as string]: tilt.hovering ? `${tilt.gy}%` : undefined,
                 transform: tilt.hovering
-                    ? `translateY(-3px)${tapped ? ' rotate(90deg)' : ''}`
+                    ? `perspective(950px) translateY(-3px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)${tapped ? ' rotate(90deg)' : ''}`
                     : tapped
                       ? 'rotate(90deg)'
                       : undefined,
@@ -721,16 +701,10 @@ const ProxyCardBase: React.FC<ProxyCardProps> = ({
                 )}
 
                 {/* Animated Finish Shader Overlay */}
-                {finishClass && (
-                    <div
-                        ref={finishOverlay}
-                        data-paused={animatesFinish && !nearViewport ? '' : undefined}
-                        className={`pointer-events-none absolute inset-0 z-20 ${finishClass}`}
-                    />
-                )}
+                {finish && reflective(finish) && <FinishLayer finish={finish} seed={seed} />}
 
                 {/* Dynamic 3D Specular Glare */}
-                {interactive && tilt.hovering && (
+                {interactive && tilt.hovering && !reflective(finish) && (
                     <div
                         className="pointer-events-none absolute inset-0 z-20 transition-opacity duration-150"
                         style={{

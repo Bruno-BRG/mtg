@@ -171,140 +171,130 @@
     cursor: not-allowed;
 }
 
-/* The holographic finishes sweep their gradient with transform on a pseudo-element. Animating background-position
-   repainted every finish overlay on the main thread each frame, even with the page idle. The percentages are the
-   old background offsets, relative to the pseudo-element's own size. */
-@keyframes holoSweepFoil {
-    0%,
-    100% {
-        transform: translate(0%, -30.77%);
-    }
-    50% {
-        transform: translate(-61.54%, -30.77%);
-    }
-}
-@keyframes holoSweepGilded {
-    0%,
-    100% {
-        transform: translate(0%, -27.27%);
-    }
-    50% {
-        transform: translate(-54.55%, -27.27%);
-    }
-}
-@keyframes holoSweepNebula {
-    0%,
-    100% {
-        transform: translate(0%, -25%);
-    }
-    50% {
-        transform: translate(-50%, -25%);
-    }
-}
-
-@keyframes ghostFloat {
-    0%,
-    100% {
-        opacity: 0.32;
-        transform: translateY(0px) scale(1);
-    }
-    50% {
-        opacity: 0.65;
-        transform: translateY(-4px) scale(1.03);
-    }
-}
-
-.finish-foil,
-.finish-gilded,
-.finish-nebula {
+/* A fixed embossing under a moving reflection. Only the reflection travels while the card is idle. */
+.card-finish {
+    --light: var(--shine-x, 36%) var(--shine-y, 34%);
+    position: absolute;
+    inset: 0;
+    z-index: 21;
     overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+    mix-blend-mode: screen;
+    mask-image: linear-gradient(#fff9, white 16%, white 51%, #fff5 64%, #fff5 87%, white);
 }
-
-.finish-foil::before,
-.finish-gilded::before,
-.finish-nebula::before {
+.table-card[data-look='stage'] .card-finish {
+    z-index: 3;
+}
+.card-finish::before {
     content: '';
     position: absolute;
-    left: 0;
-    top: 0;
+    inset: 0 -50%;
+    background: var(--reflection);
+    background-size: 150% 140%;
+    background-position: var(--light);
+    animation: foil-pass 7s ease-in-out infinite alternate;
+    animation-delay: inherit;
 }
-
+@keyframes foil-pass {
+    from {
+        transform: translateX(-24%);
+    }
+    to {
+        transform: translateX(24%);
+    }
+}
+.card-finish::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at var(--light), #fffde96b, #daf6ff18 18%, transparent 44%);
+    opacity: var(--shine-strength, 0.25);
+    transition: opacity 180ms;
+}
+.table-card:is([data-tilting], [data-dragging], :active) .card-finish {
+    --shine-strength: 1;
+}
 .finish-foil {
-    mix-blend-mode: overlay;
-}
-.finish-foil::before {
-    width: 260%;
-    height: 260%;
-    background: linear-gradient(
-        125deg,
-        rgba(255, 70, 150, 0.24),
-        rgba(255, 205, 55, 0.24),
-        rgba(50, 230, 175, 0.24),
-        rgba(90, 150, 255, 0.26),
-        rgba(190, 95, 255, 0.24)
+    --reflection: repeating-linear-gradient(
+        118deg,
+        transparent 0 5%,
+        #ed4d9f70 10%,
+        #ffbb4866 13%,
+        #fffac885 15%,
+        #44ffc27a 18%,
+        #30c4ff75 21%,
+        #915bff69 25%,
+        transparent 31% 37%
     );
-    animation: holoSweepFoil 6s ease infinite;
+    background: repeating-linear-gradient(116deg, #b9fdff14 0 1px, transparent 1px 3px);
 }
-
 .finish-gilded {
-    mix-blend-mode: soft-light;
-}
-.finish-gilded::before {
-    width: 220%;
-    height: 220%;
-    background: linear-gradient(
-        130deg,
-        rgba(251, 191, 36, 0.1) 0%,
-        rgba(253, 224, 71, 0.28) 35%,
-        rgba(217, 119, 6, 0.14) 65%,
-        rgba(254, 240, 138, 0.3) 100%
+    --reflection: repeating-linear-gradient(
+        128deg,
+        #9b480717 4%,
+        #ef9c2466 13%,
+        #fff8bcaa 15%,
+        #eca6214a 17%,
+        transparent 24% 34%
     );
-    animation: holoSweepGilded 5s ease infinite;
+    box-shadow:
+        inset 0 0 0 2px #ffeaa8,
+        inset 0 0 0 4px #ad631f,
+        inset 0 0 20px #f39218a8;
+    background: radial-gradient(ellipse, transparent 54%, #ffc14355 86%, #ffefa0be);
+    mask-image: radial-gradient(ellipse, #fff6 32%, white 72%);
 }
-
 .finish-prismatic {
+    --reflection: conic-gradient(
+        from 45deg at 50% 40%,
+        #fe619d80,
+        #fff48799,
+        #44ffcd8a,
+        #4ca6ff77,
+        #b564ff80,
+        #fe619d80
+    );
     background: conic-gradient(
-        from 0deg at 50% 50%,
-        rgba(244, 63, 94, 0.24),
-        rgba(250, 204, 21, 0.24),
-        rgba(52, 211, 153, 0.24),
-        rgba(56, 189, 248, 0.24),
-        rgba(168, 85, 247, 0.26),
-        rgba(244, 63, 94, 0.24)
-    );
-    mix-blend-mode: overlay;
+            from 30deg,
+            #adfaff38 60deg,
+            transparent 60deg 120deg,
+            #fab6ff48 120deg 180deg,
+            #98a5ff26 180deg 240deg,
+            transparent 240deg 300deg,
+            #ffdf982e 300deg
+        )
+        0 0 / 32px 52px;
 }
-
 .finish-ghost {
-    background: radial-gradient(
-        circle at 50% 35%,
-        rgba(226, 232, 240, 0.38) 0%,
-        rgba(148, 163, 184, 0.16) 45%,
-        rgba(15, 23, 42, 0) 80%
-    );
-    animation: ghostFloat 4.5s ease-in-out infinite;
-    mix-blend-mode: screen;
+    --reflection:
+        radial-gradient(ellipse 20% 65% at 44% 46%, #e8ffff85, #8eedff40 51%, transparent 81%),
+        radial-gradient(ellipse 15% 55% at 63% 34%, #c1a9ff63, transparent);
+    box-shadow: inset 0 0 15px #94edff82;
+    backdrop-filter: saturate(0.35);
 }
-
 .finish-nebula {
-    mix-blend-mode: screen;
-}
-.finish-nebula::before {
-    width: 200%;
-    height: 200%;
+    --reflection:
+        radial-gradient(ellipse 21% 38% at 43% 40%, #ee5fd578, #945aff68, transparent),
+        radial-gradient(ellipse 22% 42% at 61% 48%, #38cbff8f, #4f54cc54, transparent);
     background:
-        radial-gradient(circle at 25% 25%, rgba(168, 85, 247, 0.42), transparent 55%),
-        radial-gradient(circle at 80% 75%, rgba(14, 165, 233, 0.38), transparent 55%),
-        radial-gradient(circle at 55% 45%, rgba(236, 72, 153, 0.28), transparent 60%);
-    animation: holoSweepNebula 7s ease infinite;
+        radial-gradient(circle at 20% 25%, #ffffffde 0.7px, transparent 1.2px) 0 0 / 31px 43px,
+        radial-gradient(circle at 70% 65%, #b6faff 0.6px, #879aff50 1px, transparent 3px) 0 0 / 53px 71px,
+        radial-gradient(circle at 50% 50%, #fff9 0.5px, transparent 1px) 0 0 / 19px 23px;
 }
-
-/* ProxyCard marks an overlay whose card is away from the viewport. Its animation holds where it is until then. */
-.finish-foil[data-paused]::before,
-.finish-gilded[data-paused]::before,
-.finish-nebula[data-paused]::before,
-.finish-ghost[data-paused] {
+.card-finish[data-paused]::before {
     animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+    .card-finish::before {
+        animation: none;
+    }
+}
+:root[data-card-motion='off'] .card-finish::before {
+    animation: none;
+}
+:root[data-card-motion='subtle'] .card-finish::before {
+    animation-duration: 14s;
 }
 
 /* Subtle custom scrollbars */
@@ -335,6 +325,20 @@
     transition:
         transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1),
         box-shadow 0.3s ease;
+}
+.sleeve-sheen {
+    background: linear-gradient(119deg, transparent 30%, #d1f8ff12 40%, #fff0d832 45%, #c0acff0c 53%, transparent 62%);
+    background-size: 250% 100%;
+    background-position: 82% 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+    :root:not([data-card-motion='off']) .sleeve-sheen {
+        transition: background-position 650ms ease-in-out;
+    }
+    .sleeve-back:hover .sleeve-sheen,
+    button:is(:hover, :focus-visible, :active) .sleeve-sheen {
+        background-position: 8% 50%;
+    }
 }
 .tilt-card[data-tilting] {
     --tilt-lift: -4px;

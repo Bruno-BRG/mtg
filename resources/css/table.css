@@ -5,6 +5,196 @@
 @import './stage.css';
 @reference './app.css';
 
+/* Leave the portraits and the path to them exposed beside a targeted spell. */
+@media (orientation: landscape) and (max-width: 1250px) {
+    .stack-overlay[data-targeted] {
+        justify-content: flex-end;
+    }
+    .stack-overlay[data-targeted] > div {
+        flex-direction: row;
+        gap: 2vw;
+    }
+    .stack-overlay[data-targeted] [data-stack-top] {
+        max-width: 26vw;
+    }
+    .stack-overlay[data-targeted] .stack-actions {
+        max-width: 37vw;
+    }
+    .stack-summary[data-targeted] {
+        left: 60%;
+        width: max-content;
+        max-width: 48vw;
+    }
+}
+
+.choice-shade {
+    background: radial-gradient(ellipse at center, #131827b0, #04050bee);
+}
+.card-choice {
+    background: linear-gradient(160deg, #191d2af7, #0b0d15fc 73%);
+    border-radius: 18px;
+    box-shadow:
+        0 24px 80px #000b,
+        inset 0 1px 0 #ffedba30;
+}
+.choice-grid {
+    align-content: flex-start;
+    overscroll-behavior: contain;
+}
+.card-choice-card {
+    position: relative;
+    box-shadow: 0 6px 12px #0009;
+}
+.card-choice-card > :first-child {
+    isolation: isolate;
+}
+.card-choice-card[aria-pressed='true'] {
+    transform: translateY(-6px);
+    box-shadow:
+        0 0 0 3px #ffdb8b,
+        0 5px 24px #eaac4566;
+}
+.choice-check {
+    position: absolute;
+    z-index: 5;
+    right: -6px;
+    top: -5px;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    color: #261805;
+    background: #ffdb8b;
+    box-shadow: 0 3px 9px #000a;
+}
+.choice-inspect,
+.choice-confirm {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border-radius: 99px;
+    font-size: 12px;
+    min-height: 34px;
+}
+.choice-inspect {
+    width: 100%;
+    color: #e3dfd8;
+}
+.choice-inspect svg {
+    flex-shrink: 0;
+}
+.choice-inspect:hover {
+    background: #ffffff10;
+}
+.choice-confirm {
+    min-height: 40px;
+    padding: 0 20px;
+    background: linear-gradient(#ffe5ab, #ecb85f);
+    color: #251600;
+    font-weight: 700;
+}
+.choice-confirm:disabled {
+    opacity: 0.45;
+}
+@media (prefers-reduced-motion: no-preference) {
+    :root:not([data-card-motion='off']) .choice-item {
+        animation: choice-reveal 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+    :root:not([data-card-motion='off']) .choice-check {
+        animation: choice-mark 180ms cubic-bezier(0.2, 1.6, 0.4, 1);
+    }
+}
+@keyframes choice-mark {
+    from {
+        transform: scale(0.45);
+        opacity: 0;
+    }
+}
+@keyframes choice-reveal {
+    from {
+        opacity: 0;
+        transform: translateY(16px) perspective(650px) rotateY(-24deg) scale(0.92);
+    }
+}
+@media (max-height: 500px) {
+    .card-choice {
+        padding: 10px 14px;
+        gap: 4px;
+    }
+    .choice-item {
+        max-width: 31vh;
+    }
+    .choice-grid {
+        gap: 10px;
+        padding-bottom: 0;
+    }
+    .choice-grid:has(> :nth-child(7)) .choice-item {
+        max-width: clamp(84px, calc((100vw - 136px) / 8), 112px);
+    }
+    .choice-footer {
+        padding-top: 6px;
+    }
+}
+.combat-impact {
+    position: absolute;
+    pointer-events: none;
+    z-index: 43;
+    mix-blend-mode: screen;
+}
+.attack-charge {
+    stroke-dasharray: 20 120;
+    animation: attackCharge ease-in-out both;
+}
+@keyframes attackCharge {
+    from {
+        stroke-dashoffset: 20;
+        opacity: 0;
+    }
+    35%,
+    75% {
+        opacity: 1;
+    }
+    to {
+        stroke-dashoffset: -100;
+        opacity: 0;
+    }
+}
+.table-arrow-flow {
+    stroke-dasharray: 8 92;
+    opacity: 0.85;
+    animation: arrowTravel 1.35s linear infinite;
+}
+.table-target-wave {
+    opacity: 0;
+    animation: targetArrival 0.75s ease-out;
+}
+@keyframes arrowTravel {
+    to {
+        stroke-dashoffset: -100;
+    }
+}
+@keyframes targetArrival {
+    from {
+        opacity: 0.95;
+        transform: scale(1);
+    }
+    to {
+        opacity: 0;
+        transform: scale(1.9);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .table-arrow-flow,
+    .table-target-wave {
+        display: none;
+    }
+}
+:root[data-card-motion='off'] :is(.table-arrow-flow, .table-target-wave) {
+    display: none;
+}
+
 /* Cards on the play table (see components/tabletop/TableCard.tsx) */
 /* A creature that can attack or block is dragged onto its target. A finger's drag would otherwise pan the page and cancel
    the pointer, so a draggable creature takes the whole gesture (touch-action beats the card's inline value). */
@@ -525,20 +715,21 @@
 .combat-banner {
     position: fixed;
     left: 50%;
-    top: 42%;
+    top: 9%;
     z-index: 45;
     display: flex;
-    flex-direction: column;
     align-items: center;
-    gap: 0.2rem;
-    padding: 0.6rem 1.6rem;
+    gap: 0.75rem;
+    max-width: 52vw;
+    white-space: nowrap;
+    padding: 0.32rem 1.4rem;
     border-block: 1px solid #e0524a99;
     background: linear-gradient(90deg, transparent, rgb(60 12 10 / 0.85) 20%, rgb(60 12 10 / 0.85) 80%, transparent);
     pointer-events: none;
-    animation: turn-banner 1.8s ease-out both;
+    animation: turn-banner 1.4s ease-out both;
 }
 .combat-banner-title {
-    font-size: 2rem;
+    font-size: clamp(0.9rem, 2.3vh, 1.4rem);
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: #ffd7cf;
@@ -546,11 +737,16 @@
 }
 .combat-banner-detail {
     font-family: var(--font-sans, inherit);
-    font-size: 0.85rem;
+    font-size: clamp(0.72rem, 1.6vh, 0.95rem);
     color: #f3c3ba;
 }
+.combat-banner-title,
+.combat-banner-detail {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
 :root[data-card-motion='off'] .combat-banner {
-    animation: none;
+    display: none;
 }
 @media (prefers-reduced-motion: reduce) {
     .combat-banner {

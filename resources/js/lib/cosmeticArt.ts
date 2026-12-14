@@ -38,13 +38,49 @@ function doc(viewBox: string, body: string): string {
 
 // ---------- Sleeves: 200 x 280 ----------
 
+/** Inlaid trim, built into each print so even a whole pile only needs one background per card. */
+function engraved(id: string, framed = true): string {
+    const { accent, border } = getSleeve(id);
+    const foil = `<defs>
+        <linearGradient id="metal" x1="0" y1="0" x2=".8" y2="1">
+            <stop stop-color="${border}"/><stop offset=".18" stop-color="#fff5da"/>
+            <stop offset=".33" stop-color="${accent}"/><stop offset=".48" stop-color="${border}"/>
+            <stop offset=".69" stop-color="${accent}"/><stop offset=".8" stop-color="#fff7d9"/>
+            <stop offset="1" stop-color="${border}"/>
+        </linearGradient>
+        <radialGradient id="fire"><stop stop-color="#fff"/><stop offset=".15" stop-color="${accent}"/>
+            <stop offset="1" stop-color="${border}" stop-opacity="0"/></radialGradient>
+        <g id="corner" fill="none" stroke="url(#metal)">
+            <path d="M5 94V5H86L69 9H33L9 33V69Z" fill="#090b14" stroke-width="1.8"/>
+            <path d="M12 88V44Q12 12 44 12H84M8 72Q12 30 57 9M9 57Q30 12 72 8" stroke-width=".85"/>
+            <path d="M11 11L25 15L36 36L15 25Z M13 47L21 30L16 52Z M47 13L30 21L52 16Z" fill="url(#metal)"/>
+            <path d="M13 13L24 18L28 28L18 24Z" fill="${border}"/>
+            <path d="M6 96L10 80L14 96L10 108Z" fill="${accent}"/>
+        </g>
+        <g id="crown" fill="url(#metal)">
+            <path d="M40 5H160L118 12L100 25L82 12Z" fill="#080b16" stroke="url(#metal)"/>
+            <path d="M53 9L88 13L97 25Z M147 9L112 13L103 25Z M100 6L107 14L100 31L93 14Z"/>
+            <path d="M100 9L104 14L100 21L96 14Z" fill="${border}"/>
+            <circle cx="100" cy="14" r="9" fill="url(#fire)"/>
+        </g>
+    </defs>`;
+    const frame = `<rect x="4" y="4" width="192" height="272" fill="none" stroke="url(#metal)" stroke-width="2" rx="5"/>
+        <rect x="10" y="10" width="180" height="260" fill="none" stroke="${accent}" stroke-opacity=".6" rx="32"/>
+        <use href="#corner"/><use href="#corner" transform="translate(200 0) scale(-1 1)"/>
+        <use href="#corner" transform="translate(0 280) scale(1 -1)"/><use href="#corner" transform="translate(200 280) scale(-1)"/>
+        <use href="#crown"/><use href="#crown" transform="translate(0 280) scale(1 -1)"/>`;
+    const art = (SLEEVE_ART[id] ?? manaHalo)();
+    if (!framed) return art.replace('>', `>${foil}<g opacity=".56">`).replace('</svg>', '</g></svg>');
+    return art.replace('>', `>${foil}`).replace('</svg>', `${frame}</svg>`);
+}
+
 function manaHalo(): string {
     const orbs: [string, number][] = [
-        ['#f4ecd8', -90],
-        ['#6fa8d6', -18],
-        ['#5b6070', 54],
-        ['#c45c45', 126],
-        ['#5fae87', 198],
+        ['#fff1b9', 0],
+        ['#449bff', 72],
+        ['#ac75ed', 144],
+        ['#ff5533', 216],
+        ['#32e68a', 288],
     ];
     const rays = Array.from({ length: 12 }, (_, i) => {
         const [x1, y1] = polar(100, 128, 84, i * 30);
@@ -53,19 +89,28 @@ function manaHalo(): string {
     }).join('');
     const orbMarks = orbs
         .map(([fill, deg]) => {
-            const [x, y] = polar(100, 128, 70, deg);
-            return `<circle cx="${x}" cy="${y}" r="7" fill="${fill}" stroke="#ecd19c"/><circle cx="${round(x - 2.2)}" cy="${round(y - 2.2)}" r="2" fill="#fff" fill-opacity=".55"/>`;
+            return `<g transform="rotate(${deg} 100 140)">
+                <path d="M100 47Q32 98 100 140Q168 98 100 47Z" fill="none" stroke="url(#metal)" stroke-width="1.6"/>
+                <path d="M100 58L110 100L100 123L90 100Z" fill="url(#metal)"/>
+                <path d="M100 75L107 100L100 112Z" fill="#212332"/>
+                <circle cx="100" cy="70" r="15" fill="#0b1020" stroke="url(#metal)" stroke-width="2.4"/>
+                <circle cx="100" cy="70" r="11" fill="${fill}"/><circle cx="98" cy="67" r="9" fill="url(#fire)"/>
+                <circle cx="96" cy="66" r="3" fill="white"/>
+            </g>`;
         })
         .join('');
     return doc(
         '0 0 200 280',
         `<defs><radialGradient id="g"><stop offset="0" stop-color="#ecd19c" stop-opacity=".3"/><stop offset="1" stop-color="#ecd19c" stop-opacity="0"/></radialGradient></defs>
         <circle cx="100" cy="128" r="120" fill="url(#g)"/>
-        <path d="${rays}" stroke="#ecd19c" stroke-opacity=".35" stroke-width=".8"/>
-        <circle cx="100" cy="128" r="70" fill="none" stroke="#ecd19c" stroke-width="1.2" stroke-opacity=".7"/>
-        <circle cx="100" cy="128" r="56" fill="none" stroke="#4f9c7f" stroke-width=".8" stroke-dasharray="2 4"/>
+        <path d="${rays}" transform="translate(0 12)" stroke="#ecd19c" stroke-opacity=".55" stroke-width=".8"/>
+        <circle cx="100" cy="140" r="80" fill="#041520" fill-opacity=".65" stroke="url(#metal)" stroke-width="3"/>
+        <circle cx="100" cy="140" r="75" fill="none" stroke="#ecd19c" stroke-dasharray="1 3"/>
+        <circle cx="100" cy="140" r="70" fill="none" stroke="#ecd19c" stroke-width="2"/>
         ${orbMarks}
-        <path d="M100 118L104 128L100 138L96 128Z" fill="#ecd19c"/>`,
+        <circle cx="100" cy="140" r="29" fill="url(#fire)"/>
+        <polygon points="${points(starPoints(100, 140, 8, 28, 10))}" fill="url(#metal)" stroke="#fff2be"/>
+        <path d="M100 125L108 140L100 155L92 140Z" fill="#0f6360" stroke="white"/>`,
     );
 }
 
@@ -524,6 +569,11 @@ const PLAYMAT_ART: Record<string, (ink: string) => string> = {
 
 // Built once per picture: the SVG is generated and encoded the first time it is asked for.
 const cache = new Map<string, string>();
+const textures = import.meta.glob<string>('../../images/cosmetics/*.webp', { eager: true, import: 'default' });
+
+function texture(id: string): string {
+    return `url("${textures[`../../images/cosmetics/${id}.webp`]}")`;
+}
 
 function cachedUrl(key: string, build: () => string): string {
     let url = cache.get(key);
@@ -536,21 +586,37 @@ function cachedUrl(key: string, build: () => string): string {
 
 export function sleeveArtUrl(id?: string | null): string {
     const sleeve = getSleeve(id);
-    return cachedUrl(`sleeve:${sleeve.id}`, SLEEVE_ART[sleeve.id] ?? manaHalo);
+    const emblem = cachedUrl(`sleeve:${sleeve.id}`, () => engraved(sleeve.id));
+    return `${emblem}, ${texture(sleeve.id)}`;
 }
 
-export function playmatArtUrl(id?: string | null): string {
-    const mat = getPlaymat(id);
-    return cachedUrl(`playmat:${mat.id}`, () => PLAYMAT_ART[mat.id](mat.ink));
-}
+// Other seats publish their sleeve, but not their profile's mat. Pair the print with a complementary cloth.
+const matchingMats: Record<string, string> = {
+    'obsidian-dragon': 'azorius-marble',
+    'nebula-aurora': 'astral-nebula',
+    'emerald-runes': 'emerald-sanctum',
+    'prismatic-diamond': 'velvet-void',
+    'crimson-velvet': 'azorius-marble',
+    'izzet-foundry': 'molten-forge',
+    'phyrexian-oil': 'molten-forge',
+    'blood-moon': 'azorius-marble',
+};
 
-/** Cloth colour plus print, for any surface that shows a playmat. */
-export function playmatStyle(id?: string | null): CSSProperties {
+export function playmatStyle(id?: string | null, sleeveId?: string | null): CSSProperties {
     const mat = getPlaymat(id);
+    const sleeve = getSleeve(sleeveId);
+    const crest = cachedUrl(`crest:${sleeve.id}`, () => engraved(sleeve.id, false));
+    const print = cachedUrl(`playmat:${mat.id}`, () => PLAYMAT_ART[mat.id](mat.ink));
+    const shade = 'linear-gradient(#04060dbd, #06091566 23%, #06091547 70%, #05081380)';
     return {
         backgroundColor: mat.base,
-        backgroundImage: playmatArtUrl(mat.id),
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
+        backgroundImage: `${shade}, ${crest}, ${print}, ${texture(mat.id)}`,
+        backgroundSize: '100% 100%, auto 108%, auto 164%, 100% 100%',
+        backgroundRepeat: 'no-repeat',
+        backgroundPosition: 'center, center 10%, center, center',
     };
+}
+
+export function opponentMat(sleeveId: string | null): CSSProperties {
+    return playmatStyle(matchingMats[getSleeve(sleeveId).id], sleeveId);
 }

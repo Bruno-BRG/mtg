@@ -17,6 +17,8 @@ export interface User {
 }
 
 export interface Card {
+    /** Present on visible match cards, to scope local deck cosmetics. */
+    controller_seat?: number;
     id: number;
     scryfall_id: string;
     name: string;

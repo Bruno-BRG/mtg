@@ -158,7 +158,7 @@ export const AccountSettingsTab: React.FC<AccountSettingsTabProps> = ({
                 </div>
 
                 {/* Live Playmat & Sleeve Preview */}
-                <div className="sx-matshow" style={playmatStyle(selectedPlaymat.id)}>
+                <div className="sx-matshow" style={playmatStyle(selectedPlaymat.id, data.default_sleeve)}>
                     <span className="sx-matring" />
                     <div className="sx-matrow">
                         <span className="sx-bigav" style={{ boxShadow: `inset 0 0 0 2px ${data.avatar_color}` }}>
@@ -221,7 +221,7 @@ export const AccountSettingsTab: React.FC<AccountSettingsTabProps> = ({
                                     type="button"
                                     onClick={() => onChange('default_playmat', mat.id)}
                                     className={`sx-mat${active ? ' on' : ''}`}
-                                    style={playmatStyle(mat.id)}
+                                    style={playmatStyle(mat.id, data.default_sleeve)}
                                 >
                                     <b>{mat.name}</b>
                                     <small>{mat.subtitle}</small>

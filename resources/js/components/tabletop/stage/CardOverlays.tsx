@@ -283,10 +283,16 @@ export const CenterStackOverlay: React.FC<{
 
     if (minimized) {
         return (
-            <div className="fixed top-4 left-1/2 z-50 -translate-x-1/2">
-                <div className="flex items-center gap-2 rounded-full border border-gold/40 bg-[#0d1017]/95 px-3.5 py-1.5 text-xs text-white shadow-2xl backdrop-blur-md">
+            <div
+                className="stack-summary fixed top-4 left-1/2 z-50 -translate-x-1/2"
+                data-targeted={targets.length || undefined}
+            >
+                <div
+                    data-stack-top="true"
+                    className="flex items-center gap-2 rounded-full border border-gold/40 bg-[#0d1017]/95 px-3.5 py-1.5 text-xs text-white shadow-2xl backdrop-blur-md"
+                >
                     <Layers className="h-3.5 w-3.5 text-gold-soft" />
-                    <span className="font-semibold">
+                    <span className="truncate font-semibold">
                         Stack ({stack.length}): <span className="text-gold-soft">{top.name}</span>
                     </span>
                     <button
@@ -317,13 +323,17 @@ export const CenterStackOverlay: React.FC<{
         : null;
 
     return (
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4" aria-label="Stack">
+        <div
+            className="stack-overlay pointer-events-none fixed inset-0 z-50 flex items-center justify-center p-4"
+            aria-label="Stack"
+            data-targeted={targets.length || undefined}
+        >
             <div className="pointer-events-auto flex flex-col items-center gap-5 md:flex-row md:items-center md:gap-6">
                 {/* Large Razor-Sharp Stack Card */}
                 <div
                     data-stack-top="true"
                     className="relative overflow-hidden rounded-[16px] shadow-[0_26px_70px_rgba(0,0,0,0.88),0_0_0_2px_rgba(242,196,109,0.7)]"
-                    style={{ width: `min(${preferredWidth}px, 70vw)`, aspectRatio: '672 / 936' }}
+                    style={{ width: `min(${preferredWidth}px, 70vw, 64vh)`, aspectRatio: '672 / 936' }}
                     title={plainStackText(top.description)}
                 >
                     {imgSrc ? (
@@ -351,7 +361,7 @@ export const CenterStackOverlay: React.FC<{
                 </div>
 
                 {/* PlayManafold-style Priority / Resolve Control Card */}
-                <div className="flex w-[min(324px,88vw)] flex-col gap-3.5 rounded-2xl border border-white/15 bg-[#0d1017]/95 p-4 text-white shadow-[0_26px_70px_rgba(0,0,0,0.85)] backdrop-blur-md">
+                <div className="stack-actions flex max-h-[calc(100dvh-32px)] w-[min(324px,88vw)] flex-col gap-3.5 overflow-y-auto rounded-2xl border border-white/15 bg-[#0d1017]/95 p-4 text-white shadow-[0_26px_70px_rgba(0,0,0,0.85)] backdrop-blur-md">
                     <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                             <span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-gold-soft/80">
@@ -361,8 +371,11 @@ export const CenterStackOverlay: React.FC<{
                                 {top.name}
                             </h3>
                             {targets.length > 0 && (
-                                <p className="mt-0.5 text-xs text-white/75">
-                                    <span className="text-gold-soft">→</span> {targets.join(', ')}
+                                <p className="mt-1 text-sm font-semibold text-white">
+                                    <span className="text-[#c4afff]">
+                                        {targets.length === 1 ? 'Target' : 'Targets'}:
+                                    </span>{' '}
+                                    {targets.join(', ')}
                                 </p>
                             )}
                         </div>

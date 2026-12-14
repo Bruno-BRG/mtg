@@ -43,7 +43,7 @@ export const ProfileOverviewTab: React.FC<ProfileOverviewTabProps> = ({
             {/* Hero Banner */}
             <section
                 className="relative overflow-hidden rounded-2xl border border-line-strong p-6 shadow-xl"
-                style={playmatStyle(playmat.id)}
+                style={playmatStyle(playmat.id, user.default_sleeve)}
             >
                 <div
                     className="pointer-events-none absolute inset-0"

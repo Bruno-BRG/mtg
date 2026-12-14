@@ -107,6 +107,7 @@ export function Zones({
                 type="button"
                 className="stage-zone"
                 style={at('graveyard')}
+                data-graveyard-seat={seat}
                 title={`Graveyard: ${graveyard.length}`}
                 onClick={() => onOpen('graveyard')}
             >
@@ -230,7 +231,6 @@ export function SeatPlate({
         <div
             className={`stage-plate${compact ? ' stage-plate-sm' : ''}${width ? ' stage-plate-strip' : ''}${active ? ' stage-plate-active' : ''}${targetable ? ' stage-plate-target' : ''}`}
             data-seat-target={seat}
-            data-hand-seat={seat}
             role={targetable ? 'button' : 'group'}
             tabIndex={targetable ? 0 : undefined}
             aria-label={targetable ? `Target ${name}` : `${name}, ${life} life, ${hand} cards in hand`}
@@ -250,7 +250,7 @@ export function SeatPlate({
                 ['--tint' as string]: tint,
             }}
         >
-            <span className="stage-plate-avatar">
+            <span className="stage-plate-avatar" data-avatar-seat={seat}>
                 {art?.scryfall_id ? (
                     <img src={catalogImageUrl(art.scryfall_id, 'art_crop')} alt="" draggable={false} />
                 ) : (
@@ -266,7 +266,7 @@ export function SeatPlate({
                 <LifeChange life={life} />
             </span>
             <SeatClock clock={clock} seat={seat} className="stage-plate-bank" />
-            <span className="stage-plate-hand" title={`Hand: ${hand} cards`}>
+            <span className="stage-plate-hand" data-hand-seat={seat} title={`Hand: ${hand} cards`}>
                 <span className="stage-plate-sleeve">
                     <SleeveBack sleeveId={sleeveId} compact />
                 </span>
@@ -327,6 +327,7 @@ export function PlatePiles({
                 className="stage-plate-pile"
                 title={`Graveyard: ${graveyard.length}`}
                 onClick={open('graveyard')}
+                data-graveyard-seat={seat}
             >
                 <span className="stage-plate-mini stage-plate-mini-gy">
                     {top?.scryfall_id && (

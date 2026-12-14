@@ -594,7 +594,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                                 ? 'border-gold ring-1 ring-gold'
                                                 : 'border-line hover:border-line-strong'
                                         }`}
-                                        style={playmatStyle(m.id)}
+                                        style={playmatStyle(m.id, cosmeticsForm.data.sleeve_style)}
                                     >
                                         <span className="text-xs font-medium text-ink">{m.name}</span>
                                     </button>

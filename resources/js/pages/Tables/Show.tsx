@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { cardMotionStrength, motionMs } from '../../lib/cardMotion';
+import { combatImpact, CONTACT_MS } from '../../lib/combatImpact';
 import { BoardPlane, HoloField, type BoardLayout } from '../../components/tabletop/stage/HoloBoard';
 import { Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import { X } from 'lucide-react';
@@ -15,7 +16,8 @@ import { OpeningRoll } from '../../components/tabletop/OpeningRoll';
 import { OptionLabel } from '../../components/tabletop/OptionLabel';
 import { parseStopOption, phaseStopId } from '../../components/tabletop/PhaseBar';
 import { aimingArrow, fightColors, TableArrows } from '../../components/tabletop/TableArrows';
-import { TableCard } from '../../components/tabletop/TableCard';
+import { TableCard, type HandDrag } from '../../components/tabletop/TableCard';
+import { HandFan } from '../../components/tabletop/stage/HandFan';
 import { FpsMeter } from '../../components/tabletop/FpsMeter';
 import { CombatBanner, LifeFlash, TableNotices, TurnBanner } from '../../components/tabletop/TableCues';
 import { tableLayout, type BoardView, type StageMode } from '../../components/tabletop/stage/geometry';
@@ -68,9 +70,11 @@ import { createLiveValue } from '../../lib/liveValue';
 import { useShowFps } from '../../lib/performance';
 import { isMuted, setMuted, tableSounds } from '../../lib/tableSounds';
 import { useTableMotion, zoneOf } from '../../lib/tableMotion';
+import { useSpellFx } from '../../lib/spellFx';
 import { heldByFinger, useCoarsePointer } from '../../lib/useCoarsePointer';
 import { useSession } from '../../lib/session';
 import { useApi, usePageTitle } from '../../lib/useApi';
+import { DeckFinishes } from '../../components/CardFinish';
 import { useMatch, type MatchState } from '../../lib/useMatch';
 import { useTableEvents } from '../../lib/useTableEvents';
 import type { CardView, DeckEntryView, MatchView, OptionView, PromptView, Seat } from '../../types/match';
@@ -153,22 +157,26 @@ export default function TablesShow() {
         );
     }
 
+    const seat = match.match.seat;
+    const deckId = table.data.seats.find((s) => s.seat === seat && s.user_id === viewerId)?.deck_id;
     return (
-        <MatchTable
-            table={table.data.table}
-            seats={table.data.seats}
-            hostUserId={table.data.host_user_id}
-            viewerId={viewerId}
-            view={match.match}
-            live={match.live}
-            apply={match.apply}
-            refetch={match.refetch}
-            emote={match.emote}
-            sleeveId={user?.default_sleeve ?? null}
-            playmatId={user?.default_playmat ?? null}
-            avatarIcon={user?.avatar_icon ?? null}
-            playerName={user?.name ?? 'You'}
-        />
+        <DeckFinishes deckId={deckId} seat={seat}>
+            <MatchTable
+                table={table.data.table}
+                seats={table.data.seats}
+                hostUserId={table.data.host_user_id}
+                viewerId={viewerId}
+                view={match.match}
+                live={match.live}
+                apply={match.apply}
+                refetch={match.refetch}
+                emote={match.emote}
+                sleeveId={user?.default_sleeve ?? null}
+                playmatId={user?.default_playmat ?? null}
+                avatarIcon={user?.avatar_icon ?? null}
+                playerName={user?.name ?? 'You'}
+            />
+        </DeckFinishes>
     );
 }
 
@@ -233,6 +241,15 @@ function fieldFrame(card: CardView, fight: string | undefined): Record<string, s
 
 type CardAttrs = Record<`data-${string}`, string | undefined>;
 
+/** Keywords the table shows as a living effect on the card, as a space-separated list for CSS ~= selectors. */
+const AURA_KEYWORDS = ['flying', 'indestructible', 'hexproof', 'shroud', 'deathtouch', 'lifelink'];
+
+function auraOf(card: CardView): string | undefined {
+    if (card.face_down) return undefined;
+    const shown = (card.keywords ?? []).filter((k) => AURA_KEYWORDS.includes(k));
+    return shown.length ? shown.join(' ') : undefined;
+}
+
 /** The data-* attributes a battlefield card is styled by, kept while they stay the same. */
 const fieldAttributes = new WeakMap<CardView, { signature: string; attrs: CardAttrs }>();
 
@@ -259,6 +276,7 @@ function fieldAttrs(
         'data-can-attack': look.canAttack ? '' : undefined,
         'data-aim': look.aim,
         'data-auto-pay': look.autoPay ? '' : undefined,
+        'data-aura': auraOf(card),
     };
     fieldAttributes.set(card, { signature, attrs });
     return attrs;
@@ -485,6 +503,7 @@ function MatchTable({
     const blockDropAt = useRef(0);
     const fieldRef = useRef<HTMLDivElement>(null);
     useTableMotion(fieldRef, view);
+    useSpellFx(view, view.seat);
     const coarse = useCoarsePointer();
     const stage = useStage();
 
@@ -504,6 +523,7 @@ function MatchTable({
     const optionsByCard = useMemo(() => optionsForCard(prompt), [prompt]);
     /** Every card this view names, by engine id, built once per view: prompts, logs and the inspector all read it. */
     const cardIndex = useMemo(() => indexCards(view), [view]);
+    const choosingCards = !prompt?.searchable && needsCardChoice(prompt, (id) => cardIndex.has(id));
     /** While paying mana: the sources Auto pay would tap, as the engine's auto-payer picked them. */
     const autoPayIds = new Set<number>(
         prompt?.kind === 'pay_mana' ? (prompt.options.find((o) => o.kind === 'auto_pay')?.uses ?? []) : [],
@@ -589,7 +609,8 @@ function MatchTable({
     // The engine's prediction of this seat's life after the combat, with the blocks declared so far.
     const incomingDamage = me?.combat_life != null ? Math.max(0, me.life - me.combat_life) : 0;
     const blockerDamageById = new Map(view.combat.map((line) => [line.attacker_id, line.blocker_damage]));
-    // Synthesized MTG Arena sound cues on key match state transitions.
+    const damageStep = view.phase === 'COMBAT_DAMAGE' || view.phase === 'COMBAT_FIRST_STRIKE_DAMAGE';
+    // Synthesized sound cues on key match state transitions.
     useEffect(() => {
         const myLife = me?.life ?? null;
         const isFinished = view.finished || view.status === 'finished';
@@ -613,7 +634,7 @@ function MatchTable({
             if (view.active_seat === mySeat) tableSounds.yourTurn();
             else tableSounds.opponentTurn();
         }
-        if (view.stack.length > prev.stackLen) tableSounds.spellCast();
+        // Casting sounds come from useSpellFx, in the voice of the spell's colour.
         if (view.stack.length < prev.stackLen) {
             setResolveFlash(true);
             restartTimer(resolveFlashTimer, 580, () => setResolveFlash(false));
@@ -621,7 +642,7 @@ function MatchTable({
         if (view.combat.length > 0 && prev.combatLen === 0) tableSounds.attack();
         if (myLife !== null && prev.myLife !== null && myLife !== prev.myLife) {
             if (myLife < prev.myLife) {
-                tableSounds.damage();
+                if (!damageStep || !view.combat.length) tableSounds.damage();
                 setLifeShaking(true);
                 restartTimer(lifeShakeTimer, 400, () => setLifeShaking(false));
             } else {
@@ -633,6 +654,7 @@ function MatchTable({
         view.active_seat,
         view.stack.length,
         view.combat.length,
+        damageStep,
         me?.life,
         view.finished,
         view.status,
@@ -698,7 +720,7 @@ function MatchTable({
             if (e.key === 'Shift' && ctrlDown.current) {
                 ctrlLocked.current = true;
             }
-            if (!prompt || busy) return;
+            if (!prompt || busy || choosingCards) return;
             if (e.key === ' ') {
                 const primary =
                     prompt.options.find((o) => o.kind === 'pass') ??
@@ -733,7 +755,7 @@ function MatchTable({
         };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
-    }, [prompt, busy]);
+    }, [prompt, busy, choosingCards]);
 
     /** The stop option this priority prompt offers for a step, if any. */
     function stopOptionFor(stopId: string): OptionView | undefined {
@@ -934,11 +956,13 @@ function MatchTable({
             const anchorEl =
                 document.querySelector<HTMLElement>('[data-floating-source="true"]') ??
                 document.querySelector<HTMLElement>('[data-stack-top="true"]') ??
-                document.querySelector<HTMLElement>(`[data-seat-target="${mySeat}"]`);
+                document.querySelector<HTMLElement>(`[data-avatar-seat="${mySeat}"]`);
             const rect = anchorEl?.getBoundingClientRect();
             const fromX = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
             const fromY = rect ? rect.top + rect.height / 2 : window.innerHeight - 160;
-            setAiming({ fromX, fromY, toX: e.clientX, toY: e.clientY, tone: 'target' });
+            const plate = (e.target as Element).closest?.('.stage-plate-target');
+            const avatar = plate?.querySelector('[data-avatar-seat]')?.getBoundingClientRect();
+            setAiming({ fromX, fromY, toX: e.clientX, toY: e.clientY, tone: 'target', avatar });
         };
         window.addEventListener('pointermove', onMove, { passive: true });
         return () => {
@@ -1102,65 +1126,85 @@ function MatchTable({
     // footprint and all. When damage is dealt, each attacker lunges into its blocker or the player it attacks and back.
     // The lunge moves the card's object (its spot) and its footprint together, by translation alone, so no shadow is
     // left behind.
-    const combatKey = view.combat.map((line) => `${line.attacker_id}>${line.defender_seat}`).join(',');
-    const lungedFor = useRef('');
+    const lungedFor = useRef(new Set<number>());
+    const combatTimers = useRef(new Set<number>());
     useEffect(() => {
-        if (!cardMotionStrength() || combatKey === '') return;
-        const damage = view.phase === 'COMBAT_DAMAGE' || view.phase === 'COMBAT_FIRST_STRIKE_DAMAGE';
-        const damageKey = `${view.turn}:${view.phase}:${combatKey}`;
-        if (!damage || lungedFor.current === damageKey) return;
-        lungedFor.current = damageKey;
+        const timers = combatTimers.current;
+        return () => {
+            timers.forEach((timer) => window.clearTimeout(timer));
+            timers.clear();
+        };
+    }, []);
+    useEffect(() => {
+        lungedFor.current.clear();
+    }, [view.phase, view.turn]);
+    useEffect(() => {
+        if (!damageStep || document.hidden) return;
+        const strength = cardMotionStrength();
+        const limit = document.documentElement.dataset.perf === 'light' ? 3 : 6;
         view.combat.forEach((line, index) => {
+            if (lungedFor.current.has(line.attacker_id)) return;
+            lungedFor.current.add(line.attacker_id);
+            const blocked = line.blocker_ids.length > 0;
+            const delay = motionMs(Math.min(index, limit - 1) * 120);
+            if (index < (strength ? 3 : 1)) {
+                const timer = window.setTimeout(
+                    () => {
+                        combatTimers.current.delete(timer);
+                        if (!document.hidden) tableSounds.damage(blocked);
+                    },
+                    strength ? delay + motionMs(CONTACT_MS) : 0,
+                );
+                combatTimers.current.add(timer);
+            }
+            if (!strength) return;
             const spot = document.querySelector<HTMLElement>(`[data-lunge="${line.attacker_id}"]`);
-            const target =
-                (line.blocker_ids.length > 0
-                    ? document.querySelector<HTMLElement>(`[data-card-id="${line.blocker_ids[0]}"]`)
-                    : null) ??
-                (line.defender_card_id !== null
-                    ? document.querySelector<HTMLElement>(`[data-card-id="${line.defender_card_id}"]`)
-                    : null) ??
-                document.querySelector<HTMLElement>(`[data-seat-target="${line.defender_seat}"]`);
+            const targetId = line.blocker_ids[0] ?? line.defender_card_id;
+            const target = document.querySelector<HTMLElement>(
+                targetId !== null ? `[data-card-id="${targetId}"]` : `[data-avatar-seat="${line.defender_seat}"]`,
+            );
             if (!spot || !target) return;
             const from = spot.getBoundingClientRect();
             const to = target.getBoundingClientRect();
             const k = spot.offsetWidth > 0 ? from.width / spot.offsetWidth : 1;
-            const dx = (to.left + to.width / 2 - (from.left + from.width / 2)) / k;
-            const dy = (to.top + to.height / 2 - (from.top + from.height / 2)) / k;
+            const viewport = fieldRef.current?.parentElement;
+            if (viewport && index < limit) combatImpact(viewport, from, target, blocked, stage.scale, delay);
+            const dx = ((to.left + to.width / 2 - (from.left + from.width / 2)) * strength) / k;
+            const dy = ((to.top + to.height / 2 - (from.top + from.height / 2)) * strength) / k;
             // Translation only: the footprint (data-slot-of) runs the same keys, so it travels with the card.
             const keys: Keyframe[] = [
-                { transform: 'translate(0px, 0px)' },
-                { transform: `translate(${dx * 0.82}px, ${dy * 0.82}px)`, offset: 0.5 },
-                { transform: `translate(${dx * 0.7}px, ${dy * 0.7}px)`, offset: 0.58 },
+                { transform: 'translate(0px, 0px)', easing: 'ease-out' },
+                { transform: `translate(${-dx * 0.055}px, ${-dy * 0.055}px)`, offset: 0.17, easing: 'ease-in' },
+                { transform: `translate(${dx * 0.48}px, ${dy * 0.48}px)`, offset: 0.35, easing: 'ease-out' },
+                { transform: `translate(${dx * 0.28}px, ${dy * 0.28}px)`, offset: 0.48, easing: 'ease-in-out' },
                 { transform: 'translate(0px, 0px)' },
             ];
             const timing: KeyframeAnimationOptions = {
-                duration: motionMs(900),
-                delay: motionMs(index * 160),
-                easing: 'cubic-bezier(.5,0,.2,1)',
+                duration: motionMs(700),
+                delay,
             };
             spot.animate(
                 keys.map((frame) => ({ ...frame, zIndex: 50 })),
                 timing,
             );
             document.querySelector<HTMLElement>(`[data-slot-of="${line.attacker_id}"]`)?.animate(keys, timing);
+            if (index >= limit) return;
             target.animate(
                 [
                     { transform: 'translate(0, 0)' },
-                    { transform: 'translate(0, 0)', offset: 0.48 },
-                    { transform: 'translate(-6px, 3px)', offset: 0.54 },
-                    { transform: 'translate(5px, -3px)', offset: 0.62 },
-                    { transform: 'translate(-3px, 2px)', offset: 0.7 },
+                    { transform: 'translate(0, 0)', offset: 0.35 },
+                    { transform: 'translate(-6px, 3px)', offset: 0.39 },
+                    { transform: 'translate(5px, -3px)', offset: 0.45 },
+                    { transform: 'translate(-3px, 2px)', offset: 0.51 },
                     { transform: 'translate(0, 0)' },
                 ],
-                { duration: motionMs(900), delay: motionMs(index * 160) },
+                { ...timing, composite: 'add' },
             );
         });
-    }, [combatKey, view.phase, view.turn, view.combat]);
+    }, [damageStep, view.phase, view.turn, view.combat, stage.scale]);
 
     /** Every permanent fighting in the combat under way, with its part in it. */
     const combat = useMemo(() => combatRoles(view), [view.combat]);
-    /** A choice about cards the table does not show (a dig, a scry) or that places cards opens its own window. */
-    const choosingCards = prompt?.searchable ? false : needsCardChoice(prompt, (id) => cardIndex.has(id));
     // A decision answered by picking a card on the table (a spell resolving that asks which creature, say): the stack
     // popup would cover the cards to pick, so it shrinks to its pill at the top until the player opens it.
     const boardPick =
@@ -1196,7 +1240,7 @@ function MatchTable({
         }
     }
 
-    const inspectedOptions = inspected ? (optionsByCard.get(inspected.id) ?? []) : [];
+    const inspectedOptions = inspected && !choosingCards ? (optionsByCard.get(inspected.id) ?? []) : [];
     const selectedId = selection && selection.promptId === (prompt?.prompt_id ?? null) ? selection.cardId : null;
     /** The selected card's actions, listed in the dock; the same answer offered twice is listed once. */
     const selectedActions = (selectedId !== null ? (optionsByCard.get(selectedId) ?? []) : []).filter(
@@ -1410,9 +1454,12 @@ function MatchTable({
         const rect = rectOf(el);
         if (!rect) return;
         if (hand) {
-            const i = me ? me.hand.findIndex((c) => c.id === card.id) : -1;
-            const mid = ((me?.hand.length ?? 1) - 1) / 2;
-            setHoveredCard({ card, rect, source: 'hand', from: { rotate: (i - mid) * 4, width: rect.width } });
+            setHoveredCard({
+                card,
+                rect,
+                source: 'hand',
+                from: { rotate: Number(hand.dataset.angle), width: hand.offsetWidth * stage.scale },
+            });
             return;
         }
         setHoveredCard({ card, rect, source, beside: true });
@@ -1624,12 +1671,8 @@ function MatchTable({
                     onHoldEnd={() => releaseZoom(card)}
                     onDetails={() => setInspected(card)}
                     frame={frameVarsFor(card)}
-                    face={
-                        <>
-                            <StageFace card={card} mode={faceMode} sleeveId={seatSleeve(seat)} bare={w < 60} />
-                            <span className="stage-foil" aria-hidden="true" />
-                        </>
-                    }
+                    faceDown={hiddenFace(card)}
+                    face={<StageFace card={card} mode={faceMode} sleeveId={seatSleeve(seat)} bare={w < 60} />}
                 />
             </div>
         );
@@ -1651,7 +1694,6 @@ function MatchTable({
         myRowCx,
         opponentRowShift,
         boardLayout,
-        stageBackground,
         fieldX,
         fieldW,
         myFieldW,
@@ -1811,16 +1853,6 @@ function MatchTable({
             pivot: L.me.matBottom,
             fields: [myFrame, ...opponentFrames],
         };
-        const stageBackground = L.multi
-            ? [
-                  ...L.opponent.panels.map(
-                      (panel, i) =>
-                          `radial-gradient(40% 50% at ${((panel.cx / W) * 100).toFixed(1)}% -6%, ${tintFor(opponents[i].seat, mySeat, opponents)}66, transparent 70%)`,
-                  ),
-                  'radial-gradient(110% 60% at 50% 106%, rgb(255 90 61 / 0.42), rgb(255 90 61 / 0) 62%)',
-                  'radial-gradient(ellipse at 50% 50%, #1b1f33 0%, #0d0f1a 70%, #07080d 100%)',
-              ].join(', ')
-            : undefined;
         return {
             shift,
             pileCard,
@@ -1836,7 +1868,6 @@ function MatchTable({
             myRowCx,
             opponentRowShift,
             boardLayout,
-            stageBackground,
             fieldX,
             fieldW,
             myFieldW,
@@ -1929,13 +1960,13 @@ function MatchTable({
             <div
                 ref={fieldRef}
                 className="stage stage-real"
+                inert={choosingCards && prompt?.kind !== 'arrange'}
                 style={{
                     width: W,
                     height: stage.height,
                     transform: `scale(${stage.scale})`,
                     ['--stage-scale' as string]: String(stage.scale),
-                    ['--opp-tint' as string]: opponents[0] ? tintOf(opponents[0].seat) : SEAT_TINTS[0],
-                    ...(stageBackground ? { background: stageBackground } : {}),
+                    ['--mat-light' as string]: playmat.glow,
                 }}
             >
                 <BoardPlane layout={boardLayout} glow={playmat.glow} flat={boardView === 'flat'} angle={L.tilt}>
@@ -1943,7 +1974,7 @@ function MatchTable({
                         layout={boardLayout}
                         playmatId={playmat.id}
                         glow={playmat.glow}
-                        angle={boardView === 'flat' ? 0 : L.tilt}
+                        sleeves={[sleeveId, ...opponents.map((player) => seatSleeve(player.seat))]}
                         detail={stage.scale}
                     />
                     {/* The opponents' half: dropping a dragged attacker anywhere here attacks. */}
@@ -2196,52 +2227,40 @@ function MatchTable({
                     </div>
                 )}
 
-                {hand.map((card, i) => {
-                    const mid = (hand.length - 1) / 2;
-                    const dy = (i - mid) * (i - mid) * 4;
-                    return (
-                        <div
-                            key={card.id}
-                            className="stage-hand-card"
-                            data-hand-card={card.id}
-                            data-raised={selectedId === card.id ? '' : undefined}
-                            style={{
-                                left: handLeft + i * handStep,
-                                top: handBox.top + dy,
-                                zIndex: 30 + i,
-                                transform: `rotate(${(i - mid) * 4}deg)`,
-                                ['--raise' as string]: `${-(36 * handScaleValue + dy)}px`,
-                            }}
-                            onPointerEnter={(e) => {
-                                // A finger has no hover: on a touch screen a card is held for a closer look.
-                                const rect = e.pointerType === 'mouse' ? rectOf(e.currentTarget) : null;
-                                if (rect) {
-                                    setHoveredCard({
-                                        card,
-                                        rect,
-                                        source: 'hand',
-                                        from: { rotate: (i - mid) * 4, width: handBox.width * stage.scale },
-                                    });
-                                }
-                            }}
-                            onPointerLeave={(e) => {
-                                // A held finger's zoom stays until the finger lifts (onHoldEnd), wherever it slides.
-                                if (e.pointerType === 'mouse')
-                                    setHoveredCard((c) => (c?.card.id === card.id ? null : c));
-                            }}
-                        >
-                            <BoardCard
-                                card={card}
-                                width={handBox.width}
-                                zone={zoneOf(mySeat, 'hand')}
-                                {...boardProps(card)}
-                                onTap={() => handTap(card)}
-                                onDrop={(dropZone) => dropOnTable(card, dropZone)}
-                                sleeveId={sleeveId}
-                            />
-                        </div>
-                    );
-                })}
+                <HandFan
+                    key={`${view.match_id}:${mySeat}`}
+                    cards={hand}
+                    selectedId={selectedId}
+                    left={handLeft}
+                    top={handBox.top}
+                    step={handStep}
+                    scale={stage.scale}
+                    size={handScaleValue}
+                    onHover={(card, el, rotate) => {
+                        const rect = rectOf(el);
+                        if (rect)
+                            setHoveredCard({
+                                card,
+                                rect,
+                                source: 'hand',
+                                from: { rotate, width: handBox.width * stage.scale },
+                            });
+                    }}
+                    onLeave={releaseZoom}
+                >
+                    {(card, drag) => (
+                        <BoardCard
+                            card={card}
+                            width={handBox.width}
+                            zone={zoneOf(mySeat, 'hand')}
+                            {...boardProps(card)}
+                            onTap={() => handTap(card)}
+                            handDrag={drag}
+                            onDrop={(dropZone) => dropOnTable(card, dropZone)}
+                            sleeveId={sleeveId}
+                        />
+                    )}
+                </HandFan>
 
                 {logOpen && (
                     <GameLog
@@ -2404,7 +2423,13 @@ function MatchTable({
                     className="spell-resolve-flash pointer-events-none fixed top-1/2 left-1/2 z-40 h-40 w-40 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-gold/70 bg-gold/10"
                 />
             )}
-            <TableArrows combat={view.combat} stack={view.stack} players={view.players} scale={stage.scale} />
+            <TableArrows
+                combat={view.combat}
+                stack={choosingCards || isTargetingPrompt || finished ? [] : view.stack}
+                players={view.players}
+                scale={stage.scale}
+                collapsed={stackCollapsed}
+            />
             {showFps && <FpsMeter />}
             <TurnBanner turn={view.turn} activeSeat={view.active_seat} mySeat={mySeat} seatName={seatName} />
             <LifeFlash life={me.life} />
@@ -2544,6 +2569,7 @@ function BoardCard({
     onHoldEnd,
     onDetails,
     onDrop,
+    handDrag,
     combat,
     styleMode = 'full',
 }: {
@@ -2560,6 +2586,7 @@ function BoardCard({
     onHoldEnd: () => void;
     onDetails: () => void;
     onDrop?: (zone: string) => void;
+    handDrag?: HandDrag;
 }) {
     const playable = options.length > 0;
     return (
@@ -2588,6 +2615,7 @@ function BoardCard({
                 onHoldEnd={onHoldEnd}
                 onDetails={onDetails}
                 onDrop={onDrop}
+                handDrag={handDrag}
                 combat={combat}
                 styleMode={styleMode}
             />

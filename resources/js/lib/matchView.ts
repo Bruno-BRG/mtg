@@ -69,6 +69,7 @@ export function cardFromView(view: CardView): Card {
     const loyalty = loyaltyCounters(view.counters);
     const card = makeCard({
         id: view.id,
+        controller_seat: hiddenFace(view) ? undefined : view.controller_seat,
         name: view.name,
         scryfall_id: view.scryfall_id ?? '',
         type_line: view.type_line,
@@ -112,6 +113,7 @@ export function stackCard(item: StackItem): Card {
     const typeLine =
         item.kind === 'trigger' ? 'Triggered Ability' : item.kind === 'ability' ? 'Activated Ability' : 'Spell';
     return makeCard({
+        controller_seat: item.controller_seat,
         name: item.name,
         scryfall_id: item.scryfall_id ?? '',
         type_line: typeLine,
