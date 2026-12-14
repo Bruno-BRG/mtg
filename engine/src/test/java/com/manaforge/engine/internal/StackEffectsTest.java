@@ -677,6 +677,60 @@ class StackEffectsTest {
         assertThat(view.players().get(1).life()).as("and the point aimed at the bot").isEqualTo(18);
     }
 
+    @Test
+    void deflectingSwatTargetsTheSpellAndRedirectsIt() {
+        // Deflecting Swat must target the spell on the stack, not the card that hosts it: the card is not what
+        // ChangeTargets sees, so choosing it lets the spell resolve with its old target.
+        DeckSpec deck = new DeckSpec("Swats",
+                List.of(card("Mountain", 24), card("Deflecting Swat", 6)), List.of());
+        DeckSpec bot = new DeckSpec("Spears",
+                List.of(card("Mountain", 24), card("Searing Spear", 6)), List.of());
+        MatchView view = toPriority(engine, engine.start(match("deflecting-swat", 3, deck, bot)));
+
+        for (int step = 0; step < 1500; step++) {
+            if (view.prompt() == null) {
+                throw new AssertionError("The match ended before a Searing Spear could be redirected");
+            }
+            boolean spearWaits = view.stack().stream().anyMatch(item -> "Searing Spear".equals(item.name()));
+            if ("priority".equals(kind(view)) && spearWaits && castable(view, "Deflecting Swat") != null) {
+                break;
+            }
+            if ("priority".equals(kind(view))) {
+                OptionView land = playableLand(view);
+                view = submit(view, land != null ? land : answerDefault(view));
+            } else if ("pay_mana".equals(kind(view))) {
+                view = submit(view, autoPay(view));
+            } else {
+                view = submit(view, answerDefault(view));
+            }
+        }
+        assertThat(kind(view)).as("a Spear waits on the stack with mana for Deflecting Swat").isEqualTo("priority");
+
+        view = submit(view, castable(view, "Deflecting Swat"));
+        assertThat(kind(view)).isEqualTo("target");
+        assertThat(view.prompt().options()).filteredOn(option -> option.label().contains("Searing Spear"))
+                .extracting(OptionView::label).as("only the spell on the stack, never its host card")
+                .containsExactly("On the stack: Searing Spear");
+        view = submit(view, onStack(view, "Searing Spear"));
+        view = autoPayAll(view);
+
+        for (int step = 0; step < 12 && !"confirm".equals(kind(view)); step++) {
+            view = submit(view, answerDefault(view));
+        }
+        assertThat(kind(view)).isEqualTo("confirm");
+        view = submit(view, optionKind(view, "confirm"));
+        assertThat(kind(view)).as("the redirect asks for the spell's new target: " + labels(view)).isEqualTo("target");
+        assertThat(view.prompt().title()).contains("New target for Searing Spear");
+        assertThat(view.prompt().options()).extracting(OptionView::label).contains("You", "Forge bot");
+        view = submit(view, targetPlayer(view, 1));
+
+        int myLife = view.players().get(0).life();
+        int botLife = view.players().get(1).life();
+        view = resolveAll(view);
+        assertThat(view.players().get(0).life()).as("the redirected Spear no longer hits this seat").isEqualTo(myLife);
+        assertThat(view.players().get(1).life()).as("it hits the bot instead").isEqualTo(botLife - 3);
+    }
+
     // ---- helpers ----
 
     private MatchView submit(MatchView view, OptionView option) {

@@ -538,7 +538,16 @@ final class HumanController extends PlayerControllerAi {
     }
 
     private List<GameObject> targets(SpellAbility spell) {
-        var candidates = new ArrayList<GameObject>(spell.getTargetRestrictions().getAllCandidates(spell));
+        var candidates = new ArrayList<GameObject>();
+        for (GameObject candidate : spell.getTargetRestrictions().getAllCandidates(spell)) {
+            // A spell on the stack is targeted as its SpellAbility, which the loop below adds. Offering its host card as
+            // well gives the seat a second "Searing Spear #60" choice that effects such as ChangeTargets do not see as
+            // a spell, so the spell resolves with its old target.
+            if (candidate instanceof Card card && card.isInZone(ZoneType.Stack)) {
+                continue;
+            }
+            candidates.add(candidate);
+        }
         for (var entry : player.getGame().getStack()) {
             var target = entry.getSpellAbility();
             if (target != spell && target.getHostCard() != spell.getHostCard() && spell.canTarget(target)) {
