@@ -13,7 +13,7 @@
 
     <groupId>com.manaforge</groupId>
     <artifactId>manaforge-backend</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>1.0.0</version>
     <name>manaforge-backend</name>
     <description>ManaForge web and persistence layer on Spring Boot</description>
 
