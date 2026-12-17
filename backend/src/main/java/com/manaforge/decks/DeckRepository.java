@@ -184,6 +184,18 @@ public class DeckRepository {
         return keys.getKey().longValue();
     }
 
+    /** Copies every line of one deck to another, keeping quantity, zone, finish and custom art. */
+    public void copyCards(long sourceDeckId, long targetDeckId) {
+        var now = Times.utcNow();
+        jdbc.sql("INSERT INTO deck_cards (deck_id, card_id, quantity, zone, finish, custom_art_seed, created_at, "
+                        + "updated_at) SELECT :targetDeckId, card_id, quantity, zone, finish, custom_art_seed, :now, "
+                        + ":now FROM deck_cards WHERE deck_id = :sourceDeckId ORDER BY id")
+                .param("sourceDeckId", sourceDeckId)
+                .param("targetDeckId", targetDeckId)
+                .param("now", now)
+                .update();
+    }
+
     public void updateCard(long deckCardId, long cardId, int quantity, String zone, String finish, String customArtSeed) {
         jdbc.sql("UPDATE deck_cards SET card_id = :cardId, quantity = :quantity, zone = :zone, finish = :finish, "
                         + "custom_art_seed = :customArtSeed, updated_at = :now WHERE id = :id")

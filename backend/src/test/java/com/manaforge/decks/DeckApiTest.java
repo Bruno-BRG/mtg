@@ -303,6 +303,70 @@ class DeckApiTest extends ApiTest {
         assertThat(refused.at("/errors/scryfall_id/0").asText()).isNotBlank();
     }
 
+    @Test
+    void copyingAPublicDeckCreatesAPrivateCopyOwnedByTheCaller() throws Exception {
+        MockHttpSession owner = register("Owner");
+        MockHttpSession reader = register("Reader");
+        String commander = unique("Atraxa");
+        String card = unique("Sol Ring");
+        insertCard(commander);
+        insertCard(card);
+        long source = call(send(post("/api/decks/import"), Map.of(
+                        "name", "Shared Deck",
+                        "format", "commander",
+                        "text", "1 " + commander + "\n2 " + card)),
+                owner,
+                201).at("/deck/id").asLong();
+        long line = call(get("/api/decks/{id}", source), owner, 200).at("/cards/0/id").asLong();
+        call(send(patch("/api/decks/{id}/cards/{deckCardId}", source, line),
+                Map.of("finish", "foil", "zone", "commander")), owner, 200);
+        call(send(patch("/api/decks/{id}", source),
+                Map.of("description", "A shared list", "is_public", true, "sleeve_style", "obsidian-dragon")),
+                owner, 200);
+
+        JsonNode copied = call(csrfPost("/api/decks/{id}/copy", source), reader, 201);
+        long copyId = copied.at("/deck/id").asLong();
+
+        assertThat(copyId).isNotEqualTo(source);
+        assertThat(copied.at("/deck/name").asText()).isEqualTo("Shared Deck (copy)");
+        assertThat(copied.at("/deck/format").asText()).isEqualTo("commander");
+        assertThat(copied.at("/deck/description").asText()).isEqualTo("A shared list");
+        assertThat(copied.at("/deck/sleeve_style").asText()).isEqualTo("obsidian-dragon");
+        assertThat(copied.at("/deck/is_public").asBoolean()).isFalse();
+        JsonNode detail = call(get("/api/decks/{id}", copyId), reader, 200);
+        assertThat(detail.at("/can_edit").asBoolean()).isTrue();
+        assertThat(detail.at("/owner_name").asText()).isEqualTo("Reader");
+        List<String> names = new ArrayList<>();
+        detail.get("cards").forEach(item -> names.add(item.at("/card/name").asText()));
+        assertThat(names).containsExactlyInAnyOrder(commander, card);
+        JsonNode copiedLines = detail.get("cards");
+        int total = 0;
+        for (JsonNode copiedLine : copiedLines) {
+            total += copiedLine.get("quantity").asInt();
+            if (copiedLine.at("/card/name").asText().equals(commander)) {
+                assertThat(copiedLine.get("zone").asText()).isEqualTo("commander");
+                assertThat(copiedLine.get("finish").asText()).isEqualTo("foil");
+            }
+        }
+        assertThat(total).isEqualTo(3);
+        call(get("/api/decks/{id}", copyId), owner, 404);
+        call(csrfPost("/api/decks/{id}/copy", source), null, 401);
+    }
+
+    @Test
+    void aPrivateDeckCannotBeCopiedBySomeoneElseButItsOwnerCanCopyIt() throws Exception {
+        MockHttpSession owner = register("Owner");
+        MockHttpSession other = register("Other");
+        String card = unique("Ponder");
+        insertCard(card);
+        long source = importDeck(owner, "Private List", card);
+
+        call(csrfPost("/api/decks/{id}/copy", source), other, 404);
+        JsonNode copy = call(csrfPost("/api/decks/{id}/copy", source), owner, 201);
+        assertThat(copy.at("/deck/name").asText()).isEqualTo("Private List (copy)");
+        assertThat(copy.at("/deck/is_public").asBoolean()).isFalse();
+    }
+
     private static List<Long> ids(JsonNode decks) {
         List<Long> ids = new ArrayList<>();
         decks.forEach(summary -> ids.add(summary.at("/deck/id").asLong()));

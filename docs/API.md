@@ -53,6 +53,7 @@ and its secret on `/api/auth/mobile/finish`. A code is single use and lasts two 
 | POST | `/api/decks/import` | `{ name, format, text, list_format? }` (`list_format`: `text` (default), `moxfield`, `archidekt`, `mtggoldfish`, `arena`; MTGGoldfish reads a blank line as the start of the sideboard) | `201 { deck, imported: number, unresolved: string[] }`. The deck starts private (`is_public: false`). `422` with `errors.cards` when a card breaks the format; nothing is saved. |
 | GET | `/api/decks/{id}` | — | `200 { deck, cards: DeckCardWithCard[], power: DeckPower, owner_name, can_edit, legality, value, cover }` |
 | GET | `/api/decks/{id}/profile` | — | `200 DeckProfile`: the deck read the way a player reads one. Same access as `GET /api/decks/{id}`. See below. |
+| POST | `/api/decks/{id}/copy` | — | `201 { deck }`: a private copy of a deck the caller can see (their own or a public one), owned by the caller, named `<name> (copy)`, with every card line (zone, finish, art), format, description and look kept. `404` for a private deck of someone else. |
 | PATCH | `/api/decks/{id}` | `{ name?, format?, description?, is_public?, sleeve_style?, playmat_style? }` | `200 { deck }`. A format change answers `422` with `errors.cards` when the cards break the new format. `sleeve_style` and `playmat_style` must be ids the app offers, or `422` with `errors`. |
 | DELETE | `/api/decks/{id}` | — | `204` |
 | POST | `/api/decks/{id}/cards` | `{ scryfall_id, quantity, zone, finish? }` | `201 { card: DeckCardWithCard }`. `422` with `errors.cards` when the card is over its format's copy limit or outside its card pool; nothing is saved. |
@@ -328,4 +329,7 @@ installer, and treats a version below `min_version_code` as too old to play onli
 `CatalogCard` is a printing as the phone stores it: `{ id, scryfall_id, name, mana_cost, cmc, type_line, oracle_text,
 flavor_text, colors, color_identity, power, toughness, loyalty, rarity, set_code, set_name, collector_number, artist,
 keywords }`, with no image addresses: the phone downloads images from Scryfall by id. Printings are only ever added, and
-their ids never change, so a phone keeps the last id it read and asks for what came after it.
+their ids never change, so a phone keeps the last id it read and asks for what came after it. The catalog also holds
+script-only cards Forge has a script for but Scryfall has no printing of (Arena's "A-" cards, for one): their
+`scryfall_id` is a name-made UUID v3 instead of a Scryfall UUID v4 they have no image for, so the phone skips them when
+counting or downloading images.

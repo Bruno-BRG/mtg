@@ -1,10 +1,12 @@
 import { CustomSelect } from '../../components/CustomSelect';
 import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import {
+    ArrowLeft,
     ArrowLeftRight,
     ChevronDown,
     Cog,
+    Copy,
     Crown,
     FlaskConical,
     Gem,
@@ -158,7 +160,10 @@ interface DeckViewProps {
 function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckViewProps) {
     usePageTitle(`${deck.name} — ManaForge`);
     const navigate = useNavigate();
-    const { showToast } = useSession();
+    const location = useLocation();
+    const { user, showToast } = useSession();
+    const canCopy = Boolean(user) && !canEdit;
+    const [copying, setCopying] = useState(false);
 
     /** Runs a change, then reloads the deck so the view shows what the server kept. */
     const mutate = (request: Promise<unknown>, after?: () => void) => {
@@ -417,11 +422,32 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
             .catch((failure: unknown) => showToast(errorMessage(failure, 'The table could not be created.')));
     };
 
+    const goBack = () => {
+        if (location.key && location.key !== 'default') {
+            void navigate(-1);
+            return;
+        }
+        const from = (location.state as { from?: string } | null)?.from;
+        void navigate(from && from.startsWith('/decks') ? from : '/decks');
+    };
+
     const deleteDeck = () => {
         if (!window.confirm(`Delete "${deck.name}" and all of its cards? This cannot be undone.`)) return;
         api.del(`/api/decks/${deck.id}`)
             .then(() => navigate('/decks'))
             .catch((failure: unknown) => showToast(errorMessage(failure, 'The deck could not be deleted.')));
+    };
+
+    const copyDeck = () => {
+        if (copying) return;
+        setCopying(true);
+        api.post<{ deck: Deck }>(`/api/decks/${deck.id}/copy`)
+            .then(({ deck: copy }) => {
+                showToast(`Saved "${copy.name}" to your decks.`);
+                void navigate(`/decks/${copy.id}`);
+            })
+            .catch((failure: unknown) => showToast(errorMessage(failure, 'The deck could not be copied.')))
+            .finally(() => setCopying(false));
     };
 
     const saveCosmetics = (e: React.FormEvent) => {
@@ -472,6 +498,10 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
         <AppLayout>
             <header className="sx-dhead">
                 <div className="sx-col" style={{ gap: 8 }}>
+                    <button type="button" onClick={goBack} className="sx-btn-s" style={{ width: 'fit-content' }}>
+                        <ArrowLeft className="h-3.5 w-3.5" />
+                        Back
+                    </button>
                     <h1 className="sx-h1 sx-dtitle" style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
                         {deck.name}
                     </h1>
@@ -518,6 +548,12 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                 </div>
 
                 <div className="sx-row wrap">
+                    {canCopy && (
+                        <button type="button" onClick={copyDeck} disabled={copying} className="sx-btn-p">
+                            <Copy className="h-4 w-4" strokeWidth={2} />
+                            {copying ? 'Copying…' : 'Copy to my decks'}
+                        </button>
+                    )}
                     {canEdit && (
                         <button type="button" onClick={() => setShowCosmetics(!showCosmetics)} className="sx-btn-s">
                             <Palette className="h-4 w-4" strokeWidth={1.75} />
@@ -534,7 +570,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                         <Play className="h-3.5 w-3.5 fill-current" />
                         Playtest
                     </button>
-                    <a href="#bracket-goal" className="sx-btn-p">
+                    <a href="#bracket-goal" className={canCopy ? 'sx-btn-s' : 'sx-btn-p'}>
                         <Target className="h-4 w-4" strokeWidth={2} />
                         Tune deck
                     </a>

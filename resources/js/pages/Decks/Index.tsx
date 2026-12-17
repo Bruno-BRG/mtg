@@ -1,6 +1,6 @@
 import { CustomSelect } from '../../components/CustomSelect';
 import React, { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Check, Play, Search, X } from 'lucide-react';
 import { AppLayout } from '../../layouts/AppLayout';
 import { SxPips, ringStyle } from '../../components/SxPips';
@@ -162,11 +162,28 @@ export default function DecksIndex() {
             .catch((failure: unknown) => showToast(errorMessage(failure, 'The table could not be created.')));
     };
 
-    const [chosenTab, setTab] = useState<'mine' | 'community' | null>(null);
-    const tab = chosenTab ?? (user && myDecks.length > 0 ? 'mine' : 'community');
-    const [formatFilter, setFormatFilter] = useState('all');
-    const [query, setQuery] = useState('');
-    const [sort, setSort] = useState<'recent' | 'name' | 'size'>('recent');
+    // The list's tab and filters live in the URL, so Back from a deck and a shared link return to the same view.
+    const [searchParams, setSearchParams] = useSearchParams();
+    const defaultTab = user && myDecks.length > 0 ? 'mine' : 'community';
+    const requestedTab = searchParams.get('tab');
+    const tab = user && requestedTab === 'mine' ? 'mine' : requestedTab === 'community' ? 'community' : defaultTab;
+    const formatFilter = searchParams.get('format') ?? 'all';
+    const query = searchParams.get('q') ?? '';
+    const requestedSort = searchParams.get('sort');
+    const sort: 'recent' | 'name' | 'size' =
+        requestedSort === 'name' || requestedSort === 'size' ? requestedSort : 'recent';
+
+    const updateSearch = (mutate: (next: URLSearchParams) => void) => {
+        setSearchParams(
+            (current) => {
+                const next = new URLSearchParams(current);
+                mutate(next);
+                return next;
+            },
+            { replace: true },
+        );
+    };
+    const listUrl = searchParams.toString() ? `/decks?${searchParams.toString()}` : '/decks';
 
     const source = tab === 'mine' ? myDecks : publicDecks;
     const formats = useMemo(
@@ -206,10 +223,12 @@ export default function DecksIndex() {
                     <button
                         key={t.id}
                         type="button"
-                        onClick={() => {
-                            setTab(t.id);
-                            setFormatFilter('all');
-                        }}
+                        onClick={() =>
+                            updateSearch((next) => {
+                                next.set('tab', t.id);
+                                next.delete('format');
+                            })
+                        }
                         className={`sx-tab${tab === t.id ? ' on' : ''}`}
                     >
                         {t.label}
@@ -224,7 +243,13 @@ export default function DecksIndex() {
                     <input
                         type="text"
                         value={query}
-                        onChange={(e) => setQuery(e.target.value)}
+                        onChange={(e) => {
+                            const value = e.target.value;
+                            updateSearch((next) => {
+                                if (value) next.set('q', value);
+                                else next.delete('q');
+                            });
+                        }}
                         placeholder="Search decks or commanders"
                         aria-label="Search decks or commanders"
                     />
@@ -255,7 +280,12 @@ export default function DecksIndex() {
                     <button
                         key={f}
                         type="button"
-                        onClick={() => setFormatFilter(f)}
+                        onClick={() =>
+                            updateSearch((next) => {
+                                if (f === 'all') next.delete('format');
+                                else next.set('format', f);
+                            })
+                        }
                         className={`sx-fpill${formatFilter === f ? ' on' : ''}`}
                     >
                         {f === 'all' ? 'All' : f}
@@ -271,7 +301,12 @@ export default function DecksIndex() {
                     <CustomSelect
                         compact
                         value={String(sort)}
-                        onChange={(v) => setSort(v as typeof sort)}
+                        onChange={(v) =>
+                            updateSearch((next) => {
+                                if (v === 'recent') next.delete('sort');
+                                else next.set('sort', v);
+                            })
+                        }
                         options={[
                             { value: 'recent', label: 'Recently edited' },
                             { value: 'name', label: 'Name' },
@@ -307,7 +342,12 @@ export default function DecksIndex() {
                         const art = coverArt(item);
                         const edited = editedAgo(item.deck.updated_at);
                         return (
-                            <Link key={item.deck.id} to={`/decks/${item.deck.id}`} className="sx-panel sx-deck">
+                            <Link
+                                key={item.deck.id}
+                                to={`/decks/${item.deck.id}`}
+                                state={{ from: listUrl }}
+                                className="sx-panel sx-deck"
+                            >
                                 {art && <img className="sx-deck-bg" src={art} alt="" loading="lazy" />}
                                 <div className="sx-deck-scrim" />
 

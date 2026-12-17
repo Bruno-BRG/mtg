@@ -127,6 +127,37 @@ public class DeckService {
     }
 
     /**
+     * A private copy of a deck the caller can see (their own or a public one), under their account. It keeps every
+     * card line with its zone, finish and chosen art, and the source's format, description and look.
+     */
+    @Transactional
+    public DeckRecord copy(AuthPrincipal principal, long sourceId) {
+        DeckRecord source = decks.find(sourceId).orElseThrow(() -> ApiException.notFound("Deck not found."));
+        if (!source.isPublic() && source.userId() != principal.id()) {
+            throw ApiException.notFound("Deck not found.");
+        }
+        long id = decks.insert(
+                principal.id(),
+                copyName(source.name()),
+                source.format(),
+                source.description(),
+                source.sleeveStyle(),
+                source.playmatStyle(),
+                false);
+        decks.copyCards(sourceId, id);
+        decks.updateIdentity(id, source.colorIdentity(), source.commanderName());
+        return decks.find(id).orElseThrow();
+    }
+
+    private static String copyName(String name) {
+        String suffix = " (copy)";
+        String base = name.length() + suffix.length() <= 100
+                ? name
+                : name.substring(0, 100 - suffix.length()).stripTrailing();
+        return base + suffix;
+    }
+
+    /**
      * A copy of a deck with the tuner's swaps made: each swap takes one copy of its out card from the mainboard and puts
      * one copy of its in card there. The copy belongs to owner, keeps the source's format and look, and is public when
      * asked (a bot's tuned deck is, so its table can read it).

@@ -66,6 +66,13 @@ class DeckController {
         return decks.profile(principal, id);
     }
 
+    /** A private copy of a deck the caller can see: their own or a public one. */
+    @PostMapping("/{id}/copy")
+    @ResponseStatus(HttpStatus.CREATED)
+    DeckEnvelope copy(@AuthenticationPrincipal AuthPrincipal principal, @PathVariable("id") long id) {
+        return new DeckEnvelope(decks.copy(principal, id));
+    }
+
     @PatchMapping("/{id}")
     DeckEnvelope update(
             @AuthenticationPrincipal AuthPrincipal principal,
