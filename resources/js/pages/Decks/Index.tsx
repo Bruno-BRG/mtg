@@ -1,7 +1,7 @@
 import { CustomSelect } from '../../components/CustomSelect';
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { Check, Play, Search, X } from 'lucide-react';
+import { Check, Play, Search, Trash2, X } from 'lucide-react';
 import { AppLayout } from '../../layouts/AppLayout';
 import { SxPips, ringStyle } from '../../components/SxPips';
 import { SleeveBack } from '../../components/SleeveBack';
@@ -106,6 +106,7 @@ export default function DecksIndex() {
 
     const [showImport, setShowImport] = useState(false);
     const [showCreate, setShowCreate] = useState(false);
+    const [deletingId, setDeletingId] = useState<number | null>(null);
 
     const importForm = useForm({
         name: '',
@@ -160,6 +161,19 @@ export default function DecksIndex() {
         })
             .then(({ table }) => navigate(`/tables/${table.code}`, { state: { playerDeckId: summary.deck.id } }))
             .catch((failure: unknown) => showToast(errorMessage(failure, 'The table could not be created.')));
+    };
+
+    const deleteDeck = (summary: DeckSummary) => {
+        const { deck } = summary;
+        if (!window.confirm(`Delete "${deck.name}" and all of its cards? This cannot be undone.`)) return;
+        setDeletingId(deck.id);
+        api.del(`/api/decks/${deck.id}`)
+            .then(() => {
+                showToast(`Deleted "${deck.name}".`);
+                mine.reload();
+            })
+            .catch((failure: unknown) => showToast(errorMessage(failure, 'The deck could not be deleted.')))
+            .finally(() => setDeletingId(null));
     };
 
     // The list's tab and filters live in the URL, so Back from a deck and a shared link return to the same view.
@@ -403,18 +417,36 @@ export default function DecksIndex() {
                                 <div className="sx-deck-foot">
                                     {item.total_cards > 0 && <PowerLine power={item.power} />}
                                     <span className="sx-chip capitalize">{item.deck.format}</span>
-                                    <button
-                                        type="button"
-                                        onClick={(e) => {
-                                            e.preventDefault();
-                                            launchPlaytest(item);
-                                        }}
-                                        title="Playtest"
-                                        aria-label={`Playtest ${item.deck.name}`}
-                                        className="sx-playbtn"
-                                    >
-                                        <Play className="h-3 w-3 fill-current" />
-                                    </button>
+                                    <span className="sx-deck-actions">
+                                        {tab === 'mine' && (
+                                            <button
+                                                type="button"
+                                                onClick={(e) => {
+                                                    e.preventDefault();
+                                                    e.stopPropagation();
+                                                    deleteDeck(item);
+                                                }}
+                                                disabled={deletingId === item.deck.id}
+                                                title="Delete deck"
+                                                aria-label={`Delete ${item.deck.name}`}
+                                                className="sx-playbtn sx-deckdel"
+                                            >
+                                                <Trash2 className="h-3.5 w-3.5" />
+                                            </button>
+                                        )}
+                                        <button
+                                            type="button"
+                                            onClick={(e) => {
+                                                e.preventDefault();
+                                                launchPlaytest(item);
+                                            }}
+                                            title="Playtest"
+                                            aria-label={`Playtest ${item.deck.name}`}
+                                            className="sx-playbtn"
+                                        >
+                                            <Play className="h-3 w-3 fill-current" />
+                                        </button>
+                                    </span>
                                 </div>
                             </Link>
                         );

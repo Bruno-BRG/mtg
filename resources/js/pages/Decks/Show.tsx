@@ -497,7 +497,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
     return (
         <AppLayout>
             <header className="sx-dhead">
-                <div className="sx-col" style={{ gap: 8 }}>
+                <div className="sx-col sx-dhead-main" style={{ gap: 8 }}>
                     <button type="button" onClick={goBack} className="sx-btn-s" style={{ width: 'fit-content' }}>
                         <ArrowLeft className="h-3.5 w-3.5" />
                         Back
@@ -547,7 +547,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                     )}
                 </div>
 
-                <div className="sx-row wrap">
+                <div className="sx-dhead-actions">
                     {canCopy && (
                         <button type="button" onClick={copyDeck} disabled={copying} className="sx-btn-p">
                             <Copy className="h-4 w-4" strokeWidth={2} />

@@ -1774,12 +1774,22 @@
 }
 /* Deck editor, in the order of pages/Decks/Show.tsx */
 .sx-dhead {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 12px 24px;
+    margin-bottom: 8px;
+}
+.sx-dhead-main {
+    min-width: 0;
+}
+.sx-dhead-actions {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 24px;
-    margin-bottom: 8px;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px 12px;
+    max-width: 100%;
 }
 .sx-dtitle {
     font-size: 36px;
@@ -2327,6 +2337,15 @@
     gap: 8px;
     padding: 0 16px 16px;
 }
+.sx-deck-actions {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.sx-deck-actions .sx-playbtn {
+    margin-left: 0;
+}
 .sx-playbtn {
     margin-left: auto;
     width: 32px;
@@ -2339,6 +2358,17 @@
     box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18);
     color: #b9bccb;
     flex: none;
+}
+.sx-playbtn.sx-deckdel {
+    color: #ef7b86;
+}
+.sx-playbtn.sx-deckdel:hover:not(:disabled) {
+    color: #ff9ba4;
+    box-shadow: 0 0 0 1px rgba(239, 123, 134, 0.5);
+}
+button.sx-playbtn:disabled {
+    cursor: default;
+    opacity: 0.45;
 }
 .sx-decks {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -3002,6 +3032,9 @@ button.sx-sleeve {
     .sx-prof,
     .sx-dcols {
         grid-template-columns: 1fr !important;
+    }
+    .sx-dhead {
+        grid-template-columns: minmax(0, 1fr);
     }
     .sx-decks,
     .sx-tables {
