@@ -228,14 +228,6 @@ const SPECS = [
         removal: 5,
         draw: 6,
     }),
-    S('Commander Star Trek Borg', 'commander', '', {
-        commanderMatch: /Borg Queen/,
-        sets: ['TRC', 'TRK'],
-        themes: [tribe('Borg'), text(/proliferate|counter/i)],
-        ramp: 4,
-        removal: 4,
-        draw: 3,
-    }),
     S('Commander Star Trek Klingons', 'commander', '', {
         commanderMatch: /Worf/,
         sets: ['TRC', 'TRK'],
@@ -478,12 +470,6 @@ const SPECS = [
     S('Pauper Knights', 'pauper', 'W', { themes: [tribe('Knight'), keyword('First strike')], creatures: 16 }),
 
     // ----- Casual (any printing, so the themes can use whole universes)
-    S('Casual Star Trek Federation', 'casual', 'WU', {
-        sets: ['TRK', 'TRC'],
-        themes: [text(/Starfleet|Federation|crew|ship/i)],
-        removal: 4,
-        draw: 4,
-    }),
     S('Casual Star Trek Borg', 'casual', 'UB', {
         sets: ['TRK', 'TRC'],
         themes: [tribe('Borg'), text(/proliferate|counter/i)],

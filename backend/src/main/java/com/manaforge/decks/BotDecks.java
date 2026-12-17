@@ -39,7 +39,6 @@ public class BotDecks {
     static final List<Starter> STARTERS = List.of(
             // generated: tools/starter-decks/generate.mjs writes these; do not edit by hand
             new Starter("Commander Star Trek Federation", "commander", "commander-star-trek-federation.txt"),
-            new Starter("Commander Star Trek Borg", "commander", "commander-star-trek-borg.txt"),
             new Starter("Commander Star Trek Klingons", "commander", "commander-star-trek-klingons.txt"),
             new Starter("Commander Star Trek Science", "commander", "commander-star-trek-science.txt"),
             new Starter("Commander Hobbit Shire", "commander", "commander-hobbit-shire.txt"),
@@ -119,7 +118,6 @@ public class BotDecks {
             new Starter("Pauper Spirits", "pauper", "pauper-spirits.txt"),
             new Starter("Pauper Wizards", "pauper", "pauper-wizards.txt"),
             new Starter("Pauper Knights", "pauper", "pauper-knights.txt"),
-            new Starter("Casual Star Trek Federation", "casual", "casual-star-trek-federation.txt"),
             new Starter("Casual Star Trek Borg", "casual", "casual-star-trek-borg.txt"),
             new Starter("Casual Star Trek Klingons", "casual", "casual-star-trek-klingons.txt"),
             new Starter("Casual Super Hero Avengers", "casual", "casual-super-hero-avengers.txt"),
