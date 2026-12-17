@@ -180,8 +180,11 @@ class ScryfallCatalogUpdaterTest extends ApiTest {
 
         assertThat(pass.added()).containsExactlyInAnyOrder(rick, colon, rebalanced, borg);
         assertThat(cards.findByScryfallId(artCard)).as("an art card is not the card").isEmpty();
-        assertThat(cards.findByNameOrFrontFace(borg.toLowerCase(java.util.Locale.ROOT)).orElseThrow().setCode())
-                .isEqualTo("TRC");
+        CardRecord borgRow = cards.findByNameOrFrontFace(borg.toLowerCase(java.util.Locale.ROOT)).orElseThrow();
+        assertThat(borgRow.setCode()).isEqualTo("TRC");
+        assertThat(UUID.fromString(borgRow.scryfallId()).version())
+                .as("a script-only card has a name-made UUID v3 id, which phones skip for images")
+                .isEqualTo(3);
         CardRecord rickRow = cards.findByScryfallId(rickPrinting).orElseThrow();
         assertThat(rickRow.name()).as("Forge plays it by this name").isEqualTo(rick);
         assertThat(rickRow.oracleText()).isEqualTo("Text of " + rick);

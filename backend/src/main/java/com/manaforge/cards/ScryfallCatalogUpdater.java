@@ -607,7 +607,11 @@ public class ScryfallCatalogUpdater {
         return row;
     }
 
-    /** A catalog row from Forge's script alone, under an id made from the card's name, so it is the same each day. */
+    /**
+     * A catalog row from Forge's script alone, under an id made from the card's name (UUID v3, where real Scryfall
+     * printings are UUID v4), so it is the same each day. No picture exists on Scryfall for these ids; the phone's
+     * image downloader recognizes the v3 ids and leaves them out.
+     */
     private SqlParameterSource scriptOnlyRow(ScriptedCard card, LocalDateTime now) {
         ScriptedPrinting printing = card.printings().stream()
                 .filter(ScryfallCatalogUpdater::realSet)
