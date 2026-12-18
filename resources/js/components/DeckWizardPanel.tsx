@@ -325,7 +325,10 @@ export const DeckWizardPanel: React.FC<DeckWizardPanelProps> = ({ deck, cards, c
                     <span className="font-display text-lg text-ink tabular-nums">
                         {baseline ? synergyPct : '–'}
                         <span className="ml-1.5 text-[10px] text-ink-faint">
-                            · {baseline ? `${sharePct}% from EDHREC` : 'reading the deck'}
+                            ·{' '}
+                            {baseline
+                                ? `${sharePct}% ${baseline.source === 'edhrec' ? 'from EDHREC' : 'on plan'}`
+                                : 'reading the deck'}
                         </span>
                     </span>
                 </div>

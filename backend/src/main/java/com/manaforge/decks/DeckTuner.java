@@ -566,10 +566,12 @@ public class DeckTuner {
                         .toList();
                 FormatReport report = catalog.formatReport(key, new DeckLines(refs, List.of(), List.of()));
                 Set<String> banned = new HashSet<>();
-                for (String problem : report.cardProblems()) {
+                for (String problem : report.problems()) {
                     int at = problem.indexOf(" is not legal in ");
                     if (at > 0) {
                         banned.add(problem.substring(0, at));
+                    } else if (problem.startsWith("Forge does not know ") && problem.endsWith(".")) {
+                        banned.add(problem.substring("Forge does not know ".length(), problem.length() - 1));
                     }
                 }
                 unknown.forEach(card -> asked.put(key + "|" + card.name(), !banned.contains(card.name())));

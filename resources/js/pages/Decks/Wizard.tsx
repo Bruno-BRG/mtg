@@ -532,7 +532,7 @@ export default function DeckWizard() {
             .finally(() => setLoadingInfo(false));
     }
 
-    const themeOptions = info?.available && info.themes.length > 0 ? info.themes : FALLBACK_THEMES;
+    const themeOptions = info && info.themes.length > 0 ? info.themes : FALLBACK_THEMES;
     const themeLabel = (slug: string) => themeOptions.find((t) => t.slug === slug)?.label ?? slug;
 
     function toggleTheme(slug: string) {

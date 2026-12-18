@@ -10,6 +10,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -56,14 +57,30 @@ class DeckWizardController {
 
     private static final String[] BRACKET_SLUGS = {"exhibition", "core", "upgraded", "optimized", "cedh"};
 
+    /** Themes shown when EDHREC has no counts for a commander, so strategy tags are never left empty. */
+    private static final List<Theme> FALLBACK_THEMES = List.of(
+            new Theme("artifacts", "Artifacts", 0),
+            new Theme("tokens", "Tokens", 0),
+            new Theme("spellslinger", "Spellslinger", 0),
+            new Theme("blink", "Blink", 0),
+            new Theme("voltron", "Voltron", 0),
+            new Theme("aristocrats", "Aristocrats", 0),
+            new Theme("lifegain", "Lifegain", 0),
+            new Theme("landfall", "Landfall", 0),
+            new Theme("graveyard", "Graveyard", 0),
+            new Theme("counters", "+1/+1 Counters", 0),
+            new Theme("control", "Control", 0));
+
     private final JdbcClient jdbc;
     private final CardRepository cards;
     private final EdhrecClient edhrec;
+    private final DeckTuner tuner;
 
-    DeckWizardController(JdbcClient jdbc, CardRepository cards, EdhrecClient edhrec) {
+    DeckWizardController(JdbcClient jdbc, CardRepository cards, EdhrecClient edhrec, DeckTuner tuner) {
         this.jdbc = jdbc;
         this.cards = cards;
         this.edhrec = edhrec;
+        this.tuner = tuner;
     }
 
     record BuildRequest(
@@ -127,22 +144,43 @@ class DeckWizardController {
         String slug = EdhrecClient.slug(commander.name());
         Optional<JsonNode> page = edhrec.commander(slug, null, null, null);
         if (page.isEmpty()) {
-            return new CommanderInfo(slug, null, null, List.of(), Map.of(), null, List.of(), false);
+            return new CommanderInfo(slug, null, null, fallbackThemes(commander), Map.of(), null, List.of(), false);
         }
         JsonNode root = page.get();
         JsonNode card = root.path("container").path("json_dict").path("card");
         Map<String, Integer> brackets = new LinkedHashMap<>();
         root.path("bracket_counts").fields().forEachRemaining(e -> brackets.put(e.getKey(), e.getValue().asInt()));
         Integer lands = root.has("land") ? root.path("land").asInt() : null;
+        List<Theme> themes = themes(root);
+        if (themes.isEmpty()) {
+            themes = fallbackThemes(commander);
+        }
         return new CommanderInfo(
                 slug,
                 card.has("num_decks") ? card.path("num_decks").asInt() : null,
                 card.has("rank") ? card.path("rank").asInt() : null,
-                themes(root),
+                themes,
                 brackets,
                 lands,
                 combos(slug, 6),
                 true);
+    }
+
+    /** The commander's own themes first, then the usual ones, all with a zero deck count when EDHREC has none. */
+    private static List<Theme> fallbackThemes(CardRecord commander) {
+        List<Theme> out = new ArrayList<>();
+        java.util.Set<String> seen = new LinkedHashSet<>();
+        for (String id : CardTags.themes(commander)) {
+            if (seen.add(id)) {
+                out.add(new Theme(id, CardTags.theme(id).label(), 0));
+            }
+        }
+        for (Theme theme : FALLBACK_THEMES) {
+            if (seen.add(theme.slug())) {
+                out.add(theme);
+            }
+        }
+        return out;
     }
 
     /** EDHREC's most built commanders this week (trending), month (new) or two years (classic), in the catalog. */
@@ -230,6 +268,17 @@ class DeckWizardController {
             String theme = themes.get(i);
             edhrec.commander(slug, null, theme, null).ifPresent(page -> collect(page, 0.7, pool, resolved, allowed, commander));
         }
+        // Forge's own rules: cards banned in Commander (or only legal in another format, such as the A- Alchemy
+        // printings) never reach a proposal the deck page would then fail to save.
+        List<CardRecord> candidates = new ArrayList<>();
+        for (Candidate candidate : pool.values()) {
+            candidates.add(candidate.card);
+        }
+        Set<String> legalNames = new HashSet<>();
+        for (CardRecord legal : tuner.legalCards("commander", candidates)) {
+            legalNames.add(legal.name());
+        }
+        pool.values().removeIf(candidate -> !legalNames.contains(candidate.card.name()));
         if (pool.size() < 40) return Optional.empty();
 
         double lean = leanPct == null ? 0.5 : Math.clamp(leanPct, 0, 100) / 100.0;
@@ -852,6 +901,7 @@ class DeckWizardController {
                 + " FROM cards c WHERE " + CardRepository.firstPrinting("c") + " AND " + BASE_FILTER + " AND " + predicate
                 + " ORDER BY CASE WHEN LOWER(rarity) IN ('rare', 'mythic') THEN 0 ELSE 1 END, id DESC LIMIT 1500";
         List<CardRecord> pool = new ArrayList<>(jdbc.sql(sql).query((rs, row) -> CardRepository.read(rs, "")).list());
+        pool = new ArrayList<>(tuner.legalCards("commander", pool));
         if (plan != null) {
             // Best fit for the commander's plan first; the SQL order (rares, then newest) breaks ties.
             Map<CardRecord, Integer> fit = new HashMap<>();
