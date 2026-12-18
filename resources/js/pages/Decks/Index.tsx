@@ -457,11 +457,11 @@ export default function DecksIndex() {
             {/* Import Deck Modal */}
             {showImport && (
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+                    className="fixed inset-0 z-50 flex justify-center overflow-y-auto bg-black/70 p-4"
                     onClick={() => setShowImport(false)}
                 >
                     <div
-                        className="relative w-full max-w-2xl rounded-lg border border-line bg-surface-1 p-6 shadow-2xl"
+                        className="relative my-auto w-full max-w-2xl rounded-lg border border-line bg-surface-1 p-6 shadow-2xl"
                         onClick={(e) => e.stopPropagation()}
                     >
                         <button
@@ -573,11 +573,11 @@ export default function DecksIndex() {
             {/* Create Empty Deck Modal */}
             {showCreate && (
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+                    className="fixed inset-0 z-50 flex justify-center overflow-y-auto bg-black/70 p-4"
                     onClick={() => setShowCreate(false)}
                 >
                     <div
-                        className="relative w-full max-w-md rounded-lg border border-line bg-surface-1 p-6 shadow-2xl"
+                        className="relative my-auto w-full max-w-md rounded-lg border border-line bg-surface-1 p-6 shadow-2xl"
                         onClick={(e) => e.stopPropagation()}
                     >
                         <button

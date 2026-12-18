@@ -69,8 +69,10 @@ class AiBackstopTest {
         int result;
         AITimeoutTracker.begin(KEY, DECISION_TIMEOUT_NANOS);
         try {
-            long until = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(600);
-            while (System.nanoTime() < until) {
+            // Spin until the backstop interrupts, not for a fixed time: on a loaded CI runner the backstop thread can
+            // fire well after its 200 ms, and a fixed 600 ms spin then ended first. The deadline only bounds a hang.
+            long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+            while (!Thread.currentThread().isInterrupted() && System.nanoTime() < until) {
                 Thread.onSpinWait();
             }
             interruptedWhileRunning = Thread.currentThread().isInterrupted();

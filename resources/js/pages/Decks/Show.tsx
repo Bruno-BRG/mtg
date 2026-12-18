@@ -1249,11 +1249,11 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
 
             {pickingCommander && (
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+                    className="fixed inset-0 z-50 flex justify-center overflow-y-auto bg-black/75 p-4"
                     onClick={() => setPickingCommander(false)}
                 >
                     <div
-                        className="w-full max-w-md rounded-xl border border-line bg-surface-1 p-5"
+                        className="my-auto w-full max-w-md rounded-xl border border-line bg-surface-1 p-5"
                         onClick={(e) => e.stopPropagation()}
                     >
                         <div className="mb-4 flex items-center justify-between">
@@ -1300,11 +1300,11 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
             {/* Card Inspector & Deck Controls Modal */}
             {selectedItem && (
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/80 p-4"
+                    className="fixed inset-0 z-50 flex justify-center overflow-y-auto bg-black/80 p-4"
                     onClick={() => setSelectedItem(null)}
                 >
                     <div
-                        className="relative grid w-full max-w-4xl grid-cols-1 gap-6 rounded-md border border-line bg-surface-1 p-6 md:grid-cols-[310px_1fr] md:gap-8 md:p-8"
+                        className="relative my-auto grid w-full max-w-4xl grid-cols-1 gap-6 rounded-md border border-line bg-surface-1 p-6 md:grid-cols-[310px_1fr] md:gap-8 md:p-8"
                         onClick={(e) => e.stopPropagation()}
                     >
                         <button
