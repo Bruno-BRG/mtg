@@ -476,11 +476,12 @@ export default function LobbyIndex() {
 
             {showHostModal && (
                 <div
-                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+                    className="fixed inset-0 z-50 flex justify-center overflow-y-auto bg-black/70 p-4"
                     onClick={() => setShowHostModal(false)}
                 >
+                    {/* my-auto, not items-center: a centred child taller than the screen loses its top to the scroll. */}
                     <div
-                        className="relative w-full max-w-lg rounded-xl border border-line bg-surface-1 p-6 shadow-2xl"
+                        className="relative my-auto w-full max-w-lg rounded-xl border border-line bg-surface-1 p-6 shadow-2xl"
                         onClick={(e) => e.stopPropagation()}
                     >
                         <button
