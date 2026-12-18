@@ -1,6 +1,7 @@
 package forge.ai.simulation;
 
 import forge.ai.*;
+import forge.ai.simulation.GameStateEvaluator.Score;
 import forge.game.Game;
 import forge.game.GameEntity;
 import forge.game.GameObject;
@@ -24,7 +25,6 @@ import forge.util.MyRandom;
 import java.util.*;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Predicate;
 
 /**
@@ -121,23 +121,8 @@ public final class FlatMonteCarloPicker {
         }
     }
 
-    /**
-     * Nominal cost of one rollout in fixed-work mode (about what one costs on a desktop CPU). It turns the profile's
-     * millisecond budgets into rollout counts, so a bigger budget still buys a bigger search, the same on every machine.
-     */
-    static final long FIXED_WORK_ROLLOUT_NANOS = TimeUnit.MILLISECONDS.toNanos(15);
-    private static final AtomicLong FIXED_WORK_CLOCK = new AtomicLong();
-
-    /**
-     * The clock every budget of this class is measured with: real time, or in fixed-work mode (see
-     * {@link AITimeoutTracker#isFixedWork()}) the rollouts started so far times their nominal cost.
-     */
-    static long clock() {
-        return AITimeoutTracker.isFixedWork() ? FIXED_WORK_CLOCK.get() : System.nanoTime();
-    }
-
     private static void checkRolloutDeadline() {
-        if (clock() > rolloutDeadlineNanos) {
+        if (System.nanoTime() > rolloutDeadlineNanos) {
             throw new RolloutTooSlow();
         }
     }
@@ -169,21 +154,11 @@ public final class FlatMonteCarloPicker {
      * been collected yet, and an OutOfMemoryError in a rollout is already caught.
      */
     static boolean lowMemory() {
-        if (AITimeoutTracker.isFixedWork() || !constrainedHeap()) {
+        if (!constrainedHeap()) {
             return false;
         }
         final Runtime rt = Runtime.getRuntime();
         return rt.totalMemory() - rt.freeMemory() > rt.maxMemory() * 0.85;
-    }
-
-    /**
-     * Scores the position at the end of a rollout in place of {@link GameStateEvaluator} and the strategic terms; the
-     * terms for held-up mana, the crack-back risk and card selection still apply on top. Null in {@link Config} (the
-     * default) keeps the board score.
-     */
-    public interface PositionValue {
-        /** The value of the position for ai, on the board score's scale, or null to use the board score. */
-        Long value(Game game, Player ai);
     }
 
     /** Tunable parameters, normally read from the AI profile with {@link #fromProfile}. */
@@ -271,8 +246,6 @@ public final class FlatMonteCarloPicker {
         }
         /** What the deck is for; tilts the valuation a little (see {@link DeckPlan}). */
         public DeckPlan plan = DeckPlan.NONE;
-        /** Replaces the board score of rollout positions when set (see {@link PositionValue}). */
-        public PositionValue positionValue;
         /** Compare the lands that can be played instead of taking the heuristic's land. */
         public boolean landChoice = true;
         /** Also decide on the opponent's turn: responses on the stack and instant-speed plays at their end step. */
@@ -541,7 +514,7 @@ public final class FlatMonteCarloPicker {
 
     public static Result choose(final Player player, final List<SpellAbility> approved, final List<SpellAbility> extras,
                                 final Config cfg, final Predicate<SpellAbility> revalidate, final Mode mode) {
-        final long start = clock();
+        final long start = System.nanoTime();
         final SpellAbility heuristicChoice = approved.isEmpty() ? null : approved.get(0);
         try {
             final Result result = chooseImpl(player, approved, extras, cfg, revalidate, start, mode);
@@ -550,12 +523,12 @@ public final class FlatMonteCarloPicker {
             }
             return result;
         } catch (final AITimeoutTracker.Expired e) {
-            return new Result(heuristicChoice, heuristicChoice == null, false, 0, 0, clock() - start, "deadline");
+            return new Result(heuristicChoice, heuristicChoice == null, false, 0, 0, System.nanoTime() - start, "deadline");
         } catch (final RuntimeException e) {
             // Rollouts only ever run on copies of the game, so whatever went wrong in there must not take the real
             // game down: play what the heuristics wanted to play anyway.
             reportFailure(e);
-            return new Result(heuristicChoice, heuristicChoice == null, false, 0, 0, clock() - start, "error");
+            return new Result(heuristicChoice, heuristicChoice == null, false, 0, 0, System.nanoTime() - start, "error");
         } finally {
             rolloutDeadlineNanos = Long.MAX_VALUE;
         }
@@ -575,7 +548,7 @@ public final class FlatMonteCarloPicker {
         // smaller margin than a play that has to beat the heuristics' own favourite.
         final int bonus0 = approved.isEmpty() && prebuilt == null ? cfg.heuristicBonus / 4 : cfg.heuristicBonus;
         final List<Candidate> cands = prebuilt != null ? prebuilt : buildCandidates(player, approved, extras, cfg, revalidate, mode);
-        final long buildNanos = clock() - start;
+        final long buildNanos = System.nanoTime() - start;
         if (cands.size() < 2) {
             return Result.keepHeuristic(heuristicChoice, "single-candidate");
         }
@@ -627,7 +600,7 @@ public final class FlatMonteCarloPicker {
                     break; // nothing left to compare
                 }
                 // Only start another round if all of it fits, so that every candidate gets the same samples.
-                if (clock() + maxRolloutNanos * racing > (r == 1 ? hardDeadline : softDeadline)) {
+                if (System.nanoTime() + maxRolloutNanos * racing > (r == 1 ? hardDeadline : softDeadline)) {
                     break;
                 }
             }
@@ -639,7 +612,7 @@ public final class FlatMonteCarloPicker {
                 if (rollouts > 0) {
                     // The second candidate is what makes a comparison possible at all, so it may use the hard limit.
                     final long limit = r == 0 && c == 1 || r == 1 ? hardDeadline : softDeadline;
-                    if (clock() + maxRolloutNanos > limit) {
+                    if (System.nanoTime() + maxRolloutNanos > limit) {
                         tooSlow = r == 0 && c < 2;
                         break rounds;
                     }
@@ -648,15 +621,15 @@ public final class FlatMonteCarloPicker {
                     tooSlow = r == 0 && c < 2;
                     break rounds;
                 }
-                final long t0 = clock();
+                final long t0 = System.nanoTime();
                 final Candidate cand = cands.get(c);
                 final boolean stillWanted = cand.isHold() || cand.extra || revalidate == null || revalidate.test(cand.sa);
                 final boolean aimed = stillWanted && (cand.target == null || applyTarget(cand.sa, cand.target));
                 final Long value = !aimed ? null : rollout(player, cand, seed, rcfg, playoutPlays, mode);
-                maxRolloutNanos = Math.max(maxRolloutNanos, clock() - t0);
+                maxRolloutNanos = Math.max(maxRolloutNanos, System.nanoTime() - t0);
                 rollouts++;
                 if (rollouts == 1 && value != null && cfg.scaleToDevice) {
-                    limitN = Math.min(limitN, affordableLines(softDeadline - clock(), maxRolloutNanos,
+                    limitN = Math.min(limitN, affordableLines(softDeadline - System.nanoTime(), maxRolloutNanos,
                             cfg.rolloutsPerCandidate, n));
                 }
                 if (value == null) {
@@ -671,17 +644,17 @@ public final class FlatMonteCarloPicker {
                         // this sample. Only a line that also wins with other hidden cards ends the search at once;
                         // otherwise it is compared like any other.
                         int confirmed = 1;
-                        while (confirmed < WIN_CONFIRM_SAMPLES && clock() + maxRolloutNanos <= hardDeadline) {
+                        while (confirmed < WIN_CONFIRM_SAMPLES && System.nanoTime() + maxRolloutNanos <= hardDeadline) {
                             AITimeoutTracker.check();
                             final boolean wanted = cand.extra || revalidate == null || revalidate.test(cand.sa);
                             if (!wanted || cand.target != null && !applyTarget(cand.sa, cand.target)) {
                                 break;
                             }
-                            final long t1 = clock();
+                            final long t1 = System.nanoTime();
                             // seeds beyond the ones of the rounds, so that these are samples of their own
                             final Long again = rollout(player, cand, baseSeed + (maxRounds + confirmed) * SEED_STEP,
                                     rcfg, playoutPlays, mode);
-                            maxRolloutNanos = Math.max(maxRolloutNanos, clock() - t1);
+                            maxRolloutNanos = Math.max(maxRolloutNanos, System.nanoTime() - t1);
                             rollouts++;
                             if (again == null || again != WIN_VALUE) {
                                 luckyWin[c] = again != null;
@@ -691,7 +664,7 @@ public final class FlatMonteCarloPicker {
                         }
                         if (confirmed >= WIN_CONFIRM_SAMPLES) {
                             return new Result(cand.sa, false, true, Math.max(evaluated, c + 1), rollouts,
-                                    clock() - start, "wins", prunedCount, cand.target);
+                                    System.nanoTime() - start, "wins", prunedCount, cand.target);
                         }
                     }
                 }
@@ -704,7 +677,7 @@ public final class FlatMonteCarloPicker {
             }
         }
 
-        final long elapsed = clock() - start;
+        final long elapsed = System.nanoTime() - start;
         if (elapsed > SLOW_DECISION_NANOS) {
             FlatMonteCarloStats.noteSlow(mode + " " + (elapsed / 1_000_000) + "ms: candidates=" + n + " evaluated=" + evaluated
                     + " rollouts=" + rollouts + " build=" + (buildNanos / 1_000_000) + "ms longestRollout="
@@ -1060,7 +1033,12 @@ public final class FlatMonteCarloPicker {
             if (targeting != null && targeting.getTargetRestrictions() != null && targeting.getTargetRestrictions().isRandomTarget()) {
                 continue; // "chosen at random" (Goblin Test Pilot): aiming it would make the AI the one who chooses
             }
-            if (targeting != null && TutorPlan.isLibraryTutor(sa)) {
+            if (targeting != null && comparesWithUnspentMana(sa)) {
+                target = unspentManaTarget(player, sa); // not the best permanent, but one the ability really destroys
+                if (target == null) {
+                    continue;
+                }
+            } else if (targeting != null && TutorPlan.isLibraryTutor(sa)) {
                 if (!aimAtOpponent(player, targeting)) {
                     continue;
                 }
@@ -1339,12 +1317,15 @@ public final class FlatMonteCarloPicker {
     }
 
     /**
-     * The activated abilities the rollouts can judge on their own in the main phase: an equip, damage, counters, tokens,
-     * discard and life loss. They are discovered when they are not idle (see {@link ActivationGuard}) and the mana they cost is spare
-     * ({@link #sparesMana}); the rollouts then say whether they beat doing nothing. The effects it does not list (draw, life,
-     * tokens, counters, removal, tapping) have their own rules above.
+     * The activated abilities the rollouts can judge on their own in the main phase: damage, counters, tokens, discard
+     * and life loss. Equipment is deliberately left to AttachAi because its target selection is part of the decision.
+     * Other abilities are discovered when they are not idle (see {@link ActivationGuard}) and their mana is spare
+     * ({@link #sparesMana}); the rollouts then say whether they beat doing nothing.
      */
     static boolean isMeaningfulActivation(final SpellAbility sa) {
+        if (sa.isEquip()) {
+            return false; // AttachAi owns the target filters and whether moving this Equipment is worth doing.
+        }
         final ApiType api = sa.getApi();
         // A pump is not offered in the main phase: the opponent would see it before he blocks. It is a combat trick, and
         // those are offered once the blocks are down (Mode.BLOCKED, isCombatTrick).
@@ -1393,8 +1374,21 @@ public final class FlatMonteCarloPicker {
      */
     public static boolean sparesMana(final Player ai, final SpellAbility sa, final int extra) {
         try {
-            final int cost = (sa.getPayCosts() == null || sa.getPayCosts().getTotalMana() == null ? 0
-                    : sa.getPayCosts().getTotalMana().getCMC()) + extra;
+            final int cost;
+            if (sa.isEquip() && sa.getPayCosts() != null) {
+                // Use the adjusted cost: cost reducers can make a printed Equip {1} free or reduce it to {0}.
+                final Player previous = sa.getActivatingPlayer();
+                try {
+                    sa.setActivatingPlayer(ai);
+                    cost = ComputerUtilMana.calculateManaCost(sa.getPayCosts(), sa, ai, true, 0, false)
+                            .getConvertedManaCost() + extra;
+                } finally {
+                    sa.setActivatingPlayer(previous);
+                }
+            } else {
+                cost = (sa.getPayCosts() == null || sa.getPayCosts().getTotalMana() == null ? 0
+                        : sa.getPayCosts().getTotalMana().getCMC()) + extra;
+            }
             if (cost == 0) {
                 return true;
             }
@@ -1657,6 +1651,9 @@ public final class FlatMonteCarloPicker {
      */
     public static List<GameObject> alternativeTargets(final Player player, final SpellAbility sa, final int max) {
         final List<GameObject> result = new ArrayList<>();
+        if (sa == null || sa.isEquip()) {
+            return result; // don't replace AttachAi's carefully filtered Equipment target with a rollout guess
+        }
         final SpellAbility ts = singleTargetingAbility(sa);
         if (ts == null || max <= 0 || ts.isDividedAsYouChoose() || ts.getTargets().size() != 1) {
             return result;
@@ -1747,6 +1744,39 @@ public final class FlatMonteCarloPicker {
         }
         ts.resetTargets();
         return ts.getTargets().add(target);
+    }
+
+    /** Whether the ability's condition compares something with the unspent mana of its controller (Glissa Sunseeker). */
+    public static boolean comparesWithUnspentMana(final SpellAbility sa) {
+        final String compare = sa.getParam("ConditionSVarCompare");
+        return compare != null && compare.length() > 2
+                && sa.getHostCard().getSVar(compare.substring(2)).startsWith("Count$ManaPool");
+    }
+
+    /**
+     * Aims the ability at an opposing permanent for which its condition holds with the mana in the pool now.
+     *
+     * @return that permanent, or null (with no targets left on the ability) if there is none
+     */
+    public static Card unspentManaTarget(final Player player, final SpellAbility sa) {
+        for (final Card c : player.getOpponents().getCardsIn(ZoneType.Battlefield)) {
+            if (sa.getApi() == ApiType.Destroy && !worthDestroying(player, sa, c)) {
+                continue;
+            }
+            if (applyTarget(sa, c) && sa.metConditions()) {
+                return c;
+            }
+        }
+        sa.resetTargets();
+        return null;
+    }
+
+    /** Whether "destroy" would really remove the permanent: {@code DestroyAi}'s safeguards, indestructible and regeneration. */
+    private static boolean worthDestroying(final Player player, final SpellAbility sa, final Card c) {
+        if (!c.canBeDestroyed() || !forge.ai.ability.DestroyAi.staysToBeDestroyed(c)) {
+            return false;
+        }
+        return sa.hasParam("NoRegen") || c.getShieldCount() == 0 && !ComputerUtil.canRegenerate(player, c);
     }
 
     /** Holding is only an option if there is something to hold mana up for, and it will not force a discard. */
@@ -1855,7 +1885,6 @@ public final class FlatMonteCarloPicker {
     private static Long rollout(final Player player, final Candidate cand, final long seed, final Config cfg,
                                 final int playoutPlays, final Mode mode) {
         TOTAL_ROLLOUTS.incrementAndGet();
-        FIXED_WORK_CLOCK.addAndGet(FIXED_WORK_ROLLOUT_NANOS);
         final Random savedRandom = MyRandom.getRandom();
         try {
             // MyRandom is global state; this is safe because the game thread is waiting for this AI decision.
@@ -1945,7 +1974,7 @@ public final class FlatMonteCarloPicker {
      * @return the verdict; {@link Result#attackers} is the set to attack with when rollouts decided, otherwise null
      */
     public static Result chooseAttack(final Player player, final forge.game.combat.Combat combat, final Config cfg) {
-        final long start = clock();
+        final long start = System.nanoTime();
         try {
             final List<Candidate> cands = buildAttackCandidates(player, combat);
             if (cands.size() < 2) {
@@ -1953,10 +1982,10 @@ public final class FlatMonteCarloPicker {
             }
             return chooseImpl(player, new ArrayList<>(), new ArrayList<>(), cfg, null, start, Mode.ATTACK, cands);
         } catch (final AITimeoutTracker.Expired e) {
-            return new Result(null, false, false, 0, 0, clock() - start, "deadline");
+            return new Result(null, false, false, 0, 0, System.nanoTime() - start, "deadline");
         } catch (final RuntimeException e) {
             reportFailure(e);
-            return new Result(null, false, false, 0, 0, clock() - start, "error");
+            return new Result(null, false, false, 0, 0, System.nanoTime() - start, "error");
         } finally {
             rolloutDeadlineNanos = Long.MAX_VALUE;
         }
@@ -2147,15 +2176,14 @@ public final class FlatMonteCarloPicker {
         if (simGame.isGameOver() || !simAi.isInGame()) {
             return simAi.hasWon() ? WIN_VALUE : LOSS_VALUE;
         }
-        final Long learned = cfg.positionValue == null ? null : cfg.positionValue.value(simGame, simAi);
         // At the second main phase the evaluator needs no further game copy for combat.
-        final long board = learned != null ? learned : new GameStateEvaluator().getScoreForGameState(simGame, simAi).value;
+        final Score score = new GameStateEvaluator().getScoreForGameState(simGame, simAi);
         // Ordinary positions stay strictly between the terminal values, so only a real win equals WIN_VALUE.
-        long value = learned != null ? learned : board + StrategicEvaluator.adjust(simAi, cfg);
+        long value = (long) score.value + StrategicEvaluator.adjust(simAi, cfg);
         if (TRACE) {
             final Player o = simAi.getWeakestOpponent();
             System.err.println("\t\t[flatmc value] " + (cand == null ? "?" : cand) + " turn=" + simGame.getPhaseHandler().getTurn() + " "
-                    + simGame.getPhaseHandler().getPhase() + " board=" + (learned != null ? "learned " : "") + board + " strategic=" + StrategicEvaluator.adjust(simAi, cfg)
+                    + simGame.getPhaseHandler().getPhase() + " board=" + score.value + " strategic=" + StrategicEvaluator.adjust(simAi, cfg)
                     + " myLife=" + simAi.getLife() + " oppLife=" + (o == null ? "-" : String.valueOf(o.getLife()))
                     + " oppBF=" + (o == null ? "-" : o.getCardsIn(ZoneType.Battlefield).toString()) + " oppHand=" + (o == null ? 0 : o.getCardsIn(ZoneType.Hand).size())
                     + " myHand=" + simAi.getCardsIn(ZoneType.Hand));
@@ -2513,7 +2541,9 @@ public final class FlatMonteCarloPicker {
      * A keyword for the creature itself that only matters in a fight (Deathtouch, First Strike, Wither, Trample,
      * Indestructible) or in combat at all (Lifelink, Double Strike, Infect), granted to a creature that is not in it:
      * the rollouts would still pay for it, and the mana is gone. Indestructible also helps a creature that is threatened
-     * (a removal spell on the stack). Keywords that are not listed are never called pointless.
+     * (a removal spell on the stack), as do Hexproof and Shroud. Keywords that are not listed are never called pointless.
+     * Besides a creature's own ability this covers untargeted spells that grant the keywords to the AI's permanents
+     * (Heroic Intervention cast after the blocks, with none of them blocking and nothing on the stack).
      */
     public static boolean pointlessKeywordTrick(final Player player, final SpellAbility sa) {
         if (sa != null && (sa.getApi() == ApiType.Regenerate || sa.getApi() == ApiType.Protection) && !sa.usesTargeting()
@@ -2528,18 +2558,57 @@ public final class FlatMonteCarloPicker {
                 return false; // a refinement only
             }
         }
-        if (sa == null || sa.getApi() != ApiType.Pump || !sa.hasParam("KW") || sa.usesTargeting() || sa.getHostCard() == null
-                || grantsBlockingKeyword(sa) || !sa.isActivatedAbility() || !"Self".equals(sa.getParamOrDefault("Defined", "Self"))
+        if (sa == null || (sa.getApi() != ApiType.Pump && sa.getApi() != ApiType.PumpAll) || !sa.hasParam("KW")
+                || hasTargeting(sa) || sa.getHostCard() == null || sa.isCurse() || grantsBlockingKeyword(sa)
                 || sa.hasParam("NumAtt") || sa.hasParam("NumDef")) {
             return false;
         }
         final Card host = sa.getHostCard();
+        final boolean selfAbility = sa.getApi() == ApiType.Pump && sa.isActivatedAbility()
+                && "Self".equals(sa.getParamOrDefault("Defined", "Self"));
+        if (!selfAbility && sa.getSubAbility() != null) {
+            return false; // more than a keyword grant (a card drawn, a counter...): the rollouts judge it
+        }
+        // the permanents that get the keywords: the creature itself, the Defined ones, or every ValidCards permanent
+        // (Heroic Intervention: "permanents you control gain hexproof and indestructible")
+        final List<Card> subjects = new ArrayList<>();
+        try {
+            if (selfAbility) {
+                subjects.add(host);
+            } else if (sa.getApi() == ApiType.Pump) {
+                if (!sa.hasParam("Defined") || "Self".equals(sa.getParam("Defined"))) {
+                    return false; // a spell for "itself": nothing on the battlefield to judge
+                }
+                subjects.addAll(AbilityUtils.getDefinedCards(host, sa.getParam("Defined"), sa));
+            } else {
+                if (!sa.hasParam("ValidCards")) {
+                    return false;
+                }
+                subjects.addAll(CardLists.getValidCards(player.getGame().getCardsIn(ZoneType.Battlefield),
+                        sa.getParam("ValidCards"), player, host, sa));
+            }
+        } catch (final RuntimeException e) {
+            return false; // a refinement only
+        }
+        if (subjects.isEmpty()) {
+            return false;
+        }
+        for (final Card c : subjects) {
+            if (!player.equals(c.getController())) {
+                return false; // it reaches the opponent's permanents too: not only a trick of the AI's own
+            }
+        }
         final forge.game.combat.Combat combat = player.getGame().getPhaseHandler().getCombat();
-        final boolean inCombat = combat != null && (combat.isAttacking(host) || combat.isBlocking(host));
-        final boolean fighting = combat != null && (combat.isAttacking(host) && combat.isBlocked(host) || combat.isBlocking(host));
+        boolean inCombat = false;
+        boolean fighting = false;
         boolean threatened = false;
         try {
-            threatened = ComputerUtil.predictThreatenedObjects(player, null, true).contains(host);
+            final List<GameObject> threats = ComputerUtil.predictThreatenedObjects(player, null, true);
+            for (final Card c : subjects) {
+                inCombat |= combat != null && (combat.isAttacking(c) || combat.isBlocking(c));
+                fighting |= combat != null && (combat.isAttacking(c) && combat.isBlocked(c) || combat.isBlocking(c));
+                threatened |= threats.contains(c);
+            }
         } catch (final RuntimeException e) {
             return false; // a refinement only
         }
@@ -2547,6 +2616,7 @@ public final class FlatMonteCarloPicker {
             switch (kw) {
                 case "Deathtouch", "First Strike", "Wither", "Trample" -> { if (fighting) { return false; } }
                 case "Indestructible" -> { if (fighting || threatened) { return false; } }
+                case "Hexproof", "Shroud" -> { if (threatened) { return false; } }
                 case "Lifelink", "Double Strike", "Infect" -> { if (inCombat) { return false; } }
                 default -> { return false; }
             }
