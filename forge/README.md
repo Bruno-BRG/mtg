@@ -5,11 +5,11 @@ A trimmed copy of [Forge](https://github.com/Card-Forge/forge), the Magic: The G
 | | |
 | --- | --- |
 | Upstream | https://github.com/Card-Forge/forge |
-| Pinned commit | `b1eebd8c6660e91d8cf32167b069542837dacb2c` |
+| Pinned commit | `1e5864529ef3025f75979b49cd7f04449c575bca` |
 | Licence | GPL-3.0 (`LICENSE`, unchanged) |
 | Maven coordinates | Unchanged. Parent `forge:forge:2.0.17-SNAPSHOT`; modules `forge:forge-core`, `forge:forge-game`, `forge:forge-ai`, `forge:forge-gui`, all `2.0.17-SNAPSHOT`. |
 
-Only tracked files from the pinned commit were copied (`git archive`). The Java sources and module POMs of the four modules match upstream file for file, except for the changes listed below.
+Only tracked files from the pinned commit were copied (`git archive`). The Java sources and module POMs of the four modules match upstream file for file, except for the changes listed below. It was re-vendored from `b1eebd8c` to `1e586452` on 2026-12-18 with the same trim and the same ManaForge patches reapplied.
 
 ## Changes from upstream
 
@@ -18,6 +18,7 @@ Only tracked files from the pinned commit were copied (`git archive`). The Java 
 - `checkstyle.xml` is kept because the parent POM's checkstyle execution reads it.
 - **Fixed-work AI** (`forge-core` `AITimeoutTracker`, `forge-ai` `FlatMonteCarloPicker` and `StormSolver`): a switch, `AITimeoutTracker.setFixedWork(true)`, that stops every AI decision from reading the clock. AI deadlines never pass, the memory checks of the searches are skipped, and the Flat Monte Carlo budgets are counted in rollouts (15 ms of the profile's budget buys one rollout) instead of measured in time. Upstream, a slower or busier machine searches less and can choose differently; ManaForge replays matches from the human choices alone, so the bot must choose the same way every time. The engine switches it on at startup. Off, the code behaves as upstream.
 - **Backstop and loop fix** (`forge-core` `AITimeoutTracker`, `forge-ai` `EffectAi` and `AiController`, `forge-game` `AbilityFactory`): in fixed-work mode, an AI decision that runs longer than 30 seconds is stopped. A daemon thread interrupts the deciding thread, and the next `AITimeoutTracker.check()` throws `AITimeoutTracker.Aborted`. That is an `Error`, so AI code does not catch it, and `AbilityFactory` lets it through. The host ends the match, because a cut decision does not replay. A loop that never calls `check()` ignores the interrupt; the backstop reports its stack once, but cannot end it. `EffectAi.cantRegenerateCheckStack` used a `while` loop whose `continue` skipped the advance, so a game could spin forever; it is now a `for` loop. In fixed-work mode the AI also evaluates spell candidates on the calling thread instead of starting a thread per decision. Off, the code behaves as upstream.
+- **Ordered attack and block choices** (`forge-ai` `AiAttackController`, `PossibleBlocks`; added at `1e586452`): in fixed-work mode, `declareAttackers` runs its forced-attacker checks one after another on the calling thread instead of in a thread pool, so the attackers are added in the same order every run, and `choosePreferredDefenderPlayer` keeps its threat scores in the opponents' order, so each random draw goes to the same opponent. `PossibleBlocks` keeps each candidate block in the order its blockers were declared. Off, the code behaves as upstream.
 - **Rollout score hook** (`forge-ai` `FlatMonteCarloPicker.PositionValue`, `Config.positionValue`, `AiController.setFlatMonteCarloPositionValue`): lets a host score the position at the end of a search rollout in place of `GameStateEvaluator` and the strategic terms. The terms for held-up mana, crack-back risk and card selection still apply on top. ManaForge sets its learned model here for the hard and expert bots (see `docs/BOTS.md`). Unset, the code behaves as upstream.
 - **Rollout lookahead share** (`forge-ai` `AiController.setFlatMonteCarloLookahead`): lets a host set, per player, how much of the opponent's next turn counts in search rollouts (`Config.opponentLookaheadPercent`). ManaForge sets 50 for the hard and expert bots (see `docs/BOTS.md`). Unset (null), the profile's value applies, as upstream.
 - **Payment restore** (`forge-game` `ManaCostBeingPaid.restore`): puts a cost being paid back to an earlier copy of itself, made with the copy constructor. ManaForge uses it to undo one step of a person's mana payment (a land tapped, floating mana spent) before the cost is fully paid. Nothing upstream calls it.
@@ -25,7 +26,9 @@ Only tracked files from the pinned commit were copied (`git archive`). The Java 
 
 ## Removed, and why
 
-Modules not vendored: `forge-gui-desktop`, `forge-gui-android`, `forge-gui-ios`, `forge-gui-mobile`, `forge-gui-mobile-dev`, `forge-installer`, `forge-lda`, `adventure-editor`. They are UI shells, installers and editors. The engine host loads none of them.
+Modules not vendored: `forge-gui-desktop`, `forge-gui-android`, `forge-gui-ios`, `forge-gui-mobile`, `forge-gui-mobile-dev`, `forge-installer`, `forge-launcher`, `forge-lda`, `adventure-editor`. They are UI shells, installers and editors. `forge-launcher` is a new upstream module (installer/launcher); the engine host loads none of them.
+
+`forge-gui/src` now contains upstream's `forge.update` (`IncrementalUpdater`) and `forge.download.Launcher` classes. They are kept because `forge-gui/src` is vendored whole, but nothing in ManaForge loads them.
 
 Upstream files not vendored: `docs/`, `.github/`, `.mvn/` (points at upstream's local settings), the upstream `README.md`, `CONTRIBUTING.md`, `AppIcon.png`, `forge-gui/tools/` (scripts for card data, scrapers and translations; nothing reads them at build or run time) and `forge-gui/release-files/` (upstream release notes). `forge-gui/res/blockdata/printtags.txt` is generated upstream by `forge-gui/tools/printtags.py`. Regenerate it from the pinned commit if it has to change.
 

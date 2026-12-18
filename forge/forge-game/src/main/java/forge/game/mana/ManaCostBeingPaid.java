@@ -136,6 +136,20 @@ public class ManaCostBeingPaid {
         cntX = manaCostBeingPaid.cntX;
     }
 
+    /**
+     * ManaForge: puts this cost back to an earlier copy of itself (made with the copy constructor), so a host can undo
+     * one step of a payment in place.
+     */
+    public final void restore(ManaCostBeingPaid earlier) {
+        unpaidShards.clear();
+        for (Entry<ManaCostShard, ShardCount> m : earlier.unpaidShards.entrySet()) {
+            unpaidShards.put(m.getKey(), new ShardCount(m.getValue()));
+        }
+        xManaCostPaidByColor = earlier.xManaCostPaidByColor == null ? null : Maps.newHashMap(earlier.xManaCostPaidByColor);
+        sunburstMap = earlier.sunburstMap;
+        cntX = earlier.cntX;
+    }
+
     public ManaCostBeingPaid(ManaCost manaCost) {
         if (manaCost == null) { return; }
         for (ManaCostShard shard : manaCost) {

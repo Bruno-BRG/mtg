@@ -2007,6 +2007,8 @@ public class PlayerControllerAi extends PlayerController {
                 CardCollectionView cards = CardLists.getValidCards(aiLibrary, "Card.Instant,Card.Sorcery", player, sa.getHostCard(), sa);
                 name = ComputerUtilCard.getMostProminentCardName(cards);
             } else if (logic.equals("MakeCard")) {
+                // With lazy card loading (the phone) only the cards read so far are loaded; any card can be named.
+                StaticData.instance().ensureAllCardsLoaded();
                 name = chooseCardName(sa, StaticData.instance().getCommonCards()
                         .streamAllFaces().filter(cpp).sorted().collect(Collectors.toList()),message);
             } else if (logic.equals("CursedScroll")) {

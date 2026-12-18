@@ -466,7 +466,8 @@ public class AiAttackController {
             return opponents.getFirst();
         }
 
-        Map<Player, Integer> threatScores = Maps.newHashMap();
+        // fixed-work: key order decides which random draw goes to which opponent, so keep the opponents' own order
+        Map<Player, Integer> threatScores = AITimeoutTracker.isFixedWork() ? Maps.newLinkedHashMap() : Maps.newHashMap();
         for (Player opp : opponents) {
             final int life = opp.getLife();
             int score = ComputerUtil.evaluateBoardPosition(ai, opp);
@@ -1354,13 +1355,6 @@ public class AiAttackController {
             // nextTurn is now only used by effect from Oracle en-Vec, which can skip check must attack,
             // because creatures not chosen can't attack.
             if (!nextTurn) {
-                ExecutorService executor = Executors.newFixedThreadPool(
-                    Runtime.getRuntime().availableProcessors(), r -> {
-                        Thread t = Executors.defaultThreadFactory().newThread(r);
-                        t.setDaemon(true);
-                        return t;
-                    }
-                );
                 List<Callable<Integer>> tasks = new ArrayList<>();
                 final long deadline = AITimeoutTracker.deadlineNanos(id, timeoutNanos);
                 final AtomicBoolean combatClosed = new AtomicBoolean(false);
@@ -1431,15 +1425,36 @@ public class AiAttackController {
                     }));
                 }
 
-                try {
-                    executor.invokeAll(tasks, Math.max(1L, AITimeoutTracker.remainingNanos(id, timeoutNanos)), TimeUnit.NANOSECONDS);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                } finally {
-                    synchronized (combat) {
-                        combatClosed.set(true); // late workers must not add attackers after we move on
+                if (AITimeoutTracker.isFixedWork()) {
+                    // Fixed-work (the engine): the tasks run on this thread in order, so no worker threads are left behind
+                    // and the forced attackers are added in the same order on every run (replays rely on it).
+                    for (Callable<Integer> task : tasks) {
+                        try {
+                            task.call();
+                        } catch (final RuntimeException e) {
+                            throw e;
+                        } catch (final Exception e) {
+                            throw new RuntimeException(e);
+                        }
                     }
-                    executor.shutdownNow();
+                } else {
+                    ExecutorService executor = Executors.newFixedThreadPool(
+                        Runtime.getRuntime().availableProcessors(), r -> {
+                            Thread t = Executors.defaultThreadFactory().newThread(r);
+                            t.setDaemon(true);
+                            return t;
+                        }
+                    );
+                    try {
+                        executor.invokeAll(tasks, Math.max(1L, AITimeoutTracker.remainingNanos(id, timeoutNanos)), TimeUnit.NANOSECONDS);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    } finally {
+                        synchronized (combat) {
+                            combatClosed.set(true); // late workers must not add attackers after we move on
+                        }
+                        executor.shutdownNow();
+                    }
                 }
 
                 if (attackersLeft.isEmpty()) {

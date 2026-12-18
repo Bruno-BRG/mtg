@@ -1,7 +1,6 @@
 package forge.ai;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -146,7 +145,7 @@ final class PossibleBlocks {
             mostRequirements = met;
             found.clear();
         }
-        found.add(new HashSet<>(combat.getBlockers(attacker)));
+        found.add(new LinkedHashSet<>(combat.getBlockers(attacker))); // insertion order: the blocks are built in a fixed order
     }
 
     private int requirementsMet() {
