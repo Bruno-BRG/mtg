@@ -1,6 +1,6 @@
 # ManaForge
 
-ManaForge is a browser Magic: The Gathering table. The rules come from [Forge](https://github.com/Card-Forge/forge), vendored under `forge/` and pinned at `b1eebd8c`. The server runs Forge in-process. The browser renders each seat's view and sends one chosen option.
+ManaForge is a browser Magic: The Gathering table. The rules come from [Forge](https://github.com/Card-Forge/forge), vendored under `forge/` and pinned at `1e586452`. The server runs Forge in-process. The browser renders each seat's view and sends one chosen option.
 
 ## Stack
 

@@ -175,7 +175,7 @@ flowchart TD
 
 | If you are changing | Look in | Keep in mind |
 | --- | --- | --- |
-| A game rule, a card's behaviour, or Forge's AI | `forge/` | Only with a patch listed in `forge/README.md`. The pin is `b1eebd8c`. |
+| A game rule, a card's behaviour, or Forge's AI | `forge/` | Only with a patch listed in `forge/README.md`. The pin is `1e586452`. |
 | What a seat sees, or which decisions a seat is asked | `engine/internal`: `ViewProjector`, `HumanController` | Hidden zones stay hidden. Any view change needs a test that checks it. |
 | A bot level or the learned model | `engine/internal`: `EngineBot`, `BotSettings`, `PositionModel`, and [BOTS.md](BOTS.md) | |
 | An HTTP endpoint, sign-in, decks, tables, the database | `backend/src/main/java/com/manaforge/<package>`, and [API.md](API.md) | A schema change is a new Flyway migration. Never edit one that has run. |

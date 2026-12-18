@@ -6,7 +6,7 @@ The Rust engine and the Laravel/Inertia server were removed. Git keeps them at t
 
 ## Layout
 
-- `forge/`: vendored Forge at `b1eebd8c` (GPL-3.0). Four modules: `forge-core`, `forge-game`, `forge-ai` and `forge-gui`, with the resources they load. The pin and the trim list are in `forge/README.md`.
+- `forge/`: vendored Forge at `1e586452` (GPL-3.0). Four modules: `forge-core`, `forge-game`, `forge-ai` and `forge-gui`, with the resources they load. The pin and the trim list are in `forge/README.md`.
 - `engine/`: Maven module `com.manaforge.engine`, the Forge host. `engine/src/main/java/com/manaforge/engine/api/` is the contract the backend calls (`MatchEngine`, `EngineCatalog`, `EngineExceptions`, `EngineTypes`). `.../internal/` holds the match runtime, the seat view projection, the engine lock and the Forge wiring.
 - `backend/`: Spring Boot 3.5, Java 21, Maven. Packages: `auth`, `cards`, `config`, `decks`, `mobile` (what the phone app reads: its newest release and the card catalog), `persistence` (the JDBC match journal), `tables` (tables and matches), `web` (shared API types and error mapping). Flyway migrations are in `src/main/resources/db/migration`. `src/main/resources/static` is filled from `dist/` only during the Docker build. Do not commit built assets there.
 - `resources/js/`: React and TypeScript front end, with react-router and `fetch`. `resources/css/` and `resources/images/` hold the styles and images. `index.html`, `public/`, `vite.config.ts`, `tsconfig.json` and `package.json` sit at the root.
@@ -55,7 +55,7 @@ Stack:
 
 Check these before assuming a rule is enforced:
 
-- Format card pools are the vendored Forge formats at `b1eebd8c`. Standard rotation, bans and set legality are only as current as that pin.
+- Format card pools are the vendored Forge formats at `1e586452`. Standard rotation, bans and set legality are only as current as that pin.
 - Pioneer is offered by the import form only. Create offers Commander, Standard, Modern, Pauper and Casual.
 - Commander bracket and Game Changers text is shown for every format.
 

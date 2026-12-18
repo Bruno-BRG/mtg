@@ -119,7 +119,7 @@ Clients must echo `revision` and `prompt_id` from the latest `prompt`. A `409` r
   "finished": false,
   "winner_seat": null,
   "status": "waiting",
-  "forge_revision": "b1eebd8c",
+  "forge_revision": "1e586452",
   "players": [
     {
       "seat": 0, "name": "You", "life": 37, "hand_size": 6, "library_size": 53,
@@ -308,7 +308,7 @@ who sat in it.
 
 | Method | Path | Response |
 | --- | --- | --- |
-| GET | `/api/health` | `200 { status: "ok", engine: "loading" \| "ready", catalog_printings: number, forge_revision: "b1eebd8c" }` |
+| GET | `/api/health` | `200 { status: "ok", engine: "loading" \| "ready", catalog_printings: number, forge_revision: "1e586452" }` |
 
 ## Mobile app
 

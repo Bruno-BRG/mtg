@@ -38,7 +38,7 @@ manaforge:
         google-client-secret: ${GOOGLE_CLIENT_SECRET:}
     forge:
         res-dir: ${MANAFORGE_FORGE_RES_DIR:../forge/forge-gui}
-        revision: ${MANAFORGE_FORGE_REVISION:b1eebd8c}
+        revision: ${MANAFORGE_FORGE_REVISION:1e586452}
     images:
         cache-dir: ${MANAFORGE_IMAGES_CACHE_DIR:data/card-images}
     catalog:

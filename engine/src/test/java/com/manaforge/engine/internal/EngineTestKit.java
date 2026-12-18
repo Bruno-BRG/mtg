@@ -28,7 +28,7 @@ final class EngineTestKit {
     static final String RES_DIR = System.getProperty("manaforge.forge.res-dir",
             Path.of("..", "forge", "forge-gui").toAbsolutePath().normalize().toString());
 
-    static final String REVISION = "b1eebd8c";
+    static final String REVISION = "1e586452";
 
     static final PrintingIndex PRINTING = new PrintingIndex() {
         @Override
@@ -224,6 +224,12 @@ final class EngineTestKit {
 
         synchronized void replaceEntry(String matchId, int index, JournalEntry entry) {
             entries.get(matchId).set(index, entry);
+        }
+
+        synchronized void setForgeRevision(String matchId, String forgeRevision) {
+            MatchRecord old = records.get(matchId);
+            records.put(matchId, new MatchRecord(old.matchId(), old.tableCode(), old.seed(), old.seats(),
+                    old.status(), old.createdAt(), forgeRevision, old.winnerSeat(), old.clockSeconds()));
         }
 
         synchronized String status(String matchId) {

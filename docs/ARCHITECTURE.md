@@ -19,7 +19,7 @@ flowchart LR
             API["MatchEngine · EngineCatalog"]
             RT["MatchRuntime<br/>one virtual thread per match"]
             VP["ViewProjector"]
-            FORGE["Forge b1eebd8c<br/>rules · card scripts · AI"]
+            FORGE["Forge 1e586452<br/>rules · card scripts · AI"]
         end
     end
     DB[("PostgreSQL / H2")]

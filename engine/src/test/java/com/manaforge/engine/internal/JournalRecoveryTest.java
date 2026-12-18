@@ -135,4 +135,30 @@ class JournalRecoveryTest {
         assertThat(journal.status(ID)).isEqualTo("error");
         assertThatThrownBy(() -> restarted.view(ID, 0)).isInstanceOf(EngineUnavailable.class);
     }
+
+    @Test
+    void aMatchStartedOnAnotherForgeRevisionIsNotReplayed() {
+        String stale = ID + "-stale";
+        String current = ID + "-current";
+        var first = engine(journal);
+        answerFirst(first, toPriority(first, first.start(match(stale, 99, basicDeck("A"), basicDeck("B")))));
+        MatchView currentView = answerFirst(first, toPriority(first,
+                first.start(match(current, 100, basicDeck("A"), basicDeck("B")))));
+        int staleEntries = journal.entries(stale).size();
+
+        journal.setForgeRevision(stale, "00000000");
+
+        var restarted = engine(journal);
+
+        assertThatThrownBy(() -> restarted.view(stale, 0))
+                .isInstanceOf(EngineUnavailable.class)
+                .hasMessageContaining("not replayed");
+        assertThat(journal.status(stale)).isEqualTo("error");
+        assertThat(journal.entries(stale)).hasSize(staleEntries);
+        assertThatThrownBy(() -> restarted.view(stale, 0)).isInstanceOf(EngineUnavailable.class);
+
+        MatchView rebuilt = restarted.view(current, 0);
+        assertThat(rebuilt).usingRecursiveComparison().ignoringFields("frame").isEqualTo(currentView);
+        assertThat(journal.status(current)).isNotEqualTo("error");
+    }
 }

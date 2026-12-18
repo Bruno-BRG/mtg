@@ -258,6 +258,13 @@ final class ForgeMatchEngine implements MatchEngine {
     private MatchRuntime restore(MatchRecord record, ArrayDeque<JournalEntry> replay) {
         MatchRuntime match = newMatch(record.matchId(), record.seed(), record.seats(), replay,
                 record.clockSeconds());
+        if (!MatchRuntime.FINISHED.equals(record.status()) && !forgeRevision.equals(record.forgeRevision())) {
+            // A game from another Forge revision may replay to a different game; stop it instead of guessing.
+            var mismatch = new EngineUnavailable("The match started on Forge " + record.forgeRevision()
+                    + ", engine is on " + forgeRevision + "; not replayed.");
+            match.fail(mismatch);
+            throw mismatch;
+        }
         try {
             launch(match);
         } catch (RuntimeException launchFailed) {

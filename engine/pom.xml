@@ -19,7 +19,7 @@
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <spring-boot.version>3.5.16</spring-boot.version>
-        <!-- Forge revision b1eebd8c, installed to ~/.m2 with the same version as forge\pom.xml (${revision}). -->
+        <!-- Forge revision 1e586452, installed to ~/.m2 with the same version as forge\pom.xml (${revision}). -->
         <forge.version>2.0.17-SNAPSHOT</forge.version>
         <junit.version>5.14.5</junit.version>
         <assertj.version>3.27.7</assertj.version>

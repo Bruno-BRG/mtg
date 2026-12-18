@@ -1,6 +1,6 @@
 # ManaForge on Forge and Spring Boot: migration plan
 
-**Decision.** ManaForge keeps its React front-end and gets a Spring Boot backend. Forge, pinned at `b1eebd8c`, is the only rules engine. The Rust engine, the Laravel and Inertia server, and the old rules documentation are removed from the tree. Git keeps them: tag `rust-laravel-final` marks the last commit that contains them.
+**Decision.** ManaForge keeps its React front-end and gets a Spring Boot backend. Forge, pinned at `1e586452`, is the only rules engine. The Rust engine, the Laravel and Inertia server, and the old rules documentation are removed from the tree. Git keeps them: tag `rust-laravel-final` marks the last commit that contains them.
 
 This plan replaces the earlier draft that kept the Rust app running beside the new one. That draft was written for a gradual cutover. The current direction is a full conversion, so the cutover gates are reduced to the checks that still matter.
 
@@ -26,7 +26,7 @@ Engine contract: `backend/src/main/java/com/manaforge/engine/api/`. HTTP contrac
 
 | Path | Contents |
 | --- | --- |
-| `forge/` | Vendored Forge at `b1eebd8c`, GPL-3.0. Only the Java modules the engine uses (`forge-core`, `forge-game`, `forge-ai`, `forge-gui`) and the resources they load. Pinned in `forge/README.md`. |
+| `forge/` | Vendored Forge at `1e586452`, GPL-3.0. Only the Java modules the engine uses (`forge-core`, `forge-game`, `forge-ai`, `forge-gui`) and the resources they load. Pinned in `forge/README.md`. |
 | `backend/` | Spring Boot 3.5 (Java 21), Maven. Packages: `engine` (Forge host), `auth`, `cards`, `decks`, `tables`, `web`, `persistence`. Flyway migrations in `src/main/resources/db/migration`. |
 | `resources/js/`, `resources/css/`, `index.html`, `vite.config.ts`, `package.json` | The existing React app. Inertia and Laravel are removed; routing uses react-router and `fetch`. |
 | `Dockerfile`, `docker-compose.yml`, `.dockerignore` | One image for the backend (serves the built React app) and PostgreSQL. |

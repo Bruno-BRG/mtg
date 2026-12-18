@@ -18,7 +18,7 @@ class HealthApiTest extends ApiTest {
 
         assertThat(health.get("status").asText()).isEqualTo("ok");
         assertThat(health.get("engine").asText()).isEqualTo("ready");
-        assertThat(health.get("forge_revision").asText()).isEqualTo("b1eebd8c");
+        assertThat(health.get("forge_revision").asText()).isEqualTo("1e586452");
         assertThat(health.get("catalog_printings").asLong()).isGreaterThanOrEqualTo(0);
     }
 

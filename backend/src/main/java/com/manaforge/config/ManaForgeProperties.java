@@ -8,7 +8,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record ManaForgeProperties(Forge forge, Images images, Catalog catalog, Tables tables) {
 
     public ManaForgeProperties {
-        forge = forge == null ? new Forge(null, "b1eebd8c") : forge;
+        forge = forge == null ? new Forge(null, "1e586452") : forge;
         images = images == null ? new Images(null) : images;
         catalog = catalog == null ? new Catalog(null, false, true) : catalog;
         tables = tables == null ? new Tables(null) : tables;
