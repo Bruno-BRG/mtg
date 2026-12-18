@@ -10,6 +10,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -210,20 +211,77 @@ public class CardRepository {
     }
 
     private Optional<CardRecord> findOwnPlayablePrinting(String name) {
-        String lowerName = name.toLowerCase(Locale.ROOT);
-        int split = lowerName.indexOf('/');
-        if (split > 0) lowerName = lowerName.substring(0, split).trim();
+        String lowerName = playableKey(name);
         return jdbc.sql("SELECT " + SELECT + " FROM cards "
                         + "WHERE (LOWER(name) = :name OR LOWER(name) LIKE :front ESCAPE '!') "
-                        + "AND LOWER(type_line) NOT IN (" + NOT_GAME_TYPES + ") "
-                        + "AND LOWER(type_line) NOT LIKE '%token%' "
-                        + "ORDER BY CASE WHEN image_normal IS NOT NULL AND image_normal <> '' THEN 0 ELSE 1 END, "
-                        + "CASE WHEN LOWER(set_code) IN ('cmb1', 'cmb2', 'mb2', 'unk', 'plst', 'sld') THEN 1 ELSE 0 END, "
-                        + "id LIMIT 1")
+                        + PLAYABLE_FILTER
+                        + PLAYABLE_ORDER + " LIMIT 1")
                 .param("name", lowerName)
                 .param("front", likeEscape(lowerName) + " // %")
                 .query((rs, row) -> read(rs, ""))
                 .optional();
+    }
+
+    private static final String PLAYABLE_FILTER = "AND LOWER(type_line) NOT IN (" + NOT_GAME_TYPES + ") "
+            + "AND LOWER(type_line) NOT LIKE '%token%' ";
+
+    private static final String PLAYABLE_ORDER =
+            "ORDER BY CASE WHEN image_normal IS NOT NULL AND image_normal <> '' THEN 0 ELSE 1 END, "
+                    + "CASE WHEN LOWER(set_code) IN ('cmb1', 'cmb2', 'mb2', 'unk', 'plst', 'sld') THEN 1 ELSE 0 END, id";
+
+    /** The lookup key of a name: lower case, and the front face of a "A // B" or "A/B" name. */
+    private static String playableKey(String name) {
+        String lowerName = name.toLowerCase(Locale.ROOT);
+        int split = lowerName.indexOf('/');
+        return split > 0 ? lowerName.substring(0, split).trim() : lowerName;
+    }
+
+    /**
+     * {@link #findPlayablePrinting} for many names at once, keyed by the name as given; names found nowhere are left
+     * out. LOWER(name) has no index, so one query a name scans the catalog each time: the Wizard resolves hundreds of
+     * EDHREC names per request, which took minutes. This reads the catalog a fixed number of times instead.
+     */
+    public Map<String, CardRecord> findPlayablePrintings(Collection<String> names) {
+        Map<String, List<String>> namesByKey = new LinkedHashMap<>();
+        for (String name : names) {
+            namesByKey.computeIfAbsent(playableKey(name), key -> new ArrayList<>()).add(name);
+        }
+        Map<String, CardRecord> byKey = new HashMap<>();
+        List<String> keys = new ArrayList<>(namesByKey.keySet());
+        for (int from = 0; from < keys.size(); from += 500) {
+            List<String> chunk = keys.subList(from, Math.min(keys.size(), from + 500));
+            jdbc.sql("SELECT " + SELECT + " FROM cards WHERE LOWER(name) IN (:names) " + PLAYABLE_FILTER + PLAYABLE_ORDER)
+                    .param("names", chunk)
+                    .query((rs, row) -> read(rs, ""))
+                    .list()
+                    .forEach(card -> byKey.putIfAbsent(card.name().toLowerCase(Locale.ROOT), card));
+        }
+        // A name given by its front face ("Fable of the Mirror-Breaker") matches the card's full "A // B" name.
+        Set<String> missing = new HashSet<>(namesByKey.keySet());
+        missing.removeAll(byKey.keySet());
+        if (!missing.isEmpty()) {
+            Map<String, Long> frontIds = new HashMap<>();
+            jdbc.sql("SELECT id, name FROM cards WHERE name LIKE '% // %' " + PLAYABLE_FILTER + PLAYABLE_ORDER)
+                    .query((rs, row) -> Map.entry(rs.getString("name"), rs.getLong("id")))
+                    .list()
+                    .forEach(row -> {
+                        String front = row.getKey().toLowerCase(Locale.ROOT);
+                        front = front.substring(0, front.indexOf(" // "));
+                        if (missing.contains(front)) frontIds.putIfAbsent(front, row.getValue());
+                    });
+            frontIds.forEach((key, id) -> findById(id).ifPresent(card -> byKey.put(key, card)));
+        }
+        Map<String, CardRecord> found = new HashMap<>();
+        namesByKey.forEach((key, given) -> {
+            CardRecord card = byKey.get(key);
+            for (String name : given) {
+                Optional<CardRecord> resolved = card != null
+                        ? Optional.of(card)
+                        : aliasedName(name).flatMap(this::findOwnPlayablePrinting);
+                resolved.ifPresent(c -> found.put(name, c));
+            }
+        });
+        return found;
     }
 
     /**

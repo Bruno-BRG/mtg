@@ -440,6 +440,18 @@ class DeckWizardController {
             Set<Character> allowed,
             CardRecord commander) {
         String commanderKey = lower(commander.name());
+        // Resolve the page's names in one go; one catalog query a name made the Wizard take minutes.
+        Map<String, String> unresolved = new LinkedHashMap<>();
+        for (JsonNode list : root.path("container").path("json_dict").path("cardlists")) {
+            for (JsonNode view : list.path("cardviews")) {
+                String name = view.path("name").asText("");
+                if (!name.isEmpty() && !resolved.containsKey(lower(name))) unresolved.putIfAbsent(lower(name), name);
+            }
+        }
+        if (!unresolved.isEmpty()) {
+            Map<String, CardRecord> found = cards.findPlayablePrintings(unresolved.values());
+            unresolved.forEach((key, name) -> resolved.put(key, Optional.ofNullable(found.get(name))));
+        }
         for (JsonNode list : root.path("container").path("json_dict").path("cardlists")) {
             String header = list.path("header").asText("");
             for (JsonNode view : list.path("cardviews")) {
