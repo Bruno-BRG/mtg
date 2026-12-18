@@ -36,7 +36,7 @@ import { ManaCost } from '../../components/ManaSymbols';
 import { SxPips } from '../../components/SxPips';
 import { SleeveBack } from '../../components/SleeveBack';
 import { BracketSummaryCard, DeckAnalyticsPanel } from '../../components/DeckAnalyticsPanel';
-import { analyzeDeck, useKnownCombos, type DeckRole } from '../../lib/deckAnalytics';
+import { analyzeDeck, useKnownCombos } from '../../lib/deckAnalytics';
 import { FINISH_OPTIONS, PLAYMAT_OPTIONS, SLEEVE_OPTIONS } from '../../lib/cosmetics';
 import { playmatStyle } from '../../lib/cosmeticArt';
 import { DeckWizardPanel } from '../../components/DeckWizardPanel';
@@ -102,16 +102,6 @@ const TYPE_ROWS = ['Creatures', 'Planeswalkers', 'Instants', 'Sorceries', 'Artif
 
 const isLand = (item: DeckCardWithCard) => isLandType(item.card.type_line);
 
-const ROLE_LABELS: Record<DeckRole, string> = {
-    lands: 'Lands',
-    ramp: 'Ramp',
-    draw: 'Card Draw',
-    removal: 'Targeted Removal',
-    wipes: 'Board Wipes',
-    tutors: 'Tutors',
-    counters: 'Counterspells',
-};
-
 /** Loads the deck named by the route. The view reloads it after each change. */
 export default function DeckShow() {
     const { id = '' } = useParams();
@@ -175,7 +165,6 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
             .catch((failure: unknown) => showToast(errorMessage(failure, 'The change could not be saved.')));
     };
     const [cmcFilter, setCmcFilter] = useState<number | null>(null);
-    const [roleFilter, setRoleFilter] = useState<DeckRole | null>(null);
     const [typeFilter, setTypeFilter] = useState<string>('all');
     const [filterText, setFilterText] = useState('');
     const [sortMode, setSortMode] = useState<'mv' | 'name'>('mv');
@@ -262,14 +251,13 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                 if (isLand(item)) return false;
                 if (Math.min(7, Math.max(0, Math.round(item.card.cmc))) !== cmcFilter) return false;
             }
-            if (roleFilter !== null && !(analytics.cardRoles[item.card.id] ?? []).includes(roleFilter)) return false;
             if (needle) {
                 const haystack = `${item.card.name} ${item.card.type_line} ${item.card.oracle_text}`.toLowerCase();
                 if (!haystack.includes(needle)) return false;
             }
             return true;
         });
-    }, [cards, typeFilter, cmcFilter, roleFilter, filterText, analytics.cardRoles]);
+    }, [cards, typeFilter, cmcFilter, filterText]);
 
     const groupedCards = useMemo(() => {
         const groups = new Map<string, DeckCardWithCard[]>();
@@ -491,8 +479,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
 
     const showcaseItem = commanderItem ?? featuredCard;
 
-    const hasActiveFilters =
-        cmcFilter !== null || roleFilter !== null || typeFilter !== 'all' || filterText.trim() !== '';
+    const hasActiveFilters = cmcFilter !== null || typeFilter !== 'all' || filterText.trim() !== '';
 
     return (
         <AppLayout>
@@ -830,18 +817,6 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                         cards={cards}
                         format={deck.format}
                         analytics={analytics}
-                        activeRoleFilter={roleFilter}
-                        onSelectRoleFilter={setRoleFilter}
-                        includeBracketSummary={false}
-                        sections={['roles']}
-                    />
-
-                    <DeckAnalyticsPanel
-                        cards={cards}
-                        format={deck.format}
-                        analytics={analytics}
-                        activeRoleFilter={roleFilter}
-                        onSelectRoleFilter={setRoleFilter}
                         includeBracketSummary={false}
                         sections={['hand']}
                     />
@@ -852,8 +827,6 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                         cards={cards}
                         format={deck.format}
                         analytics={analytics}
-                        activeRoleFilter={roleFilter}
-                        onSelectRoleFilter={setRoleFilter}
                         includeBracketSummary={false}
                         sections={['notes']}
                     />
@@ -1017,15 +990,6 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                     MV {cmcFilter === 7 ? '7+' : cmcFilter} <X className="h-3 w-3" />
                                 </button>
                             )}
-                            {roleFilter !== null && (
-                                <button
-                                    type="button"
-                                    onClick={() => setRoleFilter(null)}
-                                    className="chip hover:text-ink"
-                                >
-                                    {ROLE_LABELS[roleFilter]} <X className="h-3 w-3" />
-                                </button>
-                            )}
                             {typeFilter !== 'all' && (
                                 <button
                                     type="button"
@@ -1040,7 +1004,6 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                 onClick={() => {
                                     setTypeFilter('all');
                                     setCmcFilter(null);
-                                    setRoleFilter(null);
                                     setFilterText('');
                                 }}
                                 className="text-ink-muted underline-offset-2 hover:text-ink hover:underline"

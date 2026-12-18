@@ -44,6 +44,8 @@ type GoalKey = 'lands' | 'ramp' | 'draw' | 'removal' | 'wipes';
 interface Goal {
     key: GoalKey;
     label: string;
+    /** What the count includes, when the label alone does not say it. */
+    hint?: string;
     role: string;
     min: number;
     max: number;
@@ -85,11 +87,13 @@ const GOALS: Goal[] = [
     },
     {
         key: 'removal',
-        label: 'Removal',
+        // The backend's Removal role holds spot removal and counterspells together.
+        label: 'Interaction',
+        hint: 'Spot removal and counterspells',
         role: 'Removal',
         min: 0,
-        max: 18,
-        rec: [6, 10],
+        max: 24,
+        rec: [8, 14],
         color: '#fb923c',
         gradient: 'linear-gradient(90deg,#ea580c,#fb923c)',
     },
@@ -121,7 +125,14 @@ interface DeckWizardPanelProps {
  * ranked by EDHREC for the deck's commander, which the panel previews and (with Auto on) applies at once.
  * The deck keeps its size: every card in comes with one out.
  */
-export const DeckWizardPanel: React.FC<DeckWizardPanelProps> = ({ deck, cards, canEdit, onChanged, onToast }) => {
+export const DeckWizardPanel: React.FC<DeckWizardPanelProps> = ({
+    deck,
+    cards,
+    analytics,
+    canEdit,
+    onChanged,
+    onToast,
+}) => {
     const commander = cards.find((c) => c.zone === 'commander')?.card ?? null;
     const mainboard = useMemo(() => cards.filter((c) => c.zone === 'mainboard'), [cards]);
     const deckPayload = useMemo(
@@ -184,10 +195,6 @@ export const DeckWizardPanel: React.FC<DeckWizardPanelProps> = ({ deck, cards, c
                 setBaseline(res);
                 setTargets({});
                 setProposal(null);
-                const gc = res.game_changers;
-                const b = gc === 0 ? 2 : gc <= 3 ? 3 : 4;
-                setBracket(b);
-                setSettledBracket(b);
             })
             .catch((err) => {
                 if (!cancelled) onToast(errorMessage(err, 'The deck could not be read.'));
@@ -196,6 +203,13 @@ export const DeckWizardPanel: React.FC<DeckWizardPanelProps> = ({ deck, cards, c
             cancelled = true;
         };
     }, [commander?.id, deckPayload, activeThemes, onToast]);
+
+    // The deck's bracket by the same rule as the bracket badge (DeckPower.bracketFor): Game Changers, mass land denial,
+    // extra turns, two-card wins and the power score, not the Game Changer count alone.
+    useEffect(() => {
+        setBracket(analytics.bracket);
+        setSettledBracket(analytics.bracket);
+    }, [analytics.bracket]);
 
     const current = (g: Goal) => baseline?.current[g.role] ?? 0;
     const value = (g: Goal) => targets[g.key] ?? current(g);
@@ -352,9 +366,10 @@ export const DeckWizardPanel: React.FC<DeckWizardPanelProps> = ({ deck, cards, c
                             className={targets[g.key] !== undefined && targets[g.key] !== now ? 'wiz-pop' : ''}
                         >
                             <div className="mb-0.5 flex items-center justify-between text-xs">
-                                <span className="flex items-center gap-1.5 text-ink">
+                                <span className="flex items-center gap-1.5 text-ink" title={g.hint}>
                                     <span className="h-2 w-2 rounded-full" style={{ background: g.color }} />
                                     {g.label}
+                                    {g.hint && <span className="text-[10px] text-ink-faint">{g.hint}</span>}
                                 </span>
                                 <span className="flex items-center gap-2 tabular-nums">
                                     <span className={`font-display text-base ${off ? 'text-amber-300' : 'text-ink'}`}>
