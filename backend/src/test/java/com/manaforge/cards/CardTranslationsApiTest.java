@@ -124,7 +124,10 @@ class CardTranslationsApiTest extends ApiTest {
 
         assertThat(translations.printingOf("pt", sameArt)).contains(translated);
         assertThat(translations.printingOf("pt", otherArt)).isEmpty();
-        JsonNode copied = call(get("/api/mobile/translated-printings").param("limit", "5000"), null, 200);
+        // The catalog of the test database is longer than a page, so the page starts at these printings.
+        long before = jdbc.sql("SELECT id FROM cards WHERE scryfall_id = :id").param("id", sameArt)
+                .query(Long.class).single() - 1;
+        JsonNode copied = call(get("/api/mobile/translated-printings").param("after", String.valueOf(before)), null, 200);
         assertThat(copied.findValuesAsText("scryfall_id")).contains(sameArt).doesNotContain(otherArt);
     }
 
