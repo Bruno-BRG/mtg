@@ -2002,16 +2002,34 @@ button.stage-chip {
     position: absolute;
     z-index: 12;
 }
+/* The card a target is chosen for, on top of the dock at the table's side. A tap opens it to read. */
 .stage-source {
-    position: absolute;
-    z-index: 24;
-    border-radius: 12px;
+    align-self: flex-end;
+    width: 150px;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: zoom-in;
+    border-radius: 8px;
     overflow: hidden;
     box-shadow:
         0 0 0 3px #a78bff,
         0 0 30px rgb(167 139 255 / 0.6),
         0 18px 40px rgb(0 0 0 / 0.7);
-    pointer-events: none;
+}
+/* Several opponents: their panels reach down beside the dock, and the settings button stands at the right edge. */
+.stage-source[data-small] {
+    align-self: flex-start;
+    width: 96px;
+}
+html[data-device='phone'] .stage-source {
+    width: 96px;
+}
+/* Between the end of the player's own plate (their life is a target too) and the settings button. */
+html[data-device='phone'] .stage-source[data-small] {
+    align-self: flex-end;
+    width: 60px;
+    margin-right: 56px;
 }
 .stage-source img {
     display: block;

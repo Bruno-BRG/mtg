@@ -225,6 +225,8 @@ interface StageDockProps {
     yieldCount: number;
     /** Turns off auto-pass, full control and every always-resolve. Stops stay: they are settings, not automations. */
     onClearAutomations: () => void;
+    /** The card a target is being chosen for, over the status: beside the table, so it covers no card on it. */
+    source?: ReactNode;
     /** Buttons of the table's own, such as clearing a picked card, shown with the answers. */
     extra?: ReactNode;
 }
@@ -276,6 +278,7 @@ export function StageDock(props: StageDockProps) {
             style={{ left: props.x, bottom: props.bottom }}
             data-kind={prompt?.kind}
         >
+            {props.source}
             <div className="stage-dock-status" role="status">
                 <span className={`stage-dot${prompt ? '' : ' stage-dot-wait'}`} />
                 {props.status}

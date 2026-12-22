@@ -377,7 +377,11 @@ function MatchTable({
             if (!hovered) return hovered;
             const id = hovered.card.id;
             const zone = (p: (typeof view.players)[number]) =>
-                hovered.source === 'hand' ? p.hand : hovered.source === 'command' ? p.command : p.battlefield;
+                hovered.source === 'hand'
+                    ? p.hand
+                    : hovered.source === 'command'
+                      ? p.command
+                      : [...p.battlefield, ...(p.library_top ? [p.library_top] : [])];
             return view.players.some((p) => zone(p).some((c) => c.id === id)) ? hovered : null;
         });
     }, [view.players, setHoveredCard]);
@@ -387,7 +391,12 @@ function MatchTable({
         if (artMode !== 'full') return;
         preloadLargeImages(
             view.players.flatMap((player) =>
-                [...player.hand, ...player.battlefield, ...player.command].map((card) => card.scryfall_id),
+                [
+                    ...player.hand,
+                    ...player.battlefield,
+                    ...player.command,
+                    ...(player.library_top ? [player.library_top] : []),
+                ].map((card) => card.scryfall_id),
             ),
         );
     }, [view.players, artMode]);
@@ -479,7 +488,7 @@ function MatchTable({
     } | null>(null);
     /** Live MTG Arena-style aiming arrow when targeting or dragging an attacker. It follows the pointer, so it is not state here. */
     const setAiming = aimingArrow.set;
-    /** The card being cast/activated while we are picking targets, so it can float above the board as the arrow origin. */
+    /** The card being cast/activated while we are picking targets, so the dock can show it as the arrow's origin. */
     const [castingCard, setCastingCard] = useState<CardView | null>(null);
     /** Card ids clicked as targets during the current targeting sequence, so they stay visibly marked until confirmed. */
     const [pickedTargetIds, setPickedTargetIds] = useState<number[]>([]);
@@ -520,10 +529,14 @@ function MatchTable({
     const me = view.players.find((player) => player.seat === mySeat);
     const opponents = useMemo(() => view.players.filter((player) => player.seat !== mySeat), [view.players, mySeat]);
     const prompt = view.prompt;
-    const optionsByCard = useMemo(() => optionsForCard(prompt), [prompt]);
     /** Every card this view names, by engine id, built once per view: prompts, logs and the inspector all read it. */
     const cardIndex = useMemo(() => indexCards(view), [view]);
     const choosingCards = !prompt?.searchable && needsCardChoice(prompt, (id) => cardIndex.has(id));
+    /** The prompt whose choice window is lowered to read the table. The next prompt opens its own window raised. */
+    const [loweredChoice, setLoweredChoice] = useState<number | null>(null);
+    const choiceLowered = prompt != null && loweredChoice === prompt.prompt_id;
+    // While the choice window holds the decision, the table behind it is there to read: no card on it answers.
+    const optionsByCard = useMemo(() => optionsForCard(choosingCards ? null : prompt), [prompt, choosingCards]);
     /** While paying mana: the sources Auto pay would tap, as the engine's auto-payer picked them. */
     const autoPayIds = new Set<number>(
         prompt?.kind === 'pay_mana' ? (prompt.options.find((o) => o.kind === 'auto_pay')?.uses ?? []) : [],
@@ -680,7 +693,7 @@ function MatchTable({
         }
         const passOpt = prompt.options.find((o) => o.kind === 'pass');
         if (!passOpt) return;
-        const timer = window.setTimeout(() => void choose(passOpt), 750);
+        const timer = window.setTimeout(() => void choose(passOpt), 350);
         return () => window.clearTimeout(timer);
     }, [autoPass, busy, prompt?.prompt_id, view.phase, view.stack.length, view.combat.length, shownStops, topYielded]);
 
@@ -689,7 +702,7 @@ function MatchTable({
         if (!topYielded || busy || prompt?.kind !== 'priority') return;
         const pass = prompt.options.find((o) => o.kind === 'pass');
         if (!pass) return;
-        const timer = window.setTimeout(() => void choose(pass), 400);
+        const timer = window.setTimeout(() => void choose(pass), 250);
         return () => window.clearTimeout(timer);
     }, [topYielded, busy, prompt?.prompt_id]);
 
@@ -946,7 +959,7 @@ function MatchTable({
         }
     }, [isTargetingPrompt]);
 
-    // Live cyan aiming arrow while choosing a target on the board, originating from the floating spell card.
+    // Live cyan aiming arrow while choosing a target on the board, originating from the spell's card in the dock.
     useEffect(() => {
         if (!isTargetingPrompt || choosingCards) {
             setAiming((prev) => (prev?.tone === 'target' ? null : prev));
@@ -1374,7 +1387,7 @@ function MatchTable({
 
     function targetSeat(seat: number) {
         const option = targetOptionBySeat.get(seat);
-        if (option) void choose(option);
+        if (option && !choosingCards) void choose(option);
     }
 
     function targetCard(card: CardView) {
@@ -1960,7 +1973,7 @@ function MatchTable({
             <div
                 ref={fieldRef}
                 className="stage stage-real"
-                inert={choosingCards && prompt?.kind !== 'arrange'}
+                inert={choosingCards && prompt?.kind !== 'arrange' && !choiceLowered}
                 style={{
                     width: W,
                     height: stage.height,
@@ -2313,28 +2326,6 @@ function MatchTable({
                     onEmote={(id) => void sendEmote(id)}
                     onShowLog={() => setLogOpen(true)}
                 />
-                {isTargetingPrompt && !choosingCards && targetSource && (
-                    <div
-                        data-floating-source="true"
-                        className="stage-source"
-                        style={{
-                            left: view.stack.length > 0 ? L.stack.x - L.stack.w - 24 : L.stack.x,
-                            top: L.stack.y + 28,
-                            width: L.stack.w,
-                            height: L.stack.h,
-                        }}
-                    >
-                        <ProxyCard
-                            key={targetSource.id}
-                            card={cardFromView(targetSource)}
-                            sleeveId={sleeveId}
-                            size="lg"
-                            interactive={false}
-                            className="!w-full"
-                        />
-                    </div>
-                )}
-
                 {dockShown && (
                     <StageDock
                         x={L.dock.x}
@@ -2361,6 +2352,32 @@ function MatchTable({
                         yieldCount={yields.size}
                         onClearAutomations={clearAutomations}
                         onChoose={(option) => void choose(option)}
+                        source={
+                            isTargetingPrompt && targetSource ? (
+                                <button
+                                    type="button"
+                                    data-floating-source="true"
+                                    data-small={L.multi ? '' : undefined}
+                                    className="stage-source"
+                                    title={`See ${targetSource.name}`}
+                                    aria-label={`See ${targetSource.name}`}
+                                    onClick={() => setInspected(targetSource)}
+                                    onContextMenu={(e) => {
+                                        e.preventDefault();
+                                        setInspected(targetSource);
+                                    }}
+                                >
+                                    <ProxyCard
+                                        key={targetSource.id}
+                                        card={cardFromView(targetSource)}
+                                        sleeveId={sleeveId}
+                                        size="sm"
+                                        interactive={false}
+                                        className="!w-full"
+                                    />
+                                </button>
+                            ) : null
+                        }
                         extra={
                             selectedId !== null ? (
                                 <>
@@ -2464,7 +2481,10 @@ function MatchTable({
                 <CardChoice
                     key={prompt.prompt_id}
                     prompt={prompt}
+                    libraryTop={me?.library_top ?? null}
                     busy={busy}
+                    lowered={choiceLowered}
+                    onLower={(lowered) => setLoweredChoice(lowered ? prompt.prompt_id : null)}
                     onChoose={(option) => void choose(option)}
                     onInspect={setInspected}
                 />
