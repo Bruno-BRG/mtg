@@ -92,7 +92,6 @@ export interface TableLayout {
     settings: { x: number; y: number };
     preview: { x: number; y: number; w: number; h: number };
     dock: { x: number; bottom: number };
-    stack: { x: number; y: number; w: number; h: number };
 }
 
 export function tableLayout(
@@ -106,14 +105,6 @@ export function tableLayout(
     const multi = opponents > 1;
     const hand = { top: height - 104, width: 168, height: 234, step: 116 };
     const dock = { x: width - 236, bottom: 18 };
-    const stackW = 224;
-    const stackH = 312;
-    const stack = {
-        x: Math.round(cx - stackW / 2),
-        y: Math.round(height / 2 - stackH / 2 - 24),
-        w: stackW,
-        h: stackH,
-    };
 
     if (!multi) {
         // Every permanent on the battlefield is one size, lands and creatures alike, and the piles match it, as real
@@ -178,7 +169,6 @@ export function tableLayout(
             settings: { x: width - 64, y: 16 },
             preview: { x: 20, y: height - 486, w: 264, h: 368 },
             dock,
-            stack,
         };
     }
 
@@ -251,7 +241,6 @@ export function tableLayout(
         settings: { x: width - 56, y: seam + 64 },
         preview: { x: 20, y: height - 472, w: 252, h: 351 },
         dock,
-        stack,
     };
 }
 

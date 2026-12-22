@@ -4,16 +4,30 @@ import type { MatchView } from '../types/match';
 import { emoteText, type SeatEmote } from './emotes';
 
 const MAX_BACKOFF_MS = 10_000;
+/** The first retry after a drop comes quickly; only a server that stays away is asked less and less often. */
+const FIRST_RETRY_MS = 250;
+/** A page hidden longer than this may hold a stream the network has dropped without a word, so it opens a new one. */
+const STALE_HIDDEN_MS = 10_000;
 /**
- * Stream views are shown at least this far apart, so a burst of moves (a bot's whole turn) plays out step by step
- * and each animation can finish. A long backlog catches up at the faster pace.
+ * Stream views are shown at least this far apart, so a burst of moves (a bot's whole turn) plays out step by step.
+ * Combat keeps room for its hits. A backlog catches up at the faster pace.
  */
-const PACE_MS = 1100;
-const CATCH_UP_PACE_MS = 380;
-const BACKLOG = 24;
+const PACE_MS = 800;
+const COMBAT_PACE_MS = 700;
+const CATCH_UP_PACE_MS = 280;
+const BACKLOG = 8;
+/** The viewer knows what they just did: the steps of their own play barely wait. */
+const OWN_STEP_PACE_MS = 280;
 /** How long the seat's own answer waits for the engine's steps before it, when the stream has not brought them yet. */
 const STEP_GRACE_MS = 250;
-const OWN_STEP_PACE_MS = 700;
+
+/** How long the view before `next` stays up. `owed` marks the steps that lead to the seat's own answer. */
+function paceBefore(next: MatchView, waiting: number, owed: boolean): number {
+    if (waiting > BACKLOG) return CATCH_UP_PACE_MS;
+    if (next.combat.length > 0) return COMBAT_PACE_MS;
+    const ownPlay = next.active_seat === next.seat && next.stack.every((item) => item.controller_seat === next.seat);
+    return owed || ownPlay ? OWN_STEP_PACE_MS : PACE_MS;
+}
 
 export interface MatchState {
     match: MatchView | null;
@@ -32,7 +46,7 @@ export interface MatchState {
 
 /**
  * The seat's view of a table's match. Loads GET /match once, then follows
- * GET /match/stream from the current revision, reconnecting with backoff.
+ * GET /match/stream, reconnecting with backoff.
  */
 export function useMatch(code: string, enabled = true): MatchState {
     const [match, setMatch] = useState<MatchView | null>(null);
@@ -72,7 +86,7 @@ export function useMatch(code: string, enabled = true): MatchState {
         if (drainTimer.current !== undefined || queue.current.length === 0) return;
         // Steps before the seat's own answer play quicker, so its next prompt is not held long.
         const owed = queue.current[0].frame <= ownFrame.current;
-        const pace = queue.current.length > BACKLOG ? CATCH_UP_PACE_MS : owed ? OWN_STEP_PACE_MS : PACE_MS;
+        const pace = paceBefore(queue.current[0], queue.current.length, owed);
         const wait = Math.max(0, shownAt.current + pace - performance.now(), holdUntil.current - performance.now());
         drainTimer.current = window.setTimeout(() => {
             drainTimer.current = undefined;
@@ -103,7 +117,9 @@ export function useMatch(code: string, enabled = true): MatchState {
                     view,
                 ].sort((a, b) => a.frame - b.frame);
                 // The stream may still be bringing the steps before this view: give them a moment to arrive.
-                holdUntil.current = performance.now() + STEP_GRACE_MS;
+                const arrived = queue.current.filter((q) => q.frame > last.frame && q.frame < view.frame).length;
+                const missing = arrived < view.frame - last.frame - 1;
+                holdUntil.current = missing ? performance.now() + STEP_GRACE_MS : 0;
                 ownFrame.current = view.frame;
                 window.clearTimeout(drainTimer.current);
                 drainTimer.current = undefined;
@@ -165,23 +181,28 @@ export function useMatch(code: string, enabled = true): MatchState {
         let timer: number | undefined;
         let attempt = 0;
         let closed = false;
-        // The first open for a match asks from revision 0, since a new match numbers its revisions afresh; a reconnect
-        // of the same match resumes after the last revision seen.
-        let first = true;
+        let hiddenAt: number | null = null;
+        let reconnected = false;
 
         const connect = () => {
-            const last = seen.current;
-            const since = first ? 0 : last && last.matchId === matchId ? last.revision : 0;
-            first = false;
-            const url = `/api/tables/${encodeURIComponent(code)}/match/stream?since=${since}`;
-            source = new EventSource(url);
+            timer = undefined;
+            // Every open asks for the current view. Steps of one choice share its revision, so resuming after the last
+            // revision seen would skip a prompt published while the stream was down and leave the table waiting.
+            let catchUp = reconnected;
+            reconnected = true;
+            source = new EventSource(`/api/tables/${encodeURIComponent(code)}/match/stream?since=-1&gzip=1`);
             source.onopen = () => {
                 attempt = 0;
                 setLive(true);
             };
             source.addEventListener('match', (event) => {
                 try {
-                    enqueue(JSON.parse((event as MessageEvent<string>).data) as MatchView);
+                    const view = JSON.parse((event as MessageEvent<string>).data) as MatchView;
+                    // After a drop the first view is where the match stands now: shown at once, whatever its frame
+                    // number, since a restarted server counts frames afresh.
+                    if (catchUp) apply(view);
+                    else enqueue(view);
+                    catchUp = false;
                 } catch {
                     // A malformed frame is skipped; the next frame or a reconnect brings the view back.
                 }
@@ -200,20 +221,41 @@ export function useMatch(code: string, enabled = true): MatchState {
                 source?.close();
                 source = null;
                 if (closed || seen.current?.finished) return;
-                const delay = Math.min(MAX_BACKOFF_MS, 1000 * 2 ** attempt);
+                const delay = Math.min(MAX_BACKOFF_MS, FIRST_RETRY_MS * 2 ** attempt);
                 attempt += 1;
                 timer = window.setTimeout(connect, delay);
             };
         };
 
+        const reopen = () => {
+            if (closed || seen.current?.finished) return;
+            window.clearTimeout(timer);
+            source?.close();
+            attempt = 0;
+            connect();
+        };
+        const onVisibility = () => {
+            if (document.hidden) {
+                hiddenAt = performance.now();
+                return;
+            }
+            const away = hiddenAt === null ? 0 : performance.now() - hiddenAt;
+            hiddenAt = null;
+            if (source === null || away > STALE_HIDDEN_MS) reopen();
+        };
+
         connect();
+        document.addEventListener('visibilitychange', onVisibility);
+        window.addEventListener('online', reopen);
         return () => {
             closed = true;
+            document.removeEventListener('visibilitychange', onVisibility);
+            window.removeEventListener('online', reopen);
             window.clearTimeout(timer);
             source?.close();
             setLive(false);
         };
-    }, [code, streaming, matchId, enqueue]);
+    }, [code, streaming, matchId, enqueue, apply]);
 
     return { match, loaded, loadError, live, apply, refetch, emote };
 }

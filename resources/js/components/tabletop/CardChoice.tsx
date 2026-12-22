@@ -52,37 +52,46 @@ function groups(prompt: PromptView): CardGroup[] {
  */
 export function CardChoice({
     prompt,
+    libraryTop,
     busy,
+    lowered,
+    onLower,
     onChoose,
     onInspect,
 }: {
     prompt: PromptView;
+    /** The top of the viewer's library while an effect lets them see it. A yes or no (mill it?) shows it to read. */
+    libraryTop: CardView | null;
     busy: boolean;
+    /** The page holds this, since the table behind takes presses only while the window is lowered. */
+    lowered: boolean;
+    onLower: (lowered: boolean) => void;
     onChoose: (option: OptionView) => void;
     onInspect: (card: CardView) => void;
 }) {
-    const [lowered, setLowered] = useState(false);
     const [pendingId, setPendingId] = useState<number | null>(null);
     const cards = groups(prompt);
+    const top =
+        prompt.kind === 'confirm' && libraryTop && !cards.some(({ card }) => card.id === libraryTop.id)
+            ? libraryTop
+            : null;
     const pending = prompt.options.find((option) => option.id === pendingId);
     const review = cards.some(({ options }) => options.length === 1 && options[0].kind === 'choose_card');
     const plain = prompt.options.filter((option) => option.card === null);
-    const width = cards.length <= 2 ? 190 : cards.length <= 4 ? 160 : cards.length <= 6 ? 132 : 112;
+    const width = cards.length + (top ? 1 : 0) <= 2 ? 190 : cards.length <= 4 ? 160 : cards.length <= 6 ? 132 : 112;
     const progress = selectionLine(prompt);
 
     if (lowered) {
         return (
-            <div className="fixed inset-0 z-50">
-                <button
-                    type="button"
-                    onClick={() => setLowered(false)}
-                    className="fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-gold bg-surface-1 px-4 py-2 text-xs font-semibold text-gold-soft shadow-2xl"
-                >
-                    <ChevronUp className="h-3.5 w-3.5" />
-                    Back to: {prompt.title}
-                    {progress && <span className="font-normal text-ink-muted">({progress})</span>}
-                </button>
-            </div>
+            <button
+                type="button"
+                onClick={() => onLower(false)}
+                className="fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-gold bg-surface-1 px-4 py-2 text-xs font-semibold text-gold-soft shadow-2xl"
+            >
+                <ChevronUp className="h-3.5 w-3.5" />
+                Back to: {prompt.title}
+                {progress && <span className="font-normal text-ink-muted">({progress})</span>}
+            </button>
         );
     }
 
@@ -110,7 +119,7 @@ export function CardChoice({
                     </div>
                     <button
                         type="button"
-                        onClick={() => setLowered(true)}
+                        onClick={() => onLower(true)}
                         className="flex shrink-0 items-center gap-1.5 rounded border border-line-strong bg-surface-2 px-2.5 py-1 text-[11px] font-medium text-ink hover:bg-surface-3"
                     >
                         <Eye className="h-3.5 w-3.5" />
@@ -189,6 +198,31 @@ export function CardChoice({
                             </div>
                         );
                     })}
+                    {top && (
+                        <div className="choice-item relative flex flex-col items-center gap-2" style={{ width }}>
+                            <button
+                                type="button"
+                                aria-label={`See ${top.name}, the top card of your library`}
+                                onClick={() => onInspect(top)}
+                                onContextMenu={(event) => {
+                                    event.preventDefault();
+                                    onInspect(top);
+                                }}
+                                title={`See ${top.name}`}
+                                className="card-choice-card w-full rounded-[4.8%/3.4%] transition hover:-translate-y-1"
+                            >
+                                <ProxyCard
+                                    card={cardFromView(top)}
+                                    size={width >= 140 ? 'sm' : 'xs'}
+                                    interactive={false}
+                                    className="!w-full"
+                                />
+                            </button>
+                            <span className="text-center text-xs font-semibold text-gold-soft">
+                                Top of your library
+                            </span>
+                        </div>
+                    )}
                 </div>
 
                 {(review || plain.length > 0) && (

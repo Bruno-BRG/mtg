@@ -319,9 +319,11 @@ function TableCardBase({
         reset();
     };
 
-    const handleClick = () => {
+    const handleClick = (e: React.MouseEvent) => {
         if (suppressClick.current) {
             suppressClick.current = false;
+            // Nor does it click what the card lies on: the library's pile would open the decklist over the zoom.
+            e.stopPropagation();
             return;
         }
         onClick?.();
