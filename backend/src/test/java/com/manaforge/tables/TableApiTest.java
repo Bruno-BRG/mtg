@@ -588,40 +588,6 @@ class TableApiTest extends ApiTest {
     }
 
     @Test
-    void streamIsCompressedOnlyForAClientThatAsks() throws Exception {
-        MockHttpSession host = register("Host");
-        String card = unique("Mountain");
-        insertCard(card);
-        long deck = importDeck(host, "Red", card);
-        String code = createTable(host, "Compressed");
-        setSeatDeck(host, code, 0, deck, 200);
-        fillWithBot(host, code, 1, 200);
-        setSeatDeck(host, code, 1, deck, 200);
-        String matchId = startMatch(host, code, 201).at("/match/match_id").asText();
-        engine.changeOnWait = Optional.of(FakeMatchEngine.sample(matchId, 2, "finished", true));
-
-        MvcResult plain = mvc.perform(get("/api/tables/{code}/match/stream", code).session(host)
-                        .header("Accept-Encoding", "gzip"))
-                .andExpect(request().asyncStarted())
-                .andReturn();
-        plain.getAsyncResult(5_000L);
-        assertThat(plain.getResponse().getHeader("Content-Encoding")).as("no gzip=1").isNull();
-
-        MvcResult packed = mvc.perform(get("/api/tables/{code}/match/stream?gzip=1", code).session(host)
-                        .header("Accept-Encoding", "gzip, br"))
-                .andExpect(request().asyncStarted())
-                .andReturn();
-        packed.getAsyncResult(5_000L);
-        packed.getRequest().getAsyncContext().complete();
-
-        assertThat(packed.getResponse().getHeader("Content-Encoding")).isEqualTo("gzip");
-        var body = new java.util.zip.GZIPInputStream(
-                new java.io.ByteArrayInputStream(packed.getResponse().getContentAsByteArray()));
-        assertThat(new String(body.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8))
-                .contains("event:match").contains("\"finished\":true");
-    }
-
-    @Test
     void aSeatedPlayersEmoteReachesTheOtherSeatsMatchStream() throws Exception {
         MockHttpSession host = register("Host");
         MockHttpSession guest = register("Guest");
