@@ -1772,6 +1772,183 @@
     gap: 12px 10px;
     align-content: start;
 }
+/* Draft and sealed, on Brawl's two columns: the pack or the pool beside the controls. */
+.sx-packgrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+    gap: 14px 12px;
+}
+.sx-dtile {
+    display: block;
+    padding: 0;
+    border: 0;
+    border-radius: 5%;
+    /* Seen while the image loads. */
+    background: rgba(255, 255, 255, 0.05);
+    cursor: pointer;
+    touch-action: pan-y;
+    -webkit-touch-callout: none;
+    user-select: none;
+}
+.sx-dtile img {
+    pointer-events: none;
+}
+.sx-dtile > div {
+    aspect-ratio: 63/88;
+    border-radius: 5%;
+}
+.sx-dtile:hover {
+    outline: 2px solid rgba(255, 255, 255, 0.35);
+    outline-offset: 2px;
+}
+.sx-dtile.on {
+    outline: 3px solid var(--color-gold);
+    outline-offset: 2px;
+}
+.sx-pickcard {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 63/88;
+    max-height: calc(100dvh - 330px);
+    border-radius: 14px;
+    background: rgba(9, 10, 16, 0.6);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    text-align: center;
+}
+.sx-pickcard img {
+    max-width: 100%;
+    max-height: 100%;
+    min-height: 0;
+    border-radius: 14px;
+}
+/* Shown on a phone, where the chosen card has no room beside the pack. */
+.sx-holdhint {
+    display: none;
+    margin: 0;
+    font: 500 13px/18px Inter;
+    color: #b9bccb;
+}
+.sx-peek {
+    position: fixed;
+    top: 50%;
+    z-index: 90;
+    width: min(336px, 40vw, calc((100dvh - 32px) * 63 / 88));
+    transform: translateY(-50%);
+    pointer-events: none;
+}
+.sx-peek.left {
+    left: 24px;
+}
+.sx-peek.right {
+    right: 24px;
+}
+.sx-peek img {
+    display: block;
+    width: 100%;
+    border-radius: 16px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8);
+}
+.sx-hurry {
+    color: #ffb3bf;
+    font-weight: 700;
+}
+.sx-landrow,
+.sx-podlist,
+.sx-draftlist {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.sx-landrow {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+}
+.sx-landrow li {
+    display: grid;
+    overflow: hidden;
+    border-radius: 11px;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+    text-align: center;
+}
+.sx-landrow li > span {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    font: 600 14px/22px Inter;
+    color: #fff;
+}
+.sx-landrow button {
+    height: 30px;
+    border: 0;
+    background: transparent;
+    color: #d6d8e3;
+    font: 600 18px/1 Inter;
+    cursor: pointer;
+}
+.sx-landrow button:disabled {
+    opacity: 0.35;
+    cursor: default;
+}
+.sx-podlist {
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 8px;
+}
+.sx-podlist li,
+.sx-draftlist a {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: rgba(9, 10, 16, 0.6);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+    color: #fff;
+}
+.sx-podlist li.on {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-gold) 60%, transparent);
+}
+.sx-podlist b,
+.sx-draftlist b {
+    font: 600 14px/18px Inter;
+}
+.sx-draftlist {
+    gap: 8px;
+}
+.sx-draftlist a {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+    text-decoration: none;
+}
+.sx-draftlist a > .sx-pill {
+    margin-left: auto;
+}
+.sx-podpick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.sx-podpick button {
+    border: 0;
+    cursor: pointer;
+}
+.sx-podpick button:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+.sx-draftlink {
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: rgba(9, 10, 16, 0.8);
+    font-size: 12px;
+    line-height: 18px;
+    color: #d6d8e3;
+    overflow-wrap: anywhere;
+    user-select: all;
+}
 /* Deck editor, in the order of pages/Decks/Show.tsx */
 .sx-dhead {
     display: grid;
@@ -2366,6 +2543,11 @@
     color: #ff9ba4;
     box-shadow: 0 0 0 1px rgba(239, 123, 134, 0.5);
 }
+button.sx-btn-p:disabled,
+button.sx-btn-s:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
 button.sx-playbtn:disabled {
     cursor: default;
     opacity: 0.45;
@@ -2801,6 +2983,10 @@ button.sx-playbtn {
         0 0 0 1px rgba(255, 255, 255, 0.1),
         0 16px 36px rgba(0, 0, 0, 0.5);
 }
+/* A menu that opens over other controls hides them. */
+.sx-root .absolute.shadow-2xl.border.bg-surface-1 {
+    background: #0d0e16;
+}
 .sx-root .section-title {
     font: 600 12px/16px Inter;
     letter-spacing: 0.14em;
@@ -3176,4 +3362,109 @@ button.sx-sleeve {
 }
 .sx-lobby-search {
     width: 220px;
+}
+
+/* The analysis of a finished match: one line of chances, and the turns that moved it. */
+.analysis-chart {
+    margin: 0;
+    padding-left: 40px;
+}
+.analysis-plot {
+    position: relative;
+    height: 180px;
+    margin: 14px 0 8px;
+    touch-action: pan-y;
+}
+.analysis-plot svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+.analysis-plot polyline {
+    fill: none;
+    stroke: var(--color-gold);
+    stroke-width: 2;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+}
+.analysis-plot polygon {
+    fill: var(--color-gold);
+    opacity: 0.1;
+}
+.analysis-grid {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 0;
+    border-top: 1px solid var(--color-line);
+    color: var(--color-ink-faint);
+    font-size: 11px;
+    line-height: 0;
+    text-indent: -40px;
+}
+.analysis-mark {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    margin: -5px 0 0 -5px;
+    border-radius: 50%;
+    background: var(--color-gold);
+    box-shadow: 0 0 0 2px var(--color-surface-1);
+}
+.analysis-hair {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: var(--color-ink-faint);
+}
+.analysis-tip {
+    position: absolute;
+    top: 6px;
+    transform: translateX(-50%);
+    padding: 5px 9px;
+    border: 1px solid var(--color-line-strong);
+    border-radius: 6px;
+    background: var(--color-surface-1);
+    color: var(--color-ink-muted);
+    font-size: 12px;
+    white-space: nowrap;
+    pointer-events: none;
+}
+.analysis-tip b {
+    color: var(--color-ink);
+}
+.analysis-turns {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.analysis-turns > li {
+    padding: 12px 0;
+    border-top: 1px solid var(--color-line);
+}
+.analysis-turns ul {
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+}
+.analysis-table {
+    margin-top: 8px;
+    font-variant-numeric: tabular-nums;
+}
+.analysis-table th,
+.analysis-table td {
+    padding: 2px 20px 2px 0;
+    font-weight: 400;
+    text-align: left;
+}
+
+.sx-newcomer {
+    flex: none;
+    flex-wrap: wrap;
+    gap: 12px 20px;
 }

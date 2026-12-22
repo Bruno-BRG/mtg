@@ -30,9 +30,19 @@ import { DeckProfilePanel, deckRevision } from '../DeckProfilePanel';
 import { TiltCard } from '../TiltCard';
 import { tableLink } from '../../lib/origin';
 import { TURN_ALERTS_REFUSED, useTurnAlerts } from '../../lib/turnAlerts';
+import { cardName } from '../../lib/cardWords';
+import { t } from '../../lib/i18n';
+import { formatName } from '../../lib/labels';
 
 const CURVE_LABELS = ['0', '1', '2', '3', '4', '5', '6', '7+'];
-const MANA_TYPES = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green', C: 'Colorless' } as const;
+const MANA_TYPES = {
+    W: t('White'),
+    U: t('Blue'),
+    B: t('Black'),
+    R: t('Red'),
+    G: t('Green'),
+    C: t('Colorless'),
+} as const;
 
 type StartProblem = { kind: 'unresolved'; cards: string[] } | { kind: 'engine' } | { kind: 'message'; text: string };
 
@@ -43,7 +53,7 @@ function startProblem(failure: unknown): StartProblem {
             return { kind: 'unresolved', cards: failure.unresolved };
         }
     }
-    return { kind: 'message', text: errorMessage(failure, 'The match could not be started.') };
+    return { kind: 'message', text: errorMessage(failure, t('The match could not be started.')) };
 }
 
 interface DeckOption {
@@ -79,15 +89,15 @@ interface TuneTarget {
 /** The deck choices for a seat, including the seat's own deck when it is not one of the choices (a public deck). */
 function optionsFor(choices: DeckOption[], seat: Seat): DeckOption[] {
     if (seat.deck_id === null || choices.some((deck) => deck.id === seat.deck_id)) return choices;
-    return [{ id: seat.deck_id, name: seat.deck_name ?? `Deck ${seat.deck_id}` }, ...choices];
+    return [{ id: seat.deck_id, name: seat.deck_name ?? t('Deck {deck_id}', { deck_id: seat.deck_id }) }, ...choices];
 }
 
 /** The line under the table's name that says how its last match ended. */
 function lastMatchLine(last: LastMatch, viewerSeat: number | null): string {
-    if (last.status === 'error') return 'The last match stopped on a server error.';
-    if (last.winner_seat === null) return 'The last match ended in a draw.';
-    if (last.winner_seat === viewerSeat) return 'You won the last match.';
-    return `${last.winner_name ?? 'A player'} won the last match.`;
+    if (last.status === 'error') return t('The last match stopped on a server error.');
+    if (last.winner_seat === null) return t('The last match ended in a draw.');
+    if (last.winner_seat === viewerSeat) return t('You won the last match.');
+    return t('{value} won the last match.', { value: last.winner_name ?? 'A player' });
 }
 
 interface TableReadyRoomProps {
@@ -197,14 +207,14 @@ export function TableReadyRoom({
 
     /** The host closes the table: it leaves the lobby list, and the lobby is where the host goes next. */
     async function closeTable() {
-        if (!window.confirm('Close this table? It leaves the lobby list. Its past matches stay saved.')) return;
+        if (!window.confirm(t('Close this table? It leaves the lobby list. Its past matches stay saved.'))) return;
         setBusy(true);
         setProblem(null);
         try {
             await api.post(`${tablePath}/close`);
             void navigate('/');
         } catch (failure) {
-            setProblem({ kind: 'message', text: errorMessage(failure, 'The table could not be closed.') });
+            setProblem({ kind: 'message', text: errorMessage(failure, t('The table could not be closed.')) });
             setBusy(false);
         }
     }
@@ -212,7 +222,7 @@ export function TableReadyRoom({
     /** Seats a deck. A deck the table's limits refuse opens Tune deck instead, with the swaps that make it fit. */
     async function chooseDeck(seat: number, deckId: number) {
         const option = offered.get(deckId);
-        const deckName = option?.deckName ?? option?.name ?? `Deck ${deckId}`;
+        const deckName = option?.deckName ?? option?.name ?? t('Deck {deckId}', { deckId });
         if (limited && !fits(limits, option)) {
             setTuning({ seat, deckId, deckName });
             return;
@@ -228,7 +238,7 @@ export function TableReadyRoom({
             } else {
                 setProblem({
                     kind: 'message',
-                    text: errorMessage(failure, 'That deck could not be chosen for this seat.'),
+                    text: errorMessage(failure, t('That deck could not be chosen for this seat.')),
                 });
             }
         } finally {
@@ -259,7 +269,7 @@ export function TableReadyRoom({
         } catch {
             setProblem({
                 kind: 'message',
-                text: 'The browser would not copy the link. Select it and copy it by hand.',
+                text: t('The browser would not copy the link. Select it and copy it by hand.'),
             });
         }
     }
@@ -282,18 +292,19 @@ export function TableReadyRoom({
     }
 
     const subtitle = isHost
-        ? 'Fill every seat with a friend or a bot, pick the decks, then ready up.'
+        ? t('Fill every seat with a friend or a bot, pick the decks, then ready up.')
         : viewerSeat
-          ? 'Pick your deck. The host starts the match once every seat is ready.'
+          ? t('Pick your deck. The host starts the match once every seat is ready.')
           : watching
-            ? 'You are watching this table. The match opens here when the host starts it.'
-            : 'Ask the host for an invite link to take an open seat.';
+            ? t('You are watching this table. The match opens here when the host starts it.')
+            : t('Ask the host for an invite link to take an open seat.');
 
     return (
         <div className="ready-room sx-root text-ink">
             <header className="ready-header">
                 <Link to="/" className="sx-back" style={{ textDecoration: 'none' }}>
-                    <ArrowLeft size={14} /> Lobby
+                    <ArrowLeft size={14} />
+                    {` ${t('Lobby')}`}
                 </Link>
                 <span className="sx-muted capitalize">{table.format}</span>
             </header>
@@ -304,8 +315,12 @@ export function TableReadyRoom({
                     </h1>
                     <p className="sx-muted">{subtitle}</p>
                     {lastMatch && <p className="sx-muted text-ink">{lastMatchLine(lastMatch, viewerSeatNumber)}</p>}
-                    {watchers.length > 0 && <p className="sx-muted sx-small">Can watch: {watchers.join(', ')}</p>}
-                    <span className="sx-mono">Code: {table.code}</span>
+                    {watchers.length > 0 && (
+                        <p className="sx-muted sx-small">
+                            {t('Can watch: {watchers}', { watchers: watchers.join(', ') })}
+                        </p>
+                    )}
+                    <span className="sx-mono">{t('Code: {code}', { code: table.code })}</span>
                 </div>
 
                 <DeckLimitsBar
@@ -343,26 +358,28 @@ export function TableReadyRoom({
                 )}
 
                 {isHost && inviteUrl && (
-                    <section aria-label="Invite link" className="sx-bar2 mb-5">
+                    <section aria-label={t('Invite link')} className="sx-bar2 mb-5">
                         <div className="sx-col min-w-[14rem] flex-1" style={{ gap: 2 }}>
-                            <b className="sx-h4">Invite a friend</b>
+                            <b className="sx-h4">{t('Invite a friend')}</b>
                             <span className="sx-muted sx-small">
-                                This link gives the first open seat. The watch link only shows the match, with no hands.
+                                {t(
+                                    'This link gives the first open seat. The watch link only shows the match, with no hands.',
+                                )}
                             </span>
                         </div>
                         <input
                             readOnly
                             value={inviteUrl}
                             onFocus={(event) => event.currentTarget.select()}
-                            aria-label="Invite link address"
+                            aria-label={t('Invite link address')}
                             className="sx-linkbox min-w-[14rem] flex-[2] border-0 outline-none"
                         />
                         <div className="flex flex-wrap gap-2">
                             <SeatButton onClick={() => void copyLink('invite')}>
-                                <Copy className="h-3 w-3" /> {copied === 'invite' ? 'Copied' : 'Copy link'}
+                                <Copy className="h-3 w-3" /> {copied === 'invite' ? t('Copied') : t('Copy link')}
                             </SeatButton>
                             <SeatButton onClick={() => void copyLink('watch')}>
-                                <Eye className="h-3 w-3" /> {copied === 'watch' ? 'Copied' : 'Copy watch link'}
+                                <Eye className="h-3 w-3" /> {copied === 'watch' ? t('Copied') : t('Copy watch link')}
                             </SeatButton>
                             <SeatButton
                                 disabled={busy}
@@ -374,18 +391,21 @@ export function TableReadyRoom({
                                     );
                                 }}
                             >
-                                <RefreshCw className="h-3 w-3" /> New link
+                                <RefreshCw className="h-3 w-3" />
+                                {` ${t('New link')}`}
                             </SeatButton>
                         </div>
                     </section>
                 )}
 
                 {viewerSeat && turnAlerts.on === false && (
-                    <section aria-label="Turn alerts" className="sx-bar2 mb-5">
+                    <section aria-label={t('Turn alerts')} className="sx-bar2 mb-5">
                         <div className="sx-col min-w-[14rem] flex-1" style={{ gap: 2 }}>
-                            <b className="sx-h4">Know when it is your turn</b>
+                            <b className="sx-h4">{t('Know when it is your turn')}</b>
                             <span className="sx-muted sx-small">
-                                A notification tells you when the table waits for you and ManaForge is not on screen.
+                                {t(
+                                    'A notification tells you when the table waits for you and ManaForge is not on screen.',
+                                )}
                             </span>
                         </div>
                         <SeatButton
@@ -393,35 +413,36 @@ export function TableReadyRoom({
                                 void turnAlerts.set(true).then((allowed) => {
                                     setNotice(
                                         allowed
-                                            ? 'Turn alerts are on. Turn them off in the table settings.'
+                                            ? t('Turn alerts are on. Turn them off in the table settings.')
                                             : TURN_ALERTS_REFUSED,
                                     );
                                 })
                             }
                         >
-                            <Bell className="h-3 w-3" /> Turn on alerts
+                            <Bell className="h-3 w-3" />
+                            {` ${t('Turn on alerts')}`}
                         </SeatButton>
                     </section>
                 )}
 
-                <ul className="ready-seats" aria-label="Table seats">
+                <ul className="ready-seats" aria-label={t('Table seats')}>
                     {seats.map((seat) => {
                         const mine = viewerSeatNumber === seat.seat;
                         const person = seat.user_id !== null;
                         const open = !seatFilled(seat);
                         const canPick = mine || (isHost && seat.is_bot);
                         const title = seat.is_bot
-                            ? (seat.owner_name ?? 'Bot')
+                            ? (seat.owner_name ?? t('Bot'))
                             : person
                               ? mine
-                                  ? 'You'
-                                  : (seat.owner_name ?? 'Player')
-                              : 'Open seat';
+                                  ? t('You')
+                                  : (seat.owner_name ?? t('Player'))
+                              : t('Open seat');
                         const seated = seat.deck_id !== null ? offered.get(seat.deck_id) : undefined;
                         const offLimits =
                             limited && seat.deck_id !== null && seated !== undefined && !fits(limits, seated);
                         const icon = seat.is_bot ? (
-                            <span className="ready-bot-sleeve" title={`${title}'s sleeve`}>
+                            <span className="ready-bot-sleeve" title={t("{title}'s sleeve", { title })}>
                                 <SleeveBack sleeveId={seat.sleeve} compact />
                                 <Bot size={12} className="ready-bot-badge" />
                             </span>
@@ -437,16 +458,16 @@ export function TableReadyRoom({
                                     <strong className="block truncate">{title}</strong>
                                     {seated?.bracket !== undefined && (
                                         <small className={offLimits ? 'text-[#f3a3a3]' : undefined}>
-                                            Bracket {seated.bracket}
+                                            {t('Bracket {bracket}', { bracket: seated.bracket })}
                                             {seated.usd !== null &&
                                                 seated.usd !== undefined &&
                                                 ` · ${shortPrice(seated.usd)}`}
-                                            {offLimits && ' · does not fit this table'}
+                                            {offLimits && ` ${t('· does not fit this table')}`}
                                         </small>
                                     )}
                                     {!canPick && (
                                         <small>
-                                            {open ? 'Waiting for a player' : (seat.deck_name ?? 'No deck yet')}
+                                            {open ? t('Waiting for a player') : (seat.deck_name ?? t('No deck yet'))}
                                             {seat.is_bot && seat.bot_level && ` · ${LEVEL_NAMES[seat.bot_level]}`}
                                         </small>
                                     )}
@@ -454,7 +475,10 @@ export function TableReadyRoom({
                                 <div className="flex w-full flex-wrap items-center justify-end gap-1.5">
                                     {isHost && seat.is_bot && (
                                         <LevelSelect
-                                            label={`Level for ${title} in seat ${seat.seat + 1}`}
+                                            label={t('Level for {title} in seat {value}', {
+                                                title,
+                                                value: seat.seat + 1,
+                                            })}
                                             value={seat.bot_level ?? 'medium'}
                                             disabled={busy}
                                             onChange={(level) =>
@@ -467,7 +491,7 @@ export function TableReadyRoom({
                                     )}
                                     {canPick && (
                                         <DeckSelect
-                                            label={`Deck for ${title}`}
+                                            label={t('Deck for {title}', { title })}
                                             value={seat.deck_id}
                                             options={optionsFor(choices, seat)}
                                             limits={limited ? limits : null}
@@ -480,9 +504,9 @@ export function TableReadyRoom({
                                         ownDecks.data &&
                                         publicDecks.data && (
                                             <p className="w-full text-right text-xs text-ink-muted">
-                                                No <span className="capitalize">{table.format}</span> decks yet.{' '}
+                                                {t('No {format} decks yet.', { format: formatName(table.format) })}{' '}
                                                 <Link to="/decks" className="text-gold underline underline-offset-4">
-                                                    Import or build one
+                                                    {t('Import or build one')}
                                                 </Link>
                                             </p>
                                         )}
@@ -493,11 +517,12 @@ export function TableReadyRoom({
                                                 setTuning({
                                                     seat: seat.seat,
                                                     deckId: seat.deck_id as number,
-                                                    deckName: seat.deck_name ?? 'Deck',
+                                                    deckName: seat.deck_name ?? t('Deck'),
                                                 })
                                             }
                                         >
-                                            <Wand2 className="h-3 w-3" /> Tune deck
+                                            <Wand2 className="h-3 w-3" />
+                                            {` ${t('Tune deck')}`}
                                         </SeatButton>
                                     )}
                                     {isHost && open && (
@@ -510,7 +535,7 @@ export function TableReadyRoom({
                                                 )
                                             }
                                         >
-                                            Fill with bot
+                                            {t('Fill with bot')}
                                         </SeatButton>
                                     )}
                                     {isHost && !open && !mine && seat.seat !== 0 && (
@@ -523,7 +548,7 @@ export function TableReadyRoom({
                                                 )
                                             }
                                         >
-                                            Remove
+                                            {t('Remove')}
                                         </SeatButton>
                                     )}
                                     {mine && seat.seat !== 0 && (
@@ -536,7 +561,7 @@ export function TableReadyRoom({
                                                 )
                                             }
                                         >
-                                            Leave seat
+                                            {t('Leave seat')}
                                         </SeatButton>
                                     )}
                                 </div>
@@ -545,20 +570,20 @@ export function TableReadyRoom({
                     })}
                 </ul>
 
-                <section className="ready-deck" aria-label="Your deck analysis">
+                <section className="ready-deck" aria-label={t('Your deck analysis')}>
                     {analysis.data ? (
                         <DeckAnalysis detail={analysis.data} format={table.format} />
                     ) : (
                         <p className="p-5 text-sm text-ink-muted">
                             {analysis.error
-                                ? 'This deck could not be loaded.'
+                                ? t('This deck could not be loaded.')
                                 : analysisDeckId !== null
-                                  ? 'Loading the deck…'
+                                  ? t('Loading the deck…')
                                   : viewerSeat
-                                    ? 'Pick a deck for your seat to see its analysis.'
+                                    ? t('Pick a deck for your seat to see its analysis.')
                                     : watching
-                                      ? 'Decks stay with their players while you watch.'
-                                      : 'Take a seat with an invite link to see a deck here.'}
+                                      ? t('Decks stay with their players while you watch.')
+                                      : t('Take a seat with an invite link to see a deck here.')}
                         </p>
                     )}
                 </section>
@@ -574,7 +599,12 @@ export function TableReadyRoom({
                     onClose={() => setTuning(null)}
                     onTuned={(deckName) => {
                         setTuning(null);
-                        setNotice(`${deckName} is saved to your decks and sits in seat ${tuning.seat + 1}.`);
+                        setNotice(
+                            t('{deckName} is saved to your decks and sits in seat {value}.', {
+                                deckName,
+                                value: tuning.seat + 1,
+                            }),
+                        );
                         ownDecks.reload();
                         onChanged();
                     }}
@@ -582,8 +612,12 @@ export function TableReadyRoom({
             )}
             <footer className="ready-footer">
                 <span className="text-sm text-ink-muted">
-                    {filled} of {seats.length} seats filled
-                    {isHost && !ready ? ' · every seat needs a player or a bot, and a deck' : ''}
+                    {isHost && !ready
+                        ? t('{filled} of {count} seats filled · every seat needs a player or a bot, and a deck', {
+                              filled,
+                              count: seats.length,
+                          })
+                        : t('{filled} of {count} seats filled', { filled, count: seats.length })}
                 </span>
                 {isHost ? (
                     <div className="flex items-center gap-3">
@@ -594,7 +628,8 @@ export function TableReadyRoom({
                             className="sx-btn-s disabled:opacity-40"
                             style={{ gap: 8, padding: '0 16px' }}
                         >
-                            <Archive size={14} /> Close table
+                            <Archive size={14} />
+                            {` ${t('Close table')}`}
                         </button>
                         <button
                             type="button"
@@ -603,11 +638,11 @@ export function TableReadyRoom({
                             className="sx-btn-p disabled:opacity-40"
                             style={{ gap: 8, padding: '0 20px' }}
                         >
-                            <Swords size={14} /> {starting ? 'Starting…' : 'Ready up'}
+                            <Swords size={14} /> {starting ? t('Starting…') : t('Ready up')}
                         </button>
                     </div>
                 ) : (
-                    <span className="text-sm text-ink-muted">Waiting for the host</span>
+                    <span className="text-sm text-ink-muted">{t('Waiting for the host')}</span>
                 )}
             </footer>
         </div>
@@ -632,29 +667,29 @@ function DeckLimitsBar({
     const [draft, setDraft] = useState(limits);
     useEffect(() => setDraft(limits), [limits.min, limits.max, limits.price]);
     return (
-        <section aria-label="Deck limits" className="sx-bar2 mb-5">
+        <section aria-label={t('Deck limits')} className="sx-bar2 mb-5">
             <Scale size={16} className="text-gold" />
             <div className="sx-col min-w-0 flex-1" style={{ gap: 2 }}>
                 <b className="sx-h4">{limitsLine(limits)}</b>
                 <p className="sx-muted sx-small">
                     {hasLimits(limits)
-                        ? 'Seats take decks within these limits. A deck outside them can be tuned to fit.'
-                        : 'This table takes decks of any bracket and value.'}
+                        ? t('Seats take decks within these limits. A deck outside them can be tuned to fit.')
+                        : t('This table takes decks of any bracket and value.')}
                 </p>
             </div>
             {editable && !editing && (
                 <SeatButton disabled={disabled} onClick={() => setEditing(true)}>
-                    Change
+                    {t('Change')}
                 </SeatButton>
             )}
             {editable && editing && (
                 <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
                     <label className="flex items-center gap-1">
-                        Brackets
+                        {t('Brackets')}
                         <CustomSelect
                             compact
                             className="w-16"
-                            label={'Lowest bracket'}
+                            label={t('Lowest bracket')}
                             value={String(draft.min)}
                             onChange={(chosen) => {
                                 const min = Number(chosen);
@@ -662,11 +697,11 @@ function DeckLimitsBar({
                             }}
                             options={BRACKETS.map((b) => ({ value: String(b), label: String(b) }))}
                         />
-                        to
+                        {t('to')}
                         <CustomSelect
                             compact
                             className="w-16"
-                            label={'Highest bracket'}
+                            label={t('Highest bracket')}
                             value={String(draft.max)}
                             onChange={(chosen) => {
                                 const max = Number(chosen);
@@ -676,12 +711,12 @@ function DeckLimitsBar({
                         />
                     </label>
                     <label className="flex items-center gap-1">
-                        Max $
+                        {t('Max $')}
                         <input
                             type="number"
                             min={1}
                             max={100000}
-                            placeholder="any"
+                            placeholder={t('any')}
                             value={draft.price ?? ''}
                             onChange={(event) =>
                                 setDraft({
@@ -699,7 +734,7 @@ function DeckLimitsBar({
                             onSave(draft);
                         }}
                     >
-                        Save
+                        {t('Save')}
                     </SeatButton>
                     <SeatButton
                         onClick={() => {
@@ -707,7 +742,7 @@ function DeckLimitsBar({
                             setDraft(limits);
                         }}
                     >
-                        Cancel
+                        {t('Cancel')}
                     </SeatButton>
                 </div>
             )}
@@ -732,7 +767,12 @@ function SeatButton({ children, disabled, onClick }: { children: ReactNode; disa
 /** The deck list entry that picks a deck at random. */
 const RANDOM_DECK = 'random';
 
-const LEVEL_NAMES: Record<BotLevel, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Expert' };
+const LEVEL_NAMES: Record<BotLevel, string> = {
+    easy: t('Easy'),
+    medium: t('Medium'),
+    hard: t('Hard'),
+    expert: t('Expert'),
+};
 
 function LevelSelect({
     label,
@@ -762,7 +802,7 @@ function optionLabel(deck: DeckOption, limits: DeckLimits | null): string {
     if (deck.bracket !== undefined) facts.push(`B${deck.bracket}`);
     if (deck.usd !== null && deck.usd !== undefined) facts.push(shortPrice(deck.usd));
     const base = facts.length ? `${deck.name} · ${facts.join(' · ')}` : deck.name;
-    return limits && !fits(limits, deck) ? `${base} — tune to fit` : base;
+    return limits && !fits(limits, deck) ? t('{base} — tune to fit', { base }) : base;
 }
 
 function DeckSelect({
@@ -794,7 +834,7 @@ function DeckSelect({
             className="w-full min-w-0"
             label={label}
             value={value === null ? '' : String(value)}
-            placeholder="Choose a deck"
+            placeholder={t('Choose a deck')}
             disabled={disabled || options.length === 0}
             onChange={(chosen) => {
                 if (chosen === RANDOM_DECK) {
@@ -804,7 +844,7 @@ function DeckSelect({
                 }
             }}
             options={[
-                { value: RANDOM_DECK, label: '🎲 Random deck' },
+                { value: RANDOM_DECK, label: t('🎲 Random deck') },
                 ...ordered.map((deck) => ({ value: String(deck.id), label: optionLabel(deck, limits) })),
             ]}
         />
@@ -816,20 +856,20 @@ function StartNotice({ problem }: { problem: StartProblem }) {
     if (problem.kind === 'engine') {
         return (
             <p role="alert" className={frame}>
-                The Forge engine is still loading. Try again in a moment.
+                {t('The Forge engine is still loading. Try again in a moment.')}
             </p>
         );
     }
     if (problem.kind === 'unresolved') {
         return (
             <div role="alert" className={frame}>
-                <p>The Forge engine has no rules for these cards yet, so the match cannot start:</p>
+                <p>{t('The Forge engine has no rules for these cards yet, so the match cannot start:')}</p>
                 <ul className="mt-2 list-disc pl-5">
                     {problem.cards.map((name) => (
                         <li key={name}>{name}</li>
                     ))}
                 </ul>
-                <p className="mt-2 text-ink-muted">Swap them out in the deck editor, then ready up again.</p>
+                <p className="mt-2 text-ink-muted">{t('Swap them out in the deck editor, then ready up again.')}</p>
             </div>
         );
     }
@@ -872,7 +912,7 @@ function DeckAnalysis({ detail, format }: { detail: DeckDetail; format: string }
                     <button
                         type="button"
                         onClick={() => setExpandedCommander(true)}
-                        title={`Expand ${cover.card.name}`}
+                        title={t('Expand {name}', { name: cardName(cover.card.name) })}
                         className="cursor-zoom-in text-left focus:outline-none"
                     >
                         <TiltCard className="ready-commander">
@@ -894,14 +934,14 @@ function DeckAnalysis({ detail, format }: { detail: DeckDetail; format: string }
                         <div
                             role="dialog"
                             aria-modal="true"
-                            aria-label={cover.card.name}
+                            aria-label={cardName(cover.card.name)}
                             onClick={(e) => e.stopPropagation()}
                             className="relative flex flex-col items-center gap-3"
                         >
                             <button
                                 type="button"
                                 onClick={() => setExpandedCommander(false)}
-                                aria-label="Close card preview"
+                                aria-label={t('Close card preview')}
                                 className="absolute -top-3 -right-3 z-30 rounded border border-line-strong bg-surface-2 p-1.5 text-ink-muted shadow-lg hover:bg-surface-3 hover:text-ink"
                             >
                                 <X className="h-4 w-4" />
@@ -921,7 +961,7 @@ function DeckAnalysis({ detail, format }: { detail: DeckDetail; format: string }
                 )}
                 <div>
                     <h2 className="font-display text-2xl leading-tight">{detail.deck.name}</h2>
-                    {commander && <p className="mt-1 text-sm text-ink-muted">{commander.card.name}</p>}
+                    {commander && <p className="mt-1 text-sm text-ink-muted">{cardName(commander.card.name)}</p>}
                     {(commander?.card.color_identity ?? detail.deck.color_identity) && (
                         <div className="mt-2">
                             <ColorIdentityPips
@@ -929,28 +969,30 @@ function DeckAnalysis({ detail, format }: { detail: DeckDetail; format: string }
                             />
                         </div>
                     )}
-                    <p className="mt-2 text-sm text-ink-muted">{analytics.totalCards} cards</p>
+                    <p className="mt-2 text-sm text-ink-muted">
+                        {t('{totalCards} cards', { totalCards: analytics.totalCards })}
+                    </p>
                     <Link
                         to={`/decks/${detail.deck.id}`}
                         className="mt-3 inline-block text-sm text-gold underline underline-offset-4"
                     >
-                        Open deck settings
+                        {t('Open deck settings')}
                     </Link>
                 </div>
             </div>
             <div className="ready-analysis">
                 <dl className="ready-stats">
                     <div>
-                        <dt>Avg. mana value</dt>
+                        <dt>{t('Avg. mana value')}</dt>
                         <dd>{analytics.averageCmc.toFixed(1)}</dd>
                     </div>
                     <div>
-                        <dt>Game Changers</dt>
+                        <dt>{t('Game Changers')}</dt>
                         <dd>{analytics.gameChangers.length}</dd>
                     </div>
                     {analytics.isCommanderFormat && (
                         <div>
-                            <dt>Estimated bracket</dt>
+                            <dt>{t('Estimated bracket')}</dt>
                             <dd>
                                 {analytics.bracket}{' '}
                                 <span className="text-sm text-ink-muted">{analytics.bracketLabel}</span>
@@ -960,12 +1002,19 @@ function DeckAnalysis({ detail, format }: { detail: DeckDetail; format: string }
                 </dl>
                 <DeckProfilePanel deckId={detail.deck.id} revision={deckRevision(cards)} compact />
                 <div className="ready-charts">
-                    <section aria-label="Mana curve">
-                        <h3 className="font-display text-lg">Mana curve</h3>
-                        <p className="text-xs text-ink-muted">Nonland cards by mana value</p>
+                    <section aria-label={t('Mana curve')}>
+                        <h3 className="font-display text-lg">{t('Mana curve')}</h3>
+                        <p className="text-xs text-ink-muted">{t('Nonland cards by mana value')}</p>
                         <ol className="ready-curve">
                             {curve.map((count, i) => (
-                                <li key={i} tabIndex={0} aria-label={`Mana value ${CURVE_LABELS[i]}: ${count} cards`}>
+                                <li
+                                    key={i}
+                                    tabIndex={0}
+                                    aria-label={t('Mana value {value}: {count} cards', {
+                                        value: CURVE_LABELS[i],
+                                        count,
+                                    })}
+                                >
                                     <span
                                         className="ready-bar"
                                         aria-hidden="true"
@@ -981,12 +1030,12 @@ function DeckAnalysis({ detail, format }: { detail: DeckDetail; format: string }
                             ))}
                         </ol>
                         <details className="mt-6 text-xs text-ink-muted">
-                            <summary className="cursor-pointer">View curve as a table</summary>
+                            <summary className="cursor-pointer">{t('View curve as a table')}</summary>
                             <table className="mt-2 w-full text-left">
                                 <thead>
                                     <tr>
-                                        <th>Mana value</th>
-                                        <th>Cards</th>
+                                        <th>{t('Mana value')}</th>
+                                        <th>{t('Cards')}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -1001,7 +1050,7 @@ function DeckAnalysis({ detail, format }: { detail: DeckDetail; format: string }
                         </details>
                     </section>
                     <section>
-                        <h3 className="font-display text-lg">Engine &amp; interaction</h3>
+                        <h3 className="font-display text-lg">{t('Engine & interaction')}</h3>
                         <dl className="ready-roles">
                             {roles.map((role) => (
                                 <div key={role.role}>
@@ -1012,8 +1061,8 @@ function DeckAnalysis({ detail, format }: { detail: DeckDetail; format: string }
                         </dl>
                     </section>
                     <section>
-                        <h3 className="font-display text-lg">Mana demand</h3>
-                        <p className="text-xs text-ink-muted">Symbols in spell costs, not mana sources.</p>
+                        <h3 className="font-display text-lg">{t('Mana demand')}</h3>
+                        <p className="text-xs text-ink-muted">{t('Symbols in spell costs, not mana sources.')}</p>
                         <dl className="ready-roles">
                             {Object.entries(MANA_TYPES).map(([key, name]) => {
                                 const count = analytics.pipCounts[key as keyof typeof MANA_TYPES];
@@ -1032,32 +1081,32 @@ function DeckAnalysis({ detail, format }: { detail: DeckDetail; format: string }
                             })}
                         </dl>
                         {!analytics.totalPips && (
-                            <p className="mt-2 text-xs text-ink-muted">No counted mana symbols.</p>
+                            <p className="mt-2 text-xs text-ink-muted">{t('No counted mana symbols.')}</p>
                         )}
                     </section>
                     <section>
-                        <h3 className="font-display text-lg">Opening hand</h3>
-                        <p className="text-xs text-ink-muted">Seven random cards, before mulligans.</p>
+                        <h3 className="font-display text-lg">{t('Opening hand')}</h3>
+                        <p className="text-xs text-ink-muted">{t('Seven random cards, before mulligans.')}</p>
                         {analytics.openingHand.librarySize >= 7 ? (
                             <dl className="ready-roles">
                                 <div>
-                                    <dt>Lands in library</dt>
+                                    <dt>{t('Lands in library')}</dt>
                                     <dd>
                                         {analytics.openingHand.landCount} / {analytics.openingHand.librarySize}
                                     </dd>
                                 </div>
                                 <div>
-                                    <dt>At least two lands</dt>
+                                    <dt>{t('At least two lands')}</dt>
                                     <dd>{analytics.openingHand.prob2PlusLands.toFixed(0)}%</dd>
                                 </div>
                                 <div>
-                                    <dt>At least three lands</dt>
+                                    <dt>{t('At least three lands')}</dt>
                                     <dd>{analytics.openingHand.prob3PlusLands.toFixed(0)}%</dd>
                                 </div>
                             </dl>
                         ) : (
                             <p className="mt-2 text-xs text-ink-muted">
-                                A seven-card hand requires at least seven library cards.
+                                {t('A seven-card hand requires at least seven library cards.')}
                             </p>
                         )}
                     </section>

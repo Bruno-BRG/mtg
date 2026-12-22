@@ -1,5 +1,6 @@
 import type { MatchHistoryEntry } from '../../types/match';
 import type { DeckSummary } from '../../types/mtg';
+import { t } from '../../lib/i18n';
 
 export interface ColorStat {
     code: 'W' | 'U' | 'B' | 'R' | 'G';
@@ -37,19 +38,19 @@ export interface PlayerStats {
 }
 
 const COLOR_META: { code: 'W' | 'U' | 'B' | 'R' | 'G'; name: string; color: string }[] = [
-    { code: 'W', name: 'White', color: '#f5e6c8' },
-    { code: 'U', name: 'Blue', color: '#4fa3d1' },
-    { code: 'B', name: 'Black', color: '#9c8db8' },
-    { code: 'R', name: 'Red', color: '#e06348' },
-    { code: 'G', name: 'Green', color: '#52b788' },
+    { code: 'W', name: t('White'), color: '#f5e6c8' },
+    { code: 'U', name: t('Blue'), color: '#4fa3d1' },
+    { code: 'B', name: t('Black'), color: '#9c8db8' },
+    { code: 'R', name: t('Red'), color: '#e06348' },
+    { code: 'G', name: t('Green'), color: '#52b788' },
 ];
 
 const BRACKET_LABELS: Record<number, string> = {
-    1: 'Bracket 1 · Exhibition',
-    2: 'Bracket 2 · Core',
-    3: 'Bracket 3 · Upgraded',
-    4: 'Bracket 4 · Optimized',
-    5: 'Bracket 5 · cEDH',
+    1: t('Bracket 1 · Exhibition'),
+    2: t('Bracket 2 · Core'),
+    3: t('Bracket 3 · Upgraded'),
+    4: t('Bracket 4 · Optimized'),
+    5: t('Bracket 5 · cEDH'),
 };
 
 export function computePlayerStats(matches: MatchHistoryEntry[], decks: DeckSummary[]): PlayerStats {
@@ -72,13 +73,13 @@ export function computePlayerStats(matches: MatchHistoryEntry[], decks: DeckSumm
             else break;
         }
         if (first === 'won') {
-            streakLabel = `W${count}`;
+            streakLabel = t('W{count}', { count });
             streakTone = 'win';
         } else if (first === 'lost') {
-            streakLabel = `L${count}`;
+            streakLabel = t('L{count}', { count });
             streakTone = 'loss';
         } else {
-            streakLabel = `D${count}`;
+            streakLabel = t('D{count}', { count });
         }
     }
 
@@ -123,7 +124,7 @@ export function computePlayerStats(matches: MatchHistoryEntry[], decks: DeckSumm
             const count = bracketCounts.get(b) ?? 0;
             return {
                 bracket: b,
-                label: BRACKET_LABELS[b] ?? `Bracket ${b}`,
+                label: BRACKET_LABELS[b] ?? t('Bracket {b}', { b }),
                 count,
                 pct: decks.length > 0 ? Math.round((count / decks.length) * 100) : 0,
             };

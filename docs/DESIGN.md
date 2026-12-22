@@ -12,7 +12,7 @@ flowchart LR
     app["resources/css/app.css<br/>Tailwind @theme tokens,<br/>shared components, table"]
     screens["resources/css/screens.css<br/>sx-* classes for app screens,<br/>.sx-root token skin, breakpoints"]
     stage["resources/css/stage.css<br/>table stage: seats, dock, stack, HUD"]
-    pages["pages/*<br/>Lobby · Decks · Deck editor · Wizard<br/>Cards · Brawl · Profile"]
+    pages["pages/*<br/>Lobby · Decks · Deck editor · Wizard<br/>Cards · Brawl · Draft · Profile"]
     table["components/tabletop/stage/*"]
 
     canvas -- "same classes, sizes, colours" --> screens
@@ -74,6 +74,8 @@ Mana colours, used for identity dots (`SxPips`) and card frame rings (`ringStyle
 | `/decks/wizard` | `Decks/Wizard.tsx` | `Wizard`, `WizardCmd`, `WizardCmdSearch` | `sx-wfmt`, `sx-split`, `sx-tiles`, `sx-results` |
 | `/cards` | `Cards/Index.tsx` | `Cards.dc.html` | `sx-cardgrid`, `sx-modal`, `sx-oracle` |
 | `/brawl` | `Brawl/Index.tsx` | `Brawl.dc.html` | `sx-stats3`, `sx-packrow`, `sx-poolgrid` |
+| `/drafts` | `Draft/Index.tsx` | follows `Brawl` | `sx-brawl`, `sx-draftlist` |
+| `/drafts/:code` | `Draft/Show.tsx`, `DeckBuilder.tsx` | follows `Brawl` | `sx-packgrid`, `sx-pickcard`, `sx-poolgrid`, `sx-landrow`, `sx-podpick` |
 | `/profile` | `Profile/Edit.tsx` | `Profile.dc.html` | `sx-prof`, `sx-matshow`, `sx-sleeves`, `sx-matgrid` |
 
 Each page keeps the sections and data of the live page. The design only changes type, colour, panels and card frames.
@@ -83,7 +85,7 @@ Each page keeps the sections and data of the live page. The design only changes 
 - Choice screens show whole cards. Nothing on the table is blurred.
 - Card frames show colour identity as a ring, split for two or three colours.
 - One gold primary action per view.
-- Table text is in English. The table is landscape only; phones are asked to rotate.
+- Pages, the table and the engine's questions are in English or Portuguese, chosen in the header and in Profile, Display; the cards show their Portuguese printing where there is one. Write a new text in English inside `t('…')` and add its translation to `lib/locales/pt-BR.ts` (a text the server writes: `pt-BR-server.ts`, shown through `serverText`; a card's name: `cardName`). `npm run i18n:check` lists what is missing. The table is landscape only; phones are asked to rotate.
 - Table decisions (compact and realistic modes, tapped cards, arrows, combat, action dock) are listed in the [prototype README](design/table-prototype/README.md#decisions).
 - The table's chrome keeps to the corners: the settings button top right, with the game log (opened from its menu) and the effects in force under it; the action dock bottom right; the piles on the left. The prototype's log chip at the top left is gone.
 - A card under the mouse grows into a large zoom; on a touch screen holding the card opens the same zoom, and letting go closes it.

@@ -7,6 +7,8 @@ import { useHoverCardWidth } from '../../../lib/tablePrefs';
 import type { CardView, OptionView } from '../../../types/match';
 import { ProxyCard } from '../../ProxyCard';
 import { OptionLabel } from '../OptionLabel';
+import { cardName } from '../../../lib/cardWords';
+import { t } from '../../../lib/i18n';
 
 export interface AnchorRect {
     left: number;
@@ -176,18 +178,19 @@ export const CardActivatePopover: React.FC<{
         >
             <div
                 role="dialog"
-                aria-label={`Actions for ${card.name}`}
+                aria-label={t('Actions for {name}', { name: cardName(card.name) })}
                 style={{ left: Math.round(left), top, width: popW }}
                 className="fixed flex flex-col gap-2.5 rounded-2xl border border-white/15 bg-[#0d1017]/96 p-3.5 text-white shadow-[0_24px_64px_rgba(0,0,0,0.82)] backdrop-blur-md"
             >
                 <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-white/60">
-                        Activate · <span className="text-white/90">{card.name}</span>
+                        {`${t('Activate ·')} `}
+                        <span className="text-white/90">{cardName(card.name)}</span>
                     </span>
                     <button
                         type="button"
                         onClick={onClose}
-                        aria-label="Close actions"
+                        aria-label={t('Close actions')}
                         className="rounded-full p-1 text-white/55 transition hover:bg-white/10 hover:text-white"
                     >
                         <X className="h-3.5 w-3.5" />
@@ -230,7 +233,7 @@ export const CardActivatePopover: React.FC<{
                         }}
                         className="inline-flex items-center gap-0.5 text-[11px] font-medium text-white/60 transition hover:text-gold-soft"
                     >
-                        <span>Inspect card</span>
+                        <span>{t('Inspect card')}</span>
                         <ChevronRight className="h-3.5 w-3.5" />
                     </button>
                 </div>

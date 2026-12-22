@@ -35,6 +35,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.zip.GZIPInputStream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -54,7 +57,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  * printing Forge lists (set and collector number), else by a name Scryfall spells differently, else from Forge's own
  * script with no picture of its own (Arena's rebalanced "A-" cards, which no public source lists any more). It also
  * refreshes the names printings carry instead of the card's own (Secret Lair flavor names and printed names such as
- * the Walking Dead cards'), which search and deck imports accept. Turned off with
+ * the Walking Dead cards'), which search and deck imports accept, and the cards as printed in the languages the pages
+ * are written in. Turned off with
  * MANAFORGE_CATALOG_SCRYFALL_UPDATE=false.
  */
 @Component
@@ -67,7 +71,10 @@ public class ScryfallCatalogUpdater {
             URI.create("https://api.scryfall.com/cards/search?q=has%3Aflavorname&unique=prints&order=name");
     private static final URI TOKENS =
             URI.create("https://api.scryfall.com/cards/search?q=is%3Atoken&unique=prints&include_extras=true&order=set");
-    private static final long PAGE_PAUSE_MILLIS = 110;
+    /** Scryfall allows two searches a second, and shuts out who asks faster for half a minute. */
+    private static final long PAGE_PAUSE_MILLIS = 550;
+    private static final long TOO_MANY_PAUSE_MILLIS = 35_000;
+    private static final int TOO_MANY_RETRIES = 3;
     private static final Duration ENGINE_WAIT = Duration.ofMinutes(10);
     private static final int BATCH_SIZE = 500;
 
@@ -90,16 +97,19 @@ public class ScryfallCatalogUpdater {
     private final EngineCatalog engine;
     private final CardPrintingIndex index;
     private final CardRepository cards;
+    private final CardTranslations translations;
     private final boolean enabled;
 
     public ScryfallCatalogUpdater(JdbcClient jdbc, NamedParameterJdbcTemplate named, TransactionTemplate transactions,
-            EngineCatalog engine, CardPrintingIndex index, CardRepository cards, ManaForgeProperties properties) {
+            EngineCatalog engine, CardPrintingIndex index, CardRepository cards, CardTranslations translations,
+            ManaForgeProperties properties) {
         this.jdbc = jdbc;
         this.named = named;
         this.transactions = transactions;
         this.engine = engine;
         this.index = index;
         this.cards = cards;
+        this.translations = translations;
         this.enabled = properties.catalog().scryfallUpdate();
     }
 
@@ -108,11 +118,18 @@ public class ScryfallCatalogUpdater {
         if (!enabled || !awaitEngine()) {
             return;
         }
-        // The token pages are small and quick; the Oracle file after them takes minutes.
+        // The token and translation pages are small; the Oracle file after them takes minutes and more memory.
         try {
             refreshTokens();
         } catch (RuntimeException ex) {
             log.warn("Token printings from Scryfall could not be read; the next try is in a day", ex);
+        }
+        for (String lang : CardTranslations.LANGUAGES) {
+            try {
+                refreshTranslations(lang);
+            } catch (RuntimeException ex) {
+                log.warn("Cards printed in \"{}\" could not be read; the next try is in a day", lang, ex);
+            }
         }
         try {
             update();
@@ -135,15 +152,26 @@ public class ScryfallCatalogUpdater {
     /** Reads every printed token card and stores it, so the table can show a token as its card. */
     public int refreshTokens() {
         List<CardRepository.TokenPrinting> tokens = new ArrayList<>();
-        URI page = TOKENS;
+        forEachPage(TOKENS, page -> {
+            collectTokens(page, tokens);
+            return true;
+        });
+        transactions.executeWithoutResult(status -> cards.replaceTokenPrintings(tokens));
+        index.rebuild();
+        log.info("Token printings from Scryfall: {}", tokens.size());
+        return tokens.size();
+    }
+
+    /** Reads a search's pages in order until the reader answers false or none is left. */
+    private void forEachPage(URI first, Predicate<JsonNode> reader) {
+        URI page = first;
         try {
             while (page != null) {
                 JsonNode body;
                 try (InputStream in = get(page)) {
                     body = json.readTree(in);
                 }
-                collectTokens(body, tokens);
-                page = body.path("has_more").asBoolean(false) && body.hasNonNull("next_page")
+                page = reader.test(body) && body.path("has_more").asBoolean(false) && body.hasNonNull("next_page")
                         ? URI.create(body.path("next_page").asText())
                         : null;
                 if (page != null) {
@@ -154,12 +182,72 @@ public class ScryfallCatalogUpdater {
             throw new UncheckedIOException(ex);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
-            throw new IllegalStateException("Interrupted while reading token printings", ex);
+            throw new IllegalStateException("Interrupted while reading " + first, ex);
         }
-        transactions.executeWithoutResult(status -> cards.replaceTokenPrintings(tokens));
-        index.rebuild();
-        log.info("Token printings from Scryfall: {}", tokens.size());
-        return tokens.size();
+    }
+
+    /**
+     * Reads every card printed in a language, newest first, and replaces what is stored for it. The search is hundreds
+     * of pages, so it stops at the first one while Scryfall lists as many printings as the last time.
+     */
+    public int refreshTranslations(String lang) {
+        CardTranslations.Collected collected = new CardTranslations.Collected();
+        URI search = URI.create("https://api.scryfall.com/cards/search?q=lang%3A" + lang
+                + "&unique=prints&order=released&dir=desc");
+        forEachPage(search, page -> {
+            long listed = page.path("total_cards").asLong();
+            if (collected.listed == 0 && listed == translations.listed(lang)) {
+                return false;
+            }
+            collected.listed = listed;
+            collectTranslations(page, collected);
+            return true;
+        });
+        if (collected.listed == 0) {
+            return 0;
+        }
+        transactions.executeWithoutResult(status -> translations.replace(lang, collected));
+        log.info("Cards printed in \"{}\" from Scryfall: {} names, {} printings", lang, collected.cards.size(),
+                collected.printings.size());
+        return collected.cards.size();
+    }
+
+    /** Adds a search page's printed names and texts, of the card and of each face, and its printings with an image. */
+    static void collectTranslations(JsonNode page, CardTranslations.Collected collected) {
+        for (JsonNode listed : page.path("data")) {
+            JsonNode card = oneCard(listed);
+            JsonNode faces = card.path("card_faces");
+            if (faces.isEmpty()) {
+                collected.card(translation(card));
+            } else {
+                List<CardTranslations.Translation> printed = new ArrayList<>();
+                faces.forEach(face -> printed.add(translation(face)));
+                printed.forEach(collected::card);
+                if (printed.stream().noneMatch(face -> face.printedName().isBlank())) {
+                    collected.card(new CardTranslations.Translation(card.path("name").asText(""),
+                            joined(printed, CardTranslations.Translation::printedName, " // "),
+                            joined(printed, CardTranslations.Translation::typeLine, " // "),
+                            joined(printed, CardTranslations.Translation::oracleText, "\n—\n")));
+                }
+            }
+            // "placeholder" is an image Scryfall draws until it has a scan, and "missing" is none.
+            String image = card.path("image_status").asText("");
+            if (image.equals("lowres") || image.equals("highres_scan")) {
+                collected.printing(new CardTranslations.Printing(card.path("set").asText("").toUpperCase(Locale.ROOT),
+                        card.path("collector_number").asText(""), card.path("id").asText(""),
+                        card.path("name").asText(""), card.path("artist").asText("")));
+            }
+        }
+    }
+
+    private static CardTranslations.Translation translation(JsonNode card) {
+        return new CardTranslations.Translation(text(card, "name"), text(card, "printed_name").strip(),
+                text(card, "printed_type_line"), text(card, "printed_text"));
+    }
+
+    private static String joined(List<CardTranslations.Translation> faces,
+            Function<CardTranslations.Translation, String> part, String separator) {
+        return faces.stream().map(part).collect(Collectors.joining(separator));
     }
 
     /** Adds a search page's token cards; a two-faced token is pictured by its front face. */
@@ -185,27 +273,10 @@ public class ScryfallCatalogUpdater {
      */
     public int refreshAliases(Map<String, String> printedNames) {
         Map<String, String> aliases = new LinkedHashMap<>();
-        URI page = FLAVOR_NAMES;
-        try {
-            while (page != null) {
-                JsonNode body;
-                try (InputStream in = get(page)) {
-                    body = json.readTree(in);
-                }
-                collectAliases(body, aliases);
-                page = body.path("has_more").asBoolean(false) && body.hasNonNull("next_page")
-                        ? URI.create(body.path("next_page").asText())
-                        : null;
-                if (page != null) {
-                    Thread.sleep(PAGE_PAUSE_MILLIS);
-                }
-            }
-        } catch (IOException ex) {
-            throw new UncheckedIOException(ex);
-        } catch (InterruptedException ex) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Interrupted while reading flavor names", ex);
-        }
+        forEachPage(FLAVOR_NAMES, page -> {
+            collectAliases(page, aliases);
+            return true;
+        });
         int flavorNames = aliases.size();
         printedNames.forEach(aliases::putIfAbsent);
         storeAliases(aliases);
@@ -819,6 +890,11 @@ public class ScryfallCatalogUpdater {
                 .build();
         try {
             HttpResponse<InputStream> response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
+            for (int retry = 0; response.statusCode() == 429 && retry < TOO_MANY_RETRIES; retry++) {
+                response.body().close();
+                Thread.sleep(TOO_MANY_PAUSE_MILLIS);
+                response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
+            }
             if (response.statusCode() != 200) {
                 response.body().close();
                 throw new IllegalStateException("Scryfall answered " + response.statusCode() + " for " + uri);

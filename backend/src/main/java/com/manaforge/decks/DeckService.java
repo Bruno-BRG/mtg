@@ -196,6 +196,44 @@ public class DeckService {
         return decks.find(id).orElseThrow();
     }
 
+    /** A line of a deck whose printing is already known. */
+    public record DeckEntry(CardRecord card, int quantity, String zone) {}
+
+    /**
+     * Saves a drafted or sealed deck with the printings its packs held, in place of the deck deckId when that is still
+     * the owner's.
+     */
+    @Transactional
+    public long saveLimited(long ownerId, Long deckId, String name, List<DeckEntry> entries) {
+        DeckRecord old = deckId == null ? null
+                : decks.find(deckId).filter(deck -> deck.userId() == ownerId).orElse(null);
+        long id;
+        if (old == null) {
+            Cosmetics cosmetics = decks.defaultCosmetics(ownerId);
+            id = decks.insert(ownerId, name, "limited", "", cosmetics.sleeve(), cosmetics.playmat(), false);
+        } else {
+            id = old.id();
+            decks.cardRows(id).forEach(row -> decks.deleteCard(row.id()));
+            decks.updateFields(new DeckRecord(id, ownerId, name, "limited", old.description(), old.commanderName(),
+                    old.colorIdentity(), old.sleeveStyle(), old.playmatStyle(), old.isPublic(), old.createdAt(),
+                    old.updatedAt()));
+        }
+        Set<String> colors = new HashSet<>();
+        for (DeckEntry entry : entries) {
+            decks.insertCard(id, entry.card().id(), entry.quantity(), entry.zone(), "standard");
+            if ("mainboard".equals(entry.zone())) {
+                colors.addAll(colorsOf(entry.card()));
+            }
+        }
+        decks.updateIdentity(id, orderColors(colors), null);
+        return id;
+    }
+
+    /** A deck's name, or null when it no longer exists. */
+    public String name(long id) {
+        return decks.find(id).map(DeckRecord::name).orElse(null);
+    }
+
     /** Resolves each line by name (or a double-faced card's front face). Unknown names are returned, not dropped silently. */
     @Transactional
     public ImportResult importDeck(AuthPrincipal principal, ImportDeckRequest in) {

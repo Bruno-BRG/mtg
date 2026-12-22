@@ -19,6 +19,9 @@ public final class EngineTypes {
     /** One card a booster pack printed: its name and the printing Forge put in the pack. */
     public record PackCard(String name, String setCode, String collectorNumber) {}
 
+    /** A set whose booster packs can be opened, with the day it came out (yyyy-MM-dd). */
+    public record BoosterSet(String code, String name, String released) {}
+
     /**
      * A card Forge has a script for, as a catalog row shows it, with every printing Forge lists for it. The name is
      * the one decks use: the full "Front // Back" name of a split card, the front face's name of a two-faced card.

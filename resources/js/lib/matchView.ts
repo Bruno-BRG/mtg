@@ -3,6 +3,9 @@ import { frameColors, frameVars } from '../components/tabletop/stage/cardColors'
 import type { CardView, MatchView, OptionView, PromptView, StackItem } from '../types/match';
 import type { Card } from '../types/mtg';
 import { loyaltyCounters } from './counters';
+import { cardName } from './cardWords';
+import { t } from './i18n';
+import { serverText } from './serverText';
 
 /** A Card with only the fields the table can know from the engine. Text fields stay empty. */
 export function makeCard(fields: Pick<Card, 'name' | 'scryfall_id'> & Partial<Card>): Card {
@@ -37,12 +40,13 @@ export function selectionLine(prompt: PromptView | null): string | null {
     if (!selection) return null;
     const { chosen, min, max } = selection;
     if (chosen < min) {
-        const total = max === min ? `${chosen} of ${min} chosen` : `${chosen} chosen`;
-        return `${total} · choose ${min - chosen} more`;
+        const total = max === min ? t('{chosen} of {max} chosen', { chosen, max }) : t('{chosen} chosen', { chosen });
+        return t('{total} · choose {missing} more', { total, missing: min - chosen });
     }
-    if (max !== null && chosen >= max) return `${chosen} of ${max} chosen`;
-    const total = max === null ? `${chosen} chosen` : `${chosen} of up to ${max} chosen`;
-    return `${total} · confirm or choose more`;
+    if (max !== null && chosen >= max) return t('{chosen} of {max} chosen', { chosen, max });
+    const total =
+        max === null ? t('{chosen} chosen', { chosen }) : t('{chosen} of up to {max} chosen', { chosen, max });
+    return t('{total} · confirm or choose more', { total });
 }
 
 /** The name the engine gives a face-down card the viewing seat may not look at. */
@@ -111,13 +115,18 @@ export function indexCards(view: MatchView): Map<number, CardView> {
 
 export function stackCard(item: StackItem): Card {
     const typeLine =
-        item.kind === 'trigger' ? 'Triggered Ability' : item.kind === 'ability' ? 'Activated Ability' : 'Spell';
+        item.kind === 'trigger'
+            ? t('Triggered Ability')
+            : item.kind === 'ability'
+              ? t('Activated Ability')
+              : t('Spell');
     return makeCard({
         controller_seat: item.controller_seat,
-        name: item.name,
+        // In the page's language already: the card's own text would stand where this ability's belongs.
+        name: cardName(item.name),
         scryfall_id: item.scryfall_id ?? '',
         type_line: typeLine,
-        oracle_text: item.description && item.description !== item.name ? item.description : '',
+        oracle_text: item.description && item.description !== item.name ? serverText(item.description) : '',
     });
 }
 

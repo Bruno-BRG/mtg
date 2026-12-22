@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { performanceLevel } from '../../lib/performance';
+import { t } from '../../lib/i18n';
 
 /** Frames per second under this read as a table that is struggling. */
 const SLOW_FPS = 30;
@@ -37,7 +38,8 @@ export function FpsMeter() {
 
     return (
         <div ref={root} className="fps-meter" aria-hidden="true">
-            <b ref={value}>--</b> fps · {performanceLevel()}
+            <b ref={value}>--</b>
+            {` ${t('fps · {performanceLevel}', { performanceLevel: performanceLevel() })}`}
         </div>
     );
 }

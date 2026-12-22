@@ -1,4 +1,5 @@
 import type { GameTable } from '../types/mtg';
+import { t } from './i18n';
 
 export interface DeckLimits {
     min: number;
@@ -18,10 +19,14 @@ export function hasLimits(limits: DeckLimits): boolean {
 export function limitsLine(limits: DeckLimits): string {
     const parts: string[] = [];
     if (limits.min > 1 || limits.max < 5) {
-        parts.push(limits.min === limits.max ? `Bracket ${limits.min}` : `Brackets ${limits.min}–${limits.max}`);
+        parts.push(
+            limits.min === limits.max
+                ? t('Bracket {min}', { min: limits.min })
+                : t('Brackets {min}–{max}', { min: limits.min, max: limits.max }),
+        );
     }
-    if (limits.price !== null) parts.push(`up to $${limits.price}`);
-    return parts.length ? parts.join(' · ') : 'Any deck';
+    if (limits.price !== null) parts.push(t('up to ${price}', { price: limits.price }));
+    return parts.length ? parts.join(' · ') : t('Any deck');
 }
 
 /** Whether a deck of this bracket and value fits. An unknown value is not held against it. */

@@ -1,12 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { ChevronDown, Gauge, Layers, LogOut, Monitor, Palette, Settings, User as UserIcon } from 'lucide-react';
+import {
+    ChevronDown,
+    Gauge,
+    Languages,
+    Layers,
+    LogOut,
+    Monitor,
+    Palette,
+    Settings,
+    User as UserIcon,
+} from 'lucide-react';
 import { AvatarMark } from '../components/AvatarMark';
 import { getAvatar } from '../lib/cosmetics';
 import { errorMessage } from '../lib/api';
 import { PERFORMANCE_MODES, setPerformanceMode, setShowFps, usePerformanceMode, useShowFps } from '../lib/performance';
 import { useSession } from '../lib/session';
 import { applyTheme, COMMANDER_THEMES, getSavedThemeId } from '../lib/themes';
+import { currentLanguage, LANGUAGES, setLanguage, t } from '../lib/i18n';
 
 interface AppLayoutProps {
     children: React.ReactNode;
@@ -22,6 +33,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fit = false }) =
     const currentPath = useLocation().pathname;
     const [themeId, setThemeId] = useState<string>(() => getSavedThemeId());
     const [themeOpen, setThemeOpen] = useState(false);
+    const [languageOpen, setLanguageOpen] = useState(false);
     const [performanceOpen, setPerformanceOpen] = useState(false);
     const [userMenuOpen, setUserMenuOpen] = useState(false);
     const menusRef = useRef<HTMLDivElement>(null);
@@ -42,10 +54,11 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fit = false }) =
     }, []);
 
     useEffect(() => {
-        if (!themeOpen && !performanceOpen && !userMenuOpen) return;
+        if (!themeOpen && !languageOpen && !performanceOpen && !userMenuOpen) return;
         const onPointerDown = (e: MouseEvent) => {
             if (menusRef.current && !menusRef.current.contains(e.target as Node)) {
                 setThemeOpen(false);
+                setLanguageOpen(false);
                 setPerformanceOpen(false);
                 setUserMenuOpen(false);
             }
@@ -53,6 +66,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fit = false }) =
         const onKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'Escape') {
                 setThemeOpen(false);
+                setLanguageOpen(false);
                 setPerformanceOpen(false);
                 setUserMenuOpen(false);
             }
@@ -63,19 +77,20 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fit = false }) =
             document.removeEventListener('mousedown', onPointerDown);
             document.removeEventListener('keydown', onKeyDown);
         };
-    }, [themeOpen, performanceOpen, userMenuOpen]);
+    }, [themeOpen, languageOpen, performanceOpen, userMenuOpen]);
 
     const navItems = [
-        { href: '/', label: 'Play', active: currentPath === '/' || currentPath.startsWith('/tables') },
-        { href: '/decks', label: 'Decks', active: currentPath.startsWith('/decks') },
-        { href: '/brawl', label: 'Brawl', active: currentPath.startsWith('/brawl') },
-        { href: '/cards', label: 'Cards', active: currentPath.startsWith('/cards') },
+        { href: '/', label: t('Play'), active: currentPath === '/' || currentPath.startsWith('/tables') },
+        { href: '/decks', label: t('Decks'), active: currentPath.startsWith('/decks') },
+        { href: '/drafts', label: t('Draft'), active: currentPath.startsWith('/drafts') },
+        { href: '/brawl', label: t('Brawl'), active: currentPath.startsWith('/brawl') },
+        { href: '/cards', label: t('Cards'), active: currentPath.startsWith('/cards') },
     ];
 
     const signOut = () => {
         logout()
             .then(() => navigate('/'))
-            .catch((failure: unknown) => showToast(errorMessage(failure, 'Sign out failed.')));
+            .catch((failure: unknown) => showToast(errorMessage(failure, t('Sign out failed.'))));
     };
 
     const avatar = getAvatar(user?.avatar_icon);
@@ -83,13 +98,13 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fit = false }) =
     return (
         <div className="sx-root">
             <header className="sx-top">
-                <Link to="/" className="sx-logo" aria-hidden="true" title="ManaForge">
+                <Link to="/" className="sx-logo" aria-hidden="true" title={t('ManaForge')}>
                     {LOGO_DOTS.map((color) => (
                         <i key={color} style={{ background: color }} />
                     ))}
                 </Link>
                 <Link to="/" className="sx-brand">
-                    ManaForge
+                    {t('ManaForge')}
                 </Link>
 
                 <nav className="sx-nav">
@@ -106,11 +121,12 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fit = false }) =
                             type="button"
                             onClick={() => {
                                 setThemeOpen((o) => !o);
+                                setLanguageOpen(false);
                                 setPerformanceOpen(false);
                                 setUserMenuOpen(false);
                             }}
-                            title="Choose Commander theme"
-                            aria-label="Choose Commander theme"
+                            title={t('Choose Commander theme')}
+                            aria-label={t('Choose Commander theme')}
                             className="sx-iconbtn"
                         >
                             <Palette className="h-4 w-4" />
@@ -118,7 +134,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fit = false }) =
                         {themeOpen && (
                             <div className="absolute right-0 mt-2 w-60 rounded-lg border border-line-strong bg-surface-1 p-2 shadow-2xl">
                                 <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-ink-faint">
-                                    Commander Theme
+                                    {t('Commander Theme')}
                                 </p>
                                 <div className="mt-1 flex flex-col gap-1">
                                     {COMMANDER_THEMES.map((t) => (
@@ -157,12 +173,54 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fit = false }) =
                         <button
                             type="button"
                             onClick={() => {
+                                setLanguageOpen((o) => !o);
+                                setThemeOpen(false);
+                                setPerformanceOpen(false);
+                                setUserMenuOpen(false);
+                            }}
+                            title={t('Language')}
+                            aria-label={t('Language')}
+                            aria-expanded={languageOpen}
+                            className="sx-iconbtn"
+                        >
+                            <Languages className="h-4 w-4" />
+                        </button>
+                        {languageOpen && (
+                            <div className="absolute right-0 mt-2 w-60 rounded-lg border border-line-strong bg-surface-1 p-2 shadow-2xl">
+                                <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-ink-faint">
+                                    {t('Language')}
+                                </p>
+                                <div className="mt-1 flex flex-col gap-1">
+                                    {LANGUAGES.map((entry) => (
+                                        <button
+                                            key={entry.id}
+                                            type="button"
+                                            lang={entry.id}
+                                            onClick={() => setLanguage(entry.id)}
+                                            className={`rounded-md px-2.5 py-2 text-left text-xs font-semibold transition ${
+                                                currentLanguage() === entry.id
+                                                    ? 'bg-gold-dim text-gold-soft ring-1 ring-gold/50'
+                                                    : 'text-ink hover:bg-surface-2'
+                                            }`}
+                                        >
+                                            {entry.label}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                    <div className="relative">
+                        <button
+                            type="button"
+                            onClick={() => {
                                 setPerformanceOpen((o) => !o);
+                                setLanguageOpen(false);
                                 setThemeOpen(false);
                                 setUserMenuOpen(false);
                             }}
-                            title="Performance"
-                            aria-label="Performance"
+                            title={t('Performance')}
+                            aria-label={t('Performance')}
                             aria-expanded={performanceOpen}
                             className="sx-iconbtn"
                         >
@@ -171,7 +229,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fit = false }) =
                         {performanceOpen && (
                             <div className="absolute right-0 mt-2 w-72 rounded-lg border border-line-strong bg-surface-1 p-2 shadow-2xl">
                                 <p className="px-2 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-ink-faint">
-                                    Performance
+                                    {t('Performance')}
                                 </p>
                                 <div className="mt-1 flex flex-col gap-1">
                                     {PERFORMANCE_MODES.map((entry) => (
@@ -197,12 +255,12 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fit = false }) =
                                     ))}
                                 </div>
                                 <div className="mt-1 flex items-center justify-between gap-3 border-t border-line px-2.5 pt-2 pb-1">
-                                    <span className="text-xs text-ink">Show frame rate on the table</span>
+                                    <span className="text-xs text-ink">{t('Show frame rate on the table')}</span>
                                     <button
                                         type="button"
                                         role="switch"
                                         aria-checked={showFps}
-                                        aria-label="Show frame rate on the table"
+                                        aria-label={t('Show frame rate on the table')}
                                         onClick={() => setShowFps(!showFps)}
                                         className={`sx-switch${showFps ? ' on' : ''}`}
                                     >
@@ -215,7 +273,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fit = false }) =
                                         onClick={() => setPerformanceOpen(false)}
                                         className="block px-2.5 pt-1 pb-1.5 text-[11px] text-gold-soft hover:underline"
                                     >
-                                        More in your profile
+                                        {t('More in your profile')}
                                     </Link>
                                 )}
                             </div>
@@ -227,6 +285,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fit = false }) =
                                 type="button"
                                 onClick={() => {
                                     setUserMenuOpen((o) => !o);
+                                    setLanguageOpen(false);
                                     setThemeOpen(false);
                                     setPerformanceOpen(false);
                                 }}
@@ -265,7 +324,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fit = false }) =
                                                 {user.name}
                                             </b>
                                             <span className="block truncate text-[11px] text-ink-faint">
-                                                {user.title || 'Planeswalker'}
+                                                {user.title || t('Planeswalker')}
                                             </span>
                                         </div>
                                     </div>
@@ -278,7 +337,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fit = false }) =
                                             className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-ink transition hover:bg-surface-2 hover:text-white"
                                         >
                                             <UserIcon className="h-4 w-4 text-ink-faint" />
-                                            <span>My profile</span>
+                                            <span>{t('My profile')}</span>
                                         </Link>
                                         <Link
                                             to="/decks"
@@ -287,7 +346,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fit = false }) =
                                             className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-ink transition hover:bg-surface-2 hover:text-white"
                                         >
                                             <Layers className="h-4 w-4 text-ink-faint" />
-                                            <span>My decks</span>
+                                            <span>{t('My decks')}</span>
                                         </Link>
                                         <Link
                                             to="/profile?tab=account"
@@ -296,7 +355,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fit = false }) =
                                             className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-ink transition hover:bg-surface-2 hover:text-white"
                                         >
                                             <Settings className="h-4 w-4 text-ink-faint" />
-                                            <span>Account settings</span>
+                                            <span>{t('Account settings')}</span>
                                         </Link>
                                         <Link
                                             to="/profile?tab=display"
@@ -305,7 +364,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fit = false }) =
                                             className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-ink transition hover:bg-surface-2 hover:text-white"
                                         >
                                             <Monitor className="h-4 w-4 text-ink-faint" />
-                                            <span>Display settings</span>
+                                            <span>{t('Display settings')}</span>
                                         </Link>
                                     </div>
 
@@ -320,7 +379,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fit = false }) =
                                             className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-rose-400 transition hover:bg-rose-500/10 hover:text-rose-300"
                                         >
                                             <LogOut className="h-4 w-4" />
-                                            <span>Log out</span>
+                                            <span>{t('Log out')}</span>
                                         </button>
                                     </div>
                                 </div>
@@ -329,10 +388,10 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fit = false }) =
                     ) : (
                         <>
                             <Link to="/login" className="sx-btn-s">
-                                Sign in
+                                {t('Sign in')}
                             </Link>
                             <Link to="/register" className="sx-btn-p">
-                                Create account
+                                {t('Create account')}
                             </Link>
                         </>
                     )}

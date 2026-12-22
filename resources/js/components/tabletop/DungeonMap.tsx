@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Castle, X } from 'lucide-react';
 import type { DungeonRoom, MatchView, OptionView } from '../../types/match';
 import type { DungeonScene, SceneRoom } from './dungeon/dungeonScene';
+import { t } from '../../lib/i18n';
 
 /**
  * The dungeons being explored, raised over the table as a 3D model (dungeon/dungeonScene): stone chambers stepping down
@@ -109,8 +110,8 @@ export function DungeonMap({
             type="button"
             onClick={() => setOpen((value) => !value)}
             className={`dungeon-emblem${asking ? ' dungeon-emblem-asking' : ''}`}
-            title={open ? 'Hide the dungeon' : 'Show the dungeon'}
-            aria-label={open ? 'Hide the dungeon' : 'Show the dungeon'}
+            title={open ? t('Hide the dungeon') : t('Show the dungeon')}
+            aria-label={open ? t('Hide the dungeon') : t('Show the dungeon')}
             aria-pressed={open}
         >
             <Castle className="h-5 w-5" aria-hidden="true" />
@@ -122,14 +123,14 @@ export function DungeonMap({
     return (
         <>
             {emblem}
-            <div className="dungeon-overlay" role="dialog" aria-label={`Dungeon: ${current}`}>
+            <div className="dungeon-overlay" role="dialog" aria-label={t('Dungeon: {current}', { current })}>
                 <div className="dungeon-head">
                     <div>
                         <h2 className="font-display text-base text-gold-soft sm:text-lg">{current}</h2>
                         <p className="text-xs text-ink-muted">
                             {asking
-                                ? 'Tap a glowing room to venture into it.'
-                                : 'Drag to look around, scroll or pinch to zoom.'}
+                                ? t('Tap a glowing room to venture into it.')
+                                : t('Drag to look around, scroll or pinch to zoom.')}
                         </p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -153,7 +154,7 @@ export function DungeonMap({
                             type="button"
                             onClick={() => setOpen(false)}
                             className="rounded border border-line-strong bg-surface-2 p-1.5 text-ink hover:bg-surface-3"
-                            aria-label="Close the dungeon"
+                            aria-label={t('Close the dungeon')}
                         >
                             <X className="h-4 w-4" />
                         </button>
@@ -165,12 +166,14 @@ export function DungeonMap({
                         <div className="dungeon-tip" style={{ left: hover.x + 14, top: hover.y + 14 }}>
                             <strong>{hover.room.name}</strong>
                             <span>{hover.room.text}</span>
-                            {hover.room.next.length > 0 && <em>Leads to: {hover.room.next.join(', ')}</em>}
+                            {hover.room.next.length > 0 && (
+                                <em>{t('Leads to: {value}', { value: hover.room.next.join(', ') })}</em>
+                            )}
                         </div>
                     )}
                 </div>
 
-                {failed && <p className="dungeon-foot">The 3D view could not start on this device.</p>}
+                {failed && <p className="dungeon-foot">{t('The 3D view could not start on this device.')}</p>}
                 {/* The rooms as text: for screen readers, and the way to choose when 3D cannot run. */}
                 <ul className={failed ? 'dungeon-list' : 'sr-only'}>
                     {map.map((room) => {
@@ -196,7 +199,7 @@ export function DungeonMap({
                         {here
                             .map(
                                 (player) =>
-                                    `${player.seat === mySeat ? 'You' : player.name}: ${player.dungeon_room ?? 'not yet in'}`,
+                                    `${player.seat === mySeat ? t('You') : player.name}: ${player.dungeon_room ?? t('not yet in')}`,
                             )
                             .join(' · ')}
                     </p>

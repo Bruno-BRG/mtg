@@ -36,6 +36,13 @@ Forge's search plays each candidate to the second main phase and then scores the
 - **Safety:** the model is monotonic in life, power, creature value, lands and the board score. More of your own never looks worse, and more of the opponent's never looks better. The search plays against the model, so a wiggle learned from noise would be found and used. `LearnedPositionValueTest` checks life from 1 to 30 for both sides.
 - **Two players only.** In a game with three or four seats, the search keeps Forge's board score.
 
+### Chances after a match
+
+The replay of a finished match also asks the model how each person stood as every turn ended (`WinChances`), for the
+analysis on the match page. It reads the position from that person's seat, so it says nothing about hands they did not
+see. The model compares two players. With three or four seats, the person is compared with each opponent in turn, and the
+odds are shared out so that they agree with every comparison: chance = 1 / (1 + sum of exp(-margin against each)).
+
 ### Training data
 
 `PositionRecorder` (engine tests) plays Medium against Medium. In each game both players get a new random deck of one to three colours from the Modern card pool (Forge's `DeckgenUtil`), so the model meets thousands of decks and learns the game, not a deck. At the start of each end step it writes one row per seat: the features, and whether that seat went on to win. Games without a winner (a draw, the 40-turn cap, or a Forge error) write nothing.

@@ -12,6 +12,7 @@ import {
     getPlaymat,
 } from '../../lib/cosmetics';
 import type { CardArtMode, User } from '../../types/mtg';
+import { t } from '../../lib/i18n';
 
 export interface ProfileFormData {
     name: string;
@@ -51,10 +52,10 @@ export const AccountSettingsTab: React.FC<AccountSettingsTabProps> = ({
             <section className="sx-panel flex flex-col gap-5">
                 <div className="flex items-center justify-between">
                     <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-faint">
-                        Profile Identity
+                        {t('Profile Identity')}
                     </span>
                     <button type="submit" disabled={processing} className="sx-btn-p">
-                        {processing ? 'Saving…' : 'Save changes'}
+                        {processing ? t('Saving…') : t('Save changes')}
                     </button>
                 </div>
 
@@ -66,15 +67,15 @@ export const AccountSettingsTab: React.FC<AccountSettingsTabProps> = ({
                         <AvatarMark id={selectedAvatar.id} className="h-7 w-7" />
                     </span>
                     <div className="min-w-0">
-                        <b className="block truncate text-lg font-bold text-white">{data.name || 'Planeswalker'}</b>
+                        <b className="block truncate text-lg font-bold text-white">{data.name || t('Planeswalker')}</b>
                         <span className="mt-0.5 inline-block rounded-full border border-gold/30 bg-gold-dim px-2.5 py-0.5 text-[11px] font-medium text-gold-soft">
-                            {data.title || 'Planeswalker'}
+                            {data.title || t('Planeswalker')}
                         </span>
                     </div>
                 </div>
 
                 <div className="flex flex-col gap-2">
-                    <span className="text-xs font-medium text-ink-faint">Avatar emblem</span>
+                    <span className="text-xs font-medium text-ink-faint">{t('Avatar emblem')}</span>
                     <div className="sx-avgrid">
                         {AVATAR_OPTIONS.map((opt) => (
                             <button
@@ -94,13 +95,13 @@ export const AccountSettingsTab: React.FC<AccountSettingsTabProps> = ({
                 </div>
 
                 <div className="flex flex-col gap-2">
-                    <span className="text-xs font-medium text-ink-faint">Ring colour</span>
+                    <span className="text-xs font-medium text-ink-faint">{t('Ring colour')}</span>
                     <div className="sx-swatches">
                         {AVATAR_COLORS.map((hex) => (
                             <button
                                 key={hex}
                                 type="button"
-                                aria-label={`Avatar colour ${hex}`}
+                                aria-label={t('Avatar colour {hex}', { hex })}
                                 onClick={() => onChange('avatar_color', hex)}
                                 className={`sx-swatch${data.avatar_color === hex ? ' on' : ''}`}
                                 style={{ backgroundColor: hex }}
@@ -112,31 +113,31 @@ export const AccountSettingsTab: React.FC<AccountSettingsTabProps> = ({
 
             {/* Account Details */}
             <section className="sx-panel flex flex-col gap-4">
-                <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-faint">Account</span>
+                <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-faint">{t('Account')}</span>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <label className="sx-field">
-                        <span>Display name</span>
+                        <span>{t('Display name')}</span>
                         <input
                             type="text"
                             value={data.name}
                             onChange={(e) => onChange('name', e.target.value)}
-                            placeholder="Your display name"
+                            placeholder={t('Your display name')}
                         />
                         {errors.name && <small className="sx-danger">{errors.name}</small>}
                     </label>
                     <label className="sx-field">
-                        <span>Title</span>
+                        <span>{t('Title')}</span>
                         <input
                             type="text"
                             value={data.title}
                             onChange={(e) => onChange('title', e.target.value)}
-                            placeholder="e.g. Archmage"
+                            placeholder={t('e.g. Archmage')}
                         />
                         {errors.title && <small className="sx-danger">{errors.title}</small>}
                     </label>
                 </div>
                 <label className="sx-field">
-                    <span>Email</span>
+                    <span>{t('Email')}</span>
                     <input type="email" value={user.email} disabled className="opacity-65 cursor-not-allowed" />
                 </label>
             </section>
@@ -146,14 +147,14 @@ export const AccountSettingsTab: React.FC<AccountSettingsTabProps> = ({
                 <div className="flex items-center justify-between">
                     <div>
                         <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-faint">
-                            Table Cosmetics
+                            {t('Table Cosmetics')}
                         </span>
                         <p className="mt-0.5 text-xs text-ink-faint">
-                            Your default sleeves and playmat when sitting down at a table.
+                            {t('Your default sleeves and playmat when sitting down at a table.')}
                         </p>
                     </div>
                     <button type="submit" disabled={processing} className="sx-btn-p">
-                        {processing ? 'Saving…' : 'Save changes'}
+                        {processing ? t('Saving…') : t('Save changes')}
                     </button>
                 </div>
 
@@ -165,14 +166,14 @@ export const AccountSettingsTab: React.FC<AccountSettingsTabProps> = ({
                             <AvatarMark id={selectedAvatar.id} className="h-7 w-7" />
                         </span>
                         <div className="flex flex-col gap-1">
-                            <b className="sx-h4">{data.name || 'Planeswalker'}</b>
-                            <span className="sx-pill">{data.title || 'Planeswalker'}</span>
+                            <b className="sx-h4">{data.name || t('Planeswalker')}</b>
+                            <span className="sx-pill">{data.title || t('Planeswalker')}</span>
                         </div>
                     </div>
                     <div className="sx-matfoot">
                         <div className="flex flex-col gap-0.5">
                             <span className="sx-small" style={{ opacity: 0.8 }}>
-                                Playmat
+                                {t('Playmat')}
                             </span>
                             <b>{selectedPlaymat.name}</b>
                         </div>
@@ -183,7 +184,7 @@ export const AccountSettingsTab: React.FC<AccountSettingsTabProps> = ({
                 </div>
 
                 <div className="flex flex-col gap-2">
-                    <span className="text-xs font-medium text-ink-faint">Sleeves</span>
+                    <span className="text-xs font-medium text-ink-faint">{t('Sleeves')}</span>
                     <div className="sx-sleeves">
                         {SLEEVE_OPTIONS.map((sleeve) => {
                             const active = data.default_sleeve === sleeve.id;
@@ -211,7 +212,7 @@ export const AccountSettingsTab: React.FC<AccountSettingsTabProps> = ({
                 </div>
 
                 <div className="flex flex-col gap-2">
-                    <span className="text-xs font-medium text-ink-faint">Playmats</span>
+                    <span className="text-xs font-medium text-ink-faint">{t('Playmats')}</span>
                     <div className="sx-matgrid">
                         {PLAYMAT_OPTIONS.map((mat) => {
                             const active = data.default_playmat === mat.id;
@@ -239,11 +240,11 @@ export const AccountSettingsTab: React.FC<AccountSettingsTabProps> = ({
 
             {/* Session / Danger Zone */}
             <section className="rounded-2xl border border-rose-500/25 bg-rose-950/15 p-5">
-                <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-rose-400">Session</span>
+                <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-rose-400">{t('Session')}</span>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                     <div>
-                        <b className="block text-sm font-semibold text-ink">Sign out of ManaForge</b>
-                        <span className="text-xs text-ink-faint">End your current session on this browser.</span>
+                        <b className="block text-sm font-semibold text-ink">{t('Sign out of ManaForge')}</b>
+                        <span className="text-xs text-ink-faint">{t('End your current session on this browser.')}</span>
                     </div>
                     <button
                         type="button"
@@ -251,7 +252,7 @@ export const AccountSettingsTab: React.FC<AccountSettingsTabProps> = ({
                         className="inline-flex items-center gap-2 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20"
                     >
                         <LogOut className="h-3.5 w-3.5" />
-                        Sign out
+                        {t('Sign out')}
                     </button>
                 </div>
             </section>

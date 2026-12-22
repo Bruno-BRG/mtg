@@ -11,6 +11,7 @@ import {
 } from '../lib/deckAnalytics';
 import type { DeckCardWithCard } from '../types/mtg';
 import { ManaPip } from './ManaSymbols';
+import { t } from '../lib/i18n';
 
 export type DeckAnalyticsSection = 'roles' | 'hand' | 'notes';
 const ALL_SECTIONS: DeckAnalyticsSection[] = ['roles', 'hand', 'notes'];
@@ -37,7 +38,7 @@ const BRACKET_TIERS: Array<{
     {
         tier: 1,
         roman: 'I',
-        short: 'Exhibition',
+        short: t('Exhibition'),
         accentHex: '#a1a1a8',
         badgeClass: 'border-ink-muted/45 text-ink-muted',
         dotClass: 'bg-ink-muted',
@@ -46,7 +47,7 @@ const BRACKET_TIERS: Array<{
     {
         tier: 2,
         roman: 'II',
-        short: 'Core',
+        short: t('Core'),
         accentHex: '#d9b26a',
         badgeClass: 'border-gold/50 text-gold-soft',
         dotClass: 'bg-gold',
@@ -55,7 +56,7 @@ const BRACKET_TIERS: Array<{
     {
         tier: 3,
         roman: 'III',
-        short: 'Upgraded',
+        short: t('Upgraded'),
         accentHex: '#d9b26a',
         badgeClass: 'border-gold/50 text-gold',
         dotClass: 'bg-gold',
@@ -64,7 +65,7 @@ const BRACKET_TIERS: Array<{
     {
         tier: 4,
         roman: 'IV',
-        short: 'Optimized',
+        short: t('Optimized'),
         accentHex: '#f59e0b',
         badgeClass: 'border-[#f59e0b]/50 text-[#fbbf24]',
         dotClass: 'bg-[#f59e0b]',
@@ -85,17 +86,17 @@ const SEVERITY_STYLE: Record<HealthSeverity, { bar: string; text: string; label:
     ok: {
         bar: 'bg-gold',
         text: 'text-gold-soft',
-        label: 'Healthy',
+        label: t('Healthy'),
     },
     warn: {
         bar: 'bg-[#f59e0b]',
         text: 'text-[#fbbf24]',
-        label: 'Adjust',
+        label: t('Adjust'),
     },
     critical: {
         bar: 'bg-[#f43f5e]',
         text: 'text-[#fb7185]',
-        label: 'Critical',
+        label: t('Critical'),
     },
 };
 
@@ -110,12 +111,12 @@ const ROLE_COLORS: Partial<Record<DeckRole, string>> = {
 };
 
 const PIP_META: Array<{ color: ManaColor; label: string; barClass: string }> = [
-    { color: 'W', label: 'White', barClass: 'bg-[#facc15]' },
-    { color: 'U', label: 'Blue', barClass: 'bg-gold' },
-    { color: 'B', label: 'Black', barClass: 'bg-[#a855f7]' },
-    { color: 'R', label: 'Red', barClass: 'bg-[#f43f5e]' },
-    { color: 'G', label: 'Green', barClass: 'bg-gold' },
-    { color: 'C', label: 'Colorless', barClass: 'bg-ink-muted' },
+    { color: 'W', label: t('White'), barClass: 'bg-[#facc15]' },
+    { color: 'U', label: t('Blue'), barClass: 'bg-gold' },
+    { color: 'B', label: t('Black'), barClass: 'bg-[#a855f7]' },
+    { color: 'R', label: t('Red'), barClass: 'bg-[#f43f5e]' },
+    { color: 'G', label: t('Green'), barClass: 'bg-gold' },
+    { color: 'C', label: t('Colorless'), barClass: 'bg-ink-muted' },
 ];
 
 export const BracketBadge: React.FC<{ analytics: DeckAnalyticsResult }> = ({ analytics }) => {
@@ -127,7 +128,10 @@ export const BracketBadge: React.FC<{ analytics: DeckAnalyticsResult }> = ({ ana
                 className={`inline-flex items-center gap-1.5 rounded border bg-surface-2 px-2.5 py-0.5 text-sm font-medium ${tierStyle.badgeClass}`}
             >
                 <span className={`h-1.5 w-1.5 rounded-full ${tierStyle.dotClass}`} />
-                Bracket {analytics.bracketRoman} · {tierStyle.short}
+                {t('Bracket {bracketRoman} · {short}', {
+                    bracketRoman: analytics.bracketRoman,
+                    short: tierStyle.short,
+                })}
             </span>
             <span
                 className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-sm font-medium tabular-nums ${
@@ -135,9 +139,9 @@ export const BracketBadge: React.FC<{ analytics: DeckAnalyticsResult }> = ({ ana
                         ? 'border-[#a855f7]/40 bg-[#a855f7]/10 text-[#c084fc]'
                         : 'border-line bg-surface-2 text-ink-muted'
                 }`}
-                title="Official Game Changers detected in this deck"
+                title={t('Official Game Changers detected in this deck')}
             >
-                GC: {analytics.gameChangers.length}
+                {t('GC: {count}', { count: analytics.gameChangers.length })}
             </span>
         </div>
     );
@@ -149,20 +153,22 @@ export const BracketSummaryCard: React.FC<{
 }> = ({ analytics, format }) => {
     const activeTier = BRACKET_TIERS.find((t) => t.tier === analytics.bracket) ?? BRACKET_TIERS[1];
     const rows: Array<[string, React.ReactNode]> = [
-        ['Power score', `${analytics.score} / 100`],
-        ['Game Changers', analytics.gameChangers.length],
-        ['Fast mana', analytics.fastMana.length],
-        ['Tutors', analytics.roleCounts.tutors],
-        ['Two-card combos', analytics.completeCombos.length],
-        ['Extra-turn cards', analytics.extraTurns.length],
-        ['Mass land denial', analytics.massLandDenial.length],
+        [t('Power score'), `${analytics.score} / 100`],
+        [t('Game Changers'), analytics.gameChangers.length],
+        [t('Fast mana'), analytics.fastMana.length],
+        [t('Tutors'), analytics.roleCounts.tutors],
+        [t('Two-card combos'), analytics.completeCombos.length],
+        [t('Extra-turn cards'), analytics.extraTurns.length],
+        [t('Mass land denial'), analytics.massLandDenial.length],
     ];
 
     return (
         <section className="rounded-lg border border-line bg-surface-1 p-5">
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                 <span className={`h-2 w-2 shrink-0 self-center rounded-full ${activeTier.dotClass}`} />
-                <span className="text-base font-semibold text-ink">Bracket {activeTier.roman}</span>
+                <span className="text-base font-semibold text-ink">
+                    {t('Bracket {roman}', { roman: activeTier.roman })}
+                </span>
                 <span className="text-sm text-ink-muted">· {activeTier.short}</span>
             </div>
             <p className="mt-1.5 text-[13px] leading-relaxed text-ink-muted">
@@ -171,7 +177,10 @@ export const BracketSummaryCard: React.FC<{
 
             <div className="mt-4 grid grid-cols-5 gap-1.5">
                 {BRACKET_TIERS.map((tier) => (
-                    <div key={tier.tier} title={`Bracket ${tier.roman}: ${tier.short}`}>
+                    <div
+                        key={tier.tier}
+                        title={t('Bracket {roman}: {short}', { roman: tier.roman, short: tier.short })}
+                    >
                         <div
                             className="h-1.5 rounded-full"
                             style={{
@@ -192,7 +201,7 @@ export const BracketSummaryCard: React.FC<{
             </div>
 
             <p className="mt-4 text-[13px] leading-relaxed text-ink-muted">
-                <span className="text-ink">Plays like</span> {analytics.playsLike.charAt(0).toLowerCase()}
+                <span className="text-ink">{t('Plays like')}</span> {analytics.playsLike.charAt(0).toLowerCase()}
                 {analytics.playsLike.slice(1)}
             </p>
 
@@ -208,7 +217,9 @@ export const BracketSummaryCard: React.FC<{
             </dl>
 
             <p className="mt-2 text-xs text-ink-faint">
-                {analytics.isCommanderFormat ? 'Measured against 100-card Commander' : `Measured against ${format}`}
+                {analytics.isCommanderFormat
+                    ? t('Measured against 100-card Commander')
+                    : t('Measured against {format}', { format })}
             </p>
         </section>
     );
@@ -242,10 +253,10 @@ const DeckAnalyticsPanelView: React.FC<DeckAnalyticsPanelProps> = ({
                 <div className="rounded-lg border border-line bg-surface-1 p-5">
                     <div className="mb-3 flex items-center justify-between gap-2">
                         <div>
-                            <h3 className="section-title">Deck roles</h3>
+                            <h3 className="section-title">{t('Deck roles')}</h3>
                             {onSelectRoleFilter && (
                                 <p className="mt-0.5 text-xs text-ink-faint">
-                                    Shaded band is the usual range. Click to filter.
+                                    {t('Shaded band is the usual range. Click to filter.')}
                                 </p>
                             )}
                         </div>
@@ -255,7 +266,7 @@ const DeckAnalyticsPanelView: React.FC<DeckAnalyticsPanelProps> = ({
                                 onClick={() => onSelectRoleFilter(null)}
                                 className="rounded border border-line-strong bg-surface-2 px-2 py-1 text-sm font-medium text-ink transition hover:bg-surface-3"
                             >
-                                Clear
+                                {t('Clear')}
                             </button>
                         )}
                     </div>
@@ -327,7 +338,7 @@ const DeckAnalyticsPanelView: React.FC<DeckAnalyticsPanelProps> = ({
                                     : 'border-line bg-surface-2 text-ink-muted hover:border-line-strong hover:text-ink'
                             }`}
                         >
-                            <span>Counterspells</span>
+                            <span>{t('Counterspells')}</span>
                             <span className="font-semibold tabular-nums text-ink">{analytics.roleCounts.counters}</span>
                         </button>
                     )}
@@ -338,27 +349,27 @@ const DeckAnalyticsPanelView: React.FC<DeckAnalyticsPanelProps> = ({
                 <div className="space-y-3.5 rounded-lg border border-line bg-surface-1 p-5">
                     <div>
                         <div className="mb-2 flex items-center justify-between">
-                            <h3 className="section-title">Opening hand</h3>
+                            <h3 className="section-title">{t('Opening hand')}</h3>
                             <span className="text-xs text-ink-faint tabular-nums">
-                                {analytics.openingHand.librarySize} cards
+                                {t('{librarySize} cards', { librarySize: analytics.openingHand.librarySize })}
                             </span>
                         </div>
 
                         <div className="grid grid-cols-3 gap-2">
                             <div className="rounded border border-gold/25 bg-surface-2 px-2 py-2 text-center transition-colors hover:border-gold/50">
-                                <span className="block text-xs text-ink-muted">2+ Lands</span>
+                                <span className="block text-xs text-ink-muted">{t('2+ Lands')}</span>
                                 <span className="mt-0.5 block text-sm font-semibold text-gold-soft tabular-nums">
                                     {analytics.openingHand.prob2PlusLands.toFixed(1)}%
                                 </span>
                             </div>
                             <div className="rounded border border-[#a855f7]/25 bg-surface-2 px-2 py-2 text-center transition-colors hover:border-[#a855f7]/50">
-                                <span className="block text-xs text-ink-muted">3+ Lands</span>
+                                <span className="block text-xs text-ink-muted">{t('3+ Lands')}</span>
                                 <span className="mt-0.5 block text-sm font-semibold text-[#c084fc] tabular-nums">
                                     {analytics.openingHand.prob3PlusLands.toFixed(1)}%
                                 </span>
                             </div>
                             <div className="rounded border border-gold/25 bg-surface-2 px-2 py-2 text-center transition-colors hover:border-gold/50">
-                                <span className="block text-xs text-ink-muted">Turn 1–2 Play</span>
+                                <span className="block text-xs text-ink-muted">{t('Turn 1–2 Play')}</span>
                                 <span className="mt-0.5 block text-sm font-semibold text-gold tabular-nums">
                                     {analytics.openingHand.probEarlyPlayT2.toFixed(1)}%
                                 </span>
@@ -368,12 +379,14 @@ const DeckAnalyticsPanelView: React.FC<DeckAnalyticsPanelProps> = ({
 
                     <div className="border-t border-line pt-3">
                         <div className="mb-2 flex items-center justify-between">
-                            <h3 className="section-title">Mana pips</h3>
-                            <span className="text-xs text-ink-faint tabular-nums">{analytics.totalPips} total</span>
+                            <h3 className="section-title">{t('Mana pips')}</h3>
+                            <span className="text-xs text-ink-faint tabular-nums">
+                                {t('{totalPips} total', { totalPips: analytics.totalPips })}
+                            </span>
                         </div>
 
                         {analytics.totalPips === 0 ? (
-                            <p className="text-xs text-ink-faint">No mana pips detected.</p>
+                            <p className="text-xs text-ink-faint">{t('No mana pips detected.')}</p>
                         ) : (
                             <div className="space-y-1.5">
                                 {PIP_META.map((pip) => {
@@ -406,10 +419,13 @@ const DeckAnalyticsPanelView: React.FC<DeckAnalyticsPanelProps> = ({
             {show('notes') && (
                 <details open={hasAlerts} className="group rounded-lg border border-line bg-surface-1 p-5">
                     <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-semibold text-ink">
-                        <span className="section-title">Notes &amp; combos</span>
+                        <span className="section-title">{t('Notes & combos')}</span>
                         <div className="flex items-center gap-2">
                             <span className="text-xs font-normal text-ink-muted tabular-nums">
-                                {analytics.completeCombos.length} combos · {analytics.tuningTips.length} notes
+                                {t('{count} combos · {count2} notes', {
+                                    count: analytics.completeCombos.length,
+                                    count2: analytics.tuningTips.length,
+                                })}
                             </span>
                             <ChevronDown className="h-4 w-4 text-ink-faint transition-transform group-open:rotate-180" />
                         </div>
@@ -420,16 +436,16 @@ const DeckAnalyticsPanelView: React.FC<DeckAnalyticsPanelProps> = ({
                         <div>
                             <div className="mb-1.5 flex items-center justify-between text-xs">
                                 <span className="font-medium text-ink">
-                                    Game Changers ({analytics.gameChangers.length})
+                                    {t('Game Changers ({count})', { count: analytics.gameChangers.length })}
                                 </span>
                                 {analytics.fastMana.length > 0 && (
                                     <span className="text-xs font-medium text-[#fbbf24] tabular-nums">
-                                        Fast Mana: {analytics.fastMana.length}
+                                        {t('Fast Mana: {count}', { count: analytics.fastMana.length })}
                                     </span>
                                 )}
                             </div>
                             {analytics.gameChangers.length === 0 ? (
-                                <p className="text-xs text-ink-faint">No official Game Changers.</p>
+                                <p className="text-xs text-ink-faint">{t('No official Game Changers.')}</p>
                             ) : (
                                 <div className="flex flex-wrap gap-1">
                                     {analytics.gameChangers.map((name) => (
@@ -447,11 +463,16 @@ const DeckAnalyticsPanelView: React.FC<DeckAnalyticsPanelProps> = ({
                         {/* Combos */}
                         <div className="space-y-1.5">
                             <p className="text-xs font-medium text-ink">
-                                Combos ({analytics.completeCombos.length} complete
-                                {analytics.nearCombos.length > 0 ? ` · ${analytics.nearCombos.length} near` : ''})
+                                {t('Combos ({count} complete{value})', {
+                                    count: analytics.completeCombos.length,
+                                    value:
+                                        analytics.nearCombos.length > 0
+                                            ? ` ${t('· {count} near', { count: analytics.nearCombos.length })}`
+                                            : '',
+                                })}
                             </p>
                             {analytics.completeCombos.length === 0 && analytics.nearCombos.length === 0 ? (
-                                <p className="text-xs text-ink-faint">No 2-card combos detected.</p>
+                                <p className="text-xs text-ink-faint">{t('No 2-card combos detected.')}</p>
                             ) : (
                                 <div className="space-y-1.5">
                                     {analytics.completeCombos.map(({ combo }) => (
@@ -461,7 +482,9 @@ const DeckAnalyticsPanelView: React.FC<DeckAnalyticsPanelProps> = ({
                                         >
                                             <div className="flex items-center justify-between gap-2">
                                                 <span className="text-xs font-semibold text-ink">{combo.name}</span>
-                                                <span className="text-xs font-medium text-[#fb7185]">Complete</span>
+                                                <span className="text-xs font-medium text-[#fb7185]">
+                                                    {t('Complete')}
+                                                </span>
                                             </div>
                                             <p className="mt-0.5 text-xs text-ink">{combo.cards.join(' + ')}</p>
                                         </div>
@@ -473,16 +496,19 @@ const DeckAnalyticsPanelView: React.FC<DeckAnalyticsPanelProps> = ({
                                         >
                                             <div className="flex items-center justify-between gap-2">
                                                 <span className="text-xs font-medium text-ink">{combo.name}</span>
-                                                <span className="text-xs text-[#fbbf24]">1 away</span>
+                                                <span className="text-xs text-[#fbbf24]">{t('1 away')}</span>
                                             </div>
                                             <p className="mt-0.5 text-xs text-ink-muted">
-                                                Have: {presentCards.join(', ')} · Missing: {missingCards.join(', ')}
+                                                {t('Have: {presentCards} · Missing: {missingCards}', {
+                                                    presentCards: presentCards.join(', '),
+                                                    missingCards: missingCards.join(', '),
+                                                })}
                                             </p>
                                         </div>
                                     ))}
                                     {analytics.nearCombos.length > 6 && (
                                         <p className="text-xs text-ink-faint">
-                                            +{analytics.nearCombos.length - 6} more near combos
+                                            {t('+{value} more near combos', { value: analytics.nearCombos.length - 6 })}
                                         </p>
                                     )}
                                 </div>
@@ -491,7 +517,7 @@ const DeckAnalyticsPanelView: React.FC<DeckAnalyticsPanelProps> = ({
 
                         {/* Tuning Tips */}
                         <div className="space-y-1.5">
-                            <p className="text-xs font-medium text-ink">Tuning Tips</p>
+                            <p className="text-xs font-medium text-ink">{t('Tuning Tips')}</p>
                             <div className="space-y-1.5">
                                 {analytics.tuningTips.map((tip, idx) => {
                                     const Icon =

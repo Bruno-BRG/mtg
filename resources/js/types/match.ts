@@ -372,6 +372,15 @@ export interface MatchReplay {
     log: LogLine[];
 }
 
+/**
+ * What a replay on the table tells about its match. A player's own carries share_token, the token of the match's link
+ * while it is shared; it is absent from a shared replay and from a match played on the phone alone, which has no link.
+ */
+export interface ReplayInfo {
+    match: Pick<MatchHistoryEntry, 'created_at' | 'seats'>;
+    share_token?: string | null;
+}
+
 export interface LogLine {
     /** Forge's kind of entry: stack_add, stack_resolve, damage, life, land, combat, zone_change, information… */
     type: string;

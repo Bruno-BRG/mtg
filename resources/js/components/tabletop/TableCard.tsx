@@ -8,6 +8,7 @@ import { ProxyCard } from '../ProxyCard';
 import { FinishLayer, reflective, useCardFinish } from '../CardFinish';
 import { SleeveBack } from '../SleeveBack';
 import { ArtPermanent } from './ArtPermanent';
+import { t } from '../../lib/i18n';
 
 export const DROP_ZONE_ATTR = 'data-drop-zone';
 
@@ -66,7 +67,7 @@ interface TableCardProps {
 const DRAG_THRESHOLD = 6;
 /** How long a card must stay under the finger before a press counts as a hold. */
 const LONG_PRESS_MS = 450;
-const SUMMONING_SICK_LABEL = "Summoning sick: can't attack or tap this turn";
+const SUMMONING_SICK_LABEL = t("Summoning sick: can't attack or tap this turn");
 
 /**
  * The drop zone the point is over, skipping the card itself. Only what is on top at that point counts: a zone
@@ -412,7 +413,7 @@ function TableCardBase({
                 {shiny && (look === 'stage' || styleMode === 'art') && <FinishLayer finish={finish} seed={card.id} />}
             </div>
             {look !== 'stage' && tapped && styleMode === 'art' && !faceDown && !combat && (
-                <span className="tap-mark" role="img" aria-label="Tapped" title="Tapped">
+                <span className="tap-mark" role="img" aria-label={t('Tapped')} title={t('Tapped')}>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M6 20V10a6 6 0 0 1 12 0v5" />
                         <path strokeLinecap="round" strokeLinejoin="round" d="M14 12l4 4 4-4" />
@@ -420,7 +421,7 @@ function TableCardBase({
                 </span>
             )}
             {look !== 'stage' && combat && (
-                <span className="combat-badge" aria-label={combat === 'attacking' ? 'Attacking' : 'Blocking'}>
+                <span className="combat-badge" aria-label={combat === 'attacking' ? t('Attacking') : t('Blocking')}>
                     {combat === 'attacking' ? <Swords className="h-3 w-3" /> : <Shield className="h-3 w-3" />}
                 </span>
             )}

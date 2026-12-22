@@ -6,6 +6,9 @@ import { catalogImageUrl } from '../lib/cardArt';
 import { CardImage } from './CardImage';
 import { WaveformSlider } from './WaveformSlider';
 import type { Card, Deck } from '../types/mtg';
+import { cardName, cardSearchLanguage } from '../lib/cardWords';
+import { serverText } from '../lib/serverText';
+import { formatLocale, t } from '../lib/i18n';
 
 // Shapes from ConstructedWizardController.
 interface Archetype {
@@ -38,42 +41,60 @@ interface BuildResponse {
 export type ConstructedFormat = 'standard' | 'pioneer' | 'modern' | 'pauper' | 'casual';
 
 const COLORS = [
-    { id: 'W', name: 'White', bg: '#f8f4dc', fg: '#3b3420' },
-    { id: 'U', name: 'Blue', bg: '#5aa9e6', fg: '#06223a' },
-    { id: 'B', name: 'Black', bg: '#4b4453', fg: '#efe8f5' },
-    { id: 'R', name: 'Red', bg: '#e8613c', fg: '#2a0a02' },
-    { id: 'G', name: 'Green', bg: '#4caf6d', fg: '#052611' },
+    { id: 'W', name: t('White'), bg: '#f8f4dc', fg: '#3b3420' },
+    { id: 'U', name: t('Blue'), bg: '#5aa9e6', fg: '#06223a' },
+    { id: 'B', name: t('Black'), bg: '#4b4453', fg: '#efe8f5' },
+    { id: 'R', name: t('Red'), bg: '#e8613c', fg: '#2a0a02' },
+    { id: 'G', name: t('Green'), bg: '#4caf6d', fg: '#052611' },
 ];
 
 // Each plan shows a card that stands for it, found by name in the local catalog.
 const PLANS = [
-    { id: 'aggro', label: 'Aggro', emoji: '⚔️', hint: 'Fast creatures that hit early', card: 'Goblin Guide' },
-    { id: 'burn', label: 'Burn', emoji: '🔥', hint: 'Direct damage, straight at the face', card: 'Lightning Bolt' },
-    { id: 'midrange', label: 'Midrange', emoji: '⚖️', hint: 'Solid threats and answers', card: 'Thragtusk' },
-    { id: 'control', label: 'Control', emoji: '🛡️', hint: 'Counters and removal, win late', card: 'Counterspell' },
-    { id: 'tokens', label: 'Tokens', emoji: '🪙', hint: 'Go wide with small bodies', card: 'Hero of Bladehold' },
-    { id: 'ramp', label: 'Ramp', emoji: '🌋', hint: 'Big mana, bigger spells', card: 'Primeval Titan' },
-    { id: 'flyers', label: 'Flyers', emoji: '🪶', hint: 'Win in the air', card: 'Serra Angel' },
+    { id: 'aggro', label: t('Aggro'), emoji: '⚔️', hint: t('Fast creatures that hit early'), card: 'Goblin Guide' },
+    {
+        id: 'burn',
+        label: t('Burn'),
+        emoji: '🔥',
+        hint: t('Direct damage, straight at the face'),
+        card: 'Lightning Bolt',
+    },
+    { id: 'midrange', label: t('Midrange'), emoji: '⚖️', hint: t('Solid threats and answers'), card: 'Thragtusk' },
+    {
+        id: 'control',
+        label: t('Control'),
+        emoji: '🛡️',
+        hint: t('Counters and removal, win late'),
+        card: 'Counterspell',
+    },
+    { id: 'tokens', label: t('Tokens'), emoji: '🪙', hint: t('Go wide with small bodies'), card: 'Hero of Bladehold' },
+    { id: 'ramp', label: t('Ramp'), emoji: '🌋', hint: t('Big mana, bigger spells'), card: 'Primeval Titan' },
+    { id: 'flyers', label: t('Flyers'), emoji: '🪶', hint: t('Win in the air'), card: 'Serra Angel' },
     {
         id: 'spells',
-        label: 'Spells / Prowess',
+        label: t('Spells / Prowess'),
         emoji: '✨',
-        hint: 'Cheap spells, big turns',
+        hint: t('Cheap spells, big turns'),
         card: 'Monastery Swiftspear',
     },
-    { id: 'artifacts', label: 'Artifacts', emoji: '⚙️', hint: 'Artifact synergies', card: 'Wurmcoil Engine' },
+    { id: 'artifacts', label: t('Artifacts'), emoji: '⚙️', hint: t('Artifact synergies'), card: 'Wurmcoil Engine' },
     {
         id: 'enchantments',
-        label: 'Enchantments',
+        label: t('Enchantments'),
         emoji: '🔮',
-        hint: 'Auras and enchantment value',
+        hint: t('Auras and enchantment value'),
         card: 'Rhystic Study',
     },
-    { id: 'graveyard', label: 'Graveyard', emoji: '💀', hint: 'Recur and reanimate', card: 'Reanimate' },
-    { id: 'sacrifice', label: 'Sacrifice', emoji: '🩸', hint: 'Trade bodies for value', card: 'Blood Artist' },
-    { id: 'counters', label: '+1/+1 Counters', emoji: '➕', hint: 'Counters on everything', card: 'Hardened Scales' },
-    { id: 'lifegain', label: 'Lifegain', emoji: '💖', hint: 'Gain life, win through it', card: 'Soul Warden' },
-    { id: 'mill', label: 'Mill', emoji: '📚', hint: 'Empty their library', card: 'Glimpse the Unthinkable' },
+    { id: 'graveyard', label: t('Graveyard'), emoji: '💀', hint: t('Recur and reanimate'), card: 'Reanimate' },
+    { id: 'sacrifice', label: t('Sacrifice'), emoji: '🩸', hint: t('Trade bodies for value'), card: 'Blood Artist' },
+    {
+        id: 'counters',
+        label: t('+1/+1 Counters'),
+        emoji: '➕',
+        hint: t('Counters on everything'),
+        card: 'Hardened Scales',
+    },
+    { id: 'lifegain', label: t('Lifegain'), emoji: '💖', hint: t('Gain life, win through it'), card: 'Soul Warden' },
+    { id: 'mill', label: t('Mill'), emoji: '📚', hint: t('Empty their library'), card: 'Glimpse the Unthinkable' },
 ];
 
 const CATEGORY_STYLE: Record<string, { color: string; icon: string }> = {
@@ -120,7 +141,7 @@ function TileArt({ card, tint, emoji, waiting }: { card: Card | null; tint: stri
             <CardImage
                 card={card}
                 size="art_crop"
-                alt={card.name}
+                alt={cardName(card.name)}
                 className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
             />
         );
@@ -243,7 +264,7 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
             return;
         }
         const t = window.setTimeout(() => {
-            api.get<{ data: Card[] }>(`/api/cards/search?q=${encodeURIComponent(q)}&per_page=12`)
+            api.get<{ data: Card[] }>(`/api/cards/search?q=${encodeURIComponent(q)}&per_page=12${cardSearchLanguage()}`)
                 .then((r) => {
                     const seen = new Set<string>();
                     setKeyResults(
@@ -290,7 +311,7 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
             setDeckName(res.name);
             window.scrollTo({ top: 0, behavior: 'smooth' });
         } catch (err) {
-            setError(errorMessage(err, 'The Wizard could not build this deck.'));
+            setError(errorMessage(err, t('The Wizard could not build this deck.')));
         } finally {
             setBuilding(false);
         }
@@ -332,7 +353,9 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
             const created = await api.post<{ deck: Deck }>('/api/decks', {
                 name: deckName.trim() || built.name,
                 format,
-                description: `Built with the Deck Wizard · ${built.source === 'mtgtop8' ? `MTGTop8 ${mode}` : 'catalog'}`,
+                description: t('Built with the Deck Wizard · {value}', {
+                    value: built.source === 'mtgtop8' ? `MTGTop8 ${mode}` : 'catalog',
+                }),
             });
             for (const e of entries) {
                 await api
@@ -345,7 +368,7 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
             }
             void navigate(`/decks/${created.deck.id}`);
         } catch (err) {
-            setError(errorMessage(err, 'Could not save the deck.'));
+            setError(errorMessage(err, t('Could not save the deck.')));
         } finally {
             setSaving(false);
         }
@@ -393,7 +416,7 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
                             <span
                                 className={`text-xs font-semibold ${mainCount >= 60 ? 'text-emerald-400' : 'text-amber-400'}`}
                             >
-                                {mainCount >= 60 ? 'Complete' : `${60 - mainCount} left`}
+                                {mainCount >= 60 ? t('Complete') : t('{value} left', { value: 60 - mainCount })}
                             </span>
                         </div>
                         <div className="mt-2 h-1 overflow-hidden rounded-full bg-surface-2">
@@ -402,18 +425,22 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
                                 style={{ width: `${Math.min(100, (mainCount / 60) * 100)}%` }}
                             />
                         </div>
-                        {sideCount > 0 && <p className="mt-1 text-xs text-ink-faint">Sideboard {sideCount} / 15</p>}
+                        {sideCount > 0 && (
+                            <p className="mt-1 text-xs text-ink-faint">
+                                {t('Sideboard {sideCount} / 15', { sideCount })}
+                            </p>
+                        )}
                     </div>
                     {built.total_price != null && (
                         <div className="flex justify-between text-sm">
-                            <span className="text-ink-muted">Price</span>
+                            <span className="text-ink-muted">{t('Price')}</span>
                             <span className="font-semibold text-ink">
-                                ~${Math.round(built.total_price).toLocaleString()}
+                                ~${Math.round(built.total_price).toLocaleString(formatLocale())}
                             </span>
                         </div>
                     )}
                     <div className="border-t border-line pt-4">
-                        <p className="mb-2 text-xs font-semibold text-ink">Mana curve</p>
+                        <p className="mb-2 text-xs font-semibold text-ink">{t('Mana curve')}</p>
                         <div className="flex h-24 items-end gap-1.5">
                             {Object.entries(built.curve).map(([mv, n]) => (
                                 <div key={mv} className="flex flex-1 flex-col items-center gap-1">
@@ -429,7 +456,7 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
                     </div>
                     <div className="space-y-1 border-t border-line pt-4 text-[11px] text-ink-faint">
                         {built.notes.map((n) => (
-                            <p key={n}>{n}</p>
+                            <p key={n}>{serverText(n)}</p>
                         ))}
                     </div>
                     {error && <p className="text-xs text-red-400">{error}</p>}
@@ -441,14 +468,15 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
                             className="flex w-full items-center justify-center gap-2 rounded-full bg-[#f3ead3] py-3 text-sm font-semibold text-[#1a1408] hover:bg-white disabled:opacity-60"
                         >
                             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-                            {saving ? 'Saving deck…' : 'Save to My Decks'}
+                            {saving ? t('Saving deck…') : t('Save to My Decks')}
                         </button>
                         <button
                             type="button"
                             onClick={() => setBuilt(null)}
                             className="flex w-full items-center justify-center gap-1.5 rounded-full border border-line py-2 text-xs text-ink-muted hover:text-ink"
                         >
-                            <RefreshCw className="h-3.5 w-3.5" /> Change the brief
+                            <RefreshCw className="h-3.5 w-3.5" />
+                            {` ${t('Change the brief')}`}
                         </button>
                     </div>
                 </aside>
@@ -456,9 +484,9 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
                     {sections.map((s) => (
                         <section key={s.title}>
                             <div className="mb-3 flex items-baseline gap-2">
-                                <h2 className="font-display text-lg font-semibold text-ink">{s.title}</h2>
+                                <h2 className="font-display text-lg font-semibold text-ink">{t(s.title)}</h2>
                                 <span className="text-xs text-ink-faint">
-                                    {s.items.reduce((n, e) => n + e.quantity, 0)} cards
+                                    {t('{reduce} cards', { reduce: s.items.reduce((n, e) => n + e.quantity, 0) })}
                                 </span>
                             </div>
                             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
@@ -472,7 +500,7 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
                                             <CardImage
                                                 card={e.card}
                                                 size="normal"
-                                                alt={e.card.name}
+                                                alt={cardName(e.card.name)}
                                                 className="aspect-[63/88] w-full object-cover"
                                             />
                                             <span className="absolute bottom-2 left-2 rounded-full bg-void/90 px-2 py-0.5 text-xs font-bold text-ink">
@@ -481,18 +509,21 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
                                             <button
                                                 type="button"
                                                 onClick={() => setEntries((prev) => prev.filter((x) => x !== e))}
-                                                title={`Remove ${e.card.name}`}
+                                                title={t('Remove {name}', { name: cardName(e.card.name) })}
                                                 className="absolute top-2 right-2 rounded-full bg-void/90 p-1 text-ink-muted opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 hover:text-red-400"
                                             >
                                                 <X className="h-3.5 w-3.5" />
                                             </button>
                                         </div>
-                                        <p className="mt-1.5 truncate text-xs font-semibold text-ink">{e.card.name}</p>
+                                        <p className="mt-1.5 truncate text-xs font-semibold text-ink">
+                                            {cardName(e.card.name)}
+                                        </p>
                                         <p className="truncate text-[11px] text-ink-faint">
                                             {e.inclusion != null
-                                                ? `in ${Math.round(e.inclusion * 100)}% of lists`
-                                                : e.role}
-                                            {e.average_copies != null && ` · avg ${e.average_copies.toFixed(1)}`}
+                                                ? t('in {value}% of lists', { value: Math.round(e.inclusion * 100) })
+                                                : serverText(e.role)}
+                                            {e.average_copies != null &&
+                                                ` ${t('· avg {value}', { value: e.average_copies.toFixed(1) })}`}
                                             {e.price != null && ` · $${e.price.toFixed(2)}`}
                                         </p>
                                     </div>
@@ -515,7 +546,7 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
                     className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-1 px-3 py-1.5 text-xs font-medium text-ink-muted hover:text-ink"
                 >
                     <ArrowLeft className="h-3.5 w-3.5" />
-                    Create a deck
+                    {t('Create a deck')}
                 </button>
 
                 {error && (
@@ -525,14 +556,19 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
                 )}
 
                 <div>
-                    <h1 className="font-display text-4xl font-semibold tracking-wide text-ink">Build your own idea</h1>
+                    <h1 className="font-display text-4xl font-semibold tracking-wide text-ink">
+                        {t('Build your own idea')}
+                    </h1>
                     <p className="mt-1 text-sm text-ink-muted">
-                        Colours, a plan, a tribe or one card to build around. The Wizard keeps it legal in {format}.
+                        {t(
+                            'Colours, a plan, a tribe or one card to build around. The Wizard keeps it legal in {format}.',
+                            { format },
+                        )}
                     </p>
                 </div>
 
                 <section className="wiz-rise">
-                    <p className="mb-3 text-sm font-semibold text-ink">Colours</p>
+                    <p className="mb-3 text-sm font-semibold text-ink">{t('Colours')}</p>
                     <div className="flex gap-3">
                         {COLORS.map((c) => {
                             const on = colors.includes(c.id);
@@ -540,7 +576,7 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
                                 <button
                                     key={c.id}
                                     type="button"
-                                    title={c.name}
+                                    title={cardName(c.name)}
                                     onClick={() =>
                                         setColors((prev) => (on ? prev.filter((x) => x !== c.id) : [...prev, c.id]))
                                     }
@@ -561,7 +597,7 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
                 </section>
 
                 <section className="wiz-rise">
-                    <p className="mb-3 text-sm font-semibold text-ink">Plan</p>
+                    <p className="mb-3 text-sm font-semibold text-ink">{t('Plan')}</p>
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
                         {PLANS.map((p) => (
                             <button
@@ -583,20 +619,22 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
                 <section className="wiz-rise grid grid-cols-1 gap-6 md:grid-cols-2">
                     <div>
                         <p className="mb-2 text-sm font-semibold text-ink">
-                            Tribe{' '}
-                            <span className="font-normal text-ink-faint">· optional, e.g. Goblin, Elf, Vampire</span>
+                            {`${t('Tribe')} `}
+                            <span className="font-normal text-ink-faint">
+                                {t('· optional, e.g. Goblin, Elf, Vampire')}
+                            </span>
                         </p>
                         <input
                             value={tribe}
                             onChange={(e) => setTribe(e.target.value)}
-                            placeholder="Any creature type"
+                            placeholder={t('Any creature type')}
                             className="w-full rounded-lg border border-line bg-surface-1 px-3 py-2 text-sm text-ink placeholder:text-ink-faint focus:outline-none"
                         />
                     </div>
                     <div>
                         <p className="mb-2 text-sm font-semibold text-ink">
-                            Build around{' '}
-                            <span className="font-normal text-ink-faint">· optional, one card you love</span>
+                            {`${t('Build around')} `}
+                            <span className="font-normal text-ink-faint">{t('· optional, one card you love')}</span>
                         </p>
                         {keyCard ? (
                             <div className="flex items-center gap-2 rounded-lg border border-violet-300/50 bg-violet-400/10 px-3 py-2 text-sm text-ink">
@@ -605,7 +643,7 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
                                     alt=""
                                     className="h-7 w-9 rounded object-cover"
                                 />
-                                <span className="flex-1 truncate">{keyCard.name}</span>
+                                <span className="flex-1 truncate">{cardName(keyCard.name)}</span>
                                 <button
                                     type="button"
                                     onClick={() => setKeyCard(null)}
@@ -619,7 +657,7 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
                                 <input
                                     value={keyQuery}
                                     onChange={(e) => setKeyQuery(e.target.value)}
-                                    placeholder="Search a card"
+                                    placeholder={t('Search a card')}
                                     className="w-full rounded-lg border border-line bg-surface-1 px-3 py-2 text-sm text-ink placeholder:text-ink-faint focus:outline-none"
                                 />
                                 {keyResults.length > 0 && (
@@ -644,7 +682,7 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
                                                     alt=""
                                                     className="h-6 w-8 rounded object-cover"
                                                 />
-                                                {c.name}
+                                                {cardName(c.name)}
                                             </button>
                                         ))}
                                     </div>
@@ -656,33 +694,33 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
 
                 <section className="wiz-rise grid grid-cols-1 gap-8 md:grid-cols-3">
                     <WaveformSlider
-                        label="Lands"
+                        label={t('Lands')}
                         value={lands}
                         min={16}
                         max={28}
-                        valueLabel={`${lands} lands`}
+                        valueLabel={t('{lands} lands', { lands })}
                         accentColor="#a3e635"
                         trackGradient="linear-gradient(90deg,#facc15,#a3e635)"
                         onChange={setLands}
                     />
                     <WaveformSlider
-                        label="Curve top"
-                        subtitle="Highest mana value the Wizard plays"
+                        label={t('Curve top')}
+                        subtitle={t('Highest mana value the Wizard plays')}
                         value={curve}
                         min={2}
                         max={8}
-                        valueLabel={`MV ${curve}`}
-                        valueDetail={curve <= 3 ? 'Fast' : curve >= 6 ? 'Big' : 'Middle'}
+                        valueLabel={t('MV {value}', { value: curve })}
+                        valueDetail={curve <= 3 ? t('Fast') : curve >= 6 ? t('Big') : t('Middle')}
                         accentColor="#c084fc"
                         trackGradient="linear-gradient(90deg,#ef4444,#a855f7,#38bdf8)"
                         onChange={setCurve}
                     />
                     <WaveformSlider
-                        label="Budget"
+                        label={t('Budget')}
                         value={budgetIdx}
                         min={0}
                         max={5}
-                        valueLabel={BUDGETS[budgetIdx] == null ? 'Unlimited' : `$${BUDGETS[budgetIdx]}`}
+                        valueLabel={BUDGETS[budgetIdx] == null ? t('Unlimited') : `$${BUDGETS[budgetIdx]}`}
                         accentColor="#fbbf24"
                         trackGradient="linear-gradient(90deg,#34d399,#60a5fa,#c084fc,#fbbf24)"
                         onChange={setBudgetIdx}
@@ -703,7 +741,7 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
                             className="inline-flex items-center gap-2 rounded-full bg-[#f3ead3] px-6 py-2.5 text-sm font-semibold text-[#1a1408] hover:bg-white disabled:opacity-50"
                         >
                             {building ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />}
-                            {building ? 'Building 60 cards…' : 'Build my deck'}
+                            {building ? t('Building 60 cards…') : t('Build my deck')}
                         </button>
                     </div>
                 </div>
@@ -715,12 +753,12 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
     const startRows = [
         {
             icon: Sparkles,
-            title: 'Build my own idea',
-            text: 'Colours, a plan, a tribe or one card to build around',
+            title: t('Build my own idea'),
+            text: t('Colours, a plan, a tribe or one card to build around'),
             to: null,
         },
-        { icon: FileText, title: 'Paste a list', text: 'Moxfield, Archidekt or MTGGoldfish text', to: '/decks' },
-        { icon: Layers, title: 'Browse the card catalog', text: 'Search every card', to: '/cards' },
+        { icon: FileText, title: t('Paste a list'), text: t('Moxfield, Archidekt or MTGGoldfish text'), to: '/decks' },
+        { icon: Layers, title: t('Browse the card catalog'), text: t('Search every card'), to: '/cards' },
     ];
 
     return (
@@ -729,11 +767,14 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
                 <p className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300">{error}</p>
             )}
             <div>
-                <h1 className="font-display text-4xl font-semibold tracking-wide text-ink">Create a deck</h1>
+                <h1 className="font-display text-4xl font-semibold tracking-wide text-ink">{t('Create a deck')}</h1>
                 <p className="mt-1 text-sm text-ink-muted">
                     {hasMeta
-                        ? `Let the Wizard build a full 60 for ${formatName} from what is winning, or start from your own idea.`
-                        : 'Let the Wizard build a full 60 around a plan, or start from a blank list.'}
+                        ? t(
+                              'Let the Wizard build a full 60 for {name} from what is winning, or start from your own idea.',
+                              { name: formatName },
+                          )
+                        : t('Let the Wizard build a full 60 around a plan, or start from a blank list.')}
                 </p>
             </div>
             <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
@@ -763,12 +804,21 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
                         className="pointer-events-none absolute inset-0 bg-gradient-to-t from-surface-1 via-surface-1/90 to-transparent"
                     />
                     <div className="relative z-10">
-                        <p className="text-[10px] font-bold tracking-[0.2em] text-ink-faint uppercase">Recommended</p>
-                        <h2 className="mt-1 font-display text-3xl font-semibold text-ink">Build with the Wizard</h2>
+                        <p className="text-[10px] font-bold tracking-[0.2em] text-ink-faint uppercase">
+                            {t('Recommended')}
+                        </p>
+                        <h2 className="mt-1 font-display text-3xl font-semibold text-ink">
+                            {t('Build with the Wizard')}
+                        </h2>
                         <p className="mt-2 max-w-md text-sm text-ink-muted">
                             {hasMeta
-                                ? `Pick an archetype from what is winning in ${formatName}. You get all 60 cards and a sideboard, each at the count real top-8 lists play it.`
-                                : 'Pick a plan and a few colours. You get all 60 cards, with the mana base and curve set for you.'}
+                                ? t(
+                                      'Pick an archetype from what is winning in {name}. You get all 60 cards and a sideboard, each at the count real top-8 lists play it.',
+                                      { name: formatName },
+                                  )
+                                : t(
+                                      'Pick a plan and a few colours. You get all 60 cards, with the mana base and curve set for you.',
+                                  )}
                         </p>
                         <button
                             type="button"
@@ -780,14 +830,14 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
                             className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#f3ead3] px-5 py-2.5 text-sm font-semibold text-[#1a1408] hover:bg-white"
                         >
                             <Wand2 className="h-4 w-4" />
-                            Start the Wizard
+                            {t('Start the Wizard')}
                         </button>
                     </div>
                 </div>
                 <div className="rounded-2xl border border-line bg-surface-1 p-7">
-                    <h2 className="font-display text-xl font-semibold text-ink">Start blank</h2>
+                    <h2 className="font-display text-xl font-semibold text-ink">{t('Start blank')}</h2>
                     <p className="mt-1 text-sm text-ink-muted">
-                        Build it yourself, with the Wizard alongside to suggest cards.
+                        {t('Build it yourself, with the Wizard alongside to suggest cards.')}
                     </p>
                     <div className="mt-4 divide-y divide-line">
                         {startRows.map((row) => {
@@ -822,14 +872,14 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-baseline gap-2">
                             <h3 className="font-display text-base font-semibold text-ink">
-                                What is winning in {formatName}
+                                {t('What is winning in {name}', { name: formatName })}
                             </h3>
-                            <span className="text-xs text-ink-faint">on MTGTop8</span>
+                            <span className="text-xs text-ink-faint">{t('on MTGTop8')}</span>
                             {(loadingMeta || artPending) && <Loader2 className="h-3.5 w-3.5 animate-spin text-gold" />}
                         </div>
                         {categories.length > 2 && (
                             <Segmented
-                                options={categories.map((c) => [c, c] as const)}
+                                options={categories.map((c) => [c, t(c)] as const)}
                                 value={category}
                                 onChange={(c) => {
                                     setCategory(c);
@@ -844,15 +894,15 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
                             <input
                                 value={metaFilter}
                                 onChange={(e) => setMetaFilter(e.target.value)}
-                                placeholder="Find an archetype"
+                                placeholder={t('Find an archetype')}
                                 className="w-full rounded-full border border-line bg-surface-1 py-1.5 pr-3 pl-8 text-xs text-ink placeholder:text-ink-faint focus:outline-none"
                             />
                         </div>
                         <Segmented
                             options={
                                 [
-                                    ['consensus', 'Consensus'],
-                                    ['tournament', 'Tournament list'],
+                                    ['consensus', t('Consensus')],
+                                    ['tournament', t('Tournament list')],
                                 ] as const
                             }
                             value={mode}
@@ -864,7 +914,7 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
                                 checked={withSideboard}
                                 onChange={(e) => setWithSideboard(e.target.checked)}
                             />
-                            Sideboard
+                            {t('Sideboard')}
                         </label>
                     </div>
                     {loadingMeta && (
@@ -876,12 +926,12 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
                     )}
                     {!loadingMeta && archetypes.length === 0 && (
                         <p className="rounded-lg border border-line p-6 text-center text-xs text-ink-faint">
-                            MTGTop8 could not be reached. Use “Build my own idea” instead.
+                            {t('MTGTop8 could not be reached. Use “Build my own idea” instead.')}
                         </p>
                     )}
                     {!loadingMeta && archetypes.length > 0 && filtered.length === 0 && (
                         <p className="rounded-lg border border-line p-6 text-center text-xs text-ink-faint">
-                            No archetype matches that.
+                            {t('No archetype matches that.')}
                         </p>
                     )}
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
@@ -934,7 +984,7 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
                                         {a.name}
                                     </p>
                                     <p className="truncate text-xs text-ink-faint">
-                                        {a.category}
+                                        {t(a.category)}
                                         {a.key_card ? ` · ${a.key_card.name.split(/[,/]/)[0].trim()}` : ''}
                                     </p>
                                 </button>
@@ -948,22 +998,27 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
                                 onClick={() => setShowAll((v) => !v)}
                                 className="rounded-full border border-line px-4 py-1.5 text-xs font-medium text-ink-muted hover:text-ink"
                             >
-                                {showAll ? 'Show less' : `+ See more · ${filtered.length - FIRST_ROWS}`}
+                                {showAll
+                                    ? t('Show less')
+                                    : t('+ See more · {value}', { value: filtered.length - FIRST_ROWS })}
                             </button>
                         </div>
                     )}
                     {building && (
                         <p className="wiz-rise mt-4 text-center text-xs text-ink-faint">
-                            Reading the latest top-8 lists. The first build of an archetype takes about 20 seconds, then
-                            it is cached for a day.
+                            {t(
+                                'Reading the latest top-8 lists. The first build of an archetype takes about 20 seconds, then it is cached for a day.',
+                            )}
                         </p>
                     )}
                 </section>
             ) : (
                 <section id="plans">
                     <div className="mb-3 flex items-baseline gap-2">
-                        <h3 className="font-display text-base font-semibold text-ink">Pick a plan</h3>
-                        <span className="text-xs text-ink-faint">Casual has no card pool, so anything can play</span>
+                        <h3 className="font-display text-base font-semibold text-ink">{t('Pick a plan')}</h3>
+                        <span className="text-xs text-ink-faint">
+                            {t('Casual has no card pool, so anything can play')}
+                        </span>
                     </div>
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                         {PLANS.map((p, i) => (

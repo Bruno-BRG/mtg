@@ -8,6 +8,7 @@ import {
 } from './deckAnalytics';
 import type { Card, DeckCardWithCard } from '../types/mtg';
 import { isLandType } from './cardType';
+import { t } from './i18n';
 
 export type SubTier = 'low' | 'mid' | 'high';
 
@@ -113,20 +114,20 @@ function powerPieces(
         }
     };
 
-    a.massLandDenial.forEach((n) => push(n, 'Mass land denial'));
+    a.massLandDenial.forEach((n) => push(n, t('Mass land denial')));
     a.completeCombos.forEach(({ combo }) => {
         const piece = [...combo.cards].reverse().find((n) => byName.has(norm(n)));
-        if (piece) push(piece, `Combo piece · ${combo.name}`);
+        if (piece) push(piece, t('Combo piece · {name}', { name: combo.name }));
     });
     const tutorish = (n: string) => (a.cardRoles[byName.get(norm(n))?.card.id ?? -1] ?? []).includes('tutors');
     [...a.gameChangers]
         .sort((x, y) => Number(tutorish(y)) - Number(tutorish(x)))
-        .forEach((n) => push(n, 'Game Changer'));
-    a.fastMana.forEach((n) => push(n, 'Fast mana'));
-    a.extraTurns.forEach((n) => push(n, 'Extra turn'));
+        .forEach((n) => push(n, t('Game Changer')));
+    a.fastMana.forEach((n) => push(n, t('Fast mana')));
+    a.extraTurns.forEach((n) => push(n, t('Extra turn')));
     cards
         .filter((c) => c.zone !== 'commander' && (a.cardRoles[c.card.id] ?? []).includes('tutors'))
-        .forEach((c) => push(c.card.name, 'Tutor'));
+        .forEach((c) => push(c.card.name, t('Tutor')));
     return out;
 }
 
@@ -197,7 +198,7 @@ export function planSwaps(
         a = trial;
         swaps.push({
             out: room[swaps.length],
-            reason: 'Weakest slot',
+            reason: t('Weakest slot'),
             role: 'power',
             incoming: incoming[i],
             after: { bracket: a.bracket, score: a.score },
@@ -299,23 +300,23 @@ export function synergy(card: Card, theme: Map<string, number>): number {
 }
 
 const STRATEGY_NAMES: Record<string, string> = {
-    enchantment: 'Enchantress',
-    saga: 'Sagas',
-    token: 'Tokens',
-    '+1/+1 counter': 'Counters',
-    sacrifice: 'Aristocrats',
-    graveyard: 'Graveyard',
-    artifact: 'Artifacts',
-    treasure: 'Treasure',
-    equipment: 'Equipment',
-    aura: 'Auras',
-    'instant or sorcery': 'Spellslinger',
-    landfall: 'Landfall',
-    'gain life': 'Lifegain',
-    proliferate: 'Proliferate',
-    mill: 'Mill',
-    blink: 'Blink',
-    discard: 'Discard',
+    enchantment: t('Enchantress'),
+    saga: t('Sagas'),
+    token: t('Tokens'),
+    '+1/+1 counter': t('Counters'),
+    sacrifice: t('Aristocrats'),
+    graveyard: t('Graveyard'),
+    artifact: t('Artifacts'),
+    treasure: t('Treasure'),
+    equipment: t('Equipment'),
+    aura: t('Auras'),
+    'instant or sorcery': t('Spellslinger'),
+    landfall: t('Landfall'),
+    'gain life': t('Lifegain'),
+    proliferate: t('Proliferate'),
+    mill: t('Mill'),
+    blink: t('Blink'),
+    discard: t('Discard'),
 };
 
 const NOT_A_STRATEGY = new Set([

@@ -33,6 +33,7 @@ public class CardImageService {
     private static final Duration UNAVAILABLE = Duration.ofMinutes(10);
 
     private final CardRepository cards;
+    private final CardTranslations translations;
     private final Path cacheDir;
     /** Downloads in flight, so concurrent requests for one printing share a single fetch. */
     private final ConcurrentHashMap<String, CompletableFuture<byte[]>> inFlight = new ConcurrentHashMap<>();
@@ -43,8 +44,9 @@ public class CardImageService {
             .connectTimeout(Duration.ofSeconds(10))
             .build();
 
-    public CardImageService(CardRepository cards, ManaForgeProperties properties) {
+    public CardImageService(CardRepository cards, CardTranslations translations, ManaForgeProperties properties) {
         this.cards = cards;
+        this.translations = translations;
         this.cacheDir = Path.of(properties.images().cacheDir());
     }
 
@@ -119,11 +121,12 @@ public class CardImageService {
     }
 
     private byte[] download(String scryfallId, String kind) {
-        // A card of the catalog, or a printed token card; any other id is refused, so this is no open proxy.
+        // A card of the catalog, a printed token card, or a printing in another language; any other id is refused, so this is no open proxy.
         String stored = cards.findByScryfallId(scryfallId)
                 .map(card -> Objects.toString("normal".equals(kind) ? card.imageNormal() : card.imageArtCrop(), ""))
                 .or(() -> cards.findTokenByScryfallId(scryfallId)
                         .map(token -> Objects.toString("normal".equals(kind) ? token.imageNormal() : token.imageArtCrop(), "")))
+                .or(() -> translations.isTranslated(scryfallId) ? Optional.of("") : Optional.empty())
                 .orElseThrow(() -> ApiException.notFound("No card with that id."));
         // A printing with no stored URL still has Scryfall's file, and its id names that file.
         String url = stored.isBlank() ? cdnUrl(scryfallId, kind) : stored;

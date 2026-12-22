@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { plusLabel } from '../../lib/counters';
 import { catalogImageUrl, fallBackToScryfallImage, scryfallImageUrl } from '../../lib/cardArt';
+import { cardName } from '../../lib/cardWords';
+import { t } from '../../lib/i18n';
 import type { Card } from '../../types/mtg';
 import { TokenArt } from './TokenArt';
 
@@ -8,14 +10,14 @@ import { TokenArt } from './TokenArt';
 function shortType(typeLine: string): string {
     const type = typeLine.toLowerCase();
     const labels: [string, string][] = [
-        ['planeswalker', 'Planeswalker'],
-        ['creature', 'Creature'],
-        ['artifact', 'Artifact'],
-        ['enchantment', 'Enchantment'],
-        ['land', 'Land'],
-        ['battle', 'Battle'],
-        ['instant', 'Instant'],
-        ['sorcery', 'Sorcery'],
+        ['planeswalker', t('Planeswalker')],
+        ['creature', t('Creature')],
+        ['artifact', t('Artifact')],
+        ['enchantment', t('Enchantment')],
+        ['land', t('Land')],
+        ['battle', t('Battle')],
+        ['instant', t('Instant')],
+        ['sorcery', t('Sorcery')],
     ];
     for (const [needle, label] of labels) {
         if (type.includes(needle)) return label;
@@ -67,8 +69,8 @@ export function ArtPermanent({ card, counters = 0 }: ArtPermanentProps) {
                 <TokenArt card={card} className="art-permanent-fallback" />
             )}
             <span className="art-permanent-scrim" aria-hidden="true" />
-            <span className="art-permanent-name" title={card.name}>
-                {card.name}
+            <span className="art-permanent-name" title={cardName(card.name)}>
+                {cardName(card.name)}
             </span>
             {card.type_line && (
                 <span className={`art-permanent-type${stats === null ? ' art-permanent-type--wide' : ''}`}>

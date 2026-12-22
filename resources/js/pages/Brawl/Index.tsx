@@ -7,6 +7,8 @@ import { cardArtUrl } from '../../lib/cardArt';
 import { useSession } from '../../lib/session';
 import { useApi, usePageTitle } from '../../lib/useApi';
 import type { GameTable } from '../../types/mtg';
+import { cardName } from '../../lib/cardWords';
+import { t } from '../../lib/i18n';
 
 /** A card a booster pack printed. */
 interface PackCard {
@@ -44,7 +46,7 @@ type Busy = 'open' | 'build' | 'play';
 
 /** Brawl: open packs from Standard sets, build a 99-card deck and a commander from them, and play a bot. */
 export default function BrawlIndex() {
-    usePageTitle('Brawl');
+    usePageTitle(t('Brawl'));
     const navigate = useNavigate();
     const { showToast } = useSession();
     const pool = useApi<PoolView>('/api/brawl/pool');
@@ -65,34 +67,37 @@ export default function BrawlIndex() {
                 setBuilt(null);
                 pool.reload();
             })
-            .catch((failure: unknown) => showToast(errorMessage(failure, 'The packs could not be opened.')))
+            .catch((failure: unknown) => showToast(errorMessage(failure, t('The packs could not be opened.'))))
             .finally(() => setBusy(null));
     };
 
     const buildDeck = () => {
         setBusy('build');
         api.post<BuiltDeck>('/api/brawl/decks', {
-            name: commander ? `Brawl · ${commander}` : 'Brawl deck',
+            name: commander ? t('Brawl · {commander}', { commander }) : t('Brawl deck'),
             commander: commander || null,
         })
             .then((result) => {
                 setBuilt({ id: result.deck.id, name: result.deck.name });
-                showToast(`${result.deck.name} is ready.`);
+                showToast(t('{name} is ready.', { name: result.deck.name }));
             })
-            .catch((failure: unknown) => showToast(errorMessage(failure, 'The deck could not be built.')))
+            .catch((failure: unknown) => showToast(errorMessage(failure, t('The deck could not be built.'))))
             .finally(() => setBusy(null));
     };
 
     const playBot = () => {
         if (!built) return;
         setBusy('play');
-        api.post<{ table: GameTable }>('/api/tables', { name: `Brawl · ${built.name}`, format: 'brawl' })
+        api.post<{ table: GameTable }>('/api/tables', {
+            name: t('Brawl · {name}', { name: built.name }),
+            format: 'brawl',
+        })
             .then(({ table }) =>
                 api
                     .post(`/api/tables/${table.code}/seats/1/bot`)
                     .then(() => navigate(`/tables/${table.code}`, { state: { playerDeckId: built.id } })),
             )
-            .catch((failure: unknown) => showToast(errorMessage(failure, 'The table could not be created.')))
+            .catch((failure: unknown) => showToast(errorMessage(failure, t('The table could not be created.'))))
             .finally(() => setBusy(null));
     };
 
@@ -102,17 +107,18 @@ export default function BrawlIndex() {
             <div className="sx-brawl">
                 <aside className="sx-brawl-side">
                     <div className="sx-col" style={{ gap: 4 }}>
-                        <h1 className="sx-h1">Brawl</h1>
+                        <h1 className="sx-h1">{t('Brawl')}</h1>
                         <p className="sx-muted sx-small">
-                            Open Standard packs, then build a 99-card deck and a commander from what you pulled. Basic
-                            lands are free.
+                            {t(
+                                'Open Standard packs, then build a 99-card deck and a commander from what you pulled. Basic lands are free.',
+                            )}
                         </p>
                     </div>
 
                     <p className="sx-brawl-stats">
-                        <Stat label="packs" value={pool.data?.packs_opened ?? 0} />
-                        <Stat label="cards" value={cardCount} />
-                        <Stat label="commanders" value={commanders.length} />
+                        <Stat label={t('packs')} value={pool.data?.packs_opened ?? 0} />
+                        <Stat label={t('cards')} value={cardCount} />
+                        <Stat label={t('commanders')} value={commanders.length} />
                     </p>
 
                     <div className="sx-row">
@@ -122,7 +128,7 @@ export default function BrawlIndex() {
                             disabled={busy !== null}
                             onClick={() => openPacks(1)}
                         >
-                            Open a pack
+                            {t('Open a pack')}
                         </button>
                         <button
                             type="button"
@@ -130,21 +136,21 @@ export default function BrawlIndex() {
                             disabled={busy !== null}
                             onClick={() => openPacks(6)}
                         >
-                            Open 6
+                            {t('Open 6')}
                         </button>
                     </div>
 
                     <section className="sx-col sx-brawl-build">
-                        <h2 className="sx-h4">Build a deck</h2>
+                        <h2 className="sx-h4">{t('Build a deck')}</h2>
                         <div className="sx-col" style={{ gap: 4 }}>
-                            <span className="sx-small sx-muted">Commander</span>
+                            <span className="sx-small sx-muted">{t('Commander')}</span>
                             <CustomSelect
-                                label="Commander"
+                                label={t('Commander')}
                                 value={commander}
                                 onChange={setCommander}
                                 options={[
-                                    { value: '', label: 'Choose for me' },
-                                    ...commanders.map((name) => ({ value: name, label: name })),
+                                    { value: '', label: t('Choose for me') },
+                                    ...commanders.map((name) => ({ value: name, label: cardName(name) })),
                                 ]}
                             />
                         </div>
@@ -155,12 +161,12 @@ export default function BrawlIndex() {
                                 disabled={busy !== null || commanders.length === 0}
                                 title={
                                     commanders.length === 0
-                                        ? 'Open packs until one gives you a legendary creature.'
+                                        ? t('Open packs until one gives you a legendary creature.')
                                         : undefined
                                 }
                                 onClick={buildDeck}
                             >
-                                Build deck
+                                {t('Build deck')}
                             </button>
                             {built && (
                                 <button
@@ -169,18 +175,22 @@ export default function BrawlIndex() {
                                     disabled={busy !== null}
                                     onClick={playBot}
                                 >
-                                    Play a bot
+                                    {t('Play a bot')}
                                 </button>
                             )}
                         </div>
-                        {built && <p className="sx-muted sx-small">{built.name} is saved to your decks.</p>}
+                        {built && (
+                            <p className="sx-muted sx-small">
+                                {t('{name} is saved to your decks.', { name: built.name })}
+                            </p>
+                        )}
                     </section>
                 </aside>
 
                 <div className="sx-panel sx-brawl-pool">
                     {opened.length > 0 && (
                         <section className="sx-col" style={{ gap: 10 }}>
-                            <h2 className="sx-h4">Just opened</h2>
+                            <h2 className="sx-h4">{t('Just opened')}</h2>
                             {opened.map((pack, index) => (
                                 <div key={index} className="sx-packrow">
                                     {pack.map((card, slot) => (
@@ -192,13 +202,13 @@ export default function BrawlIndex() {
                     )}
                     <section className="sx-col" style={{ gap: 10 }}>
                         <h2 className="sx-h4">
-                            Pool
+                            {t('Pool')}
                             {commanders.length === 0 && cards.length > 0 && (
-                                <span className="sx-muted sx-small"> · no legendary creature yet</span>
+                                <span className="sx-muted sx-small">{` ${t('· no legendary creature yet')}`}</span>
                             )}
                         </h2>
                         {cards.length === 0 ? (
-                            <p className="sx-muted">Your pool is empty. Open a pack to start it.</p>
+                            <p className="sx-muted">{t('Your pool is empty. Open a pack to start it.')}</p>
                         ) : (
                             <div className="sx-poolgrid">
                                 {cards.map((entry) => (
@@ -224,7 +234,7 @@ function Stat({ label, value }: { label: string; value: number }) {
 function CardTile({ name, copies, width }: { name: string; copies?: number; width?: number }) {
     return (
         <div className="sx-btile" style={width ? { width } : undefined}>
-            <img src={cardArtUrl(name)} alt={name} loading="lazy" />
+            <img src={cardArtUrl(name)} alt={cardName(name)} loading="lazy" />
             {copies !== undefined && copies > 1 && <span>×{copies}</span>}
         </div>
     );

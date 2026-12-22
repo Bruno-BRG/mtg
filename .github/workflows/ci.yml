@@ -48,6 +48,9 @@ jobs:
             - name: Typecheck
               run: npm run types:check
 
+            - name: Translations
+              run: npm run i18n:check
+
             - name: Lint and format
               run: npm run check
 

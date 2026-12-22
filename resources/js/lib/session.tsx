@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { Navigate } from 'react-router';
 import { api, ApiError } from './api';
 import type { User } from '../types/mtg';
+import { t } from './i18n';
 
 interface SessionValue {
     user: User | null;
@@ -68,7 +69,7 @@ export function useSession(): SessionValue {
 /** Shows the page only to a signed-in user; anyone else is sent to the sign-in page. */
 export function RequireUser({ children }: { children: ReactNode }) {
     const { user, loading } = useSession();
-    if (loading) return <p className="px-6 py-16 text-sm text-ink-muted">Loading…</p>;
+    if (loading) return <p className="px-6 py-16 text-sm text-ink-muted">{t('Loading…')}</p>;
     if (!user) return <Navigate to="/login" replace />;
     return <>{children}</>;
 }

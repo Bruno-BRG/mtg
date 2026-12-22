@@ -1,39 +1,41 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useDevice } from '../../../lib/device';
 import type { OptionView, PromptView } from '../../../types/match';
+import { serverText } from '../../../lib/serverText';
+import { t } from '../../../lib/i18n';
 
 /** The nine steps of a turn as the dock's icons, each tied to the phase stop the engine keeps for it. */
 const STEPS: { name: string; d: string; stop: string; matches: (p: string) => boolean }[] = [
-    { name: 'Untap', d: 'M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5', stop: 'begin', matches: (p) => p === 'UNTAP' },
-    { name: 'Upkeep', d: 'M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9', stop: 'begin', matches: (p) => p === 'UPKEEP' },
+    { name: t('Untap'), d: 'M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5', stop: 'begin', matches: (p) => p === 'UNTAP' },
+    { name: t('Upkeep'), d: 'M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9', stop: 'begin', matches: (p) => p === 'UPKEEP' },
     {
-        name: 'Draw',
+        name: t('Draw|step'),
         d: 'M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM10 8h4',
         stop: 'begin',
         matches: (p) => p === 'DRAW',
     },
-    { name: 'Main 1', d: 'M12 3l8 9-8 9-8-9z', stop: 'main1', matches: (p) => p === 'MAIN1' },
+    { name: t('Main 1'), d: 'M12 3l8 9-8 9-8-9z', stop: 'main1', matches: (p) => p === 'MAIN1' },
     {
-        name: 'Attackers',
+        name: t('Attackers'),
         d: 'M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4',
         stop: 'attackers',
         matches: (p) => p === 'COMBAT_BEGIN' || p === 'COMBAT_DECLARE_ATTACKERS',
     },
     {
-        name: 'Blockers',
+        name: t('Blockers'),
         d: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z',
         stop: 'blockers',
         matches: (p) => p === 'COMBAT_DECLARE_BLOCKERS',
     },
     {
-        name: 'Damage',
+        name: t('Damage'),
         d: 'M12 2l2.2 6.2L20 6l-3.2 5.4L22 14l-6 .6L17 21l-5-4-5 4 1-6.4-6-.6 5.2-2.6L4 6l5.8 2.2z',
         stop: 'damage',
         matches: (p) => p === 'COMBAT_FIRST_STRIKE_DAMAGE' || p === 'COMBAT_DAMAGE' || p === 'COMBAT_END',
     },
-    { name: 'Main 2', d: 'M12 3l8 9-8 9-8-9zM12 9v6', stop: 'main2', matches: (p) => p === 'MAIN2' },
+    { name: t('Main 2'), d: 'M12 3l8 9-8 9-8-9zM12 9v6', stop: 'main2', matches: (p) => p === 'MAIN2' },
     {
-        name: 'End',
+        name: t('End'),
         d: 'M20 14A8 8 0 1 1 10 4a6 6 0 0 0 10 10z',
         stop: 'end',
         matches: (p) => p === 'END_OF_TURN' || p === 'CLEANUP',
@@ -42,9 +44,9 @@ const STEPS: { name: string; d: string; stop: string; matches: (p: string) => bo
 
 /** What passing priority does now: resolve a spell, go to combat from the first main phase, or move on. */
 function passWording(pass: OptionView, myTurn: boolean, phase: string, stackSize: number): string {
-    if (stackSize > 0 || /resolve/i.test(pass.label)) return 'Resolve';
-    if (!myTurn) return 'Pass';
-    return phase === 'MAIN1' ? 'Combat' : 'Next';
+    if (stackSize > 0 || /resolve/i.test(pass.label)) return t('Resolve');
+    if (!myTurn) return t('Pass');
+    return phase === 'MAIN1' ? t('Combat') : t('Next');
 }
 
 /** The engine's way of ending a combat step, whichever side of the fight the seat is on. */
@@ -109,7 +111,7 @@ function AmountEntry({
                 <button
                     type="button"
                     className="stage-secondary stage-amount-step"
-                    aria-label="One less"
+                    aria-label={t('One less')}
                     disabled={busy || option === null || parsed <= bounds.min}
                     onClick={() => stepBy(-bounds.step)}
                 >
@@ -123,7 +125,7 @@ function AmountEntry({
                     step={bounds.step}
                     value={value}
                     disabled={busy}
-                    aria-label={`Amount, ${bounds.min} to ${bounds.max}`}
+                    aria-label={t('Amount, {min} to {max}', { min: bounds.min, max: bounds.max })}
                     className="stage-amount-input"
                     onChange={(event) => setValue(event.target.value)}
                     onKeyDown={(event) => {
@@ -133,7 +135,7 @@ function AmountEntry({
                 <button
                     type="button"
                     className="stage-secondary stage-amount-step"
-                    aria-label="One more"
+                    aria-label={t('One more')}
                     disabled={busy || option === null || parsed >= bounds.max}
                     onClick={() => stepBy(bounds.step)}
                 >
@@ -141,7 +143,7 @@ function AmountEntry({
                 </button>
             </div>
             <button type="button" className="stage-secondary" disabled={busy || option === null} onClick={submit}>
-                {option ? option.label : `Choose ${bounds.min} to ${bounds.max}`}
+                {option ? serverText(option.label) : t('Choose {min} to {max}', { min: bounds.min, max: bounds.max })}
             </button>
         </div>
     );
@@ -159,14 +161,16 @@ function ChoiceList({
 }) {
     const [query, setQuery] = useState('');
     const needle = query.trim().toLowerCase();
-    const shown = needle ? options.filter((option) => option.label.toLowerCase().includes(needle)) : options;
+    const shown = needle
+        ? options.filter((option) => serverText(option.label).toLowerCase().includes(needle))
+        : options;
     return (
         <div className="stage-choice">
             <input
                 type="search"
                 className="stage-choice-filter"
-                placeholder={`Search ${options.length} choices`}
-                aria-label="Filter the choices"
+                placeholder={t('Search {count} choices', { count: options.length })}
+                aria-label={t('Filter the choices')}
                 value={query}
                 autoFocus
                 onChange={(event) => setQuery(event.target.value)}
@@ -174,7 +178,7 @@ function ChoiceList({
                     if (event.key === 'Enter' && shown.length === 1 && !busy) onChoose(shown[0]);
                 }}
             />
-            <div className="stage-choice-list" role="listbox" aria-label="Choices">
+            <div className="stage-choice-list" role="listbox" aria-label={t('Choices')}>
                 {shown.map((option) => (
                     <button
                         key={option.id}
@@ -185,10 +189,10 @@ function ChoiceList({
                         disabled={busy}
                         onClick={() => onChoose(option)}
                     >
-                        {option.label}
+                        {serverText(option.label)}
                     </button>
                 ))}
-                {shown.length === 0 && <div className="stage-choice-empty">No choice matches</div>}
+                {shown.length === 0 && <div className="stage-choice-empty">{t('No choice matches')}</div>}
             </div>
         </div>
     );
@@ -270,7 +274,9 @@ export function StageDock(props: StageDockProps) {
         options.find((option) => option.kind === 'confirm' || option.kind === 'keep' || option.kind === 'auto_pay') ??
         null;
     const secondary = options.filter((option) => option !== primary);
-    const primaryLabel = pass ? passWording(pass, props.myTurn, normalized, props.stackSize) : primary?.label;
+    const primaryLabel = pass
+        ? passWording(pass, props.myTurn, normalized, props.stackSize)
+        : primary && serverText(primary.label);
     const shownStep = hovered ?? now;
 
     return (
@@ -288,7 +294,7 @@ export function StageDock(props: StageDockProps) {
             {props.hint && <div className="stage-dock-hint">{props.hint}</div>}
             <div className="stage-dock-turn">
                 <div className="stage-dock-turnline">
-                    <span className="stage-dock-turnno">Turn {props.turn}</span>
+                    <span className="stage-dock-turnno">{t('Turn {turn}', { turn: props.turn })}</span>
                     {mobileLandscape && !props.watching ? (
                         <button
                             type="button"
@@ -297,7 +303,7 @@ export function StageDock(props: StageDockProps) {
                             aria-expanded={stopsOpen}
                             onClick={() => setStopsOpen((o) => !o)}
                         >
-                            Stops
+                            {t('Stops')}
                         </button>
                     ) : (
                         <span>{shownStep >= 0 ? STEPS[shownStep].name : phase}</span>
@@ -306,7 +312,7 @@ export function StageDock(props: StageDockProps) {
                 {mobileLandscape ? (
                     !props.watching &&
                     stopsOpen && (
-                        <div className="stage-stops-pop" role="menu" aria-label="Turn stops">
+                        <div className="stage-stops-pop" role="menu" aria-label={t('Turn stops')}>
                             {STEPS.map((step, i) => {
                                 const stopped = props.stops.has(step.stop);
                                 return (
@@ -330,7 +336,7 @@ export function StageDock(props: StageDockProps) {
                                         </svg>
                                         <span className="stage-stops-name">{step.name}</span>
                                         <span className="stage-stops-state" aria-hidden="true">
-                                            {stopped ? 'Stop' : ''}
+                                            {stopped ? t('Stop') : ''}
                                         </span>
                                     </button>
                                 );
@@ -348,13 +354,13 @@ export function StageDock(props: StageDockProps) {
                                     viewBox="0 0 24 24"
                                     fill="none"
                                     role="img"
-                                    aria-label="Auto-pass"
+                                    aria-label={t('Auto-pass')}
                                 >
                                     <path d="M5 12h14M13 6l6 6-6 6" />
                                 </svg>
-                                <span className="stage-stops-name">Auto-pass</span>
+                                <span className="stage-stops-name">{t('Auto-pass')}</span>
                                 <span className="stage-stops-state" aria-hidden="true">
-                                    {props.autoPass ? 'On' : 'Off'}
+                                    {props.autoPass ? t('On') : t('Off')}
                                 </span>
                             </button>
                         </div>
@@ -363,7 +369,7 @@ export function StageDock(props: StageDockProps) {
                     <div
                         className="stage-phases"
                         role="group"
-                        aria-label={props.watching ? 'Turn steps' : 'Turn steps. Click one to stop there.'}
+                        aria-label={props.watching ? t('Turn steps') : t('Turn steps. Click one to stop there.')}
                     >
                         {STEPS.map((step, i) => {
                             const stopped = props.stops.has(step.stop);
@@ -375,7 +381,9 @@ export function StageDock(props: StageDockProps) {
                                     title={
                                         props.watching
                                             ? step.name
-                                            : `${step.name}${stopped ? ' · stop set' : ''} · click to ${stopped ? 'remove the' : 'set a'} stop`
+                                            : stopped
+                                              ? t('{name} · stop set · click to remove the stop', { name: step.name })
+                                              : t('{name} · click to set a stop', { name: step.name })
                                     }
                                     aria-pressed={props.watching ? undefined : stopped}
                                     disabled={props.watching}
@@ -425,13 +433,15 @@ export function StageDock(props: StageDockProps) {
                         disabled={busy}
                         onClick={() => onChoose(option)}
                     >
-                        {option.label}
+                        {serverText(option.label)}
                     </button>
                 ))
             )}
             {prompt?.kind === 'attackers' && props.attackReady > 1 && (
                 <button type="button" className="stage-secondary" onClick={props.onToggleAttackAll}>
-                    {props.attackAll ? 'Stop attacking' : `Attack with all (${props.attackReady})`}
+                    {props.attackAll
+                        ? t('Stop attacking')
+                        : t('Attack with all ({attackReady})', { attackReady: props.attackReady })}
                 </button>
             )}
             {props.passTurnOption && (
@@ -441,7 +451,7 @@ export function StageDock(props: StageDockProps) {
                     disabled={busy}
                     onClick={() => props.passTurnOption && onChoose(props.passTurnOption)}
                 >
-                    {props.myTurn ? 'End turn' : 'Pass turn'}
+                    {props.myTurn ? t('End turn') : t('Pass turn')}
                 </button>
             )}
             {(props.fullControl || props.yieldCount > 0 || props.autoPass) && (
@@ -451,25 +461,27 @@ export function StageDock(props: StageDockProps) {
                             type="button"
                             className="stage-fc-badge"
                             disabled={busy}
-                            title="You are asked at every step. Click to turn it off."
+                            title={t('You are asked at every step. Click to turn it off.')}
                             onClick={props.onFullControlOff}
                         >
-                            Full control
+                            {t('Full control')}
                         </button>
                     )}
                     {props.yieldCount > 0 && (
                         <span className="stage-dock-yields">
-                            {props.yieldCount} always resolve{props.yieldCount === 1 ? 's' : ''}
+                            {props.yieldCount === 1
+                                ? t('{yieldCount} always resolves', { yieldCount: props.yieldCount })
+                                : t('{yieldCount} always resolve', { yieldCount: props.yieldCount })}
                         </span>
                     )}
                     <button
                         type="button"
                         className="stage-dock-clear"
                         disabled={busy}
-                        title="Turn off auto-pass, full control and every always-resolve. Your stops stay."
+                        title={t('Turn off auto-pass, full control and every always-resolve. Your stops stay.')}
                         onClick={props.onClearAutomations}
                     >
-                        Clear automations
+                        {t('Clear automations')}
                     </button>
                 </div>
             )}
@@ -481,7 +493,7 @@ export function StageDock(props: StageDockProps) {
                     className="stage-auto"
                     onClick={props.onToggleAutoPass}
                 >
-                    Auto-pass
+                    {t('Auto-pass')}
                     <span className={`stage-sw${props.autoPass ? ' stage-sw-on' : ''}`}>
                         <span />
                     </span>

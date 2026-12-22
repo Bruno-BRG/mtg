@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { api, ApiError, errorMessage } from './api';
+import { serverText } from './serverText';
 
 /** First message per field. `_form` holds a message that is not tied to one field. */
 export type FormErrors = Record<string, string>;
@@ -56,7 +57,7 @@ function fieldErrors(failure: unknown): FormErrors {
     if (failure instanceof ApiError) {
         const fields = Object.entries(failure.errors)
             .filter(([, messages]) => messages.length > 0)
-            .map(([field, messages]) => [field, messages[0]] as const);
+            .map(([field, messages]) => [field, serverText(messages[0])] as const);
         if (fields.length > 0) return Object.fromEntries(fields);
     }
     return { _form: errorMessage(failure) };

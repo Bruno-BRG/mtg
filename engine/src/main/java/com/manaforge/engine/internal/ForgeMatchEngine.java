@@ -14,6 +14,7 @@ import com.manaforge.engine.api.EngineTypes.SeatSpec;
 import com.manaforge.engine.api.MatchEngine;
 import com.manaforge.engine.api.MatchJournal;
 import com.manaforge.engine.api.PrintingIndex;
+import com.manaforge.engine.api.ReplayListener;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -36,6 +37,8 @@ import java.util.concurrent.ExecutionException;
 final class ForgeMatchEngine implements MatchEngine {
 
     private static final Duration WAIT = Duration.ofSeconds(60);
+    /** A replay's own engine time is bounded by EngineLock; this also counts its turns behind the live matches. */
+    private static final Duration REPLAY_WAIT = Duration.ofMinutes(30);
     private static final int MIN_SEATS = 2;
     private static final int MAX_SEATS = 4;
 
@@ -198,6 +201,26 @@ final class ForgeMatchEngine implements MatchEngine {
     }
 
     @Override
+    public void replay(String matchId, ReplayListener listener) {
+        requireReady();
+        MatchRecord record = journal.find(matchId).orElseThrow(() -> new MatchNotFound(matchId));
+        if (!MatchRuntime.FINISHED.equals(record.status())) {
+            throw new EngineUnavailable("A match can be watched again once it is over.");
+        }
+        MatchRuntime match = newMatch(matchId, record.seed(), record.seats(),
+                new ArrayDeque<>(journal.entries(matchId)), null, new ReadOnlyJournal(journal));
+        match.recordTo(listener);
+        launch(match);
+        if (!match.awaitSettled(REPLAY_WAIT)) {
+            match.release();
+            throw new EngineUnavailable("The match took too long to play again.");
+        }
+        if (match.failureNow() != null) {
+            throw new EngineUnavailable("The saved choices no longer match the rules engine.");
+        }
+    }
+
+    @Override
     public Optional<MatchView> awaitChange(String matchId, int seat, long sinceFrame, Duration timeout) {
         MatchRuntime match = watched(matchId, seat);
         return match.awaitFrameAfter(seat, sinceFrame, timeout);
@@ -287,6 +310,11 @@ final class ForgeMatchEngine implements MatchEngine {
 
     private MatchRuntime newMatch(String matchId, long seed, List<SeatSpec> seats, ArrayDeque<JournalEntry> replay,
             Integer clockSeconds) {
+        return newMatch(matchId, seed, seats, replay, clockSeconds, journal);
+    }
+
+    private MatchRuntime newMatch(String matchId, long seed, List<SeatSpec> seats, ArrayDeque<JournalEntry> replay,
+            Integer clockSeconds, MatchJournal journal) {
         var decks = fixture == null
                 ? seats.stream().map(seat -> seat.deck()).toList()
                 : null;

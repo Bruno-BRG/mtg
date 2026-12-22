@@ -3,6 +3,8 @@ import { Search } from 'lucide-react';
 import { catalogImageUrl } from '../../lib/cardArt';
 import type { OptionView, PromptView } from '../../types/match';
 import { OptionLabel } from './OptionLabel';
+import { serverText } from '../../lib/serverText';
+import { formatLocale, t } from '../../lib/i18n';
 
 const DEBOUNCE_MS = 180;
 
@@ -64,7 +66,7 @@ export function NameSearch({
                 .catch(() => {
                     if (current !== sequence.current) return;
                     setResults([]);
-                    setError('Search is unavailable right now. Pick a name from the list.');
+                    setError(t('Search is unavailable right now. Pick a name from the list.'));
                 })
                 .finally(() => {
                     if (current === sequence.current) setLoading(false);
@@ -96,13 +98,13 @@ export function NameSearch({
             <div
                 role="dialog"
                 aria-modal="true"
-                aria-label={prompt.title}
+                aria-label={serverText(prompt.title)}
                 className="card-choice relative flex max-h-[calc(100dvh-1.5rem)] w-full max-w-lg flex-col gap-3 rounded-md border border-gold/50 bg-surface-1 p-4 shadow-2xl"
             >
                 <div className="flex items-start justify-between gap-3">
-                    <h2 className="font-display text-base text-gold-soft sm:text-lg">{prompt.title}</h2>
+                    <h2 className="font-display text-base text-gold-soft sm:text-lg">{serverText(prompt.title)}</h2>
                     <span className="shrink-0 text-[11px] text-ink-faint">
-                        {prompt.option_count.toLocaleString()} names
+                        {t('{value} names', { value: prompt.option_count.toLocaleString(formatLocale()) })}
                     </span>
                 </div>
 
@@ -114,13 +116,13 @@ export function NameSearch({
                         value={query}
                         onChange={(event) => setQuery(event.target.value)}
                         onKeyDown={onKeyDown}
-                        placeholder="Search every card name"
-                        aria-label="Search card names"
+                        placeholder={t('Search every card name')}
+                        aria-label={t('Search card names')}
                         autoComplete="off"
                         autoFocus
                         className="w-full bg-transparent text-sm text-ink outline-none"
                     />
-                    {loading && <span className="shrink-0 text-[11px] text-ink-faint">Searching…</span>}
+                    {loading && <span className="shrink-0 text-[11px] text-ink-faint">{t('Searching…')}</span>}
                 </label>
 
                 {error && (
@@ -129,14 +131,14 @@ export function NameSearch({
                     </p>
                 )}
 
-                <div role="listbox" aria-label="Matching card names" className="min-h-0 flex-1 overflow-y-auto">
+                <div role="listbox" aria-label={t('Matching card names')} className="min-h-0 flex-1 overflow-y-auto">
                     {options.length === 0 ? (
                         <p className="px-1 py-3 text-xs text-ink-muted">
                             {trimmed === ''
-                                ? 'No names are near the table. Type to search every card.'
+                                ? t('No names are near the table. Type to search every card.')
                                 : loading
-                                  ? 'Searching…'
-                                  : 'No card name matches.'}
+                                  ? t('Searching…')
+                                  : t('No card name matches.')}
                         </p>
                     ) : (
                         options.map((option, index) => {
@@ -178,7 +180,7 @@ export function NameSearch({
                 </div>
 
                 <p className="border-t border-line pt-2 text-[11px] text-ink-muted">
-                    Type to search the whole card pool. ↑↓ to move, Enter to choose.
+                    {t('Type to search the whole card pool. ↑↓ to move, Enter to choose.')}
                 </p>
             </div>
         </div>

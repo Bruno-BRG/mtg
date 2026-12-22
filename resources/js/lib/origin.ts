@@ -14,6 +14,11 @@ export function shareOrigin(): string {
     return server ? server.replace(/\/+$/, '') : window.location.origin;
 }
 
+/** The link of a shared replay, which opens without an account. */
+export function replayLink(token: string): string {
+    return `${shareOrigin()}/replays/${encodeURIComponent(token)}`;
+}
+
 /** The table's link for a friend: `invite` takes the first open seat, `watch` only follows the matches. */
 export function tableLink(code: string, use: 'invite' | 'watch', token: string): string {
     return `${shareOrigin()}/tables/${encodeURIComponent(code)}?${use}=${encodeURIComponent(token)}`;

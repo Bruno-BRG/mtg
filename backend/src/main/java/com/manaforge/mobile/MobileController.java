@@ -2,9 +2,11 @@ package com.manaforge.mobile;
 
 import com.manaforge.cards.CardRecord;
 import com.manaforge.cards.CardRepository;
+import com.manaforge.cards.CardTranslations;
 import com.manaforge.config.CatalogStats;
 import com.manaforge.web.ApiException;
 import java.util.List;
+import java.util.Locale;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -22,11 +24,14 @@ class MobileController {
 
     private final MobileReleases releases;
     private final CardRepository cards;
+    private final CardTranslations translations;
     private final CatalogStats stats;
 
-    MobileController(MobileReleases releases, CardRepository cards, CatalogStats stats) {
+    MobileController(MobileReleases releases, CardRepository cards, CardTranslations translations,
+            CatalogStats stats) {
         this.releases = releases;
         this.cards = cards;
+        this.translations = translations;
         this.stats = stats;
     }
 
@@ -52,6 +57,36 @@ class MobileController {
         Long next = page.isEmpty() ? null : page.getLast().id();
         return new CatalogPage(page, next, stats.maxId());
     }
+
+    /**
+     * One page of the cards as printed in a language: the ones after an English name in lower case. version changes
+     * when the language was read anew, and the phone then copies it from the start.
+     */
+    @GetMapping("/translations")
+    TranslationsPage translations(
+            @RequestParam(name = "lang", defaultValue = "pt") String lang,
+            @RequestParam(name = "after", defaultValue = "") String after,
+            @RequestParam(name = "limit", defaultValue = "1000") int limit) {
+        List<CardTranslations.Translation> page = translations.after(lang, after, Math.clamp(limit, 1, MAX_PAGE));
+        String next = page.isEmpty() ? null : page.getLast().name().toLowerCase(Locale.ROOT);
+        return new TranslationsPage(page, next, translations.listed(lang));
+    }
+
+    /** One page of the catalog's printings that exist in a language, with the id of the printing in it. */
+    @GetMapping("/translated-printings")
+    TranslatedPrintingsPage translatedPrintings(
+            @RequestParam(name = "lang", defaultValue = "pt") String lang,
+            @RequestParam(name = "after", defaultValue = "0") long after,
+            @RequestParam(name = "limit", defaultValue = "1000") int limit) {
+        List<CardTranslations.PrintingPair> page =
+                translations.printingsAfter(lang, Math.max(0, after), Math.clamp(limit, 1, MAX_PAGE));
+        Long next = page.isEmpty() ? null : page.getLast().id();
+        return new TranslatedPrintingsPage(page, next, translations.listed(lang));
+    }
+
+    record TranslationsPage(List<CardTranslations.Translation> cards, String nextAfter, long version) {}
+
+    record TranslatedPrintingsPage(List<CardTranslations.PrintingPair> printings, Long nextAfter, long version) {}
 
     record Manifest(MobileReleases.App app, CatalogState catalog) {}
 

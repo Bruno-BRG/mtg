@@ -1,19 +1,22 @@
 import { CustomSelect } from '../../components/CustomSelect';
 import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Bot, Play, Plus, Search, Trash2, X, Scale } from 'lucide-react';
+import { Bot, GraduationCap, Play, Plus, Search, Trash2, X, Scale } from 'lucide-react';
 import { AppLayout } from '../../layouts/AppLayout';
 import { AvatarMark } from '../../components/AvatarMark';
 import { ColorIdentityPips } from '../../components/ManaSymbols';
 import { api, errorMessage } from '../../lib/api';
 import { cardArtUrl } from '../../lib/cardArt';
 import { deckLimits, hasLimits, limitsLine } from '../../lib/tableRules';
+import { t } from '../../lib/i18n';
 import { useSession } from '../../lib/session';
 import { useForm } from '../../lib/useForm';
 import { useApi, usePageTitle } from '../../lib/useApi';
 import { useTableEvents } from '../../lib/useTableEvents';
+import { dismissTutorial, tutorialOffered, useTutorial } from '../../lib/useTutorial';
 import { seatFilled } from '../../types/match';
 import type { Deck, DeckSummary, GameTable } from '../../types/mtg';
+import { codeName, formatName } from '../../lib/labels';
 
 interface Seat {
     name: string;
@@ -35,7 +38,7 @@ const inputClass =
 /** Only the seats that hold a person or the bot are shown; the rest are open. */
 function summarize(table: GameTable): TableSummary {
     const seats = (table.seats ?? []).filter(seatFilled).map((seat) => ({
-        name: seat.is_bot ? (seat.owner_name ?? 'Bot') : (seat.owner_name ?? 'Player'),
+        name: seat.is_bot ? (seat.owner_name ?? t('Bot')) : (seat.owner_name ?? t('Player')),
         isBot: seat.is_bot,
         avatarIcon: seat.avatar_icon ?? null,
         avatarColor: seat.avatar_color ?? null,
@@ -70,15 +73,15 @@ function tableArt(code: string): string {
 }
 
 const BRACKET_CHOICES: [string, string][] = [
-    ['1', '1 · Exhibition'],
-    ['2', '2 · Core'],
-    ['3', '3 · Upgraded'],
-    ['4', '4 · Optimized'],
-    ['5', '5 · cEDH'],
+    ['1', t('1 · Exhibition')],
+    ['2', t('2 · Core')],
+    ['3', t('3 · Upgraded')],
+    ['4', t('4 · Optimized')],
+    ['5', t('5 · cEDH')],
 ];
 
 export default function LobbyIndex() {
-    usePageTitle('Play — ManaForge');
+    usePageTitle(t('Play — ManaForge'));
     const navigate = useNavigate();
     const { user, showToast } = useSession();
     const tables = useApi<{ tables: GameTable[] }>('/api/tables');
@@ -103,8 +106,15 @@ export default function LobbyIndex() {
     const [query, setQuery] = useState('');
     const [onlyMine, setOnlyMine] = useState(false);
 
+    const tutorial = useTutorial();
+    const [newcomer, setNewcomer] = useState(tutorialOffered);
+    const hideNewcomer = () => {
+        dismissTutorial();
+        setNewcomer(false);
+    };
+
     const hostForm = useForm({
-        name: 'Casual Commander Table',
+        name: t('Casual Commander Table'),
         format: 'commander',
         players: '2',
         deck_id: '',
@@ -160,13 +170,13 @@ export default function LobbyIndex() {
             }
         }
         api.post<{ table: GameTable }>('/api/tables', {
-            name: selectedDeck ? `Play · ${selectedDeck.name}` : 'Quick game',
+            name: selectedDeck ? t('Play · {name}', { name: selectedDeck.name }) : t('Quick game'),
             format: tableFormat,
         })
             .then(({ table }) =>
                 navigate(`/tables/${table.code}`, { state: { playerDeckId: selectedDeck?.id ?? null } }),
             )
-            .catch((failure: unknown) => showToast(errorMessage(failure, 'The table could not be created.')));
+            .catch((failure: unknown) => showToast(errorMessage(failure, t('The table could not be created.'))));
     };
 
     const summaries = useMemo(() => tableList.map(summarize), [tableList]);
@@ -185,7 +195,7 @@ export default function LobbyIndex() {
         <AppLayout fit>
             {/* Title row */}
             <div className="sx-row sx-between">
-                <h1 className="sx-h1">Find a table</h1>
+                <h1 className="sx-h1">{t('Find a table')}</h1>
                 <div className="sx-row">
                     <label className="sx-search sx-lobby-search">
                         <Search className="h-[13px] w-[13px] shrink-0" />
@@ -193,13 +203,13 @@ export default function LobbyIndex() {
                             type="text"
                             value={query}
                             onChange={(e) => setQuery(e.target.value)}
-                            placeholder="Name or code"
-                            aria-label="Name or code"
+                            placeholder={t('Name or code')}
+                            aria-label={t('Name or code')}
                         />
                     </label>
                     <button type="button" onClick={openHostModal} className="sx-btn-s" style={{ width: 150 }}>
                         <Plus className="h-3.5 w-3.5" strokeWidth={2} />
-                        Host a table
+                        {t('Host a table')}
                     </button>
                     <button
                         type="button"
@@ -208,7 +218,7 @@ export default function LobbyIndex() {
                         style={{ width: 110 }}
                     >
                         <Play className="h-3.5 w-3.5 fill-current" />
-                        Play
+                        {t('Play')}
                     </button>
                 </div>
             </div>
@@ -223,17 +233,19 @@ export default function LobbyIndex() {
                             onClick={() => setFormat(f)}
                             className={format === f ? 'on' : undefined}
                         >
-                            {f === 'any' ? 'Any' : f.charAt(0).toUpperCase() + f.slice(1)}
+                            {f === 'any' ? t('Any') : f.charAt(0).toUpperCase() + f.slice(1)}
                         </button>
                     ))}
                 </div>
 
                 <span className="sx-grow" />
-                {tables.data && <span className="sx-small sx-faint">{tableList.length} open</span>}
+                {tables.data && (
+                    <span className="sx-small sx-faint">{t('{count} open', { count: tableList.length })}</span>
+                )}
 
                 {user && (
                     <label className="sx-row sx-toggle-row">
-                        Only my tables
+                        {t('Only my tables')}
                         <button
                             type="button"
                             role="switch"
@@ -247,18 +259,49 @@ export default function LobbyIndex() {
                 )}
             </div>
 
+            {newcomer && (
+                <div className="sx-panel sx-row sx-between sx-newcomer">
+                    <div>
+                        <p className="sx-h4">{t('New to Magic?')}</p>
+                        <p className="sx-muted">
+                            {t('Play a first match against an easy bot, with a lesson at every step.')}
+                        </p>
+                    </div>
+                    <div className="sx-row">
+                        <button
+                            type="button"
+                            className="sx-btn-p"
+                            disabled={tutorial.starting}
+                            onClick={tutorial.start}
+                        >
+                            <GraduationCap className="h-3.5 w-3.5" />
+                            {tutorial.starting ? t('Starting…') : t('Learn to play')}
+                        </button>
+                        <button
+                            type="button"
+                            className="sx-iconbtn"
+                            aria-label={t('Hide this')}
+                            title={t('Hide this')}
+                            onClick={hideNewcomer}
+                        >
+                            <X className="h-4 w-4" />
+                        </button>
+                    </div>
+                </div>
+            )}
+
             {/* Tables: on a phone or tablet the one part of the page that scrolls. */}
 
             {tables.error ? (
                 <p role="alert" className="sx-muted">
-                    {errorMessage(tables.error, 'The tables could not be loaded.')}
+                    {errorMessage(tables.error, t('The tables could not be loaded.'))}
                 </p>
             ) : tables.loading && visible.length === 0 ? (
-                <p className="sx-muted">Loading tables…</p>
+                <p className="sx-muted">{t('Loading tables…')}</p>
             ) : visible.length === 0 ? (
                 <div className="sx-panel">
-                    <p className="sx-h4">No tables match.</p>
-                    <p className="sx-muted">Clear the filters or host one yourself.</p>
+                    <p className="sx-h4">{t('No tables match.')}</p>
+                    <p className="sx-muted">{t('Clear the filters or host one yourself.')}</p>
                 </div>
             ) : (
                 <div className="sx-tables sx-scroll">
@@ -275,15 +318,18 @@ export default function LobbyIndex() {
                                 />
                                 <div className="sx-tcard-fade" />
                                 <div className="sx-row sx-between">
-                                    <span className="sx-kick capitalize">
-                                        {table.format} · {table.starting_life} life
-                                        {table.clock_seconds
-                                            ? ` · ${Math.round(table.clock_seconds / 60)} min clocks`
-                                            : ''}
+                                    <span className="sx-kick">
+                                        {t('{format} · {starting_life} life{value}', {
+                                            format: formatName(table.format),
+                                            starting_life: table.starting_life,
+                                            value: table.clock_seconds
+                                                ? ` ${t('· {value} min clocks', { value: Math.round(table.clock_seconds / 60) })}`
+                                                : '',
+                                        })}
                                     </span>
                                     <span className="sx-status capitalize">
                                         <i className="sx-dot" />
-                                        {table.status}
+                                        {codeName(table.status)}
                                     </span>
                                 </div>
 
@@ -311,7 +357,11 @@ export default function LobbyIndex() {
                                             )}
                                         </span>
                                     ))}
-                                    {openSeats > 0 && <span className="sx-muted sx-small">+{openSeats} open</span>}
+                                    {openSeats > 0 && (
+                                        <span className="sx-muted sx-small">
+                                            {t('+{openSeats} open', { openSeats })}
+                                        </span>
+                                    )}
                                 </div>
 
                                 {hasLimits(deckLimits(table)) && (
@@ -327,11 +377,13 @@ export default function LobbyIndex() {
                                         {table.host_user_id === user?.id && (
                                             <button
                                                 type="button"
-                                                aria-label={`Close table ${table.code}`}
+                                                aria-label={t('Close table {code}', { code: table.code })}
                                                 onClick={() => {
                                                     if (
                                                         !window.confirm(
-                                                            'Close this table? It leaves the lobby list. Its past matches stay saved.',
+                                                            t(
+                                                                'Close this table? It leaves the lobby list. Its past matches stay saved.',
+                                                            ),
                                                         )
                                                     )
                                                         return;
@@ -339,18 +391,21 @@ export default function LobbyIndex() {
                                                         .then(() => tables.reload())
                                                         .catch((failure: unknown) =>
                                                             showToast(
-                                                                errorMessage(failure, 'The table could not be closed.'),
+                                                                errorMessage(
+                                                                    failure,
+                                                                    t('The table could not be closed.'),
+                                                                ),
                                                             ),
                                                         );
                                                 }}
-                                                title="Close table"
+                                                title={t('Close table')}
                                                 className="sx-iconbtn sx-danger-icon"
                                             >
                                                 <Trash2 className="h-4 w-4" />
                                             </button>
                                         )}
                                         <Link to={`/tables/${table.code}`} className="sx-btn-s">
-                                            Open table
+                                            {t('Open table')}
                                         </Link>
                                     </span>
                                 </div>
@@ -371,13 +426,15 @@ export default function LobbyIndex() {
                     >
                         <div className="flex items-center justify-between border-b border-line px-5 py-4">
                             <div>
-                                <h2 className="font-display text-xl text-gold-soft">Play</h2>
-                                <p className="text-xs text-ink-muted">Choose a format and deck to jump right in</p>
+                                <h2 className="font-display text-xl text-gold-soft">{t('Play')}</h2>
+                                <p className="text-xs text-ink-muted">
+                                    {t('Choose a format and deck to jump right in')}
+                                </p>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => setShowPlayBlade(false)}
-                                aria-label="Close Play Blade"
+                                aria-label={t('Close Play Blade')}
                                 className="rounded p-1.5 text-ink-muted hover:bg-surface-2 hover:text-ink"
                             >
                                 <X className="h-4 w-4" />
@@ -387,7 +444,7 @@ export default function LobbyIndex() {
                         <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-5">
                             <div>
                                 <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-faint">
-                                    Format
+                                    {t('Format')}
                                 </p>
                                 <div className="grid grid-cols-3 gap-1.5">
                                     {FORMATS.filter((f) => f !== 'any').map((f) => (
@@ -409,14 +466,18 @@ export default function LobbyIndex() {
 
                             <div className="flex flex-1 flex-col">
                                 <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-faint">
-                                    Select Deck ({bladeDecks.length})
+                                    {t('Select Deck ({count})', { count: bladeDecks.length })}
                                 </p>
                                 {bladeDecks.length === 0 ? (
                                     <p className="rounded border border-dashed border-line p-4 text-xs text-ink-muted">
-                                        No <span className="capitalize">{bladeFormat}</span> decks yet. You can still
-                                        launch a table and pick a public deck there, or{' '}
+                                        {t(
+                                            'No {format} decks yet. You can still launch a table and pick a public deck there, or',
+                                            {
+                                                format: formatName(bladeFormat),
+                                            },
+                                        )}{' '}
                                         <Link to="/decks" className="text-gold underline underline-offset-4">
-                                            import or build one
+                                            {t('import or build one')}
                                         </Link>
                                         .
                                     </p>
@@ -467,7 +528,7 @@ export default function LobbyIndex() {
                                 className="btn-primary flex w-full items-center justify-center gap-2 rounded-md py-3 text-sm font-bold uppercase tracking-wider shadow-[0_6px_24px_color-mix(in_srgb,var(--color-gold)_35%,transparent)]"
                             >
                                 <Play className="h-4 w-4 fill-current" />
-                                Play {bladeFormat}
+                                {t('Play {bladeFormat}', { bladeFormat })}
                             </button>
                         </div>
                     </aside>
@@ -487,20 +548,20 @@ export default function LobbyIndex() {
                         <button
                             type="button"
                             onClick={() => setShowHostModal(false)}
-                            aria-label="Close"
+                            aria-label={t('Close')}
                             className="absolute right-4 top-4 rounded-md p-1.5 text-ink-faint hover:bg-surface-2 hover:text-ink"
                         >
                             <X className="h-4 w-4" />
                         </button>
 
-                        <h2 className="section-title text-base">Host a table</h2>
+                        <h2 className="section-title text-base">{t('Host a table')}</h2>
                         <p className="mt-1 text-sm text-ink-muted">
-                            Friends join with an invite link. Empty seats can be filled with bots.
+                            {t('Friends join with an invite link. Empty seats can be filled with bots.')}
                         </p>
 
                         <form onSubmit={handleHostTable} className="mt-6 space-y-4">
                             <label className="block">
-                                <span className="mb-1.5 block text-sm font-medium text-ink-muted">Name</span>
+                                <span className="mb-1.5 block text-sm font-medium text-ink-muted">{t('Name')}</span>
                                 <input
                                     type="text"
                                     required
@@ -511,40 +572,41 @@ export default function LobbyIndex() {
                             </label>
 
                             <label className="block">
-                                <span className="mb-1.5 block text-sm font-medium text-ink-muted">Format</span>
+                                <span className="mb-1.5 block text-sm font-medium text-ink-muted">{t('Format')}</span>
                                 <CustomSelect
                                     value={String(hostForm.data.format)}
                                     onChange={(v) => chooseHostFormat(v)}
                                     options={[
-                                        { value: 'commander', label: 'Commander (40 life)' },
-                                        { value: 'brawl', label: 'Brawl (40 life)' },
-                                        { value: 'standard', label: 'Standard (20 life)' },
-                                        { value: 'modern', label: 'Modern (20 life)' },
-                                        { value: 'pauper', label: 'Pauper (20 life)' },
-                                        { value: 'casual', label: 'Casual (20 life)' },
+                                        { value: 'commander', label: t('Commander (40 life)') },
+                                        { value: 'brawl', label: t('Brawl (40 life)') },
+                                        { value: 'standard', label: t('Standard (20 life)') },
+                                        { value: 'modern', label: t('Modern (20 life)') },
+                                        { value: 'pauper', label: t('Pauper (20 life)') },
+                                        { value: 'casual', label: t('Casual (20 life)') },
                                     ]}
                                 />
                             </label>
 
                             <label className="block">
-                                <span className="mb-1.5 block text-sm font-medium text-ink-muted">Seats</span>
+                                <span className="mb-1.5 block text-sm font-medium text-ink-muted">{t('Seats')}</span>
                                 <CustomSelect
                                     value={String(hostForm.data.players)}
                                     onChange={(v) => hostForm.setData('players', v)}
                                     options={[
-                                        { value: '2', label: '2 players' },
-                                        { value: '3', label: '3 players' },
-                                        { value: '4', label: '4 players' },
+                                        { value: '2', label: t('2 players') },
+                                        { value: '3', label: t('3 players') },
+                                        { value: '4', label: t('4 players') },
                                     ]}
                                 />
                             </label>
 
                             <fieldset className="grid grid-cols-3 gap-3">
                                 <legend className="mb-1.5 text-sm font-medium text-ink-muted">
-                                    Decks allowed <span className="text-xs text-ink-faint">(bracket and value)</span>
+                                    {`${t('Decks allowed')} `}
+                                    <span className="text-xs text-ink-faint">{t('(bracket and value)')}</span>
                                 </legend>
                                 <label className="block">
-                                    <span className="mb-1 block text-xs text-ink-faint">Lowest bracket</span>
+                                    <span className="mb-1 block text-xs text-ink-faint">{t('Lowest bracket')}</span>
                                     <CustomSelect
                                         value={String(hostForm.data.bracket_min)}
                                         onChange={(v) => {
@@ -560,7 +622,7 @@ export default function LobbyIndex() {
                                     />
                                 </label>
                                 <label className="block">
-                                    <span className="mb-1 block text-xs text-ink-faint">Highest bracket</span>
+                                    <span className="mb-1 block text-xs text-ink-faint">{t('Highest bracket')}</span>
                                     <CustomSelect
                                         value={String(hostForm.data.bracket_max)}
                                         onChange={(v) => {
@@ -576,12 +638,12 @@ export default function LobbyIndex() {
                                     />
                                 </label>
                                 <label className="block">
-                                    <span className="mb-1 block text-xs text-ink-faint">Max deck value ($)</span>
+                                    <span className="mb-1 block text-xs text-ink-faint">{t('Max deck value ($)')}</span>
                                     <input
                                         type="number"
                                         min={1}
                                         max={100000}
-                                        placeholder="Any"
+                                        placeholder={t('Any')}
                                         value={hostForm.data.max_deck_price}
                                         onChange={(e) => hostForm.setData('max_deck_price', e.target.value)}
                                         className={inputClass}
@@ -591,7 +653,7 @@ export default function LobbyIndex() {
 
                             <label className="block">
                                 <span className="mb-1 block text-xs text-ink-faint">
-                                    Time bank per player (seconds)
+                                    {t('Time bank per player (seconds)')}
                                 </span>
                                 <input
                                     type="number"
@@ -603,13 +665,14 @@ export default function LobbyIndex() {
                                     className={inputClass}
                                 />
                                 <span className="mt-1 block text-xs text-ink-faint">
-                                    0 is no clock. Each person's thinking time drains only while they owe a decision;
-                                    running out loses the game.
+                                    {t(
+                                        "0 is no clock. Each person's thinking time drains only while they owe a decision; running out loses the game.",
+                                    )}
                                 </span>
                             </label>
 
                             <label className="block">
-                                <span className="mb-1.5 block text-sm font-medium text-ink-muted">Deck</span>
+                                <span className="mb-1.5 block text-sm font-medium text-ink-muted">{t('Deck')}</span>
                                 {hostDecks.length > 0 ? (
                                     <CustomSelect
                                         value={String(hostForm.data.deck_id)}
@@ -618,10 +681,11 @@ export default function LobbyIndex() {
                                     />
                                 ) : (
                                     <span className="text-sm text-ink-muted">
-                                        No <span className="capitalize">{hostForm.data.format}</span> decks yet. Pick a
-                                        public deck at the table, or{' '}
+                                        {t('No {format} decks yet. Pick a public deck at the table, or', {
+                                            format: formatName(hostForm.data.format),
+                                        })}{' '}
                                         <Link to="/decks" className="text-gold underline underline-offset-4">
-                                            import or build one
+                                            {t('import or build one')}
                                         </Link>
                                         .
                                     </span>
@@ -640,14 +704,14 @@ export default function LobbyIndex() {
                                     onClick={() => setShowHostModal(false)}
                                     className="rounded-full px-4 py-2 text-sm font-medium text-ink-muted hover:text-ink"
                                 >
-                                    Cancel
+                                    {t('Cancel')}
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={hostForm.processing}
                                     className="btn-primary rounded px-5 py-2 text-sm font-semibold"
                                 >
-                                    {hostForm.processing ? 'Creating…' : 'Create table'}
+                                    {hostForm.processing ? t('Creating…') : t('Create table')}
                                 </button>
                             </div>
                         </form>

@@ -35,10 +35,13 @@ and its secret on `/api/auth/mobile/finish`. A code is single use and lasts two 
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/api/cards/search?q=&page=&per_page=` | `200 { data: Card[], meta: { page, per_page, total } }`. One row a card, its first printing; `total` counts cards. A name matches the card's own name or a name a printing carries instead (flavor or printed name). |
+| GET | `/api/cards/search?q=&page=&per_page=&lang=` | `200 { data: Card[], meta: { page, per_page, total } }`. One row a card, its first printing; `total` counts cards. A name matches the card's own name or a name a printing carries instead (flavor or printed name), and with `lang=pt` its printed name in Portuguese. |
 | GET | `/api/cards/{scryfall_id}/printings` | `200 { data: Card[] }`: every printing of that card in the catalog, for picking an art. |
 | GET | `/api/cards/{scryfall_id}` | `200 Card`, including `mana_cost`, `type_line`, `oracle_text`, `colors`. `404` if unknown. Used by the card inspector. |
 | GET | `/api/cards/{scryfall_id}/image?size=normal\|art_crop` | Image bytes, cached on disk. `404` if the card is unknown or Scryfall has no such file. `502` if Scryfall cannot be reached or answers with an error. A printing with no stored URL uses Scryfall's file for its id. |
+| GET | `/api/cards/{scryfall_id}/image?size=normal\|art_crop\|large&lang=pt` | The same printing in Portuguese, or another Portuguese printing of the card by the same artist, or else the card's own image. `large` answers `302` to Scryfall's file. `Cache-Control: max-age=86400, public`. |
+| GET | `/api/cards/translations/names?lang=pt` | `200 { names: { "<English name>": ["<printed name>", "<printed type line>"] } }` for every card printed in the language, with an `ETag` that changes when the server reads the language again. `422` for another language. |
+| GET | `/api/cards/translations?lang=pt&name=&name=` | `200 { data: [{ name, printed_name, type_line, oracle_text }] }` for up to 60 English names. A card never printed in the language is left out. |
 | GET | `/api/cards/image?name=<card name>&size=normal\|art_crop` | The same bytes as the id route, for a client that knows the name: case-insensitive exact name or a front face, resolved to its catalog printing. `Cache-Control: max-age=86400, public` (not immutable: the name-to-printing choice can change). `404` if the name is unknown. |
 
 `Card` is the interface in `types/mtg.ts`. `image_normal` and `image_art_crop` are API-relative URLs.
@@ -67,7 +70,27 @@ The deck cover (`cover: { scryfall_id, name, is_commander }`, in `DeckSummary` a
 
 The deck profile (`DeckProfile`) is worked out from the cards' rules text and type lines: `{ archetype, archetype_blurb, themes, tribe, roles, mana, interaction, speed, core, weakest, notes }`. `themes` (at most five, strongest first) are `{ id, label, blurb, cards, strength (0–100), commander, examples, payoffs, enablers }` (payoffs reward the theme, enablers feed it; themes that only count card types, such as artifacts or instants, need payoffs to show) from a fixed list (tokens, aristocrats, +1/+1 counters, spellslinger, graveyard, reanimator, landfall, lifegain, artifacts, enchantress, voltron, blink, treasure, wheels, discard, mill, combat, superfriends, group hug, stax, big flyers); `commander` is true when the commander plays it. `tribe` is `{ type, creatures, payoffs }` or `null`. `roles` are `{ id, label, count, min, max, status, cards }` against the usual Commander counts (ramp 10–14, draw 10–15, spot removal 7–12, wipes 2–4…, scaled for smaller decks), `status` `low`, `ok` or `high`; roles only some plans need (sacrifice outlets, token makers, evasion) appear when the plan uses them. `mana` is `{ lands, land_min, land_max, nonlands, average_cmc, curve (8 counts, 7+ last), mana_rocks_and_dorks, colors: [{ color, pips, pip_share, sources, source_share, status }] }`, where the land range moves with the curve and the ramp. `interaction` is `{ total, cheap, instant_speed, rating }` and `speed` `{ label, score, early_plays, fast_mana, tutors, detail }`. `core` and `weakest` are `{ name, scryfall_id, synergy (0–100), themes, roles }`: the cards that carry the plan and the cards with no theme and no key role. `notes` are `{ level: good | tip | warn, text }`.
 
-Deck legality (`legality: { legal, problems }`, in `DeckSummary` and `DeckDetail`) says whether a deck follows the official rules of its own format. It is `null` only while the card database loads for a format with rules. The formats are `commander`, `standard`, `pioneer`, `modern`, `pauper` and `casual`. `casual` has no rules. The others use Forge's copy limits (basic lands excepted) and card pools, and Forge's commander, deck size, sideboard and colour identity rules. Card problems come first; deck problems are checked once every card passes, and a missing commander and a wrong deck size are reported together. A deck saved under a format name ManaForge does not know is `legal: false` with one problem naming the format. Migration `V3` moved the decks saved as `constructed` to `casual`. Card writes answer `422` when a card breaks the format, and a match refuses a deck that is not legal in its own format.
+Deck legality (`legality: { legal, problems }`, in `DeckSummary` and `DeckDetail`) says whether a deck follows the official rules of its own format. It is `null` only while the card database loads for a format with rules. The formats are `commander`, `standard`, `pioneer`, `modern`, `pauper`, `casual` and `limited`. `casual` has no rules. `limited` is the format of a deck made in a draft or sealed pod: at least 40 cards, with any number of copies and no card pool. The app offers it only through a pod. The others use Forge's copy limits (basic lands excepted) and card pools, and Forge's commander, deck size, sideboard and colour identity rules. Card problems come first; deck problems are checked once every card passes, and a missing commander and a wrong deck size are reported together. A deck saved under a format name ManaForge does not know is `legal: false` with one problem naming the format. Migration `V3` moved the decks saved as `constructed` to `casual`. Card writes answer `422` when a card breaks the format, and a match refuses a deck that is not legal in its own format.
+
+## Draft and sealed
+
+A pod is two to eight seats that open boosters of one set together. In a `draft` each seat takes one card from its pack and passes the rest, for three packs; in `sealed` each seat opens six packs. Bots fill the seats nobody took. Each seat then builds a 40-card deck from its pool and any number of basic lands, and tables are opened between the pod's seats.
+
+| Method | Path | Body | Response |
+| --- | --- | --- | --- |
+| GET | `/api/drafts/sets` | — | `200 { sets: [{ code, name, released }] }`: the sets whose boosters can be opened, newest first. The phone offline adds `solo: true`: nobody else can join its pods. `503` while the card database loads. |
+| GET | `/api/drafts` | — | `200 { drafts }`: the caller's pods, newest first |
+| POST | `/api/drafts` | `{ kind: draft \| sealed, set, seats }` | `201 { draft }`, waiting for people; the caller is its host |
+| GET | `/api/drafts/{code}` | — | `200 { draft }`. Someone outside the pod sees only one that is still waiting, else `403`. |
+| POST | `/api/drafts/{code}/join` | — | `200 { draft }`. The code is the invite. `409` once the pod has started or is full. |
+| POST | `/api/drafts/{code}/start` | — | `200 { draft }`, host only: bots take the free seats and the packs are opened |
+| POST | `/api/drafts/{code}/picks` | `{ card, taken }` | `200 { draft }`. `card` is a place in `pack`, `taken` the size of `pool` the choice was made with: `409` when it is no longer that size, so a repeated request never takes a second card. |
+| GET | `/api/drafts/{code}/build` | — | `200 { build: { main, lands } }`: the deck ManaForge would build from the pool |
+| PUT | `/api/drafts/{code}/deck` | `{ name?, main: [places in pool], lands: { Plains, Island, Swamp, Mountain, Forest } }` | `200 { draft }`: saves the deck, under the caller's decks too, in place of the one saved before |
+| POST | `/api/drafts/{code}/tables` | `{ seats: [1 to 3 seats of the pod], level? }` | `201 { code }`: a table with those seats and their decks |
+| POST | `/api/drafts/{code}/leave` | — | `204`. A bot takes the seat over. A waiting pod its host leaves, and a pod with no person left, is deleted. |
+
+`draft` is `{ code, kind, set_code, set_name, status, host, seat, round, rounds, players: [{ seat, name, bot, cards, packs, deck_ready }], pack, pool, seconds_left, deck, tables }`. `status` is `waiting`, `drafting` or `building`; `seat` is the caller's own, or `null`. `pack` (the pack in front of the caller) and `pool` (what the caller took) are only ever the caller's own: of the other seats a view says how many cards they took and how many packs wait for them. `seconds_left` counts down only with more than one person in the pod; when it runs out ManaForge picks for them. `deck` is `{ id, name, main, lands }` once saved.
 
 ## Tables (lobby and ready room)
 
@@ -88,6 +111,7 @@ Deck legality (`legality: { legal, problems }`, in `DeckSummary` and `DeckDetail
 | POST | `/api/tables/{code}/seats/{seat}/bot` | `{ level? }` | `200 { table, seats }`. The host gives an open seat to a bot at `level` (`easy`, `medium`, `hard` or `expert`; `medium` when left out). The bot takes a name and a sleeve of its own, and a random ManaForge starter deck of the table's format that fits the table's limits (`deck_id` is `null` while none exists). When no starter fits, the closest one is tuned by force and kept as a public deck of the bots, reused by later tables with the same limits. For a seat the bot already holds, `level` changes how it plays and the deck stays. `409` when a person holds it, `422` (`errors.level`) for an unknown level. (host only) |
 | DELETE | `/api/tables/{code}/seats/{seat}` | — | `200 { table, seats }`. The host empties any seat but seat 0; a person may leave their own seat. `409` for seat 0 and while a match is open. |
 | POST | `/api/tables/{code}/start` | — | `201 { match: MatchView }` (host only). `422` unless every seat holds a person or a bot and has a deck, and the decks are all Commander or all without one. A bot whose deck no longer fits the table's limits takes one that does; a person's deck that does not fit answers `422` (`errors.deck_id`). |
+| POST | `/api/tutorial` | — | `201 { table }`. A new table with `format: "tutorial"` whose match is already running: the caller in seat 0 against an easy bot, two fixed decks and always the same deal. It is an ordinary match in every other way, and `start` on the same table plays it again. It never shows in `GET /api/tables`, and the tutorial tables the caller left open close. No other table can take that format (`422`). `503` while the cards load. |
 
 A table has two to four seats; seat 0 is the host's. `Seat` is `{ seat, user_id, deck_id, deck_name, owner_name, is_bot, bot_level, sleeve, avatar_icon, avatar_color }`. `avatar_icon` and `avatar_color` are the seated person's profile avatar, and `null` for a bot or an open seat. An open seat has `user_id`, `deck_id` and `deck_name` set to `null`, and `is_bot: false`. A bot seat has `is_bot: true`, its own name in `owner_name` and a `bot_level`; `sleeve` is the bot's own sleeve, or the seated deck's for a person; other seats have `bot_level: null`. The level is saved with the match, so a match replays with the bot it started with.
 `GameTable` carries the deck limits as `bracket_min`, `bracket_max` and `max_deck_price` (`null` for no limit). A deck's value is the sum of its mainboard and commander at Scryfall's US dollar prices, cached for 14 days; basic lands are free.
@@ -304,6 +328,23 @@ who sat in it.
 | GET | `/api/matches` | — | `200 { matches: [MatchSummary] }`. |
 | GET | `/api/matches/{matchId}` | — | `200 { match: MatchSummary, log: [LogLine] }`. The log is the one the caller's seat saw, oldest first. `404` when the caller did not sit in the match, `409` until the match is over. |
 | GET | `/api/matches/{matchId}/export?format=txt` or `?format=json` | — | `200`, sent as an attachment. `txt` is plain text: the match and its seats, then one line per entry. `json` has the same body as the replay. `422` for any other format. Same access as the replay. |
+| GET | `/api/matches/{matchId}/replay` | — | `200 { match: MatchSummary, share_token: string \| null }`: the match, and the token of its link while it is shared. Same access as the log. |
+| GET | `/api/matches/{matchId}/replay/steps` | — | `202 { percent }` while Forge plays the match again, then `200 ReplaySteps` as the caller's seat saw it. Ask again about once a second. `422` when the saved choices no longer lead through the same game, `503` while too many replays wait. |
+| POST | `/api/matches/{matchId}/share` | — | `200 { share_token }`. Any player of a finished match may share it. A match has one link, so sharing again answers the same token. |
+| DELETE | `/api/matches/{matchId}/share` | — | `204`. The link stops working. Any player of the match may take it back. |
+| GET | `/api/replays/{token}` | — | Public. `200 { match: { created_at, seats, winner_seat } }`. `404` once the link is taken back. |
+| GET | `/api/replays/{token}/steps` | — | Public. As the player's steps, but with the spectator's view: no hand, no decklist and no hidden card. |
+
+`ReplaySteps` is `{ nodes, steps, turns }`: every step of the match as a `MatchView` without `revision`, `frame`, `prompt`,
+`waiting_seat` and `clock`, packed so that what does not change is written once. Each object and list is an entry of
+`nodes`, and inside a node a child object or list is written as `[n]`, the node it stands for; children come before their
+parents. `steps` holds the node of each step's view, oldest first. `resources/js/lib/boardReplay.ts` unpacks it.
+`turns` is `[{ turn, chances }]`: as each turn reached its end step, every seat's chance to win in percent, by seat. It is
+the bots' position model (`docs/BOTS.md`) reading only what the caller's seat could know, so another player's hand never
+shows through it. A shared replay's `turns` is empty.
+
+ManaForge Mobile answers the same history for the matches played on the phone. Those have no link to share, so their
+`/replay` carries no `share_token`.
 
 `MatchSummary`: `match_id`, `table_code`, `created_at`, `status` (`running`, `waiting`, `finished` or `error`), `your_seat`,
 `result` (`won`, `lost`, `draw`, `in_progress` or `stopped`), and `seats: [{ seat, name, human }]`.
@@ -324,6 +365,8 @@ What ManaForge Mobile reads to stay current. Both are public: a phone asks wheth
 | --- | --- | --- |
 | GET | `/api/mobile/manifest` | `200 { app: { version_code, version_name, apk_url, sha256, min_version_code, notes }, catalog: { printings, latest_id } }`. `404` while no app release is published. |
 | GET | `/api/mobile/catalog?after=<id>&limit=<n>` | `200 { cards: CatalogCard[], next_after: number \| null, latest_id }`: the printings with an id above `after`, oldest first. `limit` defaults to 1000 and is capped at 2000. `next_after` is the id to ask after for the next page, `null` once the page is empty. |
+| GET | `/api/mobile/translations?lang=pt&after=<name>&limit=<n>` | `200 { cards: [{ name, printed_name, type_line, oracle_text }], next_after, version }`: the cards printed in the language, by English name in lower case. `version` changes when the server reads the language again, and the phone then copies it anew. |
+| GET | `/api/mobile/translated-printings?lang=pt&after=<id>&limit=<n>` | `200 { printings: [{ id, scryfall_id, translated_id }], next_after, version }`: the catalog printings that exist in the language and the id of that image, by catalog id. |
 
 `app` describes the newest release of the mobile repository (`MANAFORGE_MOBILE_LATEST_RELEASE_URL`, GitHub's latest-release
 API for `Bruno-BRG/mtg-mobile` by default), read again at most every ten minutes. A release counts once it carries an

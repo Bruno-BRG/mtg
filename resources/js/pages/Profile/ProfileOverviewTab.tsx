@@ -11,6 +11,8 @@ import { RESULT_LABEL, hasLog, opponentsOf } from '../../lib/matchHistory';
 import type { MatchHistoryEntry } from '../../types/match';
 import type { DeckSummary, User } from '../../types/mtg';
 import { computePlayerStats } from './profileStats';
+import { cardName } from '../../lib/cardWords';
+import { formatLocale, t } from '../../lib/i18n';
 
 interface ProfileOverviewTabProps {
     user: User;
@@ -33,7 +35,7 @@ export const ProfileOverviewTab: React.FC<ProfileOverviewTabProps> = ({
     const avatar = getAvatar(user.avatar_icon);
     const playmat = getPlaymat(user.default_playmat);
     const memberSince = user.created_at
-        ? new Date(user.created_at).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })
+        ? new Date(user.created_at).toLocaleDateString(formatLocale(), { month: 'short', year: 'numeric' })
         : null;
 
     const topDecks = decks.slice(0, 5);
@@ -69,21 +71,26 @@ export const ProfileOverviewTab: React.FC<ProfileOverviewTabProps> = ({
                             <div className="flex flex-wrap items-center gap-2">
                                 <h1 className="truncate text-2xl font-bold tracking-tight text-white">{user.name}</h1>
                                 <span className="rounded-full border border-gold/30 bg-gold-dim/80 px-2.5 py-0.5 text-[11px] font-semibold text-gold-soft">
-                                    {user.title || 'Planeswalker'}
+                                    {user.title || t('Planeswalker')}
                                 </span>
                             </div>
                             <p className="mt-0.5 text-xs text-ink-faint">
                                 {user.email}
-                                {memberSince ? ` · Joined ${memberSince}` : ''}
+                                {memberSince ? ` ${t('· Joined {memberSince}', { memberSince })}` : ''}
                             </p>
                         </div>
                     </div>
 
                     <div className="w-full sm:w-64">
                         <div className="flex items-baseline justify-between text-xs">
-                            <span className="font-semibold text-gold-soft">Level {stats.level}</span>
+                            <span className="font-semibold text-gold-soft">
+                                {t('Level {level}', { level: stats.level })}
+                            </span>
                             <span className="text-[11px] text-ink-faint">
-                                {stats.xpInLevel} / {stats.xpForNext} XP
+                                {t('{xpInLevel} / {xpForNext} XP', {
+                                    xpInLevel: stats.xpInLevel,
+                                    xpForNext: stats.xpForNext,
+                                })}
                             </span>
                         </div>
                         <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/10">
@@ -96,7 +103,10 @@ export const ProfileOverviewTab: React.FC<ProfileOverviewTabProps> = ({
                             />
                         </div>
                         <p className="mt-1 text-right text-[10px] text-ink-faint">
-                            {stats.xpForNext - stats.xpInLevel} XP to Level {stats.level + 1}
+                            {t('{value} XP to Level {value2}', {
+                                value: stats.xpForNext - stats.xpInLevel,
+                                value2: stats.level + 1,
+                            })}
                         </p>
                     </div>
                 </div>
@@ -104,21 +114,31 @@ export const ProfileOverviewTab: React.FC<ProfileOverviewTabProps> = ({
 
             {/* 6-Card KPI Strip */}
             <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-                <KpiCard label="Games played" value={String(stats.gamesPlayed)} sub="finished" />
+                <KpiCard label={t('Games played')} value={String(stats.gamesPlayed)} sub={t('finished')} />
                 <KpiCard
-                    label="Win rate"
+                    label={t('Win rate')}
                     value={`${stats.winRate}%`}
-                    sub={stats.gamesPlayed > 0 ? `${stats.wins}W · ${stats.losses}L` : 'no games yet'}
+                    sub={
+                        stats.gamesPlayed > 0
+                            ? t('{wins}W · {losses}L', { wins: stats.wins, losses: stats.losses })
+                            : t('no games yet')
+                    }
                 />
                 <KpiCard
-                    label="Current streak"
+                    label={t('Current streak')}
                     value={stats.streakLabel}
-                    sub={stats.streakTone === 'win' ? 'winning' : stats.streakTone === 'loss' ? 'losing' : 'neutral'}
+                    sub={
+                        stats.streakTone === 'win'
+                            ? t('winning')
+                            : stats.streakTone === 'loss'
+                              ? t('losing')
+                              : t('neutral')
+                    }
                     accent={stats.streakTone === 'win' ? 'gold' : stats.streakTone === 'loss' ? 'red' : undefined}
                 />
-                <KpiCard label="Total wins" value={String(stats.wins)} sub="victories" />
-                <KpiCard label="Decks" value={String(stats.decksCount)} sub="in library" />
-                <KpiCard label="Formats" value={String(stats.formatsCount)} sub="played" />
+                <KpiCard label={t('Total wins')} value={String(stats.wins)} sub={t('victories')} />
+                <KpiCard label={t('Decks')} value={String(stats.decksCount)} sub={t('in your library')} />
+                <KpiCard label={t('Formats')} value={String(stats.formatsCount)} sub={t('played')} />
             </section>
 
             {/* 2-Column Insights Grid */}
@@ -127,14 +147,18 @@ export const ProfileOverviewTab: React.FC<ProfileOverviewTabProps> = ({
                 <div className="sx-panel flex flex-col gap-3">
                     <div className="flex items-center justify-between">
                         <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-faint">
-                            Colours you trust
+                            {t('Colours you trust')}
                         </span>
-                        <span className="text-xs text-ink-faint">Across {stats.decksCount} decks</span>
+                        <span className="text-xs text-ink-faint">
+                            {t('Across {decksCount} decks', { decksCount: stats.decksCount })}
+                        </span>
                     </div>
                     {decksLoading ? (
-                        <p className="text-xs text-ink-faint">Loading deck colours…</p>
+                        <p className="text-xs text-ink-faint">{t('Loading deck colours…')}</p>
                     ) : stats.decksCount === 0 ? (
-                        <p className="text-xs text-ink-faint">Build a deck to see your mana identity breakdown.</p>
+                        <p className="text-xs text-ink-faint">
+                            {t('Build a deck to see your mana identity breakdown.')}
+                        </p>
                     ) : (
                         <div className="flex flex-col gap-2.5">
                             {stats.colors.map((c) => (
@@ -142,7 +166,7 @@ export const ProfileOverviewTab: React.FC<ProfileOverviewTabProps> = ({
                                     <span
                                         className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/15 text-[11px] font-bold text-black"
                                         style={{ backgroundColor: c.color }}
-                                        title={c.name}
+                                        title={cardName(c.name)}
                                     >
                                         {c.code}
                                     </span>
@@ -168,7 +192,7 @@ export const ProfileOverviewTab: React.FC<ProfileOverviewTabProps> = ({
                 <div className="sx-panel flex flex-col gap-4">
                     <div className="flex items-center justify-between">
                         <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-faint">
-                            Brackets &amp; Match Outcomes
+                            {t('Brackets & Match Outcomes')}
                         </span>
                         <Trophy className="h-3.5 w-3.5 text-gold-soft" />
                     </div>
@@ -191,21 +215,25 @@ export const ProfileOverviewTab: React.FC<ProfileOverviewTabProps> = ({
                             ))}
                         </div>
                     ) : (
-                        <p className="text-xs text-ink-faint">No rated decks yet.</p>
+                        <p className="text-xs text-ink-faint">{t('No rated decks yet.')}</p>
                     )}
 
                     <div className="grid grid-cols-3 gap-2 border-t border-line pt-3">
                         <div className="rounded-lg bg-surface-2/80 px-3 py-2">
-                            <span className="block text-[10px] uppercase tracking-wider text-ink-faint">Won</span>
+                            <span className="block text-[10px] uppercase tracking-wider text-ink-faint">
+                                {t('Won')}
+                            </span>
                             <b className="text-base font-semibold text-gold-soft">{stats.wins}</b>
                         </div>
                         <div className="rounded-lg bg-surface-2/80 px-3 py-2">
-                            <span className="block text-[10px] uppercase tracking-wider text-ink-faint">Lost</span>
+                            <span className="block text-[10px] uppercase tracking-wider text-ink-faint">
+                                {t('Lost')}
+                            </span>
                             <b className="text-base font-semibold text-ink">{stats.losses}</b>
                         </div>
                         <div className="rounded-lg bg-surface-2/80 px-3 py-2">
                             <span className="block text-[10px] uppercase tracking-wider text-ink-faint">
-                                Draw / Live
+                                {t('Draw / Live')}
                             </span>
                             <b className="text-base font-semibold text-ink">{stats.draws + stats.inProgress}</b>
                         </div>
@@ -216,19 +244,22 @@ export const ProfileOverviewTab: React.FC<ProfileOverviewTabProps> = ({
             {/* Most Piloted / Your Decks */}
             <section className="sx-panel flex flex-col gap-3">
                 <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-faint">Your Decks</span>
+                    <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-faint">
+                        {t('Your Decks')}
+                    </span>
                     <Link to="/decks" className="flex items-center gap-1 text-xs text-gold-soft hover:underline">
-                        View all <ArrowUpRight className="h-3.5 w-3.5" />
+                        {`${t('View all')} `}
+                        <ArrowUpRight className="h-3.5 w-3.5" />
                     </Link>
                 </div>
 
                 {decksLoading ? (
-                    <p className="text-xs text-ink-faint">Loading decks…</p>
+                    <p className="text-xs text-ink-faint">{t('Loading decks…')}</p>
                 ) : topDecks.length === 0 ? (
                     <div className="flex items-center justify-between rounded-xl border border-dashed border-line-strong p-4">
-                        <p className="text-xs text-ink-faint">You haven&apos;t built any decks yet.</p>
+                        <p className="text-xs text-ink-faint">{t("You haven't built any decks yet.")}</p>
                         <Link to="/decks/wizard" className="sx-btn-s">
-                            Create a deck
+                            {t('Create a deck')}
                         </Link>
                     </div>
                 ) : (
@@ -270,11 +301,11 @@ export const ProfileOverviewTab: React.FC<ProfileOverviewTabProps> = ({
                                 <div className="hidden shrink-0 items-center gap-3 sm:flex">
                                     {item.power && (
                                         <span className="rounded-full border border-line-strong bg-surface-2 px-2.5 py-0.5 text-[11px] font-medium text-gold-soft">
-                                            Bracket {item.power.bracket}
+                                            {t('Bracket {bracket}', { bracket: item.power.bracket })}
                                         </span>
                                     )}
                                     <span className="w-16 text-right text-xs text-ink-faint">
-                                        {item.total_cards} cards
+                                        {t('{total_cards} cards', { total_cards: item.total_cards })}
                                     </span>
                                 </div>
                             </Link>
@@ -288,22 +319,24 @@ export const ProfileOverviewTab: React.FC<ProfileOverviewTabProps> = ({
                 <div className="flex items-center justify-between">
                     <div>
                         <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-faint">
-                            Recent Matches
+                            {t('Recent Matches')}
                         </span>
                         <p className="mt-0.5 text-xs text-ink-faint">
-                            Newest first. Replay a finished match or export its log.
+                            {t('Newest first. Replay a finished match or export its log.')}
                         </p>
                     </div>
                 </div>
 
                 {matchesError ? (
                     <p role="alert" className="text-xs text-ink-faint">
-                        {errorMessage(matchesError, 'Your matches could not be loaded.')}
+                        {errorMessage(matchesError, t('Your matches could not be loaded.'))}
                     </p>
                 ) : matchesLoading && matches.length === 0 ? (
-                    <p className="text-xs text-ink-faint">Loading matches…</p>
+                    <p className="text-xs text-ink-faint">{t('Loading matches…')}</p>
                 ) : matches.length === 0 ? (
-                    <p className="text-xs text-ink-faint">No matches yet. Join or host a table to get started!</p>
+                    <p className="text-xs text-ink-faint">
+                        {t('No matches yet. Join or host a table to get started!')}
+                    </p>
                 ) : (
                     <ul className="flex flex-col divide-y divide-line">
                         {matches.map((entry) => (
@@ -313,10 +346,10 @@ export const ProfileOverviewTab: React.FC<ProfileOverviewTabProps> = ({
                             >
                                 <div className="min-w-0 flex-1">
                                     <b className="block truncate text-sm font-medium text-ink">
-                                        vs {opponentsOf(entry) || 'nobody'}
+                                        {t('vs {value}', { value: opponentsOf(entry) || t('nobody') })}
                                     </b>
                                     <span className="text-[11px] text-ink-faint">
-                                        {entry.table_code} · {new Date(entry.created_at).toLocaleString()}
+                                        {entry.table_code} · {new Date(entry.created_at).toLocaleString(formatLocale())}
                                     </span>
                                 </div>
                                 <div className="flex items-center gap-2">
@@ -326,26 +359,35 @@ export const ProfileOverviewTab: React.FC<ProfileOverviewTabProps> = ({
                                     {hasLog(entry) && (
                                         <>
                                             <Link
+                                                to={`/matches/${encodeURIComponent(entry.match_id)}/table`}
+                                                className="sx-btn-s inline-flex items-center gap-1"
+                                            >
+                                                <Play className="h-3 w-3" />
+                                                {` ${t('Replay')}`}
+                                            </Link>
+                                            <Link
                                                 to={`/matches/${encodeURIComponent(entry.match_id)}`}
                                                 className="sx-btn-s inline-flex items-center gap-1"
                                             >
-                                                <Play className="h-3 w-3" /> Replay
+                                                {t('Log and link')}
                                             </Link>
                                             <a
                                                 href={`/api/matches/${encodeURIComponent(entry.match_id)}/export?format=txt`}
                                                 download
                                                 className="sx-btn-s inline-flex items-center gap-1"
-                                                title="Download TXT log"
+                                                title={t('Download TXT log')}
                                             >
-                                                <Download className="h-3 w-3" /> TXT
+                                                <Download className="h-3 w-3" />
+                                                {` ${t('TXT')}`}
                                             </a>
                                             <a
                                                 href={`/api/matches/${encodeURIComponent(entry.match_id)}/export?format=json`}
                                                 download
                                                 className="sx-btn-s inline-flex items-center gap-1"
-                                                title="Download JSON log"
+                                                title={t('Download JSON log')}
                                             >
-                                                <Download className="h-3 w-3" /> JSON
+                                                <Download className="h-3 w-3" />
+                                                {` ${t('JSON')}`}
                                             </a>
                                         </>
                                     )}

@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import { Flame, Moon, Shield, Sparkles, Sun, Swords } from 'lucide-react';
+import { t } from '../../lib/i18n';
 
 interface PhaseStop {
     id: string;
@@ -12,50 +13,50 @@ interface PhaseStop {
 const PHASE_STOPS: PhaseStop[] = [
     {
         id: 'begin',
-        label: 'Beginning',
-        short: 'Upkeep',
+        label: t('Beginning'),
+        short: t('Upkeep'),
         icon: Sun,
         matches: (p) => p === 'UNTAP' || p === 'UPKEEP' || p === 'DRAW',
     },
     {
         id: 'main1',
-        label: 'Main 1',
-        short: 'Main 1',
+        label: t('Main 1'),
+        short: t('Main 1'),
         icon: Sparkles,
         matches: (p) => p === 'MAIN1',
     },
     {
         id: 'attackers',
-        label: 'Attackers',
-        short: 'Attack',
+        label: t('Attackers'),
+        short: t('Attack'),
         icon: Swords,
         matches: (p) => p === 'COMBAT_BEGIN' || p === 'COMBAT_DECLARE_ATTACKERS',
     },
     {
         id: 'blockers',
-        label: 'Blockers',
-        short: 'Block',
+        label: t('Blockers'),
+        short: t('Block'),
         icon: Shield,
         matches: (p) => p === 'COMBAT_DECLARE_BLOCKERS',
     },
     {
         id: 'damage',
-        label: 'Combat Damage',
-        short: 'Damage',
+        label: t('Combat Damage'),
+        short: t('Damage'),
         icon: Flame,
         matches: (p) => p === 'COMBAT_FIRST_STRIKE_DAMAGE' || p === 'COMBAT_DAMAGE' || p === 'COMBAT_END',
     },
     {
         id: 'main2',
-        label: 'Main 2',
-        short: 'Main 2',
+        label: t('Main 2'),
+        short: t('Main 2'),
         icon: Sparkles,
         matches: (p) => p === 'MAIN2',
     },
     {
         id: 'end',
-        label: 'End Step',
-        short: 'End',
+        label: t('End Step'),
+        short: t('End'),
         icon: Moon,
         matches: (p) => p === 'END_OF_TURN' || p === 'CLEANUP',
     },

@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react';
+import { cardName } from '../../lib/cardWords';
 
 /** What the art is drawn from. A token has no printing, so its picture comes from its name, types and colours. */
 export interface TokenArtSource {
@@ -247,7 +248,7 @@ export function TokenArt({ card, className }: TokenArtProps) {
             preserveAspectRatio="xMidYMid slice"
             className={className}
             role="img"
-            aria-label={card.name}
+            aria-label={cardName(card.name)}
         >
             <defs>
                 <radialGradient id={`${uid}-bg`} cx="50%" cy="46%" r="75%">

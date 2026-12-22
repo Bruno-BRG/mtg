@@ -11,6 +11,7 @@ import type { CardArtMode, DeckSummary, User } from '../../types/mtg';
 import { AccountSettingsTab, type ProfileFormData } from './AccountSettingsTab';
 import { DisplaySettingsTab } from './DisplaySettingsTab';
 import { ProfileOverviewTab } from './ProfileOverviewTab';
+import { t } from '../../lib/i18n';
 
 type ProfileTab = 'overview' | 'account' | 'display';
 
@@ -27,7 +28,7 @@ export default function ProfileEdit() {
 }
 
 function ProfileHub({ user }: { user: User }) {
-    usePageTitle('Profile — ManaForge');
+    usePageTitle(t('Profile — ManaForge'));
     const { setUser, logout, showToast } = useSession();
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
@@ -71,7 +72,7 @@ function ProfileHub({ user }: { user: User }) {
         void form.patch<{ user: User }>('/api/profile', {
             onSuccess: (body) => {
                 setUser(body.user);
-                showToast('Profile saved.');
+                showToast(t('Profile saved.'));
             },
         });
     };
@@ -86,9 +87,9 @@ function ProfileHub({ user }: { user: User }) {
                 card_art_mode: mode,
             });
             setUser(body.user);
-            showToast('Card art updated.');
+            showToast(t('Card art updated.'));
         } catch (err: unknown) {
-            showToast(errorMessage(err, 'Could not save card art preference.'));
+            showToast(errorMessage(err, t('Could not save card art preference.')));
         } finally {
             setSavingArtMode(false);
         }
@@ -97,13 +98,13 @@ function ProfileHub({ user }: { user: User }) {
     const handleSignOut = () => {
         logout()
             .then(() => navigate('/'))
-            .catch((failure: unknown) => showToast(errorMessage(failure, 'Sign out failed.')));
+            .catch((failure: unknown) => showToast(errorMessage(failure, t('Sign out failed.'))));
     };
 
     const tabs: { id: ProfileTab; label: string; icon: React.ReactNode }[] = [
-        { id: 'overview', label: 'My profile', icon: <UserIcon className="h-3.5 w-3.5" /> },
-        { id: 'account', label: 'Account settings', icon: <Settings className="h-3.5 w-3.5" /> },
-        { id: 'display', label: 'Display settings', icon: <Monitor className="h-3.5 w-3.5" /> },
+        { id: 'overview', label: t('My profile'), icon: <UserIcon className="h-3.5 w-3.5" /> },
+        { id: 'account', label: t('Account settings'), icon: <Settings className="h-3.5 w-3.5" /> },
+        { id: 'display', label: t('Display settings'), icon: <Monitor className="h-3.5 w-3.5" /> },
     ];
 
     return (
@@ -112,7 +113,7 @@ function ProfileHub({ user }: { user: User }) {
                 {/* Centered Pill Navigation Bar */}
                 <div className="flex justify-center">
                     <nav
-                        aria-label="Profile sections"
+                        aria-label={t('Profile sections')}
                         className="inline-flex flex-wrap items-center justify-center gap-1 rounded-full border border-line-strong bg-surface-1/90 p-1 shadow-lg"
                     >
                         {tabs.map((tab) => {
@@ -140,7 +141,7 @@ function ProfileHub({ user }: { user: User }) {
                             className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium text-rose-400/90 transition hover:bg-rose-500/10 hover:text-rose-300"
                         >
                             <LogOut className="h-3.5 w-3.5" />
-                            <span>Log out</span>
+                            <span>{t('Log out')}</span>
                         </button>
                     </nav>
                 </div>

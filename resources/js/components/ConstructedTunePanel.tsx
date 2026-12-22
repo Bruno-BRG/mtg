@@ -5,6 +5,9 @@ import { api, errorMessage } from '../lib/api';
 import { catalogImageUrl } from '../lib/cardArt';
 import { WaveformSlider } from './WaveformSlider';
 import type { Card, Deck, DeckCardWithCard } from '../types/mtg';
+import { cardName } from '../lib/cardWords';
+import { serverText } from '../lib/serverText';
+import { t } from '../lib/i18n';
 
 // Shapes from ConstructedWizardController /tune and /archetypes.
 interface TuneAdd {
@@ -53,7 +56,7 @@ interface Goal {
 const GOALS: Goal[] = [
     {
         key: 'lands',
-        label: 'Lands',
+        label: t('Lands'),
         role: 'Lands',
         min: 14,
         max: 28,
@@ -63,7 +66,7 @@ const GOALS: Goal[] = [
     },
     {
         key: 'creatures',
-        label: 'Creatures',
+        label: t('Creatures'),
         role: 'Creatures',
         min: 0,
         max: 36,
@@ -73,7 +76,7 @@ const GOALS: Goal[] = [
     },
     {
         key: 'removal',
-        label: 'Removal',
+        label: t('Removal'),
         role: 'Removal',
         min: 0,
         max: 20,
@@ -83,7 +86,7 @@ const GOALS: Goal[] = [
     },
     {
         key: 'draw',
-        label: 'Card draw',
+        label: t('Card draw'),
         role: 'Card draw',
         min: 0,
         max: 16,
@@ -93,7 +96,7 @@ const GOALS: Goal[] = [
     },
     {
         key: 'curve_top',
-        label: 'Curve top',
+        label: t('Curve top'),
         role: 'Curve top',
         min: 1,
         max: 8,
@@ -139,7 +142,7 @@ export const ConstructedTunePanel: React.FC<Props> = ({ deck, cards, canEdit, on
         if (!METAGAME_FORMATS.includes(format)) return;
         api.get<{ archetypes: Archetype[] }>(`/api/decks/wizard/constructed/archetypes?format=${format}`)
             .then((r) => setArchetypes(r.archetypes ?? []))
-            .catch((err) => onToast(errorMessage(err, 'The archetypes could not be loaded.')));
+            .catch((err) => onToast(errorMessage(err, t('The archetypes could not be loaded.'))));
     }, [format, onToast]);
 
     const archetypeId = archetype?.id;
@@ -160,7 +163,7 @@ export const ConstructedTunePanel: React.FC<Props> = ({ deck, cards, canEdit, on
                 setProposal(null);
             })
             .catch((err) => {
-                if (!cancelled) onToast(errorMessage(err, 'The deck could not be read.'));
+                if (!cancelled) onToast(errorMessage(err, t('The deck could not be read.')));
             });
         return () => {
             cancelled = true;
@@ -188,7 +191,7 @@ export const ConstructedTunePanel: React.FC<Props> = ({ deck, cards, canEdit, on
                     setProposal(res);
                     if (auto && canEdit) void apply(res);
                 })
-                .catch((err) => onToast(errorMessage(err, 'The Wizard could not tune the deck.')))
+                .catch((err) => onToast(errorMessage(err, t('The Wizard could not tune the deck.'))))
                 .finally(() => id === request.current && setThinking(false));
         }, 550);
         return () => window.clearTimeout(timer);
@@ -227,12 +230,15 @@ export const ConstructedTunePanel: React.FC<Props> = ({ deck, cards, canEdit, on
                 }
             }
             onToast(
-                `Wizard: +${p.adds.reduce((s, a) => s + a.quantity, 0)} in, −${p.removes.reduce((s, r) => s + r.quantity, 0)} out.`,
+                t('Wizard: +{added} in, −{removed} out.', {
+                    added: p.adds.reduce((s, a) => s + a.quantity, 0),
+                    removed: p.removes.reduce((s, r) => s + r.quantity, 0),
+                }),
             );
             setProposal(null);
             onChanged();
         } catch (err) {
-            onToast(errorMessage(err, 'Some swaps could not be applied.'));
+            onToast(errorMessage(err, t('Some swaps could not be applied.')));
             onChanged();
         } finally {
             setApplying(false);
@@ -249,11 +255,14 @@ export const ConstructedTunePanel: React.FC<Props> = ({ deck, cards, canEdit, on
                 <div>
                     <h2 className="flex items-center gap-1.5 font-display text-base font-semibold text-ink">
                         <Wand2 className="h-4 w-4 text-violet-300" />
-                        Deck Wizard
+                        {t('Deck Wizard')}
                     </h2>
                     <p className="text-[11px] text-ink-faint">
-                        {size} cards · avg MV {(baseline?.average_mv ?? 0).toFixed(2)}
-                        {baseline?.colors ? ` · ${baseline.colors}` : ''}
+                        {t('{size} cards · avg MV {value}{value2}', {
+                            size,
+                            value: (baseline?.average_mv ?? 0).toFixed(2),
+                            value2: baseline?.colors ? ` · ${baseline.colors}` : '',
+                        })}
                     </p>
                 </div>
                 {canEdit && (
@@ -262,7 +271,7 @@ export const ConstructedTunePanel: React.FC<Props> = ({ deck, cards, canEdit, on
                         role="switch"
                         aria-checked={auto}
                         onClick={() => setAuto((v) => !v)}
-                        title="Apply swaps automatically"
+                        title={t('Apply swaps automatically')}
                         className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${auto ? 'bg-emerald-400' : 'bg-surface-3'}`}
                     >
                         <span
@@ -275,13 +284,13 @@ export const ConstructedTunePanel: React.FC<Props> = ({ deck, cards, canEdit, on
             {archetypes.length > 0 && (
                 <div className="mb-5">
                     <label className="mb-1 block text-xs font-semibold text-ink" htmlFor="tune-archetype">
-                        Tune toward
+                        {t('Tune toward')}
                     </label>
                     <CustomSelect
                         value={String(archetype?.id ?? '')}
                         onChange={(v) => setArchetype(archetypes.find((a) => a.id === Number(v)) ?? null)}
                         options={[
-                            { value: '', label: 'No archetype: catalog cards only' },
+                            { value: '', label: t('No archetype: catalog cards only') },
                             ...archetypes.map((a) => ({
                                 value: String(a.id),
                                 label: `${a.name} (${a.share > 0 ? `${a.share}%` : '<1%'})`,
@@ -292,7 +301,7 @@ export const ConstructedTunePanel: React.FC<Props> = ({ deck, cards, canEdit, on
                     {archetype && (
                         <div className="mt-2">
                             <div className="flex items-baseline justify-between text-[11px]">
-                                <span className="text-ink-muted">Match with recent top-8 lists</span>
+                                <span className="text-ink-muted">{t('Match with recent top-8 lists')}</span>
                                 <span className="font-display text-sm text-ink tabular-nums">{matchPct}%</span>
                             </div>
                             <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-surface-2">
@@ -332,7 +341,7 @@ export const ConstructedTunePanel: React.FC<Props> = ({ deck, cards, canEdit, on
                                             ) : (
                                                 <ArrowDown className="h-3 w-3" />
                                             )}
-                                            from {now}
+                                            {t('from {now}', { now })}
                                         </span>
                                     )}
                                     <span className="text-[10px] text-ink-faint">
@@ -360,8 +369,11 @@ export const ConstructedTunePanel: React.FC<Props> = ({ deck, cards, canEdit, on
                     <div className="mb-2 flex items-center justify-between text-xs">
                         <span className="font-semibold text-ink">
                             {thinking
-                                ? 'The Wizard is thinking…'
-                                : `${proposal?.adds.reduce((s, a) => s + a.quantity, 0) ?? 0} in · ${proposal?.removes.reduce((s, r) => s + r.quantity, 0) ?? 0} out`}
+                                ? t('The Wizard is thinking…')
+                                : t('{value} in · {value2} out', {
+                                      value: proposal?.adds.reduce((s, a) => s + a.quantity, 0) ?? 0,
+                                      value2: proposal?.removes.reduce((s, r) => s + r.quantity, 0) ?? 0,
+                                  })}
                         </span>
                         {thinking && <Loader2 className="h-3.5 w-3.5 animate-spin text-violet-300" />}
                     </div>
@@ -384,9 +396,9 @@ export const ConstructedTunePanel: React.FC<Props> = ({ deck, cards, canEdit, on
                                     <div className="min-w-0 flex-1">
                                         <p className="truncate text-[11px] font-semibold text-emerald-300">
                                             + {a.quantity > 1 ? `${a.quantity}× ` : ''}
-                                            {a.card.name}
+                                            {cardName(a.card.name)}
                                         </p>
-                                        <p className="truncate text-[10px] text-ink-faint">{a.reason}</p>
+                                        <p className="truncate text-[10px] text-ink-faint">{serverText(a.reason)}</p>
                                     </div>
                                 </div>
                             ))}
@@ -402,14 +414,14 @@ export const ConstructedTunePanel: React.FC<Props> = ({ deck, cards, canEdit, on
                                     <div className="min-w-0 flex-1">
                                         <p className="truncate text-[11px] font-semibold text-rose-300 line-through decoration-rose-300/40">
                                             {r.quantity > 1 ? `${r.quantity}× ` : ''}
-                                            {r.name}
+                                            {cardName(r.name)}
                                         </p>
-                                        <p className="truncate text-[10px] text-ink-faint">{r.reason}</p>
+                                        <p className="truncate text-[10px] text-ink-faint">{serverText(r.reason)}</p>
                                     </div>
                                 </div>
                             ))}
                             {proposal.adds.length === 0 && proposal.removes.length === 0 && (
-                                <p className="text-[11px] text-ink-faint">Nothing to swap for these goals.</p>
+                                <p className="text-[11px] text-ink-faint">{t('Nothing to swap for these goals.')}</p>
                             )}
                         </div>
                     )}
@@ -426,7 +438,7 @@ export const ConstructedTunePanel: React.FC<Props> = ({ deck, cards, canEdit, on
                                 ) : (
                                     <Check className="h-3.5 w-3.5" />
                                 )}
-                                {applying ? 'Swapping…' : 'Apply swaps'}
+                                {applying ? t('Swapping…') : t('Apply swaps')}
                             </button>
                             <button
                                 type="button"
@@ -435,7 +447,7 @@ export const ConstructedTunePanel: React.FC<Props> = ({ deck, cards, canEdit, on
                                     setProposal(null);
                                 }}
                                 className="flex items-center justify-center rounded-full border border-line px-3 text-xs text-ink-muted hover:text-ink"
-                                title="Reset goals"
+                                title={t('Reset goals')}
                             >
                                 <X className="h-3.5 w-3.5" />
                             </button>

@@ -69,6 +69,14 @@ public interface MatchEngine {
     List<LogLine> transcript(String matchId, int seat);
 
     /**
+     * Plays a finished match again from its journal, in a game of its own, and hands every step to the listener. Returns
+     * once the game is over. The engine is given up between decisions, so live matches keep playing meanwhile. Answers
+     * EngineUnavailable for a match that is not finished, or whose record no longer leads through the same game; the
+     * match itself is never changed.
+     */
+    void replay(String matchId, ReplayListener listener);
+
+    /**
      * Waits for the seat's first view published after the frame sinceFrame (a settled view or a step of the engine's
      * work), or until timeout. Empty on timeout. Used by the event stream; it never advances the engine.
      */

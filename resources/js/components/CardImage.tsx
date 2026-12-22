@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { catalogImageUrl, scryfallImageUrl } from '../lib/cardArt';
-import type { Card } from '../types/mtg';
+import { cardName } from '../lib/cardWords';
 
 /** A card or art image from the backend cache, falling back to Scryfall's file, then to a dark placeholder. */
 export function CardImage({
@@ -9,16 +9,18 @@ export function CardImage({
     className = '',
     alt = '',
 }: {
-    card: Card;
+    card: { name: string; scryfall_id: string | null };
     size: 'normal' | 'art_crop';
     className?: string;
     alt?: string;
 }) {
     const sources = useMemo(
         () =>
-            [catalogImageUrl(card.scryfall_id, size), scryfallImageUrl(card.scryfall_id, size)].filter(
-                (u): u is string => Boolean(u),
-            ),
+            card.scryfall_id
+                ? [catalogImageUrl(card.scryfall_id, size), scryfallImageUrl(card.scryfall_id, size)].filter(
+                      (u): u is string => Boolean(u),
+                  )
+                : [],
         [card.scryfall_id, size],
     );
     const [index, setIndex] = useState(0);
@@ -28,7 +30,7 @@ export function CardImage({
             <div
                 className={`flex items-center justify-center bg-surface-2 p-2 text-center text-[10px] text-ink-faint ${className}`}
             >
-                {card.name}
+                {cardName(card.name)}
             </div>
         );
     }

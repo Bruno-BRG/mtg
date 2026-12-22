@@ -5,6 +5,9 @@ import { catalogImageUrl } from '../lib/cardArt';
 import { WaveformSlider } from './WaveformSlider';
 import type { analyzeDeck } from '../lib/deckAnalytics';
 import type { Card, Deck, DeckCardWithCard } from '../types/mtg';
+import { cardName } from '../lib/cardWords';
+import { serverText } from '../lib/serverText';
+import { t } from '../lib/i18n';
 
 type DeckAnalytics = ReturnType<typeof analyzeDeck>;
 
@@ -57,7 +60,7 @@ interface Goal {
 const GOALS: Goal[] = [
     {
         key: 'lands',
-        label: 'Lands',
+        label: t('Lands'),
         role: 'Lands',
         min: 28,
         max: 44,
@@ -67,7 +70,7 @@ const GOALS: Goal[] = [
     },
     {
         key: 'ramp',
-        label: 'Ramp',
+        label: t('Ramp'),
         role: 'Ramp',
         min: 0,
         max: 24,
@@ -77,7 +80,7 @@ const GOALS: Goal[] = [
     },
     {
         key: 'draw',
-        label: 'Card draw',
+        label: t('Card draw'),
         role: 'Card Draw',
         min: 0,
         max: 22,
@@ -88,8 +91,8 @@ const GOALS: Goal[] = [
     {
         key: 'removal',
         // The backend's Removal role holds spot removal and counterspells together.
-        label: 'Interaction',
-        hint: 'Spot removal and counterspells',
+        label: t('Interaction'),
+        hint: t('Spot removal and counterspells'),
         role: 'Removal',
         min: 0,
         max: 24,
@@ -99,7 +102,7 @@ const GOALS: Goal[] = [
     },
     {
         key: 'wipes',
-        label: 'Board wipes',
+        label: t('Board wipes'),
         role: 'Board Wipes',
         min: 0,
         max: 8,
@@ -109,7 +112,7 @@ const GOALS: Goal[] = [
     },
 ];
 
-const BRACKET_NAMES = ['Exhibition', 'Core', 'Upgraded', 'Optimized', 'cEDH'];
+const BRACKET_NAMES = [t('Exhibition'), t('Core'), t('Upgraded'), t('Optimized'), 'cEDH'];
 
 interface DeckWizardPanelProps {
     deck: Deck;
@@ -162,7 +165,7 @@ export const DeckWizardPanel: React.FC<DeckWizardPanelProps> = ({
                 setThemes(info.themes ?? []);
                 if (info.themes?.[0]) setActiveThemes([info.themes[0].slug]);
             })
-            .catch((err) => onToast(errorMessage(err, 'The commander themes could not be loaded.')));
+            .catch((err) => onToast(errorMessage(err, t('The commander themes could not be loaded.'))));
     }, [commander?.id, onToast]);
 
     const callTune = useCallback(
@@ -197,7 +200,7 @@ export const DeckWizardPanel: React.FC<DeckWizardPanelProps> = ({
                 setProposal(null);
             })
             .catch((err) => {
-                if (!cancelled) onToast(errorMessage(err, 'The deck could not be read.'));
+                if (!cancelled) onToast(errorMessage(err, t('The deck could not be read.')));
             });
         return () => {
             cancelled = true;
@@ -236,7 +239,7 @@ export const DeckWizardPanel: React.FC<DeckWizardPanelProps> = ({
                     setProposal(res);
                     if (auto && canEdit) void apply(res);
                 })
-                .catch((err) => onToast(errorMessage(err, 'The Wizard could not tune the deck.')))
+                .catch((err) => onToast(errorMessage(err, t('The Wizard could not tune the deck.'))))
                 .finally(() => id === request.current && setThinking(false));
         }, 550);
         return () => window.clearTimeout(timer);
@@ -275,12 +278,15 @@ export const DeckWizardPanel: React.FC<DeckWizardPanelProps> = ({
                 }
             }
             onToast(
-                `Wizard: +${p.adds.reduce((s, a) => s + a.quantity, 0)} in, −${p.removes.reduce((s, r) => s + r.quantity, 0)} out.`,
+                t('Wizard: +{added} in, −{removed} out.', {
+                    added: p.adds.reduce((s, a) => s + a.quantity, 0),
+                    removed: p.removes.reduce((s, r) => s + r.quantity, 0),
+                }),
             );
             setProposal(null);
             onChanged();
         } catch (err) {
-            onToast(errorMessage(err, 'Some swaps could not be applied.'));
+            onToast(errorMessage(err, t('Some swaps could not be applied.')));
             onChanged();
         } finally {
             setApplying(false);
@@ -290,8 +296,8 @@ export const DeckWizardPanel: React.FC<DeckWizardPanelProps> = ({
     if (!commander) {
         return (
             <section className="rounded-lg border border-line bg-surface-1 p-5 text-xs text-ink-faint">
-                <h2 className="section-title mb-1">Deck Wizard</h2>
-                Set a commander to tune this deck with the Wizard.
+                <h2 className="section-title mb-1">{t('Deck Wizard')}</h2>
+                {t('Set a commander to tune this deck with the Wizard.')}
             </section>
         );
     }
@@ -308,10 +314,10 @@ export const DeckWizardPanel: React.FC<DeckWizardPanelProps> = ({
                 <div>
                     <h2 className="flex items-center gap-1.5 font-display text-base font-semibold text-ink">
                         <Wand2 className="h-4 w-4 text-violet-300" />
-                        Deck Wizard
+                        {t('Deck Wizard')}
                     </h2>
                     <p className="text-[11px] text-ink-faint">
-                        {auto ? 'Auto: moving a goal swaps cards right away' : 'Move a goal to preview swaps'}
+                        {auto ? t('Auto: moving a goal swaps cards right away') : t('Move a goal to preview swaps')}
                     </p>
                 </div>
                 {canEdit && (
@@ -320,7 +326,7 @@ export const DeckWizardPanel: React.FC<DeckWizardPanelProps> = ({
                         role="switch"
                         aria-checked={auto}
                         onClick={() => setAuto((v) => !v)}
-                        title="Apply swaps automatically"
+                        title={t('Apply swaps automatically')}
                         className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${auto ? 'bg-emerald-400' : 'bg-surface-3'}`}
                     >
                         <span
@@ -334,7 +340,8 @@ export const DeckWizardPanel: React.FC<DeckWizardPanelProps> = ({
             <div className="mb-5">
                 <div className="flex items-baseline justify-between text-xs">
                     <span className="flex items-center gap-1.5 font-semibold text-ink">
-                        <span className="h-2 w-2 rounded-full bg-violet-400" /> Synergy
+                        <span className="h-2 w-2 rounded-full bg-violet-400" />
+                        {` ${t('Synergy')}`}
                     </span>
                     <span className="font-display text-lg text-ink tabular-nums">
                         {baseline ? synergyPct : '–'}
@@ -342,7 +349,7 @@ export const DeckWizardPanel: React.FC<DeckWizardPanelProps> = ({
                             ·{' '}
                             {baseline
                                 ? `${sharePct}% ${baseline.source === 'edhrec' ? 'from EDHREC' : 'on plan'}`
-                                : 'reading the deck'}
+                                : t('reading the deck')}
                         </span>
                     </span>
                 </div>
@@ -382,7 +389,7 @@ export const DeckWizardPanel: React.FC<DeckWizardPanelProps> = ({
                                             ) : (
                                                 <ArrowDown className="h-3 w-3" />
                                             )}
-                                            from {now}
+                                            {t('from {now}', { now })}
                                         </span>
                                     )}
                                     <span className="text-[10px] text-ink-faint">
@@ -392,7 +399,9 @@ export const DeckWizardPanel: React.FC<DeckWizardPanelProps> = ({
                                         type="button"
                                         onClick={() => setLocked((l) => ({ ...l, [g.key]: !l[g.key] }))}
                                         title={
-                                            locked[g.key] ? 'Locked: other goals will not change it' : 'Lock this count'
+                                            locked[g.key]
+                                                ? t('Locked: other goals will not change it')
+                                                : t('Lock this count')
                                         }
                                         className="text-ink-faint hover:text-ink"
                                     >
@@ -418,11 +427,11 @@ export const DeckWizardPanel: React.FC<DeckWizardPanelProps> = ({
             {/* Goals: bracket, lean, themes */}
             <div className="mt-5 space-y-4 border-t border-line pt-4">
                 <WaveformSlider
-                    label="Bracket"
+                    label={t('Bracket')}
                     value={bracket}
                     min={1}
                     max={5}
-                    valueLabel={`Bracket ${bracket}`}
+                    valueLabel={t('Bracket {bracket}', { bracket })}
                     valueDetail={BRACKET_NAMES[bracket - 1]}
                     accentColor="#818cf8"
                     trackGradient="linear-gradient(90deg,#2dd4bf,#60a5fa,#a855f7,#f97316)"
@@ -430,16 +439,21 @@ export const DeckWizardPanel: React.FC<DeckWizardPanelProps> = ({
                     onChange={setBracket}
                 />
                 <p className="-mt-2 text-[11px] text-ink-faint">
-                    {baseline ? baseline.game_changers : '–'} Game Changers in deck
-                    {gcCap !== null ? ` · bracket ${bracket} allows ${gcCap === 0 ? 'none' : gcCap}` : ' · no limit'}
+                    {t('{value} Game Changers in deck{value2}', {
+                        value: baseline ? baseline.game_changers : '–',
+                        value2:
+                            gcCap !== null
+                                ? ` ${t('· bracket {bracket} allows {value}', { bracket, value: gcCap === 0 ? t('none') : gcCap })}`
+                                : ` ${t('· no limit')}`,
+                    })}
                 </p>
                 <WaveformSlider
-                    label="Wizard lean"
+                    label={t('Wizard lean')}
                     value={lean}
                     min={0}
                     max={100}
                     step={10}
-                    valueLabel={lean < 35 ? 'Staples' : lean > 65 ? 'Synergy' : 'Balanced'}
+                    valueLabel={lean < 35 ? t('Staples') : lean > 65 ? t('Synergy') : t('Balanced')}
                     accentColor="#c4b5fd"
                     trackGradient="linear-gradient(90deg,#94a3b8,#c4b5fd)"
                     disabled={!canEdit || applying}
@@ -447,7 +461,7 @@ export const DeckWizardPanel: React.FC<DeckWizardPanelProps> = ({
                 />
                 {themes.length > 0 && (
                     <div>
-                        <p className="mb-1.5 text-xs font-semibold text-ink">Strategies</p>
+                        <p className="mb-1.5 text-xs font-semibold text-ink">{t('Strategies')}</p>
                         <div className="flex flex-wrap gap-1.5">
                             {themes.slice(0, 10).map((t) => {
                                 const on = activeThemes.includes(t.slug);
@@ -485,8 +499,11 @@ export const DeckWizardPanel: React.FC<DeckWizardPanelProps> = ({
                     <div className="mb-2 flex items-center justify-between text-xs">
                         <span className="font-semibold text-ink">
                             {thinking
-                                ? 'The Wizard is thinking…'
-                                : `${proposal?.adds.length ?? 0} in · ${proposal?.removes.length ?? 0} out`}
+                                ? t('The Wizard is thinking…')
+                                : t('{value} in · {value2} out', {
+                                      value: proposal?.adds.length ?? 0,
+                                      value2: proposal?.removes.length ?? 0,
+                                  })}
                         </span>
                         {thinking && <Loader2 className="h-3.5 w-3.5 animate-spin text-violet-300" />}
                     </div>
@@ -509,14 +526,17 @@ export const DeckWizardPanel: React.FC<DeckWizardPanelProps> = ({
                                     <div className="min-w-0 flex-1">
                                         <p className="truncate text-[11px] font-semibold text-emerald-300">
                                             + {a.quantity > 1 ? `${a.quantity}× ` : ''}
-                                            {a.card.name}
+                                            {cardName(a.card.name)}
                                         </p>
                                         <p className="truncate text-[10px] text-ink-faint">
-                                            {a.reason}
-                                            {a.inclusion != null && ` · in ${Math.round(a.inclusion * 100)}% of decks`}
+                                            {serverText(a.reason)}
+                                            {a.inclusion != null &&
+                                                ` ${t('· in {value}% of decks', { value: Math.round(a.inclusion * 100) })}`}
                                         </p>
                                     </div>
-                                    {a.game_changer && <span className="text-[9px] font-black text-amber-300">GC</span>}
+                                    {a.game_changer && (
+                                        <span className="text-[9px] font-black text-amber-300">{t('GC')}</span>
+                                    )}
                                 </div>
                             ))}
                             {proposal.removes.map((r, i) => (
@@ -531,14 +551,14 @@ export const DeckWizardPanel: React.FC<DeckWizardPanelProps> = ({
                                     <div className="min-w-0 flex-1">
                                         <p className="truncate text-[11px] font-semibold text-rose-300 line-through decoration-rose-300/40">
                                             {r.quantity > 1 ? `${r.quantity}× ` : ''}
-                                            {r.name}
+                                            {cardName(r.name)}
                                         </p>
-                                        <p className="truncate text-[10px] text-ink-faint">{r.reason}</p>
+                                        <p className="truncate text-[10px] text-ink-faint">{serverText(r.reason)}</p>
                                     </div>
                                 </div>
                             ))}
                             {proposal.adds.length === 0 && proposal.removes.length === 0 && (
-                                <p className="text-[11px] text-ink-faint">Nothing to swap for these goals.</p>
+                                <p className="text-[11px] text-ink-faint">{t('Nothing to swap for these goals.')}</p>
                             )}
                         </div>
                     )}
@@ -555,7 +575,7 @@ export const DeckWizardPanel: React.FC<DeckWizardPanelProps> = ({
                                 ) : (
                                     <Check className="h-3.5 w-3.5" />
                                 )}
-                                {applying ? 'Swapping…' : 'Apply swaps'}
+                                {applying ? t('Swapping…') : t('Apply swaps')}
                             </button>
                             <button
                                 type="button"
@@ -565,7 +585,7 @@ export const DeckWizardPanel: React.FC<DeckWizardPanelProps> = ({
                                     setProposal(null);
                                 }}
                                 className="flex items-center justify-center rounded-full border border-line px-3 text-xs text-ink-muted hover:text-ink"
-                                title="Reset goals"
+                                title={t('Reset goals')}
                             >
                                 <X className="h-3.5 w-3.5" />
                             </button>

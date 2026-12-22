@@ -32,7 +32,13 @@ public class CardRepository {
 
     /** A name search matches the card's own name or a name one of its printings carries instead. */
     private static final String NAME_OR_ALIAS_MATCHES = "(LOWER(name) LIKE :pattern ESCAPE '!' OR LOWER(name) IN "
-            + "(SELECT LOWER(a.name) FROM card_name_aliases a WHERE a.lower_alias LIKE :aliasPattern ESCAPE '!'))";
+            + "(SELECT LOWER(a.name) FROM card_name_aliases a WHERE a.lower_alias LIKE :aliasPattern ESCAPE '!')"
+            + " OR LOWER(name) IN (SELECT tr.lower_name FROM card_translations tr WHERE tr.lang = :lang"
+            + " AND tr.search_name LIKE :aliasPattern ESCAPE '!'))";
+
+    /** Names that mean a card besides its own: a printing's flavor name, or its name in another language. */
+    private static final String OTHER_NAMES = "(SELECT lower_alias, name FROM card_name_aliases"
+            + " UNION ALL SELECT search_name AS lower_alias, name FROM card_translations)";
 
     private final JdbcClient jdbc;
 
@@ -83,6 +89,19 @@ public class CardRepository {
                 .param("id", id)
                 .query((rs, row) -> read(rs, ""))
                 .optional();
+    }
+
+    /** The printings with these Scryfall ids, keyed by them; unknown ids are left out. */
+    public Map<String, CardRecord> findByScryfallIds(Collection<String> scryfallIds) {
+        Map<String, CardRecord> found = new HashMap<>();
+        if (!scryfallIds.isEmpty()) {
+            jdbc.sql("SELECT " + SELECT + " FROM cards WHERE scryfall_id IN (:ids)")
+                    .param("ids", scryfallIds)
+                    .query((rs, row) -> read(rs, ""))
+                    .list()
+                    .forEach(card -> found.put(card.scryfallId(), card));
+        }
+        return found;
     }
 
     public Optional<CardRecord> findByScryfallId(String scryfallId) {
@@ -149,7 +168,7 @@ public class CardRepository {
         }
         Map<String, List<CardRecord>> byAlias = new HashMap<>();
         jdbc.sql("SELECT " + prefixedColumns("c", "c_") + ", a.lower_alias AS alias_key"
-                        + " FROM card_name_aliases a JOIN cards c ON LOWER(c.name) = LOWER(a.name) "
+                        + " FROM " + OTHER_NAMES + " a JOIN cards c ON LOWER(c.name) = LOWER(a.name) "
                         + "OR (POSITION(' // ' IN c.name) > 0 AND LOWER(SUBSTRING(c.name FROM 1 FOR POSITION(' // ' IN c.name) "
                         + "- 1)) = LOWER(a.name))"
                         + " WHERE a.lower_alias IN (:keys)")
@@ -305,9 +324,9 @@ public class CardRepository {
 
     /**
      * Name search: case-insensitive contains, one row a card (its first printing; {@link #printingsOf} lists the
-     * rest). An empty query lists the newest cards first.
+     * rest). An empty query lists the newest cards first. With a language, the names printed in it count too.
      */
-    public List<CardRecord> search(String lowerQuery, int limit, int offset) {
+    public List<CardRecord> search(String lowerQuery, String lang, int limit, int offset) {
         if (lowerQuery.isEmpty()) {
             return jdbc.sql("SELECT " + SELECT + " FROM cards WHERE " + firstPrinting("")
                             + " ORDER BY id DESC LIMIT :limit OFFSET :offset")
@@ -320,19 +339,21 @@ public class CardRepository {
                         + " ORDER BY name, id LIMIT :limit OFFSET :offset")
                 .param("pattern", containsPattern(lowerQuery))
                 .param("aliasPattern", containsPattern(aliasKey(lowerQuery)))
+                .param("lang", lang)
                 .param("limit", limit)
                 .param("offset", offset)
                 .query((rs, row) -> read(rs, ""))
                 .list();
     }
 
-    public long countMatching(String lowerQuery) {
+    public long countMatching(String lowerQuery, String lang) {
         if (lowerQuery.isEmpty()) {
             return jdbc.sql("SELECT COUNT(DISTINCT name) FROM cards").query(Long.class).single();
         }
         return jdbc.sql("SELECT COUNT(DISTINCT name) FROM cards WHERE " + NAME_OR_ALIAS_MATCHES)
                 .param("pattern", containsPattern(lowerQuery))
                 .param("aliasPattern", containsPattern(aliasKey(lowerQuery)))
+                .param("lang", lang)
                 .query(Long.class)
                 .single();
     }
@@ -418,10 +439,10 @@ public class CardRepository {
 
     /**
      * The card's own name for a name some printing carries instead, such as a Secret Lair flavor name ("La abundancia
-     * de Yucahú" is Sylvan Library). Case and accents are ignored.
+     * de Yucahú" is Sylvan Library) or its name in another language. Case and accents are ignored.
      */
     public Optional<String> aliasedName(String alias) {
-        return jdbc.sql("SELECT name FROM card_name_aliases WHERE lower_alias = :key")
+        return jdbc.sql("SELECT name FROM " + OTHER_NAMES + " a WHERE lower_alias = :key ORDER BY name LIMIT 1")
                 .param("key", aliasKey(alias))
                 .query(String.class)
                 .optional();

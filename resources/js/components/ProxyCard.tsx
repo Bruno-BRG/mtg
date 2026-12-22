@@ -7,6 +7,8 @@ import { catalogImageUrl, scryfallImageUrl, scryfallLargeImageUrl, useCardArtMod
 import { ManaCost, ManaPip } from './ManaSymbols';
 import { SleeveBack } from './SleeveBack';
 import { TokenArt } from './tabletop/TokenArt';
+import { cardName, cardType, useCardText } from '../lib/cardWords';
+import { t } from '../lib/i18n';
 
 export type ProxyCardArtMode = CardArtMode;
 
@@ -297,6 +299,7 @@ const ProxyCardBase: React.FC<ProxyCardProps> = ({
     });
 
     const setCodeLabel = (card.set_code || 'MNF').toUpperCase();
+    const rulesText = useCardText(card, size !== 'xs' && !(artMode === 'full' && showRealArt));
 
     return (
         <div
@@ -341,7 +344,7 @@ const ProxyCardBase: React.FC<ProxyCardProps> = ({
                 {artMode === 'full' && showRealArt ? (
                     !imgLoaded ? (
                         <div className="flex flex-1 items-center justify-center bg-surface-1 px-2 text-center text-[10px] font-medium text-ink-faint">
-                            <span className="line-clamp-2">{card.name}</span>
+                            <span className="line-clamp-2">{cardName(card.name)}</span>
                         </div>
                     ) : null
                 ) : frameless ? (
@@ -365,20 +368,22 @@ const ProxyCardBase: React.FC<ProxyCardProps> = ({
                             )}
                         </div>
                         <div className="proxy-bleed-title">
-                            <span title={card.name}>{card.name}</span>
+                            <span title={cardName(card.name)}>{cardName(card.name)}</span>
                             {size !== 'xs' && <ManaCost cost={card.mana_cost} size="xs" />}
                         </div>
                         <div className="proxy-bleed-copy">
-                            <div className="proxy-bleed-type">{card.type_line}</div>
-                            {size !== 'xs' && card.oracle_text && (
+                            <div className="proxy-bleed-type">{cardType(card)}</div>
+                            {size !== 'xs' && rulesText && (
                                 <div className="proxy-bleed-rules">
-                                    {renderOracleWithSymbols(card.oracle_text, size === 'xl' ? 'sm' : 'xs')}
+                                    {renderOracleWithSymbols(rulesText, size === 'xl' ? 'sm' : 'xs')}
                                 </div>
                             )}
                             <div className="proxy-bleed-footer">
                                 <span title={card.artist ?? undefined}>
-                                    {setCodeLabel} · PROXY
-                                    {!isCompact && card.artist ? ` · ${card.artist}` : ''}
+                                    {t('{setCodeLabel} · PROXY{value}', {
+                                        setCodeLabel,
+                                        value: !isCompact && card.artist ? ` · ${card.artist}` : '',
+                                    })}
                                 </span>
                                 {hasStats && (
                                     <strong>
@@ -428,7 +433,7 @@ const ProxyCardBase: React.FC<ProxyCardProps> = ({
                                                   : 'text-[13.5px]'
                                     }`}
                                 >
-                                    {card.name}
+                                    {cardName(card.name)}
                                 </span>
                                 {!isCompact || size === 'sm' ? <ManaCost cost={card.mana_cost} size="xs" /> : null}
                             </div>
@@ -560,10 +565,10 @@ const ProxyCardBase: React.FC<ProxyCardProps> = ({
                                                   : 'text-[11.5px]'
                                     }`}
                                 >
-                                    {card.type_line}
+                                    {cardType(card)}
                                 </span>
                                 <span
-                                    title={`Rarity: ${card.rarity}`}
+                                    title={t('Rarity: {rarity}', { rarity: card.rarity })}
                                     className={`shrink-0 rounded-full border border-surface-2 ${
                                         size === 'xs' ? 'h-2 w-2' : 'h-2.5 w-2.5'
                                     } ${getRarityColor(card.rarity)}`}
@@ -594,7 +599,7 @@ const ProxyCardBase: React.FC<ProxyCardProps> = ({
                                                     : 'text-[12.5px] leading-[1.28] line-clamp-6'
                                         }`}
                                     >
-                                        {renderOracleWithSymbols(card.oracle_text || '—', size === 'xl' ? 'sm' : 'xs')}
+                                        {renderOracleWithSymbols(rulesText || '—', size === 'xl' ? 'sm' : 'xs')}
                                     </p>
                                     {card.flavor_text && size !== 'sm' && (
                                         <p
@@ -664,7 +669,9 @@ const ProxyCardBase: React.FC<ProxyCardProps> = ({
                                 isCompact ? 'pt-[2px] text-[5.5px]' : 'pt-[3px] text-[7px]'
                             }`}
                         >
-                            <span className="truncate uppercase">{setCodeLabel} • EN • PROXY</span>
+                            <span className="truncate uppercase">
+                                {t('{setCodeLabel} • EN • PROXY', { setCodeLabel })}
+                            </span>
                             {!isCompact && card.artist && (
                                 <span className="truncate max-w-[48%] text-right text-ink-faint">{card.artist}</span>
                             )}
@@ -688,7 +695,7 @@ const ProxyCardBase: React.FC<ProxyCardProps> = ({
                 {artMode === 'full' && showRealArt && (
                     <img
                         src={artUrl!}
-                        alt={card.name}
+                        alt={cardName(card.name)}
                         loading={wantLarge ? 'eager' : 'lazy'}
                         decoding="async"
                         draggable={false}

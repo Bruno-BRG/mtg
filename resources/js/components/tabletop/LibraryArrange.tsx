@@ -3,6 +3,9 @@ import { ArrowLeft, ChevronUp, Eye } from 'lucide-react';
 import { cardFromView } from '../../lib/matchView';
 import type { CardView, OptionView, PromptView } from '../../types/match';
 import { ProxyCard } from '../ProxyCard';
+import { cardName } from '../../lib/cardWords';
+import { serverText } from '../../lib/serverText';
+import { t } from '../../lib/i18n';
 
 /** The arrangement the person settled on: the cards for the top, top card first, and the cards sent away. */
 export interface ArrangePlan {
@@ -61,7 +64,7 @@ export function LibraryArrange({
     }, [prompt.prompt_id, busy]);
 
     const running = plan.current !== null;
-    const where = awayKind === 'graveyard' ? 'Graveyard' : 'Bottom of library';
+    const where = awayKind === 'graveyard' ? t('Graveyard') : t('Bottom of library');
 
     function confirm() {
         plan.current = { top: top.map((card) => card.id), away: away.map((card) => card.id) };
@@ -129,27 +132,31 @@ export function LibraryArrange({
                 className="fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-gold bg-surface-1 px-4 py-2 text-xs font-semibold text-gold-soft shadow-2xl"
             >
                 <ChevronUp className="h-3.5 w-3.5" />
-                Back to: {prompt.title}
+                {t('Back to: {title}', { title: serverText(prompt.title) })}
             </button>
         );
     }
 
     const width = cards.length <= 3 ? 150 : cards.length <= 5 ? 128 : 104;
     const hint = split
-        ? `Drag to put them in order. Tap a card to send it to the ${awayKind === 'graveyard' ? 'graveyard' : 'bottom'}.`
-        : 'Drag to put them in order.';
+        ? awayKind === 'graveyard'
+            ? t('Drag to put them in order. Tap a card to send it to the graveyard.')
+            : t('Drag to put them in order. Tap a card to send it to the bottom.')
+        : t('Drag to put them in order.');
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/75 p-3">
             <div
                 role="dialog"
                 aria-modal="true"
-                aria-label={prompt.title}
+                aria-label={serverText(prompt.title)}
                 className="card-choice relative flex max-h-[calc(100dvh-1.5rem)] w-full max-w-5xl flex-col gap-3 rounded-md border border-gold/50 bg-surface-1 p-4 shadow-2xl"
             >
                 <div className="flex items-start justify-between gap-3">
                     <div>
-                        <h2 className="font-display text-base text-gold-soft sm:text-lg">{headline(prompt.title)}</h2>
+                        <h2 className="font-display text-base text-gold-soft sm:text-lg">
+                            {serverText(headline(prompt.title))}
+                        </h2>
                         <p className="mt-0.5 text-xs font-medium text-ink-muted">{hint}</p>
                     </div>
                     <button
@@ -158,14 +165,14 @@ export function LibraryArrange({
                         className="flex shrink-0 items-center gap-1.5 rounded border border-line-strong bg-surface-2 px-2.5 py-1 text-[11px] font-medium text-ink hover:bg-surface-3"
                     >
                         <Eye className="h-3.5 w-3.5" />
-                        See the table
+                        {t('See the table')}
                     </button>
                 </div>
 
-                <section className="library-arrange-zone" aria-label="Top of library">
+                <section className="library-arrange-zone" aria-label={t('Top of library')}>
                     <p className="library-arrange-label">
                         <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                        Top of library
+                        {t('Top of library')}
                     </p>
                     <div ref={rowRef} className="library-arrange-row">
                         {top.map((card, index) => (
@@ -189,8 +196,8 @@ export function LibraryArrange({
                                 }}
                                 title={
                                     split
-                                        ? `${card.name}: drag to move, tap to send away`
-                                        : `${card.name}: drag to move`
+                                        ? t('{name}: drag to move, tap to send away', { name: cardName(card.name) })
+                                        : t('{name}: drag to move', { name: cardName(card.name) })
                                 }
                                 className="library-arrange-card"
                                 style={{ width }}
@@ -204,7 +211,7 @@ export function LibraryArrange({
                                 />
                             </button>
                         ))}
-                        {top.length === 0 && <p className="library-arrange-empty">Nothing stays on top.</p>}
+                        {top.length === 0 && <p className="library-arrange-empty">{t('Nothing stays on top.')}</p>}
                     </div>
                 </section>
 
@@ -222,7 +229,7 @@ export function LibraryArrange({
                                         event.preventDefault();
                                         onInspect(card);
                                     }}
-                                    title={`${card.name}: tap to keep it on top`}
+                                    title={t('{name}: tap to keep it on top', { name: cardName(card.name) })}
                                     className="library-arrange-card"
                                     style={{ width: Math.round(width * 0.8) }}
                                 >
@@ -235,7 +242,7 @@ export function LibraryArrange({
                                 </button>
                             ))}
                             {away.length === 0 && (
-                                <p className="library-arrange-empty">Tap a card above to send it here.</p>
+                                <p className="library-arrange-empty">{t('Tap a card above to send it here.')}</p>
                             )}
                         </div>
                     </section>
@@ -249,10 +256,10 @@ export function LibraryArrange({
                         className="btn-primary rounded px-6 py-2 text-sm font-semibold disabled:opacity-50"
                     >
                         {running
-                            ? 'Placing…'
+                            ? t('Placing…')
                             : split
-                              ? `Confirm: ${top.length} on top, ${away.length} away`
-                              : 'Confirm order'}
+                              ? t('Confirm: {count} on top, {count2} away', { count: top.length, count2: away.length })
+                              : t('Confirm order')}
                     </button>
                 </div>
             </div>

@@ -5,6 +5,7 @@ import com.manaforge.decks.DeckRecord;
 import com.manaforge.decks.DeckRepository;
 import com.manaforge.engine.api.EngineTypes.MatchRecord;
 import com.manaforge.engine.api.MatchJournal;
+import com.manaforge.engine.tutorial.Tutorial;
 import com.manaforge.tables.TableRepository.SeatRow;
 import com.manaforge.tables.TableRequests.CreateTableRequest;
 import com.manaforge.tables.TableRequests.UpdateTableRequest;
@@ -19,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Base64;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -38,6 +40,7 @@ public class TableService {
     private static final int DEFAULT_PLAYERS = 2;
     private static final int MIN_PLAYERS = 2;
     private static final int MAX_PLAYERS = 4;
+    private static final int MAX_NAME = 80;
     private static final int LIST_LIMIT = 20;
     private static final int CODE_ATTEMPTS = 100;
     private static final int DEFAULT_LIFE = 20;
@@ -88,7 +91,7 @@ public class TableService {
 
     @Transactional
     public GameTable create(AuthPrincipal principal, CreateTableRequest in) {
-        String format = in.format() == null || in.format().isBlank() ? DEFAULT_FORMAT : in.format().strip();
+        String format = in.format() == null || in.format().isBlank() ? DEFAULT_FORMAT : playable(in.format().strip());
         int startingLife = in.startingLife() != null ? in.startingLife() : defaultLife(format);
         int players = in.maxPlayers() == null ? DEFAULT_PLAYERS : in.maxPlayers();
         if (players < MIN_PLAYERS || players > MAX_PLAYERS) {
@@ -103,6 +106,53 @@ public class TableService {
         GameTable created = tables.findById(id).orElseThrow();
         events.changed(created.code());
         return created;
+    }
+
+    /**
+     * A new table for the tutorial: the person against the easy bot. It stays out of the lobby list, and the ones the
+     * person left open close, so starting over never leaves two.
+     */
+    @Transactional
+    public GameTable createTutorial(AuthPrincipal principal) {
+        tables.openTutorials(principal.id()).forEach(old -> close(principal, old.code()));
+        long id = tables.insert(freeCode(), principal.id(), Tutorial.TABLE_NAME, Tutorial.FORMAT, MIN_PLAYERS,
+                Tutorial.STARTING_LIFE, DeckRules.of(null, null, null), null);
+        tables.insertSeats(id, principal.id(), MIN_PLAYERS);
+        tables.makeBot(id, 1, "easy", Tutorial.BOT_NAME, null);
+        tables.setInviteToken(id, newInviteToken());
+        return tables.findById(id).orElseThrow();
+    }
+
+    /** Who sits at a table made by a draft: a person, or a bot with this name, and the deck they drafted. */
+    public record DraftedSeat(Long userId, String botName, long deckId) {}
+
+    /** A new table for people and bots who drafted together, with everybody seated and their decks chosen. */
+    @Transactional
+    public GameTable createDrafted(AuthPrincipal principal, String name, String format, int life,
+            List<DraftedSeat> seats, String level) {
+        String botLevel = level == null ? DEFAULT_BOT_LEVEL : botLevel(level);
+        String title = name.length() > MAX_NAME ? name.substring(0, MAX_NAME) : name;
+        long id = tables.insert(freeCode(), principal.id(), title, format, seats.size(), life,
+                DeckRules.of(null, null, null), null);
+        tables.insertSeats(id, principal.id(), seats.size());
+        for (int seat = 0; seat < seats.size(); seat++) {
+            DraftedSeat player = seats.get(seat);
+            if (player.userId() == null) {
+                tables.makeBot(id, seat, botLevel, player.botName(), BotPersonas.pick(Set.of()).sleeve());
+            } else if (seat > 0) {
+                tables.occupy(id, seat, player.userId());
+            }
+            tables.setSeatDeck(id, seat, player.deckId());
+        }
+        tables.setInviteToken(id, newInviteToken());
+        GameTable created = tables.findById(id).orElseThrow();
+        events.changed(created.code());
+        return created;
+    }
+
+    /** A bot's name that is not among those taken. */
+    public static String botName(Collection<String> taken) {
+        return BotPersonas.pick(taken).name();
     }
 
     /** The table with its seats. Only the host is sent the invite link. */
@@ -121,7 +171,7 @@ public class TableService {
         tables.updateSettings(
                 table.id(),
                 in.name() == null ? table.name() : text("name", in.name()),
-                in.format() == null ? table.format() : text("format", in.format()),
+                in.format() == null ? table.format() : playable(text("format", in.format())),
                 in.startingLife() == null ? table.startingLife() : in.startingLife(),
                 DeckRules.of(
                         in.bracketMin() == null ? table.bracketMin() : in.bracketMin(),
@@ -453,6 +503,14 @@ public class TableService {
             }
         }
         throw ApiException.conflict("No free table code was found. Try again.");
+    }
+
+    /** The tutorial has its own way in: a table with its format but other seats would start without decks. */
+    private static String playable(String format) {
+        if (Tutorial.FORMAT.equalsIgnoreCase(format)) {
+            throw ApiException.invalid("format", "Choose a format ManaForge plays.");
+        }
+        return format;
     }
 
     private static String newInviteToken() {

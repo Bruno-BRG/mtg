@@ -3,8 +3,11 @@ import { createPortal } from 'react-dom';
 import { catalogImageUrl, fallBackToScryfallImage, scryfallLargeImageUrl } from '../../../lib/cardArt';
 import { useHoverCardWidth } from '../../../lib/tablePrefs';
 import type { StackItem } from '../../../types/match';
+import { cardName } from '../../../lib/cardWords';
+import { serverText } from '../../../lib/serverText';
+import { t } from '../../../lib/i18n';
 
-const STACK_VERB = { spell: 'Casting', ability: 'Activating', trigger: 'Triggered' } as const;
+const STACK_VERB = { spell: t('Casting'), ability: t('Activating'), trigger: t('Triggered') } as const;
 
 const plainStackText = (text: string) => text.replace(/\s*\(\d+\)/g, '').trim();
 
@@ -46,16 +49,16 @@ export function DockStack({ stack, mySeat, seatName, compact, plateBeside, busy,
         return () => window.removeEventListener('pointerdown', close);
     }, [zoomed]);
 
-    const targets = top.targets.map(plainStackText).filter(Boolean);
+    const targets = top.targets.map(plainStackText).filter(Boolean).map(serverText);
     const below = [...stack].reverse().slice(1);
-    const text = plainStackText(top.description);
+    const text = serverText(plainStackText(top.description));
     const art = top.scryfall_id ? catalogImageUrl(top.scryfall_id, 'normal') : null;
     return (
         <div
             className="stage-topstack"
             data-compact={compact ? '' : undefined}
             data-plate-beside={plateBeside ? '' : undefined}
-            aria-label="Stack"
+            aria-label={t('Stack')}
             role="group"
         >
             <button
@@ -64,7 +67,7 @@ export function DockStack({ stack, mySeat, seatName, compact, plateBeside, busy,
                 data-stack-top="true"
                 className="stage-topstack-card"
                 title={text}
-                aria-label={`See ${top.name}`}
+                aria-label={t('See {name}', { name: cardName(top.name) })}
                 onPointerEnter={(event) => {
                     byMouse.current = event.pointerType === 'mouse';
                     if (byMouse.current) setZoomed(true);
@@ -88,17 +91,20 @@ export function DockStack({ stack, mySeat, seatName, compact, plateBeside, busy,
             </button>
             <div className="stage-topstack-words">
                 <span className="stage-topstack-who">
-                    {top.controller_seat === mySeat ? 'You' : seatName(top.controller_seat)} · {STACK_VERB[top.kind]}
+                    {top.controller_seat === mySeat ? t('You') : seatName(top.controller_seat)} · {STACK_VERB[top.kind]}
                 </span>
-                <b>{top.name}</b>
+                <b>{cardName(top.name)}</b>
                 {targets.length > 0 && (
                     <span className="stage-topstack-targets">
-                        <i>{targets.length === 1 ? 'Target' : 'Targets'}:</i> {targets.join(', ')}
+                        <i>{targets.length === 1 ? t('Target') : t('Targets')}:</i> {targets.join(', ')}
                     </span>
                 )}
                 {below.length > 0 && (
-                    <span className="stage-topstack-below" title={below.map((item) => item.name).join(', ')}>
-                        {below.length} underneath: {below.map((item) => item.name).join(', ')}
+                    <span className="stage-topstack-below" title={below.map((item) => cardName(item.name)).join(', ')}>
+                        {t('{count} underneath: {value}', {
+                            count: below.length,
+                            value: below.map((item) => cardName(item.name)).join(', '),
+                        })}
                     </span>
                 )}
             </div>
@@ -108,9 +114,11 @@ export function DockStack({ stack, mySeat, seatName, compact, plateBeside, busy,
                     className="stage-dock-clear stage-topstack-always"
                     disabled={busy}
                     onClick={onAlwaysResolve}
-                    title="Pass for it by itself whenever it is on the stack, until the match ends or you clear automations"
+                    title={t(
+                        'Pass for it by itself whenever it is on the stack, until the match ends or you clear automations',
+                    )}
                 >
-                    Always resolve this {top.kind === 'trigger' ? 'trigger' : 'ability'}
+                    {top.kind === 'trigger' ? t('Always resolve this trigger') : t('Always resolve this ability')}
                 </button>
             )}
             {zoomed && top.scryfall_id && <StackZoom item={top} anchor={card.current} />}
@@ -142,7 +150,7 @@ function StackZoom({ item, anchor }: { item: StackItem; anchor: HTMLElement | nu
             className="stage-topstack-zoom"
             style={at}
             src={scryfallLargeImageUrl(id) ?? catalogImageUrl(id, 'normal')}
-            alt={item.name}
+            alt={cardName(item.name)}
             onError={(event) => {
                 const el = event.currentTarget;
                 if (el.dataset.fb === '1') return fallBackToScryfallImage(event, id, 'normal');

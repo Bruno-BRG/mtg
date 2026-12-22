@@ -8,6 +8,9 @@ import { ProxyCard } from '../../ProxyCard';
 import { SleeveBack } from '../../SleeveBack';
 import { LifeChange } from '../TableCues';
 import { PileStack } from './HoloBoard';
+import { cardName } from '../../../lib/cardWords';
+import { serverText } from '../../../lib/serverText';
+import { t } from '../../../lib/i18n';
 
 /** Each seat's colour on the table: the viewer red, the opponents blue, green and teal, as in the prototype. */
 export const SEAT_TINTS = ['#4fa3ff', '#3fd08a', '#3fd6e0'];
@@ -71,7 +74,7 @@ export function Zones({
                     type="button"
                     className="stage-zone"
                     style={at('library')}
-                    title={`Library: ${library}. Open your decklist`}
+                    title={t('Library: {library}. Open your decklist', { library })}
                     data-library-seat={seat}
                     data-empty={library === 0 ? '' : undefined}
                     onClick={onOpenDeck}
@@ -89,7 +92,11 @@ export function Zones({
                 <div
                     className="stage-zone"
                     style={at('library')}
-                    title={library === 0 ? 'Library: empty. Drawing from it loses the game.' : `Library: ${library}`}
+                    title={
+                        library === 0
+                            ? t('Library: empty. Drawing from it loses the game.')
+                            : t('Library: {library}', { library })
+                    }
                     data-library-seat={seat}
                     data-empty={library === 0 ? '' : undefined}
                 >
@@ -108,7 +115,7 @@ export function Zones({
                 className="stage-zone"
                 style={at('graveyard')}
                 data-graveyard-seat={seat}
-                title={`Graveyard: ${graveyard.length}`}
+                title={t('Graveyard: {count}', { count: graveyard.length })}
                 onClick={() => onOpen('graveyard')}
             >
                 <PileStack count={graveyard.length}>
@@ -116,12 +123,12 @@ export function Zones({
                         {top?.scryfall_id ? (
                             <img
                                 src={catalogImageUrl(top.scryfall_id, real ? 'normal' : 'art_crop')}
-                                alt={top.name}
+                                alt={cardName(top.name)}
                                 data-whole={real ? '' : undefined}
                             />
                         ) : top ? (
                             // No picture for the top card (a token, say): its name on a dark face, not the pile's paper.
-                            <span className="stage-gy-name">{top.name}</span>
+                            <span className="stage-gy-name">{cardName(top.name)}</span>
                         ) : null}
                     </div>
                 </PileStack>
@@ -131,7 +138,7 @@ export function Zones({
                 type="button"
                 className="stage-zone"
                 style={at('exile')}
-                title={`Exile: ${exile}`}
+                title={t('Exile: {exile}', { exile })}
                 onClick={() => onOpen('exile')}
             >
                 <PileStack count={exile}>
@@ -159,8 +166,8 @@ export function CommandZone({
     children: ReactNode;
 }) {
     return (
-        <div className="stage-cmdz" style={{ left: x, top: y }} title={label ? undefined : 'Commander'}>
-            {label && <div className="stage-cmdl">Commander</div>}
+        <div className="stage-cmdz" style={{ left: x, top: y }} title={label ? undefined : t('Commander')}>
+            {label && <div className="stage-cmdl">{t('Commander')}</div>}
             {children}
         </div>
     );
@@ -236,7 +243,11 @@ export function SeatPlate({
             data-seat-target={seat}
             role={targetable ? 'button' : 'group'}
             tabIndex={targetable ? 0 : undefined}
-            aria-label={targetable ? `Target ${name}` : `${name}, ${life} life, ${hand} cards in hand`}
+            aria-label={
+                targetable
+                    ? t('Target {name}', { name })
+                    : t('{name}, {life} life, {hand} cards in hand', { name, life, hand })
+            }
             onClick={targetable ? onTarget : undefined}
             onKeyDown={(e) => {
                 if (targetable && (e.key === 'Enter' || e.key === ' ')) {
@@ -260,17 +271,17 @@ export function SeatPlate({
                     (icon ?? (bot ? <Bot className="h-1/2 w-1/2" /> : <UserRound className="h-1/2 w-1/2" />))
                 )}
             </span>
-            <b className="stage-plate-name" title={bot ? `${name} (bot)` : name}>
+            <b className="stage-plate-name" title={bot ? t('{name} (bot)', { name }) : name}>
                 {name}
             </b>
             {piles}
-            <span className={`stage-plate-life${shaking ? ' life-hit-shake' : ''}`} title="Life">
+            <span className={`stage-plate-life${shaking ? ' life-hit-shake' : ''}`} title={t('Life')}>
                 {life}
                 <LifeChange life={life} />
             </span>
             {commanderDamage}
             <SeatClock clock={clock} seat={seat} className="stage-plate-bank" />
-            <span className="stage-plate-hand" data-hand-seat={seat} title={`Hand: ${hand} cards`}>
+            <span className="stage-plate-hand" data-hand-seat={seat} title={t('Hand: {hand} cards', { hand })}>
                 <span className="stage-plate-sleeve">
                     <SleeveBack sleeveId={sleeveId} compact />
                 </span>
@@ -300,7 +311,11 @@ export function CommanderDamageBadges({
     return (
         <span className="stage-plate-cmdrs">
             {dealt.map((entry) => {
-                const text = `Commander damage from ${entry.name}: ${entry.damage} of ${entry.lethal}`;
+                const text = t('Commander damage from {name}: {damage} of {lethal}', {
+                    name: cardName(entry.name),
+                    damage: entry.damage,
+                    lethal: entry.lethal,
+                });
                 return (
                     <span
                         key={entry.card_id}
@@ -357,7 +372,11 @@ export function PlatePiles({
         <span className="stage-plate-piles">
             <span
                 className="stage-plate-pile"
-                title={library === 0 ? 'Library: empty. Drawing from it loses the game.' : `Library: ${library}`}
+                title={
+                    library === 0
+                        ? t('Library: empty. Drawing from it loses the game.')
+                        : t('Library: {library}', { library })
+                }
                 data-library-seat={seat}
                 data-empty={library === 0 ? '' : undefined}
             >
@@ -369,7 +388,7 @@ export function PlatePiles({
             <button
                 type="button"
                 className="stage-plate-pile"
-                title={`Graveyard: ${graveyard.length}`}
+                title={t('Graveyard: {count}', { count: graveyard.length })}
                 onClick={open('graveyard')}
                 data-graveyard-seat={seat}
             >
@@ -380,7 +399,12 @@ export function PlatePiles({
                 </span>
                 {graveyard.length}
             </button>
-            <button type="button" className="stage-plate-pile" title={`Exile: ${exile}`} onClick={open('exile')}>
+            <button
+                type="button"
+                className="stage-plate-pile"
+                title={t('Exile: {exile}', { exile })}
+                onClick={open('exile')}
+            >
                 <span className="stage-plate-mini stage-plate-mini-ex" />
                 {exile}
             </button>
@@ -430,13 +454,18 @@ export function GameLog({
     return (
         <div className="stage-hud stage-hud-live stage-logbox" style={{ left: right - LOG_WIDTH, top: y }}>
             <div className="stage-logbox-head">
-                <span>Game log</span>
-                <button type="button" className="stage-logbox-close" onClick={onClose} aria-label="Close the game log">
-                    Close
+                <span>{t('Game log')}</span>
+                <button
+                    type="button"
+                    className="stage-logbox-close"
+                    onClick={onClose}
+                    aria-label={t('Close the game log')}
+                >
+                    {t('Close')}
                 </button>
             </div>
-            <ol className="stage-logpanel" aria-label="Game log">
-                {lines.length === 0 && <li className="stage-log">Nothing has happened yet.</li>}
+            <ol className="stage-logpanel" aria-label={t('Game log')}>
+                {lines.length === 0 && <li className="stage-log">{t('Nothing has happened yet.')}</li>}
                 {lines.map((line, i) => {
                     const card = line.card_id != null && cardIndex ? (cardIndex.get(line.card_id) ?? null) : null;
                     const count = line.count ?? 1;
@@ -452,17 +481,17 @@ export function GameLog({
                                 <button
                                     type="button"
                                     className="stage-log-card"
-                                    aria-label={`Show ${card.name}`}
+                                    aria-label={t('Show {name}', { name: cardName(card.name) })}
                                     onMouseEnter={() => setHovered(card)}
                                     onMouseLeave={() => setHovered(null)}
                                     onFocus={() => setHovered(card)}
                                     onBlur={() => setHovered(null)}
                                     onClick={() => onShowCard?.(card)}
                                 >
-                                    {line.text}
+                                    {serverText(line.text)}
                                 </button>
                             ) : (
-                                line.text
+                                serverText(line.text)
                             )}
                             {count > 1 && <span className="stage-log-count"> (×{count})</span>}
                         </li>
@@ -507,24 +536,24 @@ export function EffectsChip({
     const [open, setOpen] = useState(false);
     if (effects.length === 0) return null;
     const panel = open && (
-        <ul className="stage-logpanel stage-effects" aria-label="Effects in force">
+        <ul className="stage-logpanel stage-effects" aria-label={t('Effects in force')}>
             {effects.map((effect) => (
                 <li key={effect.card_id} className="stage-effect">
                     <div className="stage-effect-head">
                         {onShow ? (
                             <button type="button" onClick={() => onShow(effect)}>
-                                {effect.name}
+                                {cardName(effect.name)}
                             </button>
                         ) : (
-                            <b>{effect.name}</b>
+                            <b>{cardName(effect.name)}</b>
                         )}
                         <small>
-                            {effect.controller_seat === mySeat ? 'You' : seatName(effect.controller_seat)}
-                            {effect.zone !== 'battlefield' ? ' · ' + effect.zone : ''}
+                            {effect.controller_seat === mySeat ? t('You') : seatName(effect.controller_seat)}
+                            {effect.zone !== 'battlefield' ? ' · ' + serverText(effect.zone) : ''}
                         </small>
                     </div>
                     {effect.texts.map((text) => (
-                        <p key={text}>{text}</p>
+                        <p key={text}>{serverText(text)}</p>
                     ))}
                 </li>
             ))}
@@ -541,8 +570,12 @@ export function EffectsChip({
                 className="stage-logbtn stage-effectsbtn"
                 onClick={() => setOpen((o) => !o)}
                 aria-expanded={open}
-                aria-label={`${effects.length} effect${effects.length === 1 ? '' : 's'} in force`}
-                title="Cards whose abilities change the game right now"
+                aria-label={
+                    effects.length === 1
+                        ? t('{count} effect in force', { count: effects.length })
+                        : t('{count} effects in force', { count: effects.length })
+                }
+                title={t('Cards whose abilities change the game right now')}
             >
                 <span className="stage-effects-mark" aria-hidden="true">
                     !
