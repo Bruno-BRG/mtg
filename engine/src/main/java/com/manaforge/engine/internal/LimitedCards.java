@@ -1,5 +1,7 @@
 package com.manaforge.engine.internal;
 
+import static java.util.stream.Collectors.toList;
+
 import com.manaforge.engine.api.EngineTypes.CardRef;
 import forge.card.CardAiHints;
 import forge.card.CardRules;
@@ -154,7 +156,7 @@ final class LimitedCards {
         ColorSet played = chosen.stream().map(LimitedCards::colors).reduce(ColorSet.C, ColorSet::combine);
         // A pool too thin in every pair plays one more land, and then its best other cards.
         rest(pool, chosen).stream().filter(card -> !card.getRules().getType().isLand())
-                .sorted(Comparator.comparingDouble(this::worth).reversed())
+                .sorted(Comparator.comparing(this::worth, Comparator.reverseOrder()))
                 .limit(Math.max(0, DECK_SIZE - LANDS - 1 - chosen.size())).forEach(chosen::add);
         rest(pool, chosen).stream()
                 .filter(card -> card.getRules().getType().isLand() && !card.getRules().getType().isBasicLand())
@@ -167,7 +169,8 @@ final class LimitedCards {
     private List<PaperCard> spells(List<PaperCard> pool, ColorSet pair) {
         var ranked = pool.stream()
                 .filter(card -> !card.getRules().getType().isLand() && colors(card).hasNoColorsExcept(pair))
-                .sorted(Comparator.comparingDouble(this::worth).reversed()).toList();
+                .sorted(Comparator.comparing(this::worth, Comparator.reverseOrder()))
+                .collect(toList());
         var chosen = new ArrayList<PaperCard>();
         int others = 0;
         int big = 0;
@@ -220,7 +223,7 @@ final class LimitedCards {
         }
         // What rounding down left goes to the colours it cost the most.
         Integer[] byLoss = {0, 1, 2, 3, 4};
-        Arrays.sort(byLoss, Comparator.comparingInt((Integer i) -> missing * symbols[i] % total).reversed());
+        Arrays.sort(byLoss, Comparator.comparing(i -> missing * symbols[i] % total, Comparator.reverseOrder()));
         for (int i = 0; given < missing; i++, given++) {
             lands[byLoss[i % byLoss.length]]++;
         }

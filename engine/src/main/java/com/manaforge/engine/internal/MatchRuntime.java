@@ -1,5 +1,7 @@
 package com.manaforge.engine.internal;
 
+import static java.util.stream.Collectors.toList;
+
 import com.manaforge.engine.api.EngineExceptions.EngineUnavailable;
 import com.manaforge.engine.api.EngineExceptions.IllegalChoice;
 import com.manaforge.engine.api.EngineExceptions.StaleChoice;
@@ -254,7 +256,7 @@ final class MatchRuntime {
 
     private List<Integer> judgedBy(List<Player> players, int seat) {
         try {
-            return Arrays.stream(WinChances.judgedBy(game, players, seat)).boxed().toList();
+            return Arrays.stream(WinChances.judgedBy(game, players, seat)).boxed().collect(toList());
         } catch (RuntimeException unreadable) {
             // Forge's board score plays the coming combat on a copy, and a rare card breaks the copy (docs/BOTS.md).
             return List.of();

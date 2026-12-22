@@ -1,5 +1,7 @@
 package com.manaforge.engine.draft;
 
+import static java.util.stream.Collectors.toList;
+
 import com.manaforge.engine.api.EngineCatalog;
 import com.manaforge.engine.api.EngineTypes.PackCard;
 
@@ -179,7 +181,7 @@ public final class DraftPod {
     private State state() {
         return new State(kind, set, round, places.stream()
                 .map(place -> new Seat(place.bot, List.copyOf(place.pool),
-                        place.packs.stream().map(List::copyOf).toList(), place.since))
-                .toList());
+                        place.packs.stream().map(List::copyOf).collect(toList()), place.since))
+                .collect(toList()));
     }
 }

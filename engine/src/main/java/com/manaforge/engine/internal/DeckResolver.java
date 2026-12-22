@@ -1,5 +1,7 @@
 package com.manaforge.engine.internal;
 
+import static java.util.stream.Collectors.toList;
+
 import com.manaforge.engine.api.EngineCatalog;
 import com.manaforge.engine.api.EngineExceptions.EngineUnavailable;
 import com.manaforge.engine.api.EngineExceptions.UnsupportedDeck;
@@ -253,7 +255,7 @@ final class DeckResolver implements EngineCatalog {
                         new SimpleDateFormat("yyyy-MM-dd").format(edition.getDate())));
             }
         }
-        sets.sort(Comparator.comparing(BoosterSet::released).reversed().thenComparing(BoosterSet::name));
+        sets.sort(Comparator.comparing(BoosterSet::released, Comparator.reverseOrder()).thenComparing(BoosterSet::name));
         return List.copyOf(sets);
     }
 
@@ -310,7 +312,7 @@ final class DeckResolver implements EngineCatalog {
         var boosters = FModel.getMagicDb().getBoosters();
         List<String> sets = FModel.getFormats().getStandard().getAllowedSetCodes().stream()
                 .filter(code -> boosters.get(code) != null)
-                .toList();
+                .collect(toList());
         if (sets.isEmpty()) {
             throw new EngineUnavailable("Forge has no Standard booster to open.");
         }
@@ -320,7 +322,7 @@ final class DeckResolver implements EngineCatalog {
     private static List<PackCard> boosterPack(String set) {
         return BoosterGenerator.getBoosterPack(FModel.getMagicDb().getBoosters().get(set)).stream()
                 .map(card -> new PackCard(card.getName(), card.getEdition(), card.getCollectorNumber()))
-                .toList();
+                .collect(toList());
     }
 
     private void requireReady() {
