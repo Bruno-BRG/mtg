@@ -77,7 +77,7 @@ function between(a: DOMRect, b: DOMRect, inset = 2): { from: [number, number]; t
 }
 
 /** Where each combat and targeting arrow runs now, read from the cards' current boxes. */
-function measure(combat: CombatLine[], stack: StackItem[], players: PlayerView[], collapsed: boolean): ArrowSegment[] {
+function measure(combat: CombatLine[], stack: StackItem[], players: PlayerView[]): ArrowSegment[] {
     const next: ArrowSegment[] = [];
     const colors = fightColors(combat);
     for (const line of combat) {
@@ -147,9 +147,7 @@ function measure(combat: CombatLine[], stack: StackItem[], players: PlayerView[]
             const t = candidates[0];
             next.push({
                 key: `stk-${idx}`,
-                from: collapsed
-                    ? [origin.left + origin.width * 0.25, origin.bottom]
-                    : [t.left > origin.right ? origin.right : origin.left, origin.top + origin.height * 0.45],
+                from: [t.left > origin.right ? origin.right : origin.left, origin.top + origin.height * 0.45],
                 to: [t.right - Math.min(30, t.width / 4), t.top - 4],
                 color: TARGET_VIOLET,
                 loose: true,
@@ -248,7 +246,6 @@ interface TableArrowsProps {
     players: PlayerView[];
     /** Screen pixels per design pixel of the stage, so the arrows keep the prototype's thickness. */
     scale?: number;
-    collapsed: boolean;
 }
 
 /**
@@ -257,7 +254,7 @@ interface TableArrowsProps {
  * while aiming or dragging.
  */
 export const TableArrows: React.FC<TableArrowsProps> = React.memo((props) => {
-    const { combat, stack, players, scale = 1, collapsed } = props;
+    const { combat, stack, players, scale = 1 } = props;
     const aiming = aimingArrow.use();
     const [segments, setSegments] = useState<ArrowSegment[]>([]);
     const latest = useRef({ combat, stack, players });
@@ -285,7 +282,7 @@ export const TableArrows: React.FC<TableArrowsProps> = React.memo((props) => {
         let burstUntil = 0;
 
         const frame = (now: number) => {
-            const next = measure(latest.current.combat, latest.current.stack, latest.current.players, collapsed);
+            const next = measure(latest.current.combat, latest.current.stack, latest.current.players);
             const signature = next
                 .map((seg) => `${seg.key}:${seg.from.map(Math.round).join(' ')},${seg.to.map(Math.round).join(' ')}`)
                 .join('|');
@@ -325,7 +322,7 @@ export const TableArrows: React.FC<TableArrowsProps> = React.memo((props) => {
             document.removeEventListener('animationend', onMotion, true);
             document.removeEventListener('visibilitychange', onVisibility);
         };
-    }, [combatKey, stackKey, hasStaticArrows, collapsed, scale]);
+    }, [combatKey, stackKey, hasStaticArrows, scale]);
 
     const all: ArrowSegment[] = aiming
         ? [

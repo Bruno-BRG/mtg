@@ -5,28 +5,6 @@
 @import './stage.css';
 @reference './app.css';
 
-/* Leave the portraits and the path to them exposed beside a targeted spell. */
-@media (orientation: landscape) and (max-width: 1250px) {
-    .stack-overlay[data-targeted] {
-        justify-content: flex-end;
-    }
-    .stack-overlay[data-targeted] > div {
-        flex-direction: row;
-        gap: 2vw;
-    }
-    .stack-overlay[data-targeted] [data-stack-top] {
-        max-width: 26vw;
-    }
-    .stack-overlay[data-targeted] .stack-actions {
-        max-width: 37vw;
-    }
-    .stack-summary[data-targeted] {
-        left: 60%;
-        width: max-content;
-        max-width: 48vw;
-    }
-}
-
 .choice-shade {
     background: radial-gradient(ellipse at center, #131827b0, #04050bee);
 }
@@ -1101,6 +1079,20 @@
 .result-draw .result-icon {
     color: var(--color-ink);
     background: var(--color-surface-3, #2a2722);
+}
+/* A phone in landscape has 390 px of height: the panel tightens so its title and every button fit. */
+html[data-device='phone'][data-orientation='landscape'] .result-panel {
+    width: min(640px, 100%);
+    gap: 10px;
+    padding-block: 16px;
+}
+html[data-device='phone'][data-orientation='landscape'] .result-icon {
+    width: 52px;
+    height: 52px;
+}
+html[data-device='phone'][data-orientation='landscape'] .result-title {
+    font-size: 36px;
+    line-height: 40px;
 }
 .result-bar {
     background: rgb(18 16 13 / 0.95);

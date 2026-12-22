@@ -228,6 +228,42 @@ class TableRepository {
                 .optional();
     }
 
+    /** Lets a person watch the table's matches. The caller holds the table's lock and checked they are not in the list. */
+    void addWatcher(long tableId, long userId) {
+        jdbc.sql("INSERT INTO table_watchers (table_id, user_id) VALUES (:tableId, :userId)")
+                .param("tableId", tableId)
+                .param("userId", userId)
+                .update();
+    }
+
+    boolean watches(long tableId, long userId) {
+        return jdbc.sql("SELECT COUNT(*) FROM table_watchers WHERE table_id = :tableId AND user_id = :userId")
+                .param("tableId", tableId)
+                .param("userId", userId)
+                .query(Long.class)
+                .single() > 0;
+    }
+
+    void removeWatcher(long tableId, long userId) {
+        jdbc.sql("DELETE FROM table_watchers WHERE table_id = :tableId AND user_id = :userId")
+                .param("tableId", tableId)
+                .param("userId", userId)
+                .update();
+    }
+
+    void clearWatchers(long tableId) {
+        jdbc.sql("DELETE FROM table_watchers WHERE table_id = :tableId").param("tableId", tableId).update();
+    }
+
+    /** The names of the people who may watch the table, in alphabetical order. */
+    List<String> watcherNames(long tableId) {
+        return jdbc.sql("SELECT u.name FROM table_watchers w JOIN users u ON u.id = w.user_id "
+                        + "WHERE w.table_id = :tableId ORDER BY u.name, u.id")
+                .param("tableId", tableId)
+                .query(String.class)
+                .list();
+    }
+
     /** Every seat with what it holds. The table's own rows are read in one pass. */
     List<SeatRow> seatRows(long tableId) {
         return seatRowsFor(List.of(tableId)).getOrDefault(tableId, List.of());

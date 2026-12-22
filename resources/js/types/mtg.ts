@@ -156,6 +156,10 @@ export interface TableState {
     seats: Seat[];
     match_status: string | null;
     last_match: LastMatch | null;
+    /** The caller may watch this table's matches without a seat. Older servers leave this and watchers out. */
+    watching?: boolean;
+    /** The names of everyone who may watch, so the players know who can see their table. */
+    watchers?: string[];
     invite_token?: string | null;
 }
 

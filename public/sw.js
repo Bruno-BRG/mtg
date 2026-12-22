@@ -42,6 +42,18 @@ self.addEventListener('fetch', (event) => {
     }
 });
 
+// A turn alert (resources/js/lib/turnAlerts.ts) brings back the tab of its table, or opens it.
+self.addEventListener('notificationclick', (event) => {
+    event.notification.close();
+    const path = event.notification.data?.path ?? '/';
+    event.waitUntil(
+        self.clients.matchAll({ type: 'window' }).then((tabs) => {
+            const tab = tabs.find((client) => new URL(client.url).pathname === path);
+            return tab ? tab.focus() : self.clients.openWindow(path);
+        }),
+    );
+});
+
 // Pages come from the network so a new deploy is seen at once; the cached shell answers when offline.
 async function networkThenShell(request) {
     const cache = await caches.open(CACHE);

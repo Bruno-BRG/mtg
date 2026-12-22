@@ -14,6 +14,10 @@ interface StageMenuProps {
     viewerIsHost: boolean;
     canCloseTable: boolean;
     muted: boolean;
+    /** Whether the table vibrates; null on a device that cannot. */
+    haptics: boolean | null;
+    /** Whether a notification says the table waits, while the page is away; null where there are none to show. */
+    turnAlerts: boolean | null;
     autoPayMana: boolean;
     fullControl: { on: boolean; available: boolean };
     /** Letting the bot play this seat's turn, in a match against bots only; null elsewhere. */
@@ -21,12 +25,20 @@ interface StageMenuProps {
     onCloseTable: () => void;
     onConcede: () => void;
     onToggleMute: () => void;
+    onToggleHaptics: () => void;
+    onToggleTurnAlerts: () => void;
     onToggleAutoPay: () => void;
     onToggleFullControl: () => void;
     hideOpponentEmotes: boolean;
     onToggleOpponentEmotes: () => void;
     onEmote: (emote: EmoteId) => void;
     onShowLog: () => void;
+    /** For someone who only watches: the other seats the table can be seen from. Null for a player. */
+    watching: { sides: { seat: number; name: string }[]; onSide: (seat: number) => void } | null;
+    /** Who may watch this table without a seat. */
+    watchers: string[];
+    /** Copies the link that lets a friend watch; null when the viewer has no link to give. */
+    onCopyWatchLink: (() => void) | null;
 }
 
 /** The table settings button (settings() in the prototype) and what it opens: the table's switches and exits. */
@@ -103,6 +115,21 @@ export function StageMenu(props: StageMenuProps) {
                     <button type="button" role="menuitem" onClick={run(props.onShowLog)}>
                         Game log
                     </button>
+                    {props.watching?.sides.map((side) => (
+                        <button
+                            key={side.seat}
+                            type="button"
+                            role="menuitem"
+                            onClick={run(() => props.watching?.onSide(side.seat))}
+                        >
+                            Watch from {side.name}'s side
+                        </button>
+                    ))}
+                    {props.onCopyWatchLink && (
+                        <button type="button" role="menuitem" onClick={run(props.onCopyWatchLink)}>
+                            Copy watch link
+                        </button>
+                    )}
                     <Link to="/" role="menuitem">
                         Lobby
                     </Link>
@@ -124,7 +151,7 @@ export function StageMenu(props: StageMenuProps) {
                             Close table
                         </button>
                     )}
-                    {!props.finished && (
+                    {!props.finished && !props.watching && (
                         <button
                             type="button"
                             role="menuitem"
@@ -144,24 +171,51 @@ export function StageMenu(props: StageMenuProps) {
                     >
                         Sound <span className="stage-menu-value">{props.muted ? 'Off' : 'On'}</span>
                     </button>
-                    <button
-                        type="button"
-                        role="menuitemcheckbox"
-                        aria-checked={props.autoPayMana}
-                        onClick={props.onToggleAutoPay}
-                    >
-                        Auto-tap mana <span className="stage-menu-value">{props.autoPayMana ? 'On' : 'Off'}</span>
-                    </button>
-                    <button
-                        type="button"
-                        role="menuitemcheckbox"
-                        aria-checked={props.fullControl.on}
-                        disabled={!props.fullControl.available || props.busy}
-                        title="Stop at every step. Hold Ctrl for it, Ctrl+Shift to keep it on."
-                        onClick={props.onToggleFullControl}
-                    >
-                        Full control <span className="stage-menu-value">{props.fullControl.on ? 'On' : 'Off'}</span>
-                    </button>
+                    {props.haptics !== null && (
+                        <button
+                            type="button"
+                            role="menuitemcheckbox"
+                            aria-checked={props.haptics}
+                            onClick={props.onToggleHaptics}
+                        >
+                            Vibration <span className="stage-menu-value">{props.haptics ? 'On' : 'Off'}</span>
+                        </button>
+                    )}
+                    {!props.watching && props.turnAlerts !== null && (
+                        <button
+                            type="button"
+                            role="menuitemcheckbox"
+                            aria-checked={props.turnAlerts}
+                            title="A notification when the table waits for you and ManaForge is not on screen"
+                            onClick={props.onToggleTurnAlerts}
+                        >
+                            Turn alerts <span className="stage-menu-value">{props.turnAlerts ? 'On' : 'Off'}</span>
+                        </button>
+                    )}
+                    {!props.watching && (
+                        <>
+                            <button
+                                type="button"
+                                role="menuitemcheckbox"
+                                aria-checked={props.autoPayMana}
+                                onClick={props.onToggleAutoPay}
+                            >
+                                Auto-tap mana{' '}
+                                <span className="stage-menu-value">{props.autoPayMana ? 'On' : 'Off'}</span>
+                            </button>
+                            <button
+                                type="button"
+                                role="menuitemcheckbox"
+                                aria-checked={props.fullControl.on}
+                                disabled={!props.fullControl.available || props.busy}
+                                title="Stop at every step. Hold Ctrl for it, Ctrl+Shift to keep it on."
+                                onClick={props.onToggleFullControl}
+                            >
+                                Full control{' '}
+                                <span className="stage-menu-value">{props.fullControl.on ? 'On' : 'Off'}</span>
+                            </button>
+                        </>
+                    )}
                     {props.autopilot && (
                         <button
                             type="button"
@@ -174,24 +228,27 @@ export function StageMenu(props: StageMenuProps) {
                         </button>
                     )}
                     <hr />
-                    <div className="stage-menu-emotes" role="group" aria-label="Quick emotes">
-                        {EMOTES.map((emote) => (
-                            <button key={emote.id} type="button" onClick={run(() => props.onEmote(emote.id))}>
-                                {emote.text}
-                            </button>
-                        ))}
-                    </div>
+                    {!props.watching && (
+                        <div className="stage-menu-emotes" role="group" aria-label="Quick emotes">
+                            {EMOTES.map((emote) => (
+                                <button key={emote.id} type="button" onClick={run(() => props.onEmote(emote.id))}>
+                                    {emote.text}
+                                </button>
+                            ))}
+                        </div>
+                    )}
                     <button
                         type="button"
                         role="menuitemcheckbox"
                         aria-checked={!props.hideOpponentEmotes}
                         onClick={props.onToggleOpponentEmotes}
                     >
-                        Opponents' emotes{' '}
+                        {props.watching ? "Players' emotes" : "Opponents' emotes"}{' '}
                         <span className="stage-menu-value">{props.hideOpponentEmotes ? 'Hidden' : 'Shown'}</span>
                     </button>
                     <p className="stage-menu-status">
                         {props.finished ? 'Match over' : props.live ? 'Live' : 'Reconnecting…'}
+                        {props.watchers.length > 0 && ` · Can watch: ${props.watchers.join(', ')}`}
                     </p>
                 </div>
             )}

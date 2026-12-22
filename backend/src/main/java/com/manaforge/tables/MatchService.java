@@ -107,9 +107,12 @@ public class MatchService {
         }
     }
 
-    /** The caller's view of the open match, from the seat they play. Null when no match is open on the table. */
+    /**
+     * The caller's view of the open match, from the seat they play or as a spectator. Null when no match is open on the
+     * table.
+     */
     public MatchView current(AuthPrincipal principal, String code) {
-        return seatedMatch(principal, code)
+        return followedMatch(principal, code)
                 .map(match -> engine.view(match.matchId(), match.seat()))
                 .orElse(null);
     }
@@ -154,8 +157,23 @@ public class MatchService {
     }
 
     /**
+     * The open match as the caller may follow it: from their own seat, or as a spectator (MatchEngine.SPECTATOR) when
+     * they opened the table's watch link. Empty when no match is open. For reading only: every action goes through
+     * seatedMatch.
+     */
+    public Optional<SeatedMatch> followedMatch(AuthPrincipal principal, String code) {
+        GameTable table = tableService.table(code);
+        Optional<Integer> seat = tables.seatOfUser(table.id(), principal.id());
+        if (seat.isEmpty() && !tableService.mayWatch(principal, table)) {
+            throw ApiException.forbidden("Only players seated at this table, and people they let watch, can see its match.");
+        }
+        return journal.findOpenByTable(code)
+                .map(match -> new SeatedMatch(match.matchId(), seat.orElse(MatchEngine.SPECTATOR)));
+    }
+
+    /**
      * The open match and the caller's seat in it, or empty when no match is open. Only people seated at the table
-     * may follow its match. Seats do not change while a match is open, so the seat found here is the seat they started in.
+     * may act in its match. Seats do not change while a match is open, so the seat found here is the seat they started in.
      */
     public Optional<SeatedMatch> seatedMatch(AuthPrincipal principal, String code) {
         GameTable table = tableService.table(code);

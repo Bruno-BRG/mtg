@@ -5,6 +5,7 @@ import com.manaforge.engine.api.EngineTypes.DeckSpec;
 import com.manaforge.engine.api.EngineTypes.MatchView;
 import com.manaforge.engine.api.EngineTypes.OptionView;
 import com.manaforge.engine.api.EngineTypes.PlayerView;
+import com.manaforge.engine.api.MatchEngine;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -57,6 +58,8 @@ class FaceDownTest {
         assertThat(theirs.stats()).isNull();
         assertThat(theirs.scryfallId()).isNull();
         assertThat(theirs.oracleText()).isNull();
+        CardView watched = byId(engine.view("morph", MatchEngine.SPECTATOR).players().get(0).battlefield(), id);
+        assertThat(watched).as("a spectator gets the opponent's placeholder").isEqualTo(theirs);
 
         view = drive(view, List.of(new Pick("Turn this face up")), state -> notFaceDown(state, id), transcript);
         assertThat(transcript).anySatisfy(line -> assertThat(line)

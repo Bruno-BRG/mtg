@@ -95,7 +95,8 @@ class ViewProjectionEquivalenceTest {
             ClockView clock = ClockView.disabled();
             MatchView[] optimized = projector.projectAll(game, published.revision(), published.status(),
                     published.prompt(), clock);
-            for (int seat = 0; seat < optimized.length; seat++) {
+            // The last view is the spectator's, which belongs to no seat; MatchBoundaryTest covers what it shows.
+            for (int seat = 0; seat < optimized.length - 1; seat++) {
                 MatchView reference = projector.reference(game, seat, published.revision(), published.status(),
                         published.prompt(), clock);
                 assertThat(optimized[seat]).as("seat %d of %s", seat, matchId).isEqualTo(reference);

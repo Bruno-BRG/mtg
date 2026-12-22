@@ -15,6 +15,7 @@ import com.manaforge.engine.api.EngineTypes.Opening;
 import com.manaforge.engine.api.EngineTypes.PromptView;
 import com.manaforge.engine.api.EngineTypes.Selection;
 import com.manaforge.engine.api.EngineTypes.TableState;
+import com.manaforge.engine.api.MatchEngine;
 import com.manaforge.engine.api.MatchJournal;
 import forge.deck.Deck;
 import forge.game.Game;
@@ -151,6 +152,7 @@ final class MatchRuntime {
     private long accepted;
     private long settledRevision;
     private PendingPrompt pending;
+    /** One view per seat in seat order, then the spectator's (see slot). Every published view set has this shape. */
     private final MatchView[] settled;
     private RuntimeException failure;
     // Monitor: every published view set, newest last, so a watcher sees each step of a bot's turn in order.
@@ -195,7 +197,7 @@ final class MatchRuntime {
         this.forgeRevision = forgeRevision;
         this.seed = seed;
         this.seats = List.copyOf(seats);
-        this.settled = new MatchView[seats.size()];
+        this.settled = new MatchView[seats.size() + 1];
         this.fixture = fixture;
         this.resolver = resolver;
         this.projector = projector;
@@ -936,11 +938,16 @@ final class MatchRuntime {
         LOG.log(System.Logger.Level.ERROR, "Match " + matchId + " stopped", failure);
     }
 
-    /** One error view per seat, for a match that stopped before projecting a board. Called under the monitor. */
+    /** Where a viewer's view sits in a published set: the seat itself, or after the last seat for a spectator. */
+    private int slot(int seat) {
+        return seat == MatchEngine.SPECTATOR ? seats.size() : seat;
+    }
+
+    /** One error view per viewer, for a match that stopped before projecting a board. Called under the monitor. */
     private MatchView[] stoppedViews() {
-        var views = new MatchView[seats.size()];
-        for (int seat = 0; seat < views.length; seat++) {
-            views[seat] = new MatchView(matchId, seat, accepted, 0, "", 0, false, null, ERROR,
+        var views = new MatchView[settled.length];
+        for (int seat = MatchEngine.SPECTATOR; seat < seats.size(); seat++) {
+            views[slot(seat)] = new MatchView(matchId, seat, accepted, 0, "", 0, false, null, ERROR,
                     List.of(), List.of(), null, forgeRevision, null, List.of(), List.of(), null,
                     new TableState(null, null, null), List.of(), List.of(), 0L);
         }
@@ -1032,7 +1039,7 @@ final class MatchRuntime {
     MatchView snapshot(int seat) {
         monitor.lock();
         try {
-            MatchView view = settled[seat];
+            MatchView view = settled[slot(seat)];
             if (view == null) {
                 return null;
             }
@@ -1132,11 +1139,11 @@ final class MatchRuntime {
         try {
             while (true) {
                 for (Frame published : frames) {
-                    if (published.number() > sinceFrame && published.views()[seat] != null) {
-                        return Optional.of(published.views()[seat]);
+                    if (published.number() > sinceFrame && published.views()[slot(seat)] != null) {
+                        return Optional.of(published.views()[slot(seat)]);
                     }
                 }
-                MatchView settledView = settled[seat];
+                MatchView settledView = settled[slot(seat)];
                 if (settledView != null && !RUNNING.equals(status) && settledView.frame() > sinceFrame) {
                     return Optional.of(settledView);
                 }
@@ -1299,7 +1306,7 @@ final class MatchRuntime {
         }
     }
 
-    /** One view per seat, in seat order. The prompt is attached only to the seat that owes it. */
+    /** One view per seat, in seat order, then the spectator's. The prompt is attached only to the seat that owes it. */
     private MatchView[] projectAll(String newStatus, PromptView prompt) {
         return projectAll(newStatus, prompt, null);
     }

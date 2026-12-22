@@ -16,10 +16,12 @@ import com.manaforge.engine.api.EngineTypes.DeckSpec;
 import com.manaforge.engine.api.EngineTypes.LogLine;
 import com.manaforge.engine.api.EngineTypes.OptionView;
 import com.manaforge.engine.api.EngineTypes.SeatSpec;
+import com.manaforge.engine.api.MatchEngine;
 import com.manaforge.engine.api.MatchJournal;
 import com.manaforge.support.ApiTest;
 import com.manaforge.persistence.Times;
 import com.manaforge.support.FakeMatchEngine;
+import com.manaforge.web.ApiException;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -529,6 +531,90 @@ class TableApiTest extends ApiTest {
     }
 
     @Test
+    void aFriendWithTheLinkWatchesTheMatchAsASpectatorAndCannotAct() throws Exception {
+        MockHttpSession host = register("Host");
+        MockHttpSession friend = register("Friend");
+        MockHttpSession stranger = register("Stranger");
+        String card = unique("Plains");
+        insertCard(card);
+        long deck = importDeck(host, "White", card);
+        String code = createTable(host, "Watched");
+        setSeatDeck(host, code, 0, deck, 200);
+        fillWithBot(host, code, 1, 200);
+        setSeatDeck(host, code, 1, deck, 200);
+        String matchId = startMatch(host, code, 201).at("/match/match_id").asText();
+        String token = token(host, code);
+
+        watch(stranger, code, "not-the-link", 403);
+        call(get("/api/tables/{code}/match", code), friend, 403);
+        JsonNode detail = watch(friend, code, token, 200);
+        watch(friend, code, token, 200);
+        watch(host, code, token, 409);
+
+        assertThat(detail.get("watching").asBoolean()).isTrue();
+        assertThat(detail.has("invite_token")).isFalse();
+        JsonNode asHost = call(get("/api/tables/{code}", code), host, 200);
+        assertThat(asHost.get("watching").asBoolean()).isFalse();
+        assertThat(asHost.get("watchers")).extracting(JsonNode::asText).containsExactly("Friend");
+        JsonNode view = call(get("/api/tables/{code}/match", code), friend, 200).get("match");
+        assertThat(view.get("match_id").asText()).isEqualTo(matchId);
+        assertThat(view.get("seat").asInt()).isEqualTo(MatchEngine.SPECTATOR);
+        call(get("/api/tables/{code}/match", code), stranger, 403);
+
+        call(send(post("/api/tables/{code}/match/choices", code), Map.of("revision", 1, "prompt_id", 1, "option_id", 0)),
+                friend, 403);
+        call(post("/api/tables/{code}/match/concede", code), friend, 403);
+        call(send(post("/api/tables/{code}/match/emotes", code), Map.of("emote", "hello")), friend, 403);
+        call(get("/api/tables/{code}/match/options?prompt_id=1", code), friend, 403);
+        startMatch(friend, code, 403);
+        assertThat(engine.submittedSeats).isEmpty();
+        assertThat(engine.conceded).isEmpty();
+    }
+
+    @Test
+    void aNewInviteLinkEndsTheWatchingAndTheStream() throws Exception {
+        MockHttpSession host = register("Host");
+        MockHttpSession friend = register("Friend");
+        String card = unique("Plains");
+        insertCard(card);
+        long deck = importDeck(host, "White", card);
+        String code = createTable(host, "Taken back");
+        setSeatDeck(host, code, 0, deck, 200);
+        fillWithBot(host, code, 1, 200);
+        setSeatDeck(host, code, 1, deck, 200);
+        startMatch(host, code, 201);
+        String old = token(host, code);
+        watch(friend, code, old, 200);
+        MvcResult stream = mvc.perform(get("/api/tables/{code}/match/stream", code).session(friend))
+                .andExpect(request().asyncStarted())
+                .andReturn();
+
+        invite(host, code);
+
+        assertThat(stream.getAsyncResult(5_000L)).as("the open stream is refused").isInstanceOf(ApiException.class);
+        assertThat(stream.getResponse().getContentAsString()).contains("\"seat\":" + MatchEngine.SPECTATOR);
+        call(get("/api/tables/{code}/match", code), friend, 403);
+        call(get("/api/tables/{code}/match/stream", code), friend, 403);
+        assertThat(call(get("/api/tables/{code}", code), friend, 200).get("watching").asBoolean()).isFalse();
+        watch(friend, code, old, 403);
+    }
+
+    @Test
+    void someoneWhoWatchesMayTakeAnOpenSeatAndPlays() throws Exception {
+        MockHttpSession host = register("Host");
+        MockHttpSession friend = register("Friend");
+        String code = createTable(host, "From watching to playing");
+        String token = token(host, code);
+        watch(friend, code, token, 200);
+
+        JsonNode joined = join(friend, code, token, 200);
+
+        assertThat(joined.at("/seats/1/owner_name").asText()).isEqualTo("Friend");
+        assertThat(joined.get("watching").asBoolean()).isFalse();
+        assertThat(joined.get("watchers")).isEmpty();
+    }
+
+    @Test
     void secondStartWhileAMatchIsOpenIsAConflict() throws Exception {
         MockHttpSession host = register("Host");
         String card = unique("Island");
@@ -721,6 +807,10 @@ class TableApiTest extends ApiTest {
 
         assertThat(call(get("/api/tables"), host, 200).toString()).contains(code);
         assertThat(matchStatus(code)).isNotEqualTo("abandoned");
+    }
+
+    private JsonNode watch(MockHttpSession session, String code, String token, int expected) throws Exception {
+        return call(send(post("/api/tables/{code}/watch", code), Map.of("invite_token", token)), session, expected);
     }
 
     private void backdate(String code, Duration age) {

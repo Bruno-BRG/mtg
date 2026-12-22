@@ -6,6 +6,7 @@ import com.manaforge.engine.api.EngineTypes.ClockView;
 import com.manaforge.engine.api.EngineTypes.DeckEntryView;
 import com.manaforge.engine.api.EngineTypes.DeckSpec;
 import com.manaforge.engine.api.EngineTypes.CombatLine;
+import com.manaforge.engine.api.EngineTypes.CommanderDamage;
 import com.manaforge.engine.api.EngineTypes.DungeonRoom;
 import com.manaforge.engine.api.EngineTypes.EffectView;
 import com.manaforge.engine.api.EngineTypes.LogLine;
@@ -16,6 +17,7 @@ import com.manaforge.engine.api.EngineTypes.PromptView;
 import com.manaforge.engine.api.EngineTypes.StackItem;
 import com.manaforge.engine.api.EngineTypes.TableState;
 import com.manaforge.engine.api.PrintingIndex;
+import com.manaforge.engine.api.MatchEngine;
 import forge.ai.ComputerUtilCombat;
 import forge.card.CardStateName;
 import forge.card.ColorSet;
@@ -42,6 +44,7 @@ import forge.item.IPaperCard;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -64,6 +67,8 @@ import java.util.concurrent.ConcurrentHashMap;
 final class ViewProjector {
 
     static final String FACE_DOWN_NAME = "Face-down card";
+    /** CR 903.10a. Forge checks the same number in Player.checkLoseCondition, without a name for it. */
+    private static final int LETHAL_COMMANDER_DAMAGE = 21;
 
     private final String matchId;
     private final String forgeRevision;
@@ -102,6 +107,11 @@ final class ViewProjector {
         return seats.get(seat);
     }
 
+    /** The player a seat's view is for, or null for the spectator's: visibleTo and mayLook read null as "everyone". */
+    private Player viewer(int seat) {
+        return seat == MatchEngine.SPECTATOR ? null : seats.get(seat);
+    }
+
     /** The view for one seat. The prompt is attached only when it belongs to that seat. */
     MatchView project(Game game, int seat, long revision, String status, PromptView prompt) {
         return project(game, seat, revision, status, prompt, ClockView.disabled());
@@ -113,15 +123,16 @@ final class ViewProjector {
     }
 
     /**
-     * One view per seat, built in a single round so everything that does not depend on the viewer is computed once.
-     * The prompt is attached only to the seat that owes it.
+     * One view per seat and then the spectator's, built in a single round so everything that does not depend on the
+     * viewer is computed once. The prompt is attached only to the seat that owes it.
      */
     MatchView[] projectAll(Game game, long revision, String status, PromptView prompt, ClockView clock) {
         var round = new Round(game, revision, status, prompt, clock);
-        var views = new MatchView[seats.size()];
-        for (int seat = 0; seat < views.length; seat++) {
+        var views = new MatchView[seats.size() + 1];
+        for (int seat = 0; seat < seats.size(); seat++) {
             views[seat] = round.view(seat);
         }
+        views[seats.size()] = round.view(MatchEngine.SPECTATOR);
         return views;
     }
 
@@ -145,10 +156,11 @@ final class ViewProjector {
         final List<DungeonRoom> dungeonRooms;
         final int ringTempted;
         final Integer combatLife;
+        final List<CommanderDamage> commanderDamage;
 
         PlayerData(Player player, ZoneCards battlefield, ZoneCards graveyard, ZoneCards exile, ZoneCards command,
                    List<Card> hand, List<Card> library, Map<String, Integer> manaPool, Card dungeon, int ringTempted,
-                   Integer combatLife) {
+                   Integer combatLife, List<CommanderDamage> commanderDamage) {
             this.name = player.getName();
             this.life = player.getLife();
             this.hand = hand;
@@ -165,6 +177,7 @@ final class ViewProjector {
             this.dungeonRooms = dungeon == null ? List.of() : dungeonRooms(dungeon);
             this.ringTempted = ringTempted;
             this.combatLife = combatLife;
+            this.commanderDamage = commanderDamage;
         }
     }
 
@@ -248,7 +261,8 @@ final class ViewProjector {
                     manaPool(player),
                     dungeon(player),
                     player.getNumRingTemptedYou(),
-                    combatLife(player));
+                    combatLife(player),
+                    commanderDamage(player));
         }
 
         /** Cards with a shared view for each face-up card; a face-down card gets a null slot to fill per viewer. */
@@ -280,7 +294,7 @@ final class ViewProjector {
         }
 
         MatchView view(int seat) {
-            Player viewer = seats.get(seat);
+            Player viewer = viewer(seat);
             var playerViews = new ArrayList<PlayerView>(players.size());
             for (int index = 0; index < players.size(); index++) {
                 playerViews.add(playerView(index, seat, viewer));
@@ -329,7 +343,8 @@ final class ViewProjector {
                     data.dungeonRoom,
                     data.dungeonRooms,
                     data.ringTempted,
-                    data.combatLife);
+                    data.combatLife,
+                    data.commanderDamage);
         }
 
         /** The hand this seat may read: its own cards, plus any it may look at (Telepathy, a look effect that lasts). */
@@ -348,7 +363,7 @@ final class ViewProjector {
                 return null;
             }
             Card top = library.get(0);
-            return top.mayPlayerLook(viewer) ? cardView(top, viewer) : null;
+            return mayLook(top, viewer) ? cardView(top, viewer) : null;
         }
 
         private List<StackItem> stackFor(Player viewer) {
@@ -496,8 +511,8 @@ final class ViewProjector {
      */
     private void updateLog(Game game, int seat) {
         SeatLog state = logState(seat);
-        Player viewer = seats.get(seat);
-        var notes = viewer.getController() instanceof HumanController human
+        Player viewer = viewer(seat);
+        var notes = viewer != null && viewer.getController() instanceof HumanController human
                 ? human.notes() : List.<HumanController.Note>of();
         GameLog gameLog = game.getGameLog();
         int size = gameLog.size();
@@ -548,7 +563,7 @@ final class ViewProjector {
     /** The converted lines with their card ids worked out for the current zones, ungrouped. */
     private List<LogLine> rendered(Game game, int seat, Map<Integer, Card> publicCards) {
         SeatLog state = logState(seat);
-        Player viewer = seats.get(seat);
+        Player viewer = viewer(seat);
         var lines = new ArrayList<LogLine>(state.lines.size());
         for (RawLine raw : state.lines) {
             String text = raw.message() != null ? logText(raw.kind(), raw.message(), raw.source()) : raw.text();
@@ -747,9 +762,18 @@ final class ViewProjector {
      * exiled face down by Praetor's Grasp), a face-up public zone, or a face-down card the rules let it look at. The last
      * case covers a controller's own face-down permanent (CR 708.2) and the cards an effect lets a player look at while
      * they are face down, such as a foretold card or one cast from an opponent's library (CR 406.3). Forge records those
-     * permissions, so an opponent still gets only the placeholder.
+     * permissions, so an opponent still gets only the placeholder. A null viewer is a spectator, who sees a card only
+     * when every player of the game does.
      */
     static boolean visibleTo(Card card, Player viewer) {
+        if (viewer == null) {
+            for (Player player : card.getGame().getRegisteredPlayers()) {
+                if (!visibleTo(card, player)) {
+                    return false;
+                }
+            }
+            return true;
+        }
         Zone zone = card.getLastKnownZone();
         if (zone != null && zone.is(ZoneType.Hand)) {
             // The hand is a player's open zone to that player: no need to copy the whole hand to test membership.
@@ -763,6 +787,19 @@ final class ViewProjector {
         }
         return card.isInZone(ZoneType.Battlefield) || card.isInZone(ZoneType.Exile)
                 || card.isInZone(ZoneType.Graveyard) || card.isInZone(ZoneType.Command) || card.isInZone(ZoneType.Stack);
+    }
+
+    /** Whether an effect lets the viewer look at the card. For a spectator (null), whether it lets every player. */
+    private static boolean mayLook(Card card, Player viewer) {
+        if (viewer != null) {
+            return card.mayPlayerLook(viewer);
+        }
+        for (Player player : card.getGame().getRegisteredPlayers()) {
+            if (!card.mayPlayerLook(player)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     // ---- Combat, the table and the dungeon ----
@@ -792,6 +829,29 @@ final class ViewProjector {
             }
         }
         return attacked ? player.getLife() - damage : null;
+    }
+
+    /**
+     * What each commander has dealt this player in combat, by the seat that owns it. Which card is a commander is public
+     * wherever it lies (CR 903.3), so the printed name stands even for one that is face down or copying something.
+     */
+    private List<CommanderDamage> commanderDamage(Player player) {
+        var dealt = new ArrayList<CommanderDamage>();
+        for (var entry : player.getCommanderDamage()) {
+            Card commander = entry.getKey();
+            if (entry.getValue() <= 0) {
+                continue;
+            }
+            IPaperCard printed = commander.getPaperCard();
+            String name = frontName(commander);
+            dealt.add(new CommanderDamage(commander.getId(), name,
+                    printingId(commander, name, printed == null ? null : printed.getEdition(),
+                            printed == null ? null : printed.getCollectorNumber()),
+                    seatOf(commander.getOwner()), entry.getValue(), LETHAL_COMMANDER_DAMAGE));
+        }
+        // Forge keeps them in a hash map: a fixed order keeps the views of one state equal.
+        dealt.sort(Comparator.comparingInt(CommanderDamage::ownerSeat).thenComparingInt(CommanderDamage::cardId));
+        return List.copyOf(dealt);
     }
 
     /** The dungeon a player is exploring, kept in the command zone. Its rooms are public. */
@@ -1160,7 +1220,8 @@ final class ViewProjector {
                 dungeon == null ? null : dungeon.getCurrentRoom(),
                 dungeon == null ? List.of() : dungeonRooms(dungeon),
                 player.getNumRingTemptedYou(),
-                combatLife(player));
+                combatLife(player),
+                commanderDamage(player));
     }
 
     private List<CardView> referenceCards(Iterable<Card> cards, Player viewer) {

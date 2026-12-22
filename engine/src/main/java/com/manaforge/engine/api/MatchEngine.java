@@ -15,6 +15,13 @@ import java.util.Optional;
  */
 public interface MatchEngine {
 
+    /**
+     * The seat of someone who only watches. Its view holds what every player already knows: no hand, no decklist, no
+     * prompt, and a face-down or hidden card only when all of them may look at it. view and awaitChange take it; every
+     * call that acts or reads for a seat refuses it with MatchNotFound.
+     */
+    int SPECTATOR = -1;
+
     /** Starts the match, runs it to the first human decision (or to game over), and returns seat 0's view. */
     MatchView start(MatchSpec spec);
 

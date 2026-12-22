@@ -142,6 +142,19 @@ export interface PlayerView {
      * attacks them. The engine's prediction: show it, never compute it here.
      */
     combat_life: number | null;
+    /** Each commander that has dealt combat damage to this player. Older servers leave it out. */
+    commander_damage?: CommanderDamage[];
+}
+
+/** The combat damage one commander has dealt to a player this game. The player loses once damage reaches lethal. */
+export interface CommanderDamage {
+    card_id: number;
+    name: string;
+    scryfall_id: string | null;
+    /** The seat whose commander it is, whoever controls it now. */
+    owner_seat: number;
+    damage: number;
+    lethal: number;
 }
 
 /** Table-wide states every seat can see. */
@@ -254,9 +267,15 @@ export interface EffectView {
     texts: string[];
 }
 
+/** The seat number of a view sent to someone who watches the match without a seat. */
+export const SPECTATOR = -1;
+
 export interface MatchView {
     match_id: string;
-    /** The seat this view belongs to: its hand, its prompt and its opponents are relative to it. */
+    /**
+     * The seat this view belongs to: its hand, its prompt and its opponents are relative to it. SPECTATOR for someone
+     * who only watches, whose view holds no hand and no prompt.
+     */
     seat: number;
     revision: number;
     turn: number;
