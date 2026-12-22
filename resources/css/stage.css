@@ -977,6 +977,44 @@ button.stage-plate-pile:hover {
     color: #ffffff;
     font-variant-numeric: tabular-nums;
 }
+/* Commander damage beside the life: whose commander, by its art and its owner's colour, and how much of the 21. */
+.stage-plate-cmdrs {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.stage-plate-cmdr {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font:
+        600 20px/1 Inter,
+        sans-serif;
+    color: #ffffff;
+    font-variant-numeric: tabular-nums;
+}
+.stage-plate-cmdr small {
+    font-size: 0.65em;
+    color: #b9bccb;
+}
+.stage-plate-cmdr[data-urgent],
+.stage-plate-cmdr[data-urgent] small {
+    color: #ff7a7a;
+}
+.stage-plate-cmdr-art {
+    flex: none;
+    width: 26px;
+    height: 26px;
+    overflow: hidden;
+    border-radius: 50%;
+    background: #1a1c26;
+    box-shadow: 0 0 0 2px var(--from);
+}
+.stage-plate-cmdr-art img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
 .stage-plate-hand {
     display: flex;
     align-items: center;
@@ -1009,6 +1047,16 @@ button.stage-plate-pile:hover {
 }
 .stage-plate-sm .stage-plate-life {
     font-size: 28px;
+}
+.stage-plate-sm .stage-plate-cmdr {
+    font-size: 16px;
+}
+.stage-plate-sm .stage-plate-cmdr small {
+    display: none;
+}
+.stage-plate-sm .stage-plate-cmdr-art {
+    width: 20px;
+    height: 20px;
 }
 .stage-plate-sm .stage-plate-hand {
     font-size: 17px;
@@ -1576,6 +1624,10 @@ button.stage-plate-pile:hover {
     box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
     cursor: pointer;
 }
+/* Someone who only watches reads the steps and sets no stop. */
+.stage-ph:disabled {
+    cursor: default;
+}
 .stage-ph svg {
     stroke: #d6d8e3;
     stroke-width: 2.2;
@@ -2035,6 +2087,128 @@ html[data-device='phone'] .stage-source[data-small] {
     display: block;
     width: 100%;
     height: 100%;
+}
+/* The top of the stack in the same place, over the gold button that resolves it: the card, then who, what and at whom. */
+.stage-topstack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.stage-topstack-card {
+    align-self: flex-end;
+    flex: none;
+    width: 170px;
+    aspect-ratio: 672 / 936;
+    padding: 0;
+    border: 0;
+    border-radius: 9px;
+    overflow: hidden;
+    background: #151722;
+    color: #ffffff;
+    font:
+        500 12px/16px Inter,
+        sans-serif;
+    cursor: zoom-in;
+    box-shadow:
+        0 0 0 2px rgb(242 196 109 / 0.8),
+        0 18px 40px rgb(0 0 0 / 0.7);
+}
+.stage-topstack-card img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.stage-topstack-card span {
+    display: block;
+    padding: 8px;
+}
+.stage-topstack-words {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgb(9 10 16 / 0.85);
+    font:
+        500 12px/16px Inter,
+        sans-serif;
+    color: #ffffff;
+}
+.stage-topstack-words b {
+    font-size: 14px;
+    line-height: 18px;
+}
+.stage-topstack-words > * {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+.stage-topstack-who {
+    color: #f2c46d;
+}
+.stage-topstack-targets i {
+    font-style: normal;
+    color: #c4afff;
+}
+.stage-topstack-below {
+    color: #b9bccb;
+}
+.stage-dock-clear.stage-topstack-always {
+    margin-left: 0;
+    padding: 2px 0;
+    text-align: left;
+    font:
+        600 12px/16px Inter,
+        sans-serif;
+}
+html[data-device='phone'] .stage-dock-clear.stage-topstack-always,
+html[data-device='tablet'] .stage-dock-clear.stage-topstack-always {
+    min-height: 40px;
+    margin-block: -8px;
+}
+/* Several opponents, the top-down view or a phone: the dock has less height above it, so the words stand beside a smaller card. */
+.stage-topstack[data-compact] {
+    display: grid;
+    grid-template-columns: 84px 1fr;
+    align-items: start;
+}
+.stage-topstack[data-compact] .stage-topstack-card {
+    width: 84px;
+    border-radius: 6px;
+}
+.stage-topstack[data-compact] .stage-topstack-always {
+    grid-column: 1 / -1;
+}
+/* Between the end of the player's own plate and the settings button, as the card a target is chosen for. The status
+   line under it already names the card. */
+html[data-device='phone'] .stage-topstack[data-plate-beside] {
+    display: flex;
+    gap: 6px;
+}
+html[data-device='phone'] .stage-topstack[data-plate-beside] .stage-topstack-card {
+    width: 60px;
+    margin-right: 56px;
+}
+html[data-device='phone'] .stage-topstack[data-plate-beside] .stage-topstack-words {
+    padding: 4px 8px;
+}
+html[data-device='phone'] .stage-topstack[data-plate-beside] .stage-topstack-words > * {
+    -webkit-line-clamp: 1;
+}
+html[data-device='phone'] .stage-topstack[data-plate-beside] .stage-topstack-words b {
+    display: none;
+}
+.stage-topstack-zoom {
+    position: fixed;
+    z-index: 60;
+    border-radius: 16px;
+    box-shadow:
+        0 0 0 2px rgb(242 196 109 / 0.7),
+        0 26px 70px rgb(0 0 0 / 0.88);
+    pointer-events: none;
 }
 .stage-chips {
     position: absolute;

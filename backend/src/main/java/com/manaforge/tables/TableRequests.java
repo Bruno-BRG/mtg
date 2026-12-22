@@ -38,7 +38,7 @@ public final class TableRequests {
             @Min(0) @Max(100000) Integer maxDeckPrice,
             @Min(0) @Max(3600) Integer clockSeconds) {}
 
-    /** The invite link carries the token; a friend sends it to take an open seat. */
+    /** The invite link carries the token; a friend sends it to take an open seat, or to watch the table. */
     public record JoinTableRequest(@NotBlank @Size(max = 64) String inviteToken) {}
 
     public record SeatDeckRequest(@NotNull Long deckId) {}

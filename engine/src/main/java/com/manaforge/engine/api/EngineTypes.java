@@ -141,7 +141,8 @@ public final class EngineTypes {
      * an effect lets the viewing seat look at it (Telepathy); handSize still reports its size. libraryTop is the top card
      * of the library when the viewing seat may look at it (Muad'Dib, Courser of Kruphix, Future Sight), and null otherwise.
      * combatLife is the life the player would have after the combat under way, with the blocks declared so far, while a
-     * creature attacks them; null otherwise. It is Forge's prediction from the public board.
+     * creature attacks them; null otherwise. It is Forge's prediction from the public board. commanderDamage lists each
+     * commander that has dealt combat damage to this player; empty in a format without that rule.
      */
     public record PlayerView(
             int seat,
@@ -160,7 +161,14 @@ public final class EngineTypes {
             String dungeonRoom,
             List<DungeonRoom> dungeonRooms,
             int ringLevel,
-            Integer combatLife) {}
+            Integer combatLife,
+            List<CommanderDamage> commanderDamage) {}
+
+    /**
+     * The combat damage one commander has dealt to a player over the game. ownerSeat is the seat whose commander it is,
+     * whoever controls it now. The player loses once damage reaches lethal.
+     */
+    public record CommanderDamage(int cardId, String name, String scryfallId, int ownerSeat, int damage, int lethal) {}
 
     /**
      * One room of the dungeon a player is exploring, all public: its name, what it does, and the rooms it leads to (empty

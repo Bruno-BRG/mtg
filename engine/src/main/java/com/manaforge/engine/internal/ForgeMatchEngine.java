@@ -117,9 +117,7 @@ final class ForgeMatchEngine implements MatchEngine {
 
     @Override
     public MatchView view(String matchId, int seat) {
-        requireSeatNumber(matchId, seat);
-        MatchRuntime match = open(matchId);
-        requireSeat(match, matchId, seat);
+        MatchRuntime match = watched(matchId, seat);
         match.awaitFirstDecision(WAIT);
         return viewOf(match, seat);
     }
@@ -140,6 +138,17 @@ final class ForgeMatchEngine implements MatchEngine {
         long acceptedAt = match.accept(seat, revision, promptId, optionId, entry -> journal.append(matchId, entry));
         return match.awaitStepAfter(seat, acceptedAt, WAIT)
                 .orElseThrow(() -> new EngineUnavailable("Forge has no view of this match yet."));
+    }
+
+    /** The open match, once the viewer is checked to be one of its seats or a spectator. Reading only. */
+    private MatchRuntime watched(String matchId, int seat) {
+        if (seat == SPECTATOR) {
+            return open(matchId);
+        }
+        requireSeatNumber(matchId, seat);
+        MatchRuntime match = open(matchId);
+        requireSeat(match, matchId, seat);
+        return match;
     }
 
     /** The open match, once the seat is checked to belong to a person. The engine never answers for a bot. */
@@ -190,9 +199,7 @@ final class ForgeMatchEngine implements MatchEngine {
 
     @Override
     public Optional<MatchView> awaitChange(String matchId, int seat, long sinceFrame, Duration timeout) {
-        requireSeatNumber(matchId, seat);
-        MatchRuntime match = open(matchId);
-        requireSeat(match, matchId, seat);
+        MatchRuntime match = watched(matchId, seat);
         return match.awaitFrameAfter(seat, sinceFrame, timeout);
     }
 

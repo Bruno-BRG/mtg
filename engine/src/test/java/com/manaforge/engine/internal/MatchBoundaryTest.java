@@ -6,9 +6,11 @@ import com.manaforge.engine.api.EngineExceptions.StaleChoice;
 import com.manaforge.engine.api.EngineExceptions.UnsupportedDeck;
 import com.manaforge.engine.api.EngineTypes.DeckSpec;
 import com.manaforge.engine.api.EngineTypes.MatchView;
+import com.manaforge.engine.api.MatchEngine;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -75,6 +77,41 @@ class MatchBoundaryTest {
         assertThat(bot.players().get(0).hand()).isEmpty();
         assertThat(bot.players().get(0).handSize()).isEqualTo(human.players().get(0).hand().size());
         assertThat(bot.revision()).isEqualTo(view.revision());
+    }
+
+    @Test
+    void aSpectatorSeesNoHandNoDecklistAndNoPromptAndMayDoNothing() {
+        MatchView view = started();
+
+        MatchView watched = engine.view(ID, MatchEngine.SPECTATOR);
+
+        assertThat(watched.seat()).isEqualTo(MatchEngine.SPECTATOR);
+        assertThat(watched.prompt()).isNull();
+        assertThat(watched.waitingSeat()).as("who is thinking is public").isZero();
+        assertThat(watched.decklist()).isEmpty();
+        assertThat(watched.players()).hasSize(2).allSatisfy(player -> {
+            assertThat(player.hand()).isEmpty();
+            assertThat(player.handSize()).isPositive();
+            assertThat(player.libraryTop()).isNull();
+        });
+        assertThat(watched.revision()).isEqualTo(view.revision());
+
+        long promptId = view.prompt().promptId();
+        assertThatThrownBy(() -> engine.submit(ID, MatchEngine.SPECTATOR, view.revision(), promptId, 0))
+                .isInstanceOf(MatchNotFound.class);
+        assertThatThrownBy(() -> engine.submitStep(ID, MatchEngine.SPECTATOR, view.revision(), promptId, 0))
+                .isInstanceOf(MatchNotFound.class);
+        assertThatThrownBy(() -> engine.searchOptions(ID, MatchEngine.SPECTATOR, promptId, "", 10))
+                .isInstanceOf(MatchNotFound.class);
+        assertThatThrownBy(() -> engine.concede(ID, MatchEngine.SPECTATOR)).isInstanceOf(MatchNotFound.class);
+        assertThatThrownBy(() -> engine.transcript(ID, MatchEngine.SPECTATOR)).isInstanceOf(MatchNotFound.class);
+
+        MatchView after = engine.submit(ID, 0, view.revision(), promptId, 0);
+        assertThat(engine.awaitChange(ID, MatchEngine.SPECTATOR, watched.frame(), Duration.ofSeconds(30)))
+                .as("the stream brings the spectator the next frame").hasValueSatisfying(next -> {
+                    assertThat(next.seat()).isEqualTo(MatchEngine.SPECTATOR);
+                    assertThat(next.frame()).isGreaterThan(watched.frame()).isLessThanOrEqualTo(after.frame());
+                });
     }
 
     @Test

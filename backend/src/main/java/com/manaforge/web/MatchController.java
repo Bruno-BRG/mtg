@@ -98,7 +98,7 @@ class MatchController {
     /**
      * Server-sent events: one "match" event per change in the host's view, an "emote" event for each emote a player
      * sends, and a keepalive comment every 15 seconds. The request never blocks the servlet thread; a virtual thread
-     * does the waiting.
+     * does the waiting. A spectator's stream ends when the host takes the watch link back.
      */
     @GetMapping("/stream")
     SseEmitter stream(
@@ -112,12 +112,12 @@ class MatchController {
         emitter.onTimeout(drop);
         emitter.onError(failure -> drop.run());
         openStream(key, emitter);
-        Optional<MatchService.SeatedMatch> match = matches.seatedMatch(principal, code);
+        Optional<MatchService.SeatedMatch> match = matches.followedMatch(principal, code);
         if (match.isEmpty()) {
             emitter.complete();
         } else {
             emotes.listen(match.get().matchId(), emitter);
-            Thread.ofVirtual().start(() -> push(emitter, match.get(), since));
+            Thread.ofVirtual().start(() -> push(emitter, principal, code, match.get(), since));
         }
         return emitter;
     }
@@ -146,7 +146,8 @@ class MatchController {
         });
     }
 
-    private void push(SseEmitter emitter, MatchService.SeatedMatch match, long since) {
+    private void push(
+            SseEmitter emitter, AuthPrincipal principal, String code, MatchService.SeatedMatch match, long since) {
         try {
             // The first write sends the response headers, so the client sees the stream open now, not after a keepalive.
             emitter.send(SseEmitter.event().comment("connected"));
@@ -157,6 +158,10 @@ class MatchController {
             }
             while (!ended(view)) {
                 Optional<MatchView> next = engine.awaitChange(match.matchId(), match.seat(), seen, KEEPALIVE);
+                if (match.seat() == MatchEngine.SPECTATOR) {
+                    // Refuses, and so ends the stream, once the person may not watch any more.
+                    matches.followedMatch(principal, code);
+                }
                 if (next.isPresent()) {
                     view = next.get();
                     seen = view.frame();

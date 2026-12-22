@@ -43,6 +43,8 @@ public class TableService {
     private static final int DEFAULT_LIFE = 20;
     private static final int COMMANDER_LIFE = 40;
     private static final int INVITE_BYTES = 24;
+    /** Each watcher may hold an event stream open, so one shared link cannot fill the server with them. */
+    private static final int MAX_WATCHERS = 20;
     private static final String UNNAMED_HOST = "Player";
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -107,7 +109,10 @@ public class TableService {
     public TableDetail detail(AuthPrincipal principal, String code) {
         GameTable table = byCode(code);
         String invite = isHost(table, principal) ? tables.inviteToken(table.id()) : null;
-        return new TableDetail(table, table.hostUserId(), seats(table), openMatchStatus(code), lastMatch(code), invite);
+        boolean watching = tables.seatOfUser(table.id(), principal.id()).isEmpty()
+                && tables.watches(table.id(), principal.id());
+        return new TableDetail(table, table.hostUserId(), seats(table), openMatchStatus(code), lastMatch(code),
+                watching, tables.watcherNames(table.id()), invite);
     }
 
     @Transactional
@@ -138,16 +143,49 @@ public class TableService {
             throw ApiException.conflict("You already have a seat at this table.");
         }
         requireNoOpenMatch(code, "Seats cannot change while a match is running.");
+        requireInvite(table, inviteToken);
+        int seat = tables.firstOpenSeat(table.id())
+                .orElseThrow(() -> ApiException.conflict("This table is full."));
+        tables.occupy(table.id(), seat, principal.id());
+        tables.removeWatcher(table.id(), principal.id());
+        events.changed(code);
+        return detail(principal, code);
+    }
+
+    /**
+     * A friend with the table's link watches its matches without a seat, at any moment, a match under way included.
+     * They see only what every player already knows. Asking again changes nothing.
+     */
+    @Transactional
+    public TableDetail watch(AuthPrincipal principal, String code, String inviteToken) {
+        GameTable table = byCode(code);
+        tables.lock(table.id());
+        requireOpen(tables.findById(table.id()).orElseThrow());
+        requireInvite(table, inviteToken);
+        if (tables.seatOfUser(table.id(), principal.id()).isPresent()) {
+            throw ApiException.conflict("You already have a seat at this table.");
+        }
+        if (!tables.watches(table.id(), principal.id())) {
+            if (tables.watcherNames(table.id()).size() >= MAX_WATCHERS) {
+                throw ApiException.conflict("This table has no room for more people watching.");
+            }
+            tables.addWatcher(table.id(), principal.id());
+            events.changed(code);
+        }
+        return detail(principal, code);
+    }
+
+    /** Whether the person may follow the table's matches without a seat. */
+    boolean mayWatch(AuthPrincipal principal, GameTable table) {
+        return tables.watches(table.id(), principal.id());
+    }
+
+    private void requireInvite(GameTable table, String inviteToken) {
         String token = tables.inviteToken(table.id());
         if (token == null || !MessageDigest.isEqual(
                 token.getBytes(StandardCharsets.UTF_8), inviteToken.getBytes(StandardCharsets.UTF_8))) {
             throw ApiException.forbidden("That invite link is not valid.");
         }
-        int seat = tables.firstOpenSeat(table.id())
-                .orElseThrow(() -> ApiException.conflict("This table is full."));
-        tables.occupy(table.id(), seat, principal.id());
-        events.changed(code);
-        return detail(principal, code);
     }
 
     /**
@@ -178,11 +216,13 @@ public class TableService {
                 .anyMatch(seat -> seat.userId() != null && !Objects.equals(seat.userId(), table.hostUserId()));
     }
 
-    /** The host makes a new invite link. The link it replaces stops working. */
+    /** The host makes a new invite link. The link it replaces stops working, for those who watch through it too. */
     @Transactional
     public TableDetail rotateInvite(AuthPrincipal principal, String code) {
         GameTable table = hostedTable(principal, code);
         tables.setInviteToken(table.id(), newInviteToken());
+        tables.clearWatchers(table.id());
+        events.changed(code);
         return detail(principal, code);
     }
 

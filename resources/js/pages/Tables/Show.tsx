@@ -17,12 +17,13 @@ import { OptionLabel } from '../../components/tabletop/OptionLabel';
 import { parseStopOption, phaseStopId } from '../../components/tabletop/PhaseBar';
 import { aimingArrow, fightColors, TableArrows } from '../../components/tabletop/TableArrows';
 import { TableCard, type HandDrag } from '../../components/tabletop/TableCard';
-import { HandFan } from '../../components/tabletop/stage/HandFan';
+import { HandBacks, HandFan } from '../../components/tabletop/stage/HandFan';
 import { FpsMeter } from '../../components/tabletop/FpsMeter';
 import { CombatBanner, LifeFlash, TableNotices, TurnBanner } from '../../components/tabletop/TableCues';
 import { tableLayout, type BoardView, type StageMode } from '../../components/tabletop/stage/geometry';
 import {
     CommandZone,
+    CommanderDamageBadges,
     EffectsChip,
     GameLog,
     MY_TINT,
@@ -33,12 +34,12 @@ import {
 } from '../../components/tabletop/stage/Hud';
 import {
     CardActivatePopover,
-    CenterStackOverlay,
     FloatingCardHover,
     type ActivatePopoverState,
     type AnchorRect,
     type HoveredCardState,
 } from '../../components/tabletop/stage/CardOverlays';
+import { DockStack } from '../../components/tabletop/stage/DockStack';
 import { SeatField, type FieldCardArgs } from '../../components/tabletop/stage/SeatField';
 import { StageDock } from '../../components/tabletop/stage/StageDock';
 import { StageFace } from '../../components/tabletop/stage/StageFace';
@@ -66,6 +67,8 @@ import {
 } from '../../lib/matchView';
 import { plusCounters } from '../../lib/counters';
 import { useDevice } from '../../lib/device';
+import { tableLink } from '../../lib/origin';
+import { hapticsAvailable, readHaptics, setHaptics, tableHaptics } from '../../lib/haptics';
 import { createLiveValue } from '../../lib/liveValue';
 import { useShowFps } from '../../lib/performance';
 import { isMuted, setMuted, tableSounds } from '../../lib/tableSounds';
@@ -77,7 +80,16 @@ import { useApi, usePageTitle } from '../../lib/useApi';
 import { DeckFinishes } from '../../components/CardFinish';
 import { useMatch, type MatchState } from '../../lib/useMatch';
 import { useTableEvents } from '../../lib/useTableEvents';
-import type { CardView, DeckEntryView, MatchView, OptionView, PromptView, Seat } from '../../types/match';
+import { TURN_ALERTS_REFUSED, useTurnAlerts } from '../../lib/turnAlerts';
+import {
+    SPECTATOR,
+    type CardView,
+    type DeckEntryView,
+    type MatchView,
+    type OptionView,
+    type PromptView,
+    type Seat,
+} from '../../types/match';
 import type { GameTable, TableState } from '../../types/mtg';
 import ErrorPage from '../Error';
 import '../../../css/table.css';
@@ -91,17 +103,23 @@ export default function TablesShow() {
     const table = useApi<TableState>(`/api/tables/${encodeURIComponent(code)}`);
     const [joinError, setJoinError] = useState<string | null>(null);
     const joining = useRef(false);
+    /** The seat a spectator sees the table from; a player always sees it from their own. */
+    const [side, setSide] = useState(0);
     const viewerId = user?.id ?? null;
-    const invite = new URLSearchParams(location.search).get('invite');
+    const query = new URLSearchParams(location.search);
+    const invite = query.get('invite');
+    const watchToken = query.get('watch');
     const seated = table.data?.seats.some((seat) => seat.user_id !== null && seat.user_id === viewerId) ?? false;
-    const match = useMatch(code, seated);
+    const watching = !seated && (table.data?.watching ?? false);
+    const match = useMatch(code, seated || watching);
     const tableLoaded = table.data !== null;
     const setTable = table.setData;
     const refetchMatch = match.refetch;
     usePageTitle(`${table.data?.table.name ?? 'Table'} — ManaForge`);
 
-    // A friend sat down, a deck changed or the host started the match: reload the table, and look for the match.
-    const matchOpen = match.match !== null;
+    // A friend sat down, a deck changed or the host started the match: reload the table, and look for the match. A
+    // finished match is not open any more: the next start is a rematch, and brings every seat along.
+    const matchOpen = match.match !== null && !match.match.finished;
     const reloadTable = table.reload;
     useTableEvents(
         useCallback(
@@ -114,17 +132,42 @@ export default function TablesShow() {
         ),
     );
 
-    // An invite link seats the friend who opened it in the first open seat, then drops the token from the address.
+    // An invite link seats the friend who opened it in the first open seat, and a watch link lets them follow the
+    // matches. Without a free seat (a full table, or a match under way) an invite lets them watch too. Either way the
+    // token leaves the address.
     useEffect(() => {
-        if (!invite || !tableLoaded || seated || joining.current) return;
+        const token = invite ?? watchToken;
+        if (!token || !tableLoaded || seated || joining.current) return;
         joining.current = true;
-        api.post<TableState>(`/api/tables/${encodeURIComponent(code)}/join`, {
-            invite_token: invite,
-        })
+        const open = (action: 'join' | 'watch') =>
+            api.post<TableState>(`/api/tables/${encodeURIComponent(code)}/${action}`, { invite_token: token });
+        const opened = invite
+            ? open('join').catch((failure: unknown) => {
+                  if (failure instanceof ApiError && failure.status === 409) return open('watch');
+                  throw failure;
+              })
+            : open('watch');
+        opened
             .then((detail) => setTable(detail))
             .catch((failure: unknown) => setJoinError(errorMessage(failure, 'This table could not be joined.')))
-            .finally(() => navigate(location.pathname, { replace: true }));
-    }, [invite, tableLoaded, seated, code, setTable, navigate, location.pathname]);
+            .finally(() => {
+                joining.current = false;
+                void navigate(location.pathname, { replace: true });
+            });
+    }, [invite, watchToken, tableLoaded, seated, code, setTable, navigate, location.pathname]);
+
+    // The host took the watch link back: the match on screen is no longer followed, so it closes.
+    const spectating = match.match?.seat === SPECTATOR;
+    const leaveMatch = match.leave;
+    // A spectator's view belongs to no seat, so the table is drawn from the side they chose. Kept while neither
+    // changes: the table compares views to know what moved.
+    const view = useMemo(
+        () => (match.match && spectating ? { ...match.match, seat: side } : match.match),
+        [match.match, spectating, side],
+    );
+    useEffect(() => {
+        if (tableLoaded && spectating && !watching) leaveMatch();
+    }, [tableLoaded, spectating, watching, leaveMatch]);
 
     if (table.error) {
         if (table.error instanceof ApiError && table.error.status === 401) {
@@ -138,7 +181,7 @@ export default function TablesShow() {
         return <p className="px-6 py-16 text-sm text-ink-muted">Loading table…</p>;
     }
 
-    if (!match.match) {
+    if (!view) {
         if (match.loadError) return <LoadFailed message={match.loadError} onRetry={() => void match.refetch()} />;
         const initialPlayerDeckId = (location.state as { playerDeckId?: number } | null)?.playerDeckId ?? null;
         return (
@@ -149,6 +192,8 @@ export default function TablesShow() {
                 lastMatch={table.data.last_match}
                 inviteToken={table.data.invite_token ?? null}
                 viewerId={viewerId}
+                watching={watching}
+                watchers={table.data.watchers ?? []}
                 joinError={joinError}
                 initialPlayerDeckId={initialPlayerDeckId}
                 onChanged={table.reload}
@@ -157,24 +202,36 @@ export default function TablesShow() {
         );
     }
 
-    const seat = match.match.seat;
+    // A spectator sees the near seat under that player's name, sleeve and avatar.
+    const seat = view.seat;
+    const near = spectating ? table.data.seats.find((s) => s.seat === seat) : undefined;
     const deckId = table.data.seats.find((s) => s.seat === seat && s.user_id === viewerId)?.deck_id;
+    const inviteToken = table.data.invite_token;
     return (
         <DeckFinishes deckId={deckId} seat={seat}>
             <MatchTable
+                key={spectating ? `${view.match_id}:${seat}` : view.match_id}
                 table={table.data.table}
                 seats={table.data.seats}
                 hostUserId={table.data.host_user_id}
                 viewerId={viewerId}
-                view={match.match}
+                watching={spectating ? setSide : null}
+                watchers={table.data.watchers ?? []}
+                watchLink={inviteToken ? tableLink(table.data.table.code, 'watch', inviteToken) : null}
+                view={view}
                 live={match.live}
                 apply={match.apply}
                 refetch={match.refetch}
+                leave={match.leave}
                 emote={match.emote}
-                sleeveId={user?.default_sleeve ?? null}
+                sleeveId={spectating ? (near?.sleeve ?? null) : (user?.default_sleeve ?? null)}
                 playmatId={user?.default_playmat ?? null}
-                avatarIcon={user?.avatar_icon ?? null}
-                playerName={user?.name ?? 'You'}
+                avatarIcon={spectating ? (near?.avatar_icon ?? null) : (user?.avatar_icon ?? null)}
+                playerName={
+                    spectating
+                        ? (view.players.find((player) => player.seat === seat)?.name ?? 'Player')
+                        : (user?.name ?? 'You')
+                }
             />
         </DeckFinishes>
     );
@@ -202,10 +259,17 @@ interface MatchTableProps {
     seats: Seat[];
     hostUserId: number | null;
     viewerId: number | null;
+    /** Moves a spectator to another seat's side of the table; null for a player. A spectator's view has no prompt. */
+    watching: ((seat: number) => void) | null;
+    /** Everyone who may watch the table without a seat. */
+    watchers: string[];
+    /** The link that lets a friend watch; only the host has it. */
+    watchLink: string | null;
     view: MatchView;
     live: boolean;
     apply: MatchState['apply'];
     refetch: MatchState['refetch'];
+    leave: MatchState['leave'];
     emote: MatchState['emote'];
     sleeveId: string | null;
     playmatId: string | null;
@@ -324,16 +388,25 @@ const CHOICE_PATIENCE_MS = 4000;
 /** How long an emote stays over a portrait or nameplate. */
 const EMOTE_MS = 2800;
 
+/** The viewer's own seat when they have none, and so a number no seat has. */
+const NO_SEAT = -2;
+/** A spectator is never stopped anywhere. */
+const NO_STOPS: Set<string> = new Set();
+
 /** The seat's view of a running match. Every action is a choice the engine offered; nothing is decided here. */
 function MatchTable({
     table,
     seats,
     hostUserId,
     viewerId,
+    watching,
+    watchers,
+    watchLink,
     view,
     live,
     apply,
     refetch,
+    leave,
     emote,
     sleeveId,
     playmatId,
@@ -357,14 +430,6 @@ function MatchTable({
     /** The card a finger is holding: a small preview that closes when the hold ends. */
     /** PlayManafold-style ACTIVATE popover anchored next to a clicked permanent with multiple actions. */
     const [activatePopover, setActivatePopover] = useState<ActivatePopoverState | null>(null);
-    /** Whether the centered Stack / Resolve popup is minimized to the top pill. */
-    const [stackMinimized, setStackMinimized] = useState(false);
-    /** The prompt whose board pick the player chose to cover with the stack popup anyway (see boardPick). */
-    const [stackShownFor, setStackShownFor] = useState<number | null>(null);
-    const topStackKey = `${view.stack.length}:${view.stack[view.stack.length - 1]?.name ?? ''}`;
-    useEffect(() => {
-        setStackMinimized(false);
-    }, [topStackKey]);
     /** Desktop hover card preview on the side of the screen (MTG Arena style). Not state here: see hoveredCardValue. */
     const setHoveredCard = hoveredCardValue.set;
     const [logOpen, setLogOpen] = useState(false);
@@ -402,6 +467,9 @@ function MatchTable({
     }, [view.players, artMode]);
     /** Sound mute state persisted in localStorage. */
     const [muted, setMutedState] = useState<boolean>(() => isMuted());
+    /** Whether the table vibrates; null where the device cannot. */
+    const [haptics, setHapticsState] = useState<boolean | null>(() => (hapticsAvailable() ? readHaptics() : null));
+    const turnAlerts = useTurnAlerts();
     /** How the table draws for this device. The profile chooses these; the table reads them when it opens. */
     const [cardStyle] = useState<TableCardStyle>(() => readTableCardStyle());
     const [boardView] = useState<BoardView>(() => readBoardView());
@@ -456,6 +524,7 @@ function MatchTable({
     /** Life-hit shake flag when the viewer takes damage. */
     const [lifeShaking, setLifeShaking] = useState(false);
     /** Brief visual flash when a spell/ability resolves from the stack. */
+    const { device } = useDevice();
     const [resolveFlash, setResolveFlash] = useState(false);
     /** The emote floating over the table right now, if any. */
     const [activeEmote, setActiveEmote] = useState<string | null>(null);
@@ -512,11 +581,14 @@ function MatchTable({
     const blockDropAt = useRef(0);
     const fieldRef = useRef<HTMLDivElement>(null);
     useTableMotion(fieldRef, view);
-    useSpellFx(view, view.seat);
+    /** The seat the table is drawn from. */
+    const mySeat = view.seat;
+    /** The seat the viewer plays: what is named "you", and what counts as their own. */
+    const yourSeat = watching ? NO_SEAT : mySeat;
+    useSpellFx(view, yourSeat);
     const coarse = useCoarsePointer();
     const stage = useStage();
 
-    const mySeat = view.seat;
     /**
      * The seat's commander: the card the engine marks as such in its command zone, else the last one seen there. The
      * zone also holds the companion, emblems and Forge's effect cards, none of which is the commander.
@@ -638,24 +710,30 @@ function MatchTable({
         };
         if (!prev) return;
         if (isFinished && !prev.finished) {
-            if (view.winner_seat === mySeat) tableSounds.victory();
+            if (watching || view.winner_seat === mySeat) tableSounds.victory();
             else tableSounds.defeat();
             return;
         }
         if (view.turn !== prev.turn || view.active_seat !== prev.activeSeat) {
             setAutoPass(false);
-            if (view.active_seat === mySeat) tableSounds.yourTurn();
-            else tableSounds.opponentTurn();
+            if (view.active_seat === yourSeat) {
+                tableSounds.yourTurn();
+                if (haptics) tableHaptics.yourTurn();
+            } else tableSounds.opponentTurn();
         }
         // Casting sounds come from useSpellFx, in the voice of the spell's colour.
         if (view.stack.length < prev.stackLen) {
             setResolveFlash(true);
             restartTimer(resolveFlashTimer, 580, () => setResolveFlash(false));
         }
-        if (view.combat.length > 0 && prev.combatLen === 0) tableSounds.attack();
+        if (view.combat.length > 0 && prev.combatLen === 0) {
+            tableSounds.attack();
+            if (haptics && !watching) tableHaptics.attack();
+        }
         if (myLife !== null && prev.myLife !== null && myLife !== prev.myLife) {
             if (myLife < prev.myLife) {
                 if (!damageStep || !view.combat.length) tableSounds.damage();
+                if (haptics && !watching) tableHaptics.damage(prev.myLife - myLife);
                 setLifeShaking(true);
                 restartTimer(lifeShakeTimer, 400, () => setLifeShaking(false));
             } else {
@@ -902,6 +980,17 @@ function MatchTable({
         setMuted(next);
     }
 
+    function toggleHaptics() {
+        const next = !haptics;
+        setHapticsState(next);
+        setHaptics(next);
+        if (next) tableHaptics.attack();
+    }
+
+    async function toggleTurnAlerts() {
+        if (!(await turnAlerts.set(!turnAlerts.on))) setNotice(TURN_ALERTS_REFUSED);
+    }
+
     /** Sends an emote to the table. It shows over the viewer's portrait once the server has passed it on. */
     async function sendEmote(id: EmoteId) {
         const text = emoteText(id);
@@ -928,7 +1017,7 @@ function MatchTable({
 
     // An opponent's emote shows by their nameplate for a moment, unless the viewer hides them.
     useEffect(() => {
-        if (!emote || emote.seat === view.seat || hideOpponentEmotes) return;
+        if (!emote || emote.seat === yourSeat || hideOpponentEmotes) return;
         const text = emoteText(emote.emote);
         if (!text) return;
         const { seat, key } = emote;
@@ -1218,14 +1307,6 @@ function MatchTable({
 
     /** Every permanent fighting in the combat under way, with its part in it. */
     const combat = useMemo(() => combatRoles(view), [view.combat]);
-    // A decision answered by picking a card on the table (a spell resolving that asks which creature, say): the stack
-    // popup would cover the cards to pick, so it shrinks to its pill at the top until the player opens it.
-    const boardPick =
-        !!prompt &&
-        prompt.seat === mySeat &&
-        prompt.kind !== 'priority' &&
-        prompt.options.some((option) => option.card_id !== null && cardIndex.has(option.card_id));
-    const stackCollapsed = stackMinimized || (boardPick && stackShownFor !== prompt?.prompt_id);
     /** Play or draw is answered on the opening roll screen, not in the prompt bar. */
     const choosingOpening = prompt?.kind === 'play_or_draw' && view.opening !== null;
     const seatName = (seat: number) => view.players.find((player) => player.seat === seat)?.name ?? `Seat ${seat}`;
@@ -1236,6 +1317,18 @@ function MatchTable({
     // Only a table whose other seats are all bots may close in the middle of a match. A person there keeps their game.
     const personBesideHost = seats.some((seat) => seat.user_id !== null && seat.user_id !== hostUserId);
     const canCloseTable = viewerIsHost && (finished || !personBesideHost);
+    const [starting, setStarting] = useState(false);
+    const [rematchProblem, setRematchProblem] = useState<string | null>(null);
+
+    async function copyWatchLink() {
+        if (!watchLink) return;
+        try {
+            await navigator.clipboard.writeText(watchLink);
+            setNotice('Watch link copied. Whoever opens it follows this match without seeing any hand.');
+        } catch {
+            setNotice('The browser would not copy the link. Copy it in the table room instead.');
+        }
+    }
 
     /** The host closes the table from the match. A match still running with only bots at the table is abandoned. */
     async function closeTable() {
@@ -1250,6 +1343,20 @@ function MatchTable({
         } catch (failure) {
             setNotice(errorMessage(failure, 'The table could not be closed.'));
             setBusy(false);
+        }
+    }
+
+    /** The host starts the next match with the same seats and decks. The other seats follow through the table's events. */
+    async function rematch() {
+        if (starting) return;
+        setStarting(true);
+        setRematchProblem(null);
+        try {
+            const body = await api.post<{ match: MatchView }>(`/api/tables/${encodeURIComponent(table.code)}/start`);
+            apply(body.match);
+        } catch (failure) {
+            setRematchProblem(errorMessage(failure, 'The match could not be started.'));
+            setStarting(false);
         }
     }
 
@@ -1948,6 +2055,8 @@ function MatchTable({
     const dockShown = !finished && !choosingCards && !(prompt?.searchable ?? false) && !choosingOpening;
     // The hand fans out over the bottom edge; with many cards the step shrinks so it keeps clear of the dock.
     const hand = me.hand;
+    // A spectator knows how many cards the hand holds, and reads them only while every player may.
+    const handCount = watching ? me.hand_size : hand.length;
     const handRoom = W - 2 * 262;
     // The hand's size scales the layout's card size. The cards grow or shrink from the bottom edge, which stays put.
     const handScaleValue = handScale(handSize);
@@ -1957,8 +2066,8 @@ function MatchTable({
         step: L.hand.step * handScaleValue,
     };
     const handStep =
-        hand.length > 1 ? Math.min(handBox.step, (handRoom - handBox.width) / (hand.length - 1)) : handBox.step;
-    const handLeft = L.cx - (handBox.width + handStep * (hand.length - 1)) / 2;
+        handCount > 1 ? Math.min(handBox.step, (handRoom - handBox.width) / (handCount - 1)) : handBox.step;
+    const handLeft = L.cx - (handBox.width + handStep * (handCount - 1)) / 2;
 
     return (
         <div
@@ -2071,6 +2180,12 @@ function MatchTable({
                                             seat={opponent.seat}
                                             name={opponent.name}
                                             life={opponent.life}
+                                            commanderDamage={
+                                                <CommanderDamageBadges
+                                                    dealt={opponent.commander_damage}
+                                                    tintOf={tintOf}
+                                                />
+                                            }
                                             hand={opponent.hand_size}
                                             tint={tint}
                                             active={view.active_seat === opponent.seat}
@@ -2121,6 +2236,12 @@ function MatchTable({
                                             seat={opponent.seat}
                                             name={opponent.name}
                                             life={opponent.life}
+                                            commanderDamage={
+                                                <CommanderDamageBadges
+                                                    dealt={opponent.commander_damage}
+                                                    tintOf={tintOf}
+                                                />
+                                            }
                                             hand={opponent.hand_size}
                                             tint={tint}
                                             active={view.active_seat === opponent.seat}
@@ -2205,12 +2326,16 @@ function MatchTable({
                         seat={mySeat}
                         name={playerName}
                         life={me.life}
-                        hand={hand.length}
+                        commanderDamage={<CommanderDamageBadges dealt={me.commander_damage} tintOf={tintOf} />}
+                        hand={handCount}
                         tint={MY_TINT}
                         active={view.active_seat === mySeat}
                         art={myCommanderArt}
-                        bot={false}
-                        icon={<AvatarMark id={avatarIcon} className="h-1/2 w-1/2" />}
+                        bot={watching !== null && (seats.find((s) => s.seat === mySeat)?.is_bot ?? false)}
+                        icon={
+                            watching && !avatarIcon ? undefined : <AvatarMark id={avatarIcon} className="h-1/2 w-1/2" />
+                        }
+                        emote={watching ? opponentEmotes[mySeat] : undefined}
                         sleeveId={sleeveId}
                         targetable={targetOptionBySeat.has(mySeat)}
                         onTarget={() => targetSeat(mySeat)}
@@ -2223,7 +2348,7 @@ function MatchTable({
                                 {me.combat_life !== null && (
                                     <span
                                         className={`stage-chip stage-chip-inline${incomingDamage > 0 ? ' stage-chip-alert' : ''}`}
-                                        title="Your life after this combat, with the blocks declared so far"
+                                        title="Life after this combat, with the blocks declared so far"
                                     >
                                         {incomingDamage > 0 ? `${incomingDamage} incoming · ` : 'No damage · '}
                                         {me.life} → {me.combat_life}
@@ -2240,9 +2365,20 @@ function MatchTable({
                     </div>
                 )}
 
+                {handCount > hand.length && (
+                    <HandBacks
+                        count={handCount}
+                        left={handLeft}
+                        top={handBox.top}
+                        step={handStep}
+                        size={handScaleValue}
+                        width={handBox.width}
+                        sleeveId={sleeveId}
+                    />
+                )}
                 <HandFan
                     key={`${view.match_id}:${mySeat}`}
-                    cards={hand}
+                    cards={handCount > hand.length ? [] : hand}
                     selectedId={selectedId}
                     left={handLeft}
                     top={handBox.top}
@@ -2289,7 +2425,7 @@ function MatchTable({
                     right={L.settings.x + 44}
                     y={L.settings.y + 60}
                     effects={view.effects ?? []}
-                    mySeat={mySeat}
+                    mySeat={yourSeat}
                     seatName={seatName}
                     onShow={(effect) => {
                         const card = view.players.flatMap((p) => p.battlefield).find((c) => c.id === effect.card_id);
@@ -2306,10 +2442,11 @@ function MatchTable({
                     viewerIsHost={viewerIsHost}
                     canCloseTable={canCloseTable}
                     muted={muted}
+                    haptics={haptics}
                     autoPayMana={autoPayMana}
                     fullControl={{ on: fullControlOn, available: !!fullControlOption }}
                     autopilot={
-                        againstBotsOnly
+                        againstBotsOnly && !watching
                             ? {
                                   available: !!autopilotOption,
                                   onRun: () => autopilotOption && void choose(autopilotOption),
@@ -2319,27 +2456,39 @@ function MatchTable({
                     onCloseTable={() => void closeTable()}
                     onConcede={() => void concede()}
                     onToggleMute={toggleMute}
+                    onToggleHaptics={toggleHaptics}
+                    turnAlerts={turnAlerts.on}
+                    onToggleTurnAlerts={() => void toggleTurnAlerts()}
                     onToggleAutoPay={toggleAutoPayMana}
                     onToggleFullControl={() => fullControlOption && void choose(fullControlOption)}
                     hideOpponentEmotes={hideOpponentEmotes}
                     onToggleOpponentEmotes={toggleOpponentEmotes}
                     onEmote={(id) => void sendEmote(id)}
                     onShowLog={() => setLogOpen(true)}
+                    watching={
+                        watching && {
+                            sides: opponents.map((player) => ({ seat: player.seat, name: player.name })),
+                            onSide: watching,
+                        }
+                    }
+                    watchers={watchers}
+                    onCopyWatchLink={watchLink && !finished ? () => void copyWatchLink() : null}
                 />
                 {dockShown && (
                     <StageDock
+                        watching={watching !== null}
                         x={L.dock.x}
                         bottom={L.dock.bottom}
                         prompt={prompt}
                         options={dockOptions}
-                        status={dockHeading?.title ?? statusLine(view, mySeat, seatName)}
+                        status={dockHeading?.title ?? statusLine(view, yourSeat, seatName)}
                         hint={dockHint}
                         turn={view.turn}
                         phase={view.phase}
-                        myTurn={view.active_seat === mySeat}
+                        myTurn={view.active_seat === yourSeat}
                         stackSize={view.stack.length}
                         busy={busy}
-                        stops={shownStops}
+                        stops={watching ? NO_STOPS : shownStops}
                         onToggleStop={togglePhaseStop}
                         autoPass={autoPass}
                         onToggleAutoPass={() => setAutoPass((v) => !v)}
@@ -2376,6 +2525,16 @@ function MatchTable({
                                         className="!w-full"
                                     />
                                 </button>
+                            ) : !isTargetingPrompt && view.stack.length > 0 ? (
+                                <DockStack
+                                    stack={view.stack}
+                                    mySeat={yourSeat}
+                                    seatName={seatName}
+                                    compact={L.multi || boardView === 'flat' || device === 'phone'}
+                                    plateBeside={L.multi || boardView === 'flat'}
+                                    busy={busy}
+                                    onAlwaysResolve={topYieldKey && !topYielded ? alwaysResolveTop : undefined}
+                                />
                             ) : null
                         }
                         extra={
@@ -2445,27 +2604,38 @@ function MatchTable({
                 stack={choosingCards || isTargetingPrompt || finished ? [] : view.stack}
                 players={view.players}
                 scale={stage.scale}
-                collapsed={stackCollapsed}
             />
             {showFps && <FpsMeter />}
-            <TurnBanner turn={view.turn} activeSeat={view.active_seat} mySeat={mySeat} seatName={seatName} />
-            <LifeFlash life={me.life} />
-            <CombatBanner view={view} mySeat={mySeat} />
-            <TableNotices view={view} mySeat={mySeat} />
-            <TableFlourishes view={view} mySeat={mySeat} sleeveId={sleeveId} />
+            <TurnBanner turn={view.turn} activeSeat={view.active_seat} mySeat={yourSeat} seatName={seatName} />
+            {!watching && <LifeFlash life={me.life} />}
+            <CombatBanner view={view} mySeat={yourSeat} />
+            <TableNotices view={view} mySeat={yourSeat} />
+            <TableFlourishes view={view} mySeat={yourSeat} sleeveId={sleeveId} />
             {!finished && (
-                <DungeonMap view={view} mySeat={mySeat} busy={busy} onChoose={(option) => void choose(option)} />
+                <DungeonMap view={view} mySeat={yourSeat} busy={busy} onChoose={(option) => void choose(option)} />
             )}
             {!finished && (
                 <OpeningRoll
                     view={view}
-                    mySeat={mySeat}
+                    mySeat={yourSeat}
                     seatName={seatName}
                     busy={busy}
                     onChoose={(option) => void choose(option)}
                 />
             )}
-            {finished && <MatchResult view={view} mySeat={mySeat} conceded={conceded} seatName={seatName} />}
+            {finished && (
+                <MatchResult
+                    view={view}
+                    mySeat={yourSeat}
+                    watching={watching !== null}
+                    conceded={conceded}
+                    seatName={seatName}
+                    onRematch={viewerIsHost ? () => void rematch() : null}
+                    onTableRoom={leave}
+                    starting={starting}
+                    problem={rematchProblem}
+                />
+            )}
 
             {prompt && choosingCards && prompt.kind === 'arrange' && (
                 <LibraryArrange
@@ -2515,29 +2685,6 @@ function MatchTable({
             )}
 
             <HoverPreview hidden={inspected !== null || activatePopover !== null} sleeveOf={seatSleeve} />
-
-            {!choosingCards && !isTargetingPrompt && !finished && (
-                <CenterStackOverlay
-                    stack={view.stack}
-                    players={view.players}
-                    mySeat={mySeat}
-                    activeSeat={view.active_seat}
-                    prompt={prompt}
-                    busy={busy}
-                    minimized={stackCollapsed}
-                    onToggleMinimize={() => {
-                        if (stackCollapsed) {
-                            setStackMinimized(false);
-                            setStackShownFor(prompt?.prompt_id ?? null);
-                        } else {
-                            setStackMinimized(true);
-                        }
-                    }}
-                    onChoose={(option) => void choose(option)}
-                    seatName={seatName}
-                    onAlwaysResolve={topYieldKey && !topYielded ? alwaysResolveTop : undefined}
-                />
-            )}
 
             {activatePopover && (
                 <CardActivatePopover
@@ -2893,6 +3040,8 @@ function statusLine(view: MatchView, mySeat: number, seatName: (seat: number) =>
     if (view.finished) return 'Game over';
     if (view.prompt) return view.prompt.title;
     if (view.status === 'running') return 'Forge is working…';
+    // Someone who watches is told who holds the match up, which can be another seat than the active one.
+    if (mySeat === NO_SEAT && view.waiting_seat !== null) return `${seatName(view.waiting_seat)} is deciding`;
     // Forge names no active seat while the opening decisions run; the seats still owing one are not shown here.
     if (view.active_seat < 0) return 'Waiting for the other players';
     if (view.active_seat === mySeat) return 'Your turn';

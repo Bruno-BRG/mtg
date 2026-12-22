@@ -4,6 +4,7 @@ import com.manaforge.engine.api.EngineTypes.CardView;
 import com.manaforge.engine.api.EngineTypes.DeckSpec;
 import com.manaforge.engine.api.EngineTypes.MatchView;
 import com.manaforge.engine.api.EngineTypes.OptionView;
+import com.manaforge.engine.api.MatchEngine;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -42,6 +43,9 @@ class TopOfLibraryTest {
                 .as("the reveal is public: the opponent sees it too").isNotNull();
         assertThat(mine.players().get(1).libraryTop()).as("the bot's own top stays hidden from the owner").isNull();
         assertThat(theirs.players().get(1).libraryTop()).as("and from the bot").isNull();
+        MatchView watched = engine.view("courser", MatchEngine.SPECTATOR);
+        assertThat(watched.players().get(0).libraryTop()).as("a public reveal reaches a spectator").isNotNull();
+        assertThat(watched.players().get(1).libraryTop()).isNull();
 
         view = advanceUntil(view, state -> {
             CardView top = state.players().get(0).libraryTop();

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, errorMessage } from './api';
 import type { MatchView } from '../types/match';
 import { emoteText, type SeatEmote } from './emotes';
+import { forgetTurns, noteTurn } from './turnAlerts';
 
 const MAX_BACKOFF_MS = 10_000;
 /** The first retry after a drop comes quickly; only a server that stays away is asked less and less often. */
@@ -40,6 +41,8 @@ export interface MatchState {
     apply: (view: MatchView) => void;
     /** Fetches the seat view again, e.g. after a 409. */
     refetch: () => Promise<void>;
+    /** Lets go of a finished match, so the page shows the table's room until the next one starts. */
+    leave: () => void;
     /** The latest emote a seat sent, with a key that changes on every one, even the same emote twice. */
     emote: (SeatEmote & { key: number }) | null;
 }
@@ -103,6 +106,7 @@ export function useMatch(code: string, enabled = true): MatchState {
      */
     const apply = useCallback(
         (view: MatchView) => {
+            noteTurn(code, view);
             const last = seen.current;
             if (
                 last &&
@@ -134,7 +138,7 @@ export function useMatch(code: string, enabled = true): MatchState {
             );
             show(view, true);
         },
-        [show, schedule],
+        [code, show, schedule],
     );
 
     /** A view from the stream waits its turn behind the ones before it, and before the seat's own answer if it is later. */
@@ -144,12 +148,36 @@ export function useMatch(code: string, enabled = true): MatchState {
             queue.current = queue.current.filter((queued) => queued.match_id === view.match_id);
             queue.current.push(view);
             queue.current.sort((a, b) => a.frame - b.frame);
+            // Nobody watches the steps of a hidden page, and a browser slows its timers down to a crawl: the newest
+            // view takes over at once, so auto-pass keeps answering and the table is current on return.
+            if (document.hidden) {
+                const newest = queue.current[queue.current.length - 1];
+                queue.current = [];
+                window.clearTimeout(drainTimer.current);
+                drainTimer.current = undefined;
+                show(newest, false);
+                return;
+            }
             schedule();
         },
-        [schedule],
+        [schedule, show],
     );
 
-    useEffect(() => () => window.clearTimeout(drainTimer.current), []);
+    const leave = useCallback(() => {
+        queue.current = [];
+        window.clearTimeout(drainTimer.current);
+        drainTimer.current = undefined;
+        seen.current = null;
+        setMatch(null);
+    }, []);
+
+    useEffect(
+        () => () => {
+            window.clearTimeout(drainTimer.current);
+            forgetTurns();
+        },
+        [],
+    );
 
     const refetch = useCallback(async () => {
         if (!enabled) {
@@ -201,7 +229,10 @@ export function useMatch(code: string, enabled = true): MatchState {
                     // After a drop the first view is where the match stands now: shown at once, whatever its frame
                     // number, since a restarted server counts frames afresh.
                     if (catchUp) apply(view);
-                    else enqueue(view);
+                    else {
+                        noteTurn(code, view);
+                        enqueue(view);
+                    }
                     catchUp = false;
                 } catch {
                     // A malformed frame is skipped; the next frame or a reconnect brings the view back.
@@ -257,5 +288,5 @@ export function useMatch(code: string, enabled = true): MatchState {
         };
     }, [code, streaming, matchId, enqueue, apply]);
 
-    return { match, loaded, loadError, live, apply, refetch, emote };
+    return { match, loaded, loadError, live, apply, refetch, leave, emote };
 }

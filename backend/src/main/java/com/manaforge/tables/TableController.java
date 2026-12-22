@@ -88,6 +88,15 @@ class TableController {
         return tables.join(principal, code, in.inviteToken());
     }
 
+    /** Lets the person who opened the table's link watch its matches, without a seat. */
+    @PostMapping("/{code}/watch")
+    TableDetail watch(
+            @AuthenticationPrincipal AuthPrincipal principal,
+            @PathVariable("code") String code,
+            @Valid @RequestBody JoinTableRequest in) {
+        return tables.watch(principal, code, in.inviteToken());
+    }
+
     /** The host closes the table. It leaves the lobby list. */
     @PostMapping("/{code}/close")
     ResponseEntity<Void> close(@AuthenticationPrincipal AuthPrincipal principal, @PathVariable("code") String code) {

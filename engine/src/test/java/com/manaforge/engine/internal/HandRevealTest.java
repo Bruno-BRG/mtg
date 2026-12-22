@@ -4,6 +4,7 @@ import com.manaforge.engine.api.EngineTypes.DeckSpec;
 import com.manaforge.engine.api.EngineTypes.LogLine;
 import com.manaforge.engine.api.EngineTypes.MatchView;
 import com.manaforge.engine.api.EngineTypes.OptionView;
+import com.manaforge.engine.api.MatchEngine;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
@@ -45,6 +46,11 @@ class HandRevealTest {
         MatchView opponentSeat = engine.view("telepathy", 1);
         assertThat(opponentSeat.players().get(0).hand()).as("the bot never sees the person's hand").isEmpty();
         assertThat(opponentSeat.players().get(1).hand()).hasSize(opponentSeat.players().get(1).handSize());
+
+        // Someone who watches knows what every player knows: here both players know the opponent's hand.
+        MatchView watched = engine.view("telepathy", MatchEngine.SPECTATOR);
+        assertThat(watched.players().get(0).hand()).as("only its owner knows this hand").isEmpty();
+        assertThat(watched.players().get(1).hand()).hasSize(watched.players().get(1).handSize());
     }
 
     @Test
@@ -60,6 +66,8 @@ class HandRevealTest {
         // A look reveals nothing to the table and does not leave the hand readable: only that line of log remains.
         assertThat(view.players().get(1).hand()).isEmpty();
         assertThat(engine.view("peek", 1).log()).noneMatch(line -> line.text().contains("Revealed to you"));
+        assertThat(engine.view("peek", MatchEngine.SPECTATOR).log())
+                .isNotEmpty().noneMatch(line -> line.text().contains("Revealed to you"));
     }
 
     @Test

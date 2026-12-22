@@ -1,6 +1,20 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Archive, ArrowLeft, Bot, Copy, RefreshCw, Scale, Swords, UserPlus, UserRound, Wand2, X } from 'lucide-react';
+import {
+    Archive,
+    ArrowLeft,
+    Bell,
+    Bot,
+    Copy,
+    Eye,
+    RefreshCw,
+    Scale,
+    Swords,
+    UserPlus,
+    UserRound,
+    Wand2,
+    X,
+} from 'lucide-react';
 import { api, ApiError, errorMessage } from '../../lib/api';
 import { analyzeDeck } from '../../lib/deckAnalytics';
 import { useApi } from '../../lib/useApi';
@@ -14,7 +28,8 @@ import { TuneDeckModal } from './TuneDeckModal';
 import { CustomSelect } from '../CustomSelect';
 import { DeckProfilePanel, deckRevision } from '../DeckProfilePanel';
 import { TiltCard } from '../TiltCard';
-import { shareOrigin } from '../../lib/origin';
+import { tableLink } from '../../lib/origin';
+import { TURN_ALERTS_REFUSED, useTurnAlerts } from '../../lib/turnAlerts';
 
 const CURVE_LABELS = ['0', '1', '2', '3', '4', '5', '6', '7+'];
 const MANA_TYPES = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green', C: 'Colorless' } as const;
@@ -84,7 +99,11 @@ interface TableReadyRoomProps {
     /** The invite token. The API sends it to the host only. */
     inviteToken: string | null;
     viewerId: number | null;
-    /** Set when an invite link could not seat the viewer. */
+    /** The viewer has no seat but may watch the table's matches. */
+    watching: boolean;
+    /** Everyone who may watch the table's matches without a seat. */
+    watchers: string[];
+    /** Set when an invite or watch link could not be used. */
     joinError: string | null;
     /** Deck handed over from the lobby or deck page; it becomes the default deck of the viewer's seat. */
     initialPlayerDeckId: number | null;
@@ -104,6 +123,8 @@ export function TableReadyRoom({
     lastMatch,
     inviteToken,
     viewerId,
+    watching,
+    watchers,
     joinError,
     initialPlayerDeckId,
     onChanged,
@@ -154,9 +175,10 @@ export function TableReadyRoom({
     const [busy, setBusy] = useState(false);
     const [starting, setStarting] = useState(false);
     const [problem, setProblem] = useState<StartProblem | null>(null);
-    const [copied, setCopied] = useState(false);
+    const [copied, setCopied] = useState<'invite' | 'watch' | null>(null);
     const [tuning, setTuning] = useState<TuneTarget | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
+    const turnAlerts = useTurnAlerts();
     const defaulted = useRef(new Set<string>());
     const navigate = useNavigate();
 
@@ -227,15 +249,13 @@ export function TableReadyRoom({
         }
     }, [seats, defaultDeckId, viewerSeatNumber, isHost]);
 
-    const inviteUrl = inviteToken
-        ? `${shareOrigin()}/tables/${table.code}?invite=${encodeURIComponent(inviteToken)}`
-        : null;
+    const inviteUrl = inviteToken ? tableLink(table.code, 'invite', inviteToken) : null;
 
-    async function copyInvite() {
-        if (!inviteUrl) return;
+    async function copyLink(use: 'invite' | 'watch') {
+        if (!inviteToken) return;
         try {
-            await navigator.clipboard.writeText(inviteUrl);
-            setCopied(true);
+            await navigator.clipboard.writeText(tableLink(table.code, use, inviteToken));
+            setCopied(use);
         } catch {
             setProblem({
                 kind: 'message',
@@ -265,7 +285,9 @@ export function TableReadyRoom({
         ? 'Fill every seat with a friend or a bot, pick the decks, then ready up.'
         : viewerSeat
           ? 'Pick your deck. The host starts the match once every seat is ready.'
-          : 'Ask the host for an invite link to take an open seat.';
+          : watching
+            ? 'You are watching this table. The match opens here when the host starts it.'
+            : 'Ask the host for an invite link to take an open seat.';
 
     return (
         <div className="ready-room sx-root text-ink">
@@ -282,6 +304,7 @@ export function TableReadyRoom({
                     </h1>
                     <p className="sx-muted">{subtitle}</p>
                     {lastMatch && <p className="sx-muted text-ink">{lastMatchLine(lastMatch, viewerSeatNumber)}</p>}
+                    {watchers.length > 0 && <p className="sx-muted sx-small">Can watch: {watchers.join(', ')}</p>}
                     <span className="sx-mono">Code: {table.code}</span>
                 </div>
 
@@ -324,7 +347,7 @@ export function TableReadyRoom({
                         <div className="sx-col min-w-[14rem] flex-1" style={{ gap: 2 }}>
                             <b className="sx-h4">Invite a friend</b>
                             <span className="sx-muted sx-small">
-                                Whoever opens this link takes the first open seat.
+                                This link gives the first open seat. The watch link only shows the match, with no hands.
                             </span>
                         </div>
                         <input
@@ -334,14 +357,17 @@ export function TableReadyRoom({
                             aria-label="Invite link address"
                             className="sx-linkbox min-w-[14rem] flex-[2] border-0 outline-none"
                         />
-                        <div className="flex gap-2">
-                            <SeatButton onClick={() => void copyInvite()}>
-                                <Copy className="h-3 w-3" /> {copied ? 'Copied' : 'Copy link'}
+                        <div className="flex flex-wrap gap-2">
+                            <SeatButton onClick={() => void copyLink('invite')}>
+                                <Copy className="h-3 w-3" /> {copied === 'invite' ? 'Copied' : 'Copy link'}
+                            </SeatButton>
+                            <SeatButton onClick={() => void copyLink('watch')}>
+                                <Eye className="h-3 w-3" /> {copied === 'watch' ? 'Copied' : 'Copy watch link'}
                             </SeatButton>
                             <SeatButton
                                 disabled={busy}
                                 onClick={() => {
-                                    setCopied(false);
+                                    setCopied(null);
                                     void run(
                                         () => api.post(`${tablePath}/invite`),
                                         'The invite link could not be made.',
@@ -351,6 +377,30 @@ export function TableReadyRoom({
                                 <RefreshCw className="h-3 w-3" /> New link
                             </SeatButton>
                         </div>
+                    </section>
+                )}
+
+                {viewerSeat && turnAlerts.on === false && (
+                    <section aria-label="Turn alerts" className="sx-bar2 mb-5">
+                        <div className="sx-col min-w-[14rem] flex-1" style={{ gap: 2 }}>
+                            <b className="sx-h4">Know when it is your turn</b>
+                            <span className="sx-muted sx-small">
+                                A notification tells you when the table waits for you and ManaForge is not on screen.
+                            </span>
+                        </div>
+                        <SeatButton
+                            onClick={() =>
+                                void turnAlerts.set(true).then((allowed) => {
+                                    setNotice(
+                                        allowed
+                                            ? 'Turn alerts are on. Turn them off in the table settings.'
+                                            : TURN_ALERTS_REFUSED,
+                                    );
+                                })
+                            }
+                        >
+                            <Bell className="h-3 w-3" /> Turn on alerts
+                        </SeatButton>
                     </section>
                 )}
 
@@ -506,7 +556,9 @@ export function TableReadyRoom({
                                   ? 'Loading the deck…'
                                   : viewerSeat
                                     ? 'Pick a deck for your seat to see its analysis.'
-                                    : 'Take a seat with an invite link to see a deck here.'}
+                                    : watching
+                                      ? 'Decks stay with their players while you watch.'
+                                      : 'Take a seat with an invite link to see a deck here.'}
                         </p>
                     )}
                 </section>

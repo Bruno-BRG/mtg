@@ -13,6 +13,8 @@ public final class TableViews {
 
     /**
      * A table with its seats. inviteToken is sent only to the host, so friends cannot read the link from the page.
+     * watching is true for a caller who may watch the table's matches without a seat, and watchers names everyone who
+     * may, so the players know who can see their table.
      */
     public record TableDetail(
             GameTable table,
@@ -20,6 +22,8 @@ public final class TableViews {
             List<Seat> seats,
             String matchStatus,
             LastMatch lastMatch,
+            boolean watching,
+            List<String> watchers,
             @JsonInclude(JsonInclude.Include.NON_NULL) String inviteToken) {}
 
     /**

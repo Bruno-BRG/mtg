@@ -195,6 +195,8 @@ function ChoiceList({
 }
 
 interface StageDockProps {
+    /** Someone who only watches: the turn and its steps are there to read, with no stops and no auto-pass. */
+    watching?: boolean;
     x: number;
     /** Distance from the bottom of the stage: the dock grows upward when it has more answers. */
     bottom: number;
@@ -287,7 +289,7 @@ export function StageDock(props: StageDockProps) {
             <div className="stage-dock-turn">
                 <div className="stage-dock-turnline">
                     <span className="stage-dock-turnno">Turn {props.turn}</span>
-                    {mobileLandscape ? (
+                    {mobileLandscape && !props.watching ? (
                         <button
                             type="button"
                             className="stage-stops-btn"
@@ -302,6 +304,7 @@ export function StageDock(props: StageDockProps) {
                     )}
                 </div>
                 {mobileLandscape ? (
+                    !props.watching &&
                     stopsOpen && (
                         <div className="stage-stops-pop" role="menu" aria-label="Turn stops">
                             {STEPS.map((step, i) => {
@@ -357,7 +360,11 @@ export function StageDock(props: StageDockProps) {
                         </div>
                     )
                 ) : (
-                    <div className="stage-phases" role="group" aria-label="Turn steps. Click one to stop there.">
+                    <div
+                        className="stage-phases"
+                        role="group"
+                        aria-label={props.watching ? 'Turn steps' : 'Turn steps. Click one to stop there.'}
+                    >
                         {STEPS.map((step, i) => {
                             const stopped = props.stops.has(step.stop);
                             return (
@@ -365,8 +372,13 @@ export function StageDock(props: StageDockProps) {
                                     key={step.name}
                                     type="button"
                                     className={`stage-ph${i === now ? ' stage-ph-now' : i < now ? ' stage-ph-done' : ''}${stopped ? ' stage-ph-stop' : ''}`}
-                                    title={`${step.name}${stopped ? ' · stop set' : ''} · click to ${stopped ? 'remove the' : 'set a'} stop`}
-                                    aria-pressed={stopped}
+                                    title={
+                                        props.watching
+                                            ? step.name
+                                            : `${step.name}${stopped ? ' · stop set' : ''} · click to ${stopped ? 'remove the' : 'set a'} stop`
+                                    }
+                                    aria-pressed={props.watching ? undefined : stopped}
+                                    disabled={props.watching}
                                     onMouseEnter={() => setHovered(i)}
                                     onMouseLeave={() => setHovered(null)}
                                     onClick={() => props.onToggleStop(step.stop)}
@@ -461,7 +473,7 @@ export function StageDock(props: StageDockProps) {
                     </button>
                 </div>
             )}
-            {!mobileLandscape && (
+            {!mobileLandscape && !props.watching && (
                 <button
                     type="button"
                     role="switch"

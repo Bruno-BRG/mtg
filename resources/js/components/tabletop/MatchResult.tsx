@@ -6,8 +6,17 @@ import type { MatchView } from '../../types/match';
 interface MatchResultProps {
     view: MatchView;
     mySeat: number;
+    /** The viewer has no seat: the result names the winner and is neither a victory nor a defeat. */
+    watching: boolean;
     conceded: boolean;
     seatName: (seat: number) => string;
+    /** Starts the next match with the same seats and decks; null for a seat that is not the host's. */
+    onRematch: (() => void) | null;
+    /** Returns to the table's room, where decks and seats can change before the next match. */
+    onTableRoom: () => void;
+    starting: boolean;
+    /** Why the rematch did not start. */
+    problem: string | null;
 }
 
 const CONFETTI = Array.from({ length: 28 }, (_, index) => ({
@@ -22,13 +31,23 @@ const CONFETTI = Array.from({ length: 28 }, (_, index) => ({
  * The end of the match: Victory, Defeat or a draw. It covers the table until the player chooses to look at the board,
  * then stays as a bar so the way back to the lobby is never lost.
  */
-export function MatchResult({ view, mySeat, conceded, seatName }: MatchResultProps) {
+export function MatchResult({
+    view,
+    mySeat,
+    watching,
+    conceded,
+    seatName,
+    onRematch,
+    onTableRoom,
+    starting,
+    problem,
+}: MatchResultProps) {
     const [open, setOpen] = useState(true);
     const won = view.winner_seat === mySeat;
     const drawn = view.winner_seat === null;
-    const tone = drawn ? 'draw' : won ? 'victory' : 'defeat';
-    const title = drawn ? 'Draw' : won ? 'Victory' : 'Defeat';
-    const Icon = drawn ? Handshake : won ? Crown : Skull;
+    const tone = drawn ? 'draw' : won || watching ? 'victory' : 'defeat';
+    const title = drawn ? 'Draw' : won ? 'Victory' : watching ? 'Match over' : 'Defeat';
+    const Icon = drawn ? Handshake : won || watching ? Crown : Skull;
     const subtitle = drawn
         ? 'Nobody won this match.'
         : won
@@ -47,6 +66,16 @@ export function MatchResult({ view, mySeat, conceded, seatName }: MatchResultPro
                 <button type="button" onClick={() => setOpen(true)} className="underline underline-offset-2">
                     Details
                 </button>
+                {onRematch && (
+                    <button
+                        type="button"
+                        disabled={starting}
+                        onClick={onRematch}
+                        className="btn-primary rounded px-2.5 py-1 font-semibold disabled:opacity-40"
+                    >
+                        {starting ? 'Starting…' : 'Rematch'}
+                    </button>
+                )}
                 <Link to="/" className="rounded bg-surface-2 px-2.5 py-1 font-semibold text-ink hover:bg-surface-3">
                     Back to lobby
                 </Link>
@@ -94,8 +123,38 @@ export function MatchResult({ view, mySeat, conceded, seatName }: MatchResultPro
                         </div>
                     ))}
                 </dl>
+                {problem ? (
+                    <p role="alert" className="text-sm text-danger">
+                        {problem}
+                    </p>
+                ) : (
+                    !onRematch && (
+                        <p className="text-xs text-ink-muted">If the host starts a rematch, it opens here by itself.</p>
+                    )
+                )}
                 <div className="flex flex-wrap justify-center gap-3 pt-1">
-                    <Link to="/" className="btn-primary rounded px-5 py-2 text-sm font-semibold">
+                    {onRematch && (
+                        <button
+                            type="button"
+                            disabled={starting}
+                            onClick={onRematch}
+                            className="btn-primary rounded px-5 py-2 text-sm font-semibold disabled:opacity-40"
+                        >
+                            {starting ? 'Starting…' : 'Rematch'}
+                        </button>
+                    )}
+                    <button
+                        type="button"
+                        disabled={starting}
+                        onClick={onTableRoom}
+                        className="rounded border border-line-strong bg-surface-2 px-5 py-2 text-sm font-semibold text-ink hover:bg-surface-3 disabled:opacity-40"
+                    >
+                        {watching ? 'Table room' : 'Change decks'}
+                    </button>
+                    <Link
+                        to="/"
+                        className="rounded border border-line-strong bg-surface-2 px-5 py-2 text-sm font-semibold text-ink hover:bg-surface-3"
+                    >
                         Back to lobby
                     </Link>
                     <button

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Bot, UserRound } from 'lucide-react';
 import { catalogImageUrl } from '../../../lib/cardArt';
-import type { CardView, ClockView, EffectView, LogLine } from '../../../types/match';
+import type { CardView, ClockView, CommanderDamage, EffectView, LogLine } from '../../../types/match';
 import { SeatClock } from '../SeatClock';
 import { cardFromView } from '../../../lib/matchView';
 import { ProxyCard } from '../../ProxyCard';
@@ -193,7 +193,10 @@ export function SeatPlate({
     clock,
     icon,
     shaking = false,
+    commanderDamage,
 }: {
+    /** What each commander has dealt this seat, after its life (CommanderDamageBadges). */
+    commanderDamage?: ReactNode;
     /** The seat's piles and commander as small cards in the strip, between the name and the life (PlatePiles). */
     piles?: ReactNode;
     /** The avatar when no commander art stands for the seat. */
@@ -265,6 +268,7 @@ export function SeatPlate({
                 {life}
                 <LifeChange life={life} />
             </span>
+            {commanderDamage}
             <SeatClock clock={clock} seat={seat} className="stage-plate-bank" />
             <span className="stage-plate-hand" data-hand-seat={seat} title={`Hand: ${hand} cards`}>
                 <span className="stage-plate-sleeve">
@@ -278,6 +282,46 @@ export function SeatPlate({
                 </span>
             )}
         </div>
+    );
+}
+
+/** This much damage or less from losing to one commander, its badge turns red. */
+const COMMANDER_DAMAGE_WARNING = 7;
+
+/** The combat damage each commander has dealt a seat: its art, ringed in its owner's colour, and the running count. */
+export function CommanderDamageBadges({
+    dealt,
+    tintOf,
+}: {
+    dealt: CommanderDamage[] | undefined;
+    tintOf: (seat: number) => string;
+}) {
+    if (!dealt?.length) return null;
+    return (
+        <span className="stage-plate-cmdrs">
+            {dealt.map((entry) => {
+                const text = `Commander damage from ${entry.name}: ${entry.damage} of ${entry.lethal}`;
+                return (
+                    <span
+                        key={entry.card_id}
+                        className="stage-plate-cmdr"
+                        role="img"
+                        aria-label={text}
+                        title={text}
+                        data-urgent={entry.lethal - entry.damage <= COMMANDER_DAMAGE_WARNING ? '' : undefined}
+                        style={{ ['--from' as string]: tintOf(entry.owner_seat) }}
+                    >
+                        <span className="stage-plate-cmdr-art">
+                            {entry.scryfall_id && (
+                                <img src={catalogImageUrl(entry.scryfall_id, 'art_crop')} alt="" draggable={false} />
+                            )}
+                        </span>
+                        {entry.damage}
+                        <small>/{entry.lethal}</small>
+                    </span>
+                );
+            })}
+        </span>
     );
 }
 
