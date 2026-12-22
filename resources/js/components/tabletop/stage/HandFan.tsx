@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import type { CardView } from '../../../types/match';
 import type { HandDrag } from '../TableCard';
 import { SleeveBack } from '../../SleeveBack';
+import { t } from '../../../lib/i18n';
 
 interface Props {
     cards: CardView[];
@@ -34,7 +35,7 @@ export function HandBacks({
     sleeveId,
 }: Pick<Props, 'left' | 'top' | 'step' | 'size'> & { count: number; width: number; sleeveId: string | null }) {
     return (
-        <div role="img" aria-label={`${count} cards in hand`}>
+        <div role="img" aria-label={t('{count} cards in hand', { count })}>
             {Array.from({ length: count }, (_, slot) => {
                 const { angle, dy } = fanPlace(slot, count, size);
                 return (

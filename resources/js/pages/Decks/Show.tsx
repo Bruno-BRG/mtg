@@ -48,6 +48,10 @@ import { useForm } from '../../lib/useForm';
 import { useApi, usePageTitle } from '../../lib/useApi';
 import ErrorPage from '../Error';
 import type { Card, CardFinish, Deck, DeckCardWithCard, DeckDetail, DeckLegality, GameTable } from '../../types/mtg';
+import { cardName, cardSearchLanguage, cardType } from '../../lib/cardWords';
+import { serverText } from '../../lib/serverText';
+import { t } from '../../lib/i18n';
+import { codeName } from '../../lib/labels';
 
 const DECK_ZONES: DeckCardWithCard['zone'][] = ['commander', 'mainboard', 'sideboard', 'maybeboard'];
 
@@ -112,14 +116,16 @@ export default function DeckShow() {
         return (
             <ErrorPage
                 status={notFound ? 404 : 500}
-                message={notFound ? 'Deck not found' : errorMessage(detail.error, 'The deck could not be loaded.')}
+                message={
+                    notFound ? t('Deck not found') : errorMessage(detail.error, t('The deck could not be loaded.'))
+                }
             />
         );
     }
     if (!detail.data) {
         return (
             <AppLayout>
-                <p className="py-16 text-center text-sm text-ink-muted">Loading deck…</p>
+                <p className="py-16 text-center text-sm text-ink-muted">{t('Loading deck…')}</p>
             </AppLayout>
         );
     }
@@ -148,7 +154,7 @@ interface DeckViewProps {
 }
 
 function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckViewProps) {
-    usePageTitle(`${deck.name} — ManaForge`);
+    usePageTitle(t('{name} — ManaForge', { name: deck.name }));
     const navigate = useNavigate();
     const location = useLocation();
     const { user, showToast } = useSession();
@@ -162,7 +168,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                 after?.();
                 reload();
             })
-            .catch((failure: unknown) => showToast(errorMessage(failure, 'The change could not be saved.')));
+            .catch((failure: unknown) => showToast(errorMessage(failure, t('The change could not be saved.'))));
     };
     const [cmcFilter, setCmcFilter] = useState<number | null>(null);
     const [typeFilter, setTypeFilter] = useState<string>('all');
@@ -252,7 +258,8 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                 if (Math.min(7, Math.max(0, Math.round(item.card.cmc))) !== cmcFilter) return false;
             }
             if (needle) {
-                const haystack = `${item.card.name} ${item.card.type_line} ${item.card.oracle_text}`.toLowerCase();
+                const haystack =
+                    `${item.card.name} ${cardName(item.card.name)} ${item.card.type_line} ${cardType(item.card)} ${item.card.oracle_text}`.toLowerCase();
                 if (!haystack.includes(needle)) return false;
             }
             return true;
@@ -319,7 +326,11 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
             () => setPickingCommander(false),
         );
     };
-    const targetSize = analytics.isCommanderFormat ? 100 : 60;
+    const targetSize = analytics.isCommanderFormat ? 100 : deck.format === 'limited' ? 40 : 60;
+    const deckSize = cards.reduce(
+        (sum, item) => (item.zone === 'mainboard' || item.zone === 'commander' ? sum + item.quantity : sum),
+        0,
+    );
 
     const handleSearchCards = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -327,12 +338,12 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
         setSearching(true);
         try {
             const body = await api.get<{ data: Card[] }>(
-                `/api/cards/search?q=${encodeURIComponent(searchQuery)}&per_page=12`,
+                `/api/cards/search?q=${encodeURIComponent(searchQuery)}&per_page=12${cardSearchLanguage()}`,
             );
             setSearchResults(body.data);
             setSearchOpen(true);
         } catch (failure) {
-            showToast(errorMessage(failure, 'Card search failed.'));
+            showToast(errorMessage(failure, t('Card search failed.')));
         } finally {
             setSearching(false);
         }
@@ -405,9 +416,12 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
     };
 
     const launchPlaytest = () => {
-        api.post<{ table: GameTable }>('/api/tables', { name: `Playtest • ${deck.name}`, format: deck.format })
+        api.post<{ table: GameTable }>('/api/tables', {
+            name: t('Playtest • {name}', { name: deck.name }),
+            format: deck.format,
+        })
             .then(({ table }) => navigate(`/tables/${table.code}`, { state: { playerDeckId: deck.id } }))
-            .catch((failure: unknown) => showToast(errorMessage(failure, 'The table could not be created.')));
+            .catch((failure: unknown) => showToast(errorMessage(failure, t('The table could not be created.'))));
     };
 
     const goBack = () => {
@@ -420,10 +434,11 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
     };
 
     const deleteDeck = () => {
-        if (!window.confirm(`Delete "${deck.name}" and all of its cards? This cannot be undone.`)) return;
+        if (!window.confirm(t('Delete "{name}" and all of its cards? This cannot be undone.', { name: deck.name })))
+            return;
         api.del(`/api/decks/${deck.id}`)
             .then(() => navigate('/decks'))
-            .catch((failure: unknown) => showToast(errorMessage(failure, 'The deck could not be deleted.')));
+            .catch((failure: unknown) => showToast(errorMessage(failure, t('The deck could not be deleted.'))));
     };
 
     const copyDeck = () => {
@@ -431,10 +446,10 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
         setCopying(true);
         api.post<{ deck: Deck }>(`/api/decks/${deck.id}/copy`)
             .then(({ deck: copy }) => {
-                showToast(`Saved "${copy.name}" to your decks.`);
+                showToast(t('Saved "{name}" to your decks.', { name: copy.name }));
                 void navigate(`/decks/${copy.id}`);
             })
-            .catch((failure: unknown) => showToast(errorMessage(failure, 'The deck could not be copied.')))
+            .catch((failure: unknown) => showToast(errorMessage(failure, t('The deck could not be copied.'))))
             .finally(() => setCopying(false));
     };
 
@@ -487,19 +502,21 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                 <div className="sx-col sx-dhead-main" style={{ gap: 8 }}>
                     <button type="button" onClick={goBack} className="sx-btn-s" style={{ width: 'fit-content' }}>
                         <ArrowLeft className="h-3.5 w-3.5" />
-                        Back
+                        {t('Back')}
                     </button>
                     <h1 className="sx-h1 sx-dtitle" style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
                         {deck.name}
                     </h1>
                     <div className="sx-row sx-meta">
                         <SxPips identity={deck.color_identity} />
-                        <span>by {ownerName}</span>
+                        <span>{t('by {ownerName}', { ownerName })}</span>
                         <span className="sx-faint">·</span>
                         <span>{deck.format}</span>
                         <span className="sx-faint">·</span>
                         <span className="tabular-nums">
-                            {totalCards} {totalCards === 1 ? 'card' : 'cards'}
+                            {totalCards === 1
+                                ? t('{totalCards} card', { totalCards })
+                                : t('{totalCards} cards', { totalCards })}
                         </span>
                     </div>
                     <div className="sx-row wrap">
@@ -512,23 +529,33 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                         : undefined
                                 }
                             />
-                            Bracket {analytics.bracketRoman} · {analytics.bracketLabel}
+                            {t('Bracket {bracketRoman} · {bracketLabel}', {
+                                bracketRoman: analytics.bracketRoman,
+                                bracketLabel: analytics.bracketLabel,
+                            })}
                         </a>
                         {analytics.gameChangers.length > 0 && (
-                            <span className="sx-chip gold">GC {analytics.gameChangers.length}</span>
+                            <span className="sx-chip gold">
+                                {t('GC {count}', { count: analytics.gameChangers.length })}
+                            </span>
                         )}
                         {legality && (
                             <span className={`sx-chip ${legality.legal ? 'ok' : 'sx-pill danger'}`}>
                                 {legality.legal
-                                    ? `Legal ${deck.format}`
-                                    : `${legality.problems.length} rule ${legality.problems.length === 1 ? 'problem' : 'problems'}`}
+                                    ? t('Legal {format}', { format: deck.format })
+                                    : legality.problems.length === 1
+                                      ? t('{count} rule problem', { count: legality.problems.length })
+                                      : t('{count} rule problems', { count: legality.problems.length })}
                             </span>
                         )}
                     </div>
                     {legality && !legality.legal && (
-                        <ul className="mt-3 list-disc space-y-1 pl-5 text-xs text-danger" aria-label="Rule problems">
+                        <ul
+                            className="mt-3 list-disc space-y-1 pl-5 text-xs text-danger"
+                            aria-label={t('Rule problems')}
+                        >
                             {legality.problems.map((problem, index) => (
-                                <li key={index}>{problem}</li>
+                                <li key={index}>{serverText(problem)}</li>
                             ))}
                         </ul>
                     )}
@@ -538,28 +565,28 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                     {canCopy && (
                         <button type="button" onClick={copyDeck} disabled={copying} className="sx-btn-p">
                             <Copy className="h-4 w-4" strokeWidth={2} />
-                            {copying ? 'Copying…' : 'Copy to my decks'}
+                            {copying ? t('Copying…') : t('Copy to my decks')}
                         </button>
                     )}
                     {canEdit && (
                         <button type="button" onClick={() => setShowCosmetics(!showCosmetics)} className="sx-btn-s">
                             <Palette className="h-4 w-4" strokeWidth={1.75} />
-                            Sleeves &amp; playmat
+                            {t('Sleeves & playmat')}
                         </button>
                     )}
                     {canEdit && (
                         <button type="button" onClick={deleteDeck} className="sx-btn-s sx-btn-danger">
                             <Trash2 className="h-3.5 w-3.5" />
-                            Delete deck
+                            {t('Delete deck')}
                         </button>
                     )}
                     <button type="button" onClick={launchPlaytest} className="sx-btn-s">
                         <Play className="h-3.5 w-3.5 fill-current" />
-                        Playtest
+                        {t('Playtest')}
                     </button>
                     <a href="#bracket-goal" className={canCopy ? 'sx-btn-s' : 'sx-btn-p'}>
                         <Target className="h-4 w-4" strokeWidth={2} />
-                        Tune deck
+                        {t('Tune deck')}
                     </a>
                 </div>
             </header>
@@ -571,11 +598,11 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                     className="mb-6 space-y-5 rounded-md border border-line bg-surface-1 p-5"
                 >
                     <div className="flex items-center justify-between">
-                        <h2 className="section-title text-xs">Customize Deck Appearance</h2>
+                        <h2 className="section-title text-xs">{t('Customize Deck Appearance')}</h2>
                         <button
                             type="button"
                             onClick={() => setShowCosmetics(false)}
-                            aria-label="Close appearance settings"
+                            aria-label={t('Close appearance settings')}
                             className="rounded border border-line-strong bg-surface-2 p-1.5 text-ink-muted transition hover:bg-surface-3 hover:text-ink"
                         >
                             <X className="h-4 w-4" />
@@ -584,7 +611,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
 
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div>
-                            <label className="mb-2 block text-xs font-medium text-ink-muted">Deck Sleeve</label>
+                            <label className="mb-2 block text-xs font-medium text-ink-muted">{t('Deck Sleeve')}</label>
                             <div className="grid grid-cols-4 gap-2">
                                 {SLEEVE_OPTIONS.map((s) => (
                                     <button
@@ -605,7 +632,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                         </div>
 
                         <div>
-                            <label className="mb-2 block text-xs font-medium text-ink-muted">Deck Playmat</label>
+                            <label className="mb-2 block text-xs font-medium text-ink-muted">{t('Deck Playmat')}</label>
                             <div className="grid grid-cols-2 gap-2">
                                 {PLAYMAT_OPTIONS.map((m) => (
                                     <button
@@ -632,7 +659,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                             disabled={cosmeticsForm.processing}
                             className="rounded-md bg-gold px-4 py-2 text-sm font-semibold text-gold-ink transition hover:bg-gold-soft disabled:opacity-50"
                         >
-                            Save Deck Appearance
+                            {t('Save Deck Appearance')}
                         </button>
                     </div>
                 </form>
@@ -646,7 +673,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                 type="button"
                                 onClick={() => setSelectedItem(showcaseItem)}
                                 className="relative mx-auto block w-[280px]"
-                                aria-label={`Inspect ${showcaseItem.card.name}`}
+                                aria-label={t('Inspect {name}', { name: cardName(showcaseItem.card.name) })}
                             >
                                 <img
                                     src={catalogImageUrl(showcaseItem.card.scryfall_id, 'art_crop')}
@@ -677,7 +704,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                             <div className="min-w-0">
                                 {!commanderItem && (
                                     <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-ink-faint">
-                                        No commander set
+                                        {t('No commander set')}
                                     </p>
                                 )}
                                 <h2 className="sx-showtitle">
@@ -691,7 +718,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                             <div className="sx-row wrap sx-mt">
                                 {coverage.map(({ name }, i) => (
                                     <span key={name} className={`sx-chip${i === 0 ? ' gold' : ''}`}>
-                                        <b className="sx-kpk">{i === 0 ? 'Primary' : 'Secondary'}</b>
+                                        <b className="sx-kpk">{i === 0 ? t('Primary') : t('Secondary')}</b>
                                         {name}
                                     </span>
                                 ))}
@@ -705,7 +732,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                 className="sx-btn-s sx-block sx-mt"
                             >
                                 <ArrowLeftRight className="h-3.5 w-3.5" />
-                                {commanderItem ? 'Change commander' : 'Choose commander'}
+                                {commanderItem ? t('Change commander') : t('Choose commander')}
                             </button>
                         )}
                     </section>
@@ -714,21 +741,21 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                     <section className="sx-panel sx-col">
                         <div className="sx-row sx-between">
                             <b className="sx-count-n">
-                                {totalCards} <small>/ {targetSize}</small>
+                                {deckSize} <small>/ {targetSize}</small>
                             </b>
-                            <span className={`sx-pill ${totalCards === targetSize ? 'ok' : 'warn'}`}>
-                                {totalCards === targetSize
-                                    ? 'Complete'
-                                    : totalCards < targetSize
-                                      ? `${targetSize - totalCards} to go`
-                                      : `${totalCards - targetSize} over`}
+                            <span className={`sx-pill ${deckSize === targetSize ? 'ok' : 'warn'}`}>
+                                {deckSize === targetSize
+                                    ? t('Complete')
+                                    : deckSize < targetSize
+                                      ? t('{value} to go', { value: targetSize - deckSize })
+                                      : t('{value} over', { value: deckSize - targetSize })}
                             </span>
                         </div>
                         <div className="sx-progress">
                             <i
                                 style={{
-                                    background: totalCards === targetSize ? '#4ade80' : '#f2c46d',
-                                    width: `${Math.min(100, (totalCards / targetSize) * 100)}%`,
+                                    background: deckSize === targetSize ? '#4ade80' : '#f2c46d',
+                                    width: `${Math.min(100, (deckSize / targetSize) * 100)}%`,
                                 }}
                             />
                         </div>
@@ -751,7 +778,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                                 color: active ? '#ffe2a3' : undefined,
                                             }}
                                         >
-                                            <span className="clip">{name}</span>
+                                            <span className="clip">{t(name)}</span>
                                             <b>{count}</b>
                                         </button>
                                     </li>
@@ -770,7 +797,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                 onChanged={reload}
                                 onToast={showToast}
                             />
-                        ) : (
+                        ) : deck.format.toLowerCase() === 'limited' ? null : (
                             <ConstructedTunePanel
                                 deck={deck}
                                 cards={cards}
@@ -783,8 +810,10 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
 
                     <section className="sx-panel sx-col">
                         <div className="sx-row sx-between">
-                            <h3 className="sx-sectitle">Mana curve</h3>
-                            <span className="sx-small sx-faint">avg {analytics.averageCmc.toFixed(2)}</span>
+                            <h3 className="sx-sectitle">{t('Mana curve')}</h3>
+                            <span className="sx-small sx-faint">
+                                {t('avg {value}', { value: analytics.averageCmc.toFixed(2) })}
+                            </span>
                         </div>
                         <div className="sx-bars">
                             {manaCurve.map((count, cmc) => {
@@ -802,7 +831,10 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                             cursor: 'pointer',
                                             opacity: cmcFilter === null || active ? 1 : 0.45,
                                         }}
-                                        title={`Mana value ${cmc === 7 ? '7+' : cmc}: ${count}`}
+                                        title={t('Mana value {value}: {count}', {
+                                            value: cmc === 7 ? '7+' : cmc,
+                                            count,
+                                        })}
                                     >
                                         <em>{count}</em>
                                         <i style={{ height: Math.max(4, Math.round((count / maxCurve) * 100)) }} />
@@ -842,7 +874,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                         type="text"
                                         value={searchQuery}
                                         onChange={(e) => setSearchQuery(e.target.value)}
-                                        placeholder="Add a card by name, e.g. Sol Ring"
+                                        placeholder={t('Add a card by name, e.g. Sol Ring')}
                                         className="w-full rounded-full border border-line bg-surface-1/90 py-2.5 pl-10 pr-4 text-sm text-ink placeholder:text-ink-faint focus:border-gold-deep focus:outline-none"
                                     />
                                 </div>
@@ -850,18 +882,18 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                     value={String(addZone)}
                                     onChange={(v) => setAddZone(v as 'mainboard' | 'commander' | 'sideboard')}
                                     options={[
-                                        { value: 'mainboard', label: 'To mainboard' },
-                                        { value: 'commander', label: 'To commander' },
-                                        { value: 'sideboard', label: 'To sideboard' },
+                                        { value: 'mainboard', label: t('To mainboard') },
+                                        { value: 'commander', label: t('To commander') },
+                                        { value: 'sideboard', label: t('To sideboard') },
                                     ]}
-                                    label={'Zone for added cards'}
+                                    label={t('Zone for added cards')}
                                 />
                                 <button
                                     type="submit"
                                     disabled={searching}
                                     className="btn-primary rounded px-5 py-2.5 text-sm font-semibold disabled:opacity-50"
                                 >
-                                    {searching ? 'Searching…' : 'Find'}
+                                    {searching ? t('Searching…') : t('Find')}
                                 </button>
                             </form>
 
@@ -870,8 +902,11 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                     <div className="mb-2 flex items-center justify-between px-1">
                                         <span className="text-xs text-ink-muted">
                                             {searchResults.length > 0
-                                                ? `${searchResults.length} results · adding to ${addZone}`
-                                                : `No cards found for "${searchQuery}"`}
+                                                ? t('{count} results · adding to {addZone}', {
+                                                      count: searchResults.length,
+                                                      addZone: t(addZone),
+                                                  })
+                                                : t('No cards found for "{searchQuery}"', { searchQuery })}
                                         </span>
                                         <button
                                             type="button"
@@ -879,7 +914,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                             className="inline-flex items-center gap-1 text-xs text-ink-muted hover:text-ink"
                                         >
                                             <X className="h-3.5 w-3.5" />
-                                            Close
+                                            {t('Close')}
                                         </button>
                                     </div>
                                     {searchResults.length > 0 && (
@@ -891,17 +926,19 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                                 >
                                                     <div className="min-w-0 flex-1">
                                                         <div className="flex items-center gap-2">
-                                                            <p className="truncate text-sm text-ink">{c.name}</p>
+                                                            <p className="truncate text-sm text-ink">
+                                                                {cardName(c.name)}
+                                                            </p>
                                                             {c.mana_cost && <ManaCost cost={c.mana_cost} size="sm" />}
                                                         </div>
-                                                        <p className="truncate text-xs text-ink-faint">{c.type_line}</p>
+                                                        <p className="truncate text-xs text-ink-faint">{cardType(c)}</p>
                                                     </div>
                                                     <button
                                                         type="button"
                                                         onClick={() => addCardToDeck(c)}
                                                         className="shrink-0 rounded-full border border-gold/40 px-3 py-1 text-xs font-medium text-gold-soft hover:bg-gold/15"
                                                     >
-                                                        Add
+                                                        {t('Add')}
                                                     </button>
                                                 </div>
                                             ))}
@@ -915,16 +952,16 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                     <div className="flex flex-wrap items-center gap-2">
                         <label className="flex items-center gap-2 rounded-full border border-line bg-surface-1/90 py-1 pl-4 pr-1">
                             <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-ink-faint">
-                                Type
+                                {t('Type')}
                             </span>
                             <CustomSelect
                                 value={String(typeFilter)}
                                 onChange={(v) => setTypeFilter(v)}
                                 options={[
-                                    { value: 'all', label: 'All' },
+                                    { value: 'all', label: t('All') },
                                     ...LIST_GROUP_ORDER.filter((g) => typeCounts[g]).map((g) => ({
                                         value: String(g),
-                                        label: String(g),
+                                        label: t(g),
                                     })),
                                 ]}
                             />
@@ -936,21 +973,21 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                 type="search"
                                 value={filterText}
                                 onChange={(e) => setFilterText(e.target.value)}
-                                placeholder="Search this deck, e.g. draw a card"
+                                placeholder={t('Search this deck, e.g. draw a card')}
                                 className="w-full rounded-full border border-line bg-surface-1/90 py-2.5 pl-10 pr-4 text-sm text-ink placeholder:text-ink-faint focus:border-gold-deep focus:outline-none"
                             />
                         </div>
 
                         <label className="flex items-center gap-2 rounded-full border border-line bg-surface-1/90 py-1 pl-4 pr-1">
                             <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-ink-faint">
-                                Sort
+                                {t('Sort')}
                             </span>
                             <CustomSelect
                                 value={String(sortMode)}
                                 onChange={(v) => setSortMode(v as 'mv' | 'name')}
                                 options={[
-                                    { value: 'mv', label: 'Mana value' },
-                                    { value: 'name', label: 'Name' },
+                                    { value: 'mv', label: t('Mana value') },
+                                    { value: 'name', label: t('Name') },
                                 ]}
                             />
                         </label>
@@ -958,9 +995,9 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                         <div className="sx-seg">
                             {(
                                 [
-                                    ['grid', 'Cards', LayoutGrid],
-                                    ['curve', 'Curve', Layers],
-                                    ['list', 'List', List],
+                                    ['grid', t('Cards'), LayoutGrid],
+                                    ['curve', t('Curve'), Layers],
+                                    ['list', t('List'), List],
                                 ] as const
                             ).map(([mode, label, Icon]) => (
                                 <button
@@ -979,7 +1016,10 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                     {hasActiveFilters && (
                         <div className="flex flex-wrap items-center gap-2 text-xs">
                             <span className="text-ink-faint">
-                                Showing {filteredCards.reduce((n, i) => n + i.quantity, 0)} of {totalCards}
+                                {t('Showing {reduce} of {totalCards}', {
+                                    reduce: filteredCards.reduce((n, i) => n + i.quantity, 0),
+                                    totalCards,
+                                })}
                             </span>
                             {cmcFilter !== null && (
                                 <button
@@ -987,7 +1027,8 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                     onClick={() => setCmcFilter(null)}
                                     className="chip hover:text-ink"
                                 >
-                                    MV {cmcFilter === 7 ? '7+' : cmcFilter} <X className="h-3 w-3" />
+                                    {`${t('MV {value}', { value: cmcFilter === 7 ? '7+' : cmcFilter })}  `}
+                                    <X className="h-3 w-3" />
                                 </button>
                             )}
                             {typeFilter !== 'all' && (
@@ -1008,16 +1049,16 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                 }}
                                 className="text-ink-muted underline-offset-2 hover:text-ink hover:underline"
                             >
-                                Clear all
+                                {t('Clear all')}
                             </button>
                         </div>
                     )}
 
                     {groupedCards.length === 0 ? (
                         <div className="rounded-lg border border-line bg-surface-1 px-6 py-14 text-center">
-                            <p className="text-sm text-ink">No cards here.</p>
+                            <p className="text-sm text-ink">{t('No cards here.')}</p>
                             <p className="mt-1 text-xs text-ink-faint">
-                                {hasActiveFilters ? 'Try clearing the filters.' : 'Add cards with the bar above.'}
+                                {hasActiveFilters ? t('Try clearing the filters.') : t('Add cards with the bar above.')}
                             </p>
                         </div>
                     ) : viewMode === 'curve' ? (
@@ -1037,7 +1078,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                 return (
                                     <div key={bucket} className="flex w-[156px] shrink-0 flex-col">
                                         <div className="mb-2 flex items-center justify-between border-b border-line pb-1 text-xs font-semibold">
-                                            <span className="text-gold-soft">{bucket}</span>
+                                            <span className="text-gold-soft">{t(bucket)}</span>
                                             <span className="text-ink-faint tabular-nums">{count}</span>
                                         </div>
                                         <div className="flex flex-col">
@@ -1088,9 +1129,12 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                             className={`h-4 w-4 text-ink-faint transition-transform ${open ? '' : '-rotate-90'}`}
                                         />
                                         <Icon className="h-4 w-4 text-gold" strokeWidth={1.75} />
-                                        <b>{group.name}</b>
+                                        <b>{t(group.name)}</b>
                                         <span className="sx-small sx-faint">
-                                            {group.qty} · avg MV {group.avgMv.toFixed(1)}
+                                            {t('{qty} · avg MV {value}', {
+                                                qty: group.qty,
+                                                value: group.avgMv.toFixed(1),
+                                            })}
                                         </span>
                                     </button>
 
@@ -1115,9 +1159,11 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                                             />
                                                         </TiltCard>
                                                         <span className="mt-2 block w-[154px]">
-                                                            <span className="sx-dname">{item.card.name}</span>
+                                                            <span className="sx-dname">{cardName(item.card.name)}</span>
                                                             <span className="sx-dmv">
-                                                                {isLand(item) ? 'Land' : `Mana value ${item.card.cmc}`}
+                                                                {isLand(item)
+                                                                    ? t('Land')
+                                                                    : t('Mana value {cmc}', { cmc: item.card.cmc })}
                                                             </span>
                                                         </span>
                                                     </button>
@@ -1129,16 +1175,16 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                                     <thead>
                                                         <tr className="border-b border-line text-left text-[11px] uppercase tracking-[0.12em] text-ink-faint">
                                                             <th className="w-10 px-3 py-2 font-medium">#</th>
-                                                            <th className="px-3 py-2 font-medium">Card</th>
+                                                            <th className="px-3 py-2 font-medium">{t('Card')}</th>
                                                             <th className="hidden px-3 py-2 font-medium md:table-cell">
-                                                                Type
+                                                                {t('Type')}
                                                             </th>
-                                                            <th className="px-3 py-2 font-medium">Cost</th>
+                                                            <th className="px-3 py-2 font-medium">{t('Cost')}</th>
                                                             <th className="w-12 px-3 py-2 text-right font-medium">
-                                                                MV
+                                                                {t('MV')}
                                                             </th>
                                                             <th className="w-24 px-3 py-2 text-right font-medium">
-                                                                Qty
+                                                                {t('Qty')}
                                                             </th>
                                                         </tr>
                                                     </thead>
@@ -1171,17 +1217,17 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                                                             className="h-8 w-11 shrink-0 rounded-[3px] border border-line object-cover"
                                                                         />
                                                                         <span className="font-medium text-ink">
-                                                                            {item.card.name}
+                                                                            {cardName(item.card.name)}
                                                                         </span>
                                                                         {item.finish !== 'standard' && (
                                                                             <span className="chip capitalize">
-                                                                                {item.finish}
+                                                                                {codeName(item.finish)}
                                                                             </span>
                                                                         )}
                                                                     </span>
                                                                 </td>
                                                                 <td className="hidden px-3 py-2 text-ink-muted md:table-cell">
-                                                                    {item.card.type_line}
+                                                                    {cardType(item.card)}
                                                                 </td>
                                                                 <td className="px-3 py-2">
                                                                     {item.card.mana_cost && (
@@ -1202,7 +1248,9 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                                                         {canEdit && (
                                                                             <button
                                                                                 type="button"
-                                                                                aria-label={`Remove one ${item.card.name}`}
+                                                                                aria-label={t('Remove one {name}', {
+                                                                                    name: cardName(item.card.name),
+                                                                                })}
                                                                                 onClick={() =>
                                                                                     updateCardQty(
                                                                                         item,
@@ -1220,7 +1268,9 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                                                         {canEdit && (
                                                                             <button
                                                                                 type="button"
-                                                                                aria-label={`Add one ${item.card.name}`}
+                                                                                aria-label={t('Add one {name}', {
+                                                                                    name: cardName(item.card.name),
+                                                                                })}
                                                                                 onClick={() =>
                                                                                     updateCardQty(
                                                                                         item,
@@ -1257,11 +1307,11 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                         onClick={(e) => e.stopPropagation()}
                     >
                         <div className="mb-4 flex items-center justify-between">
-                            <h2 className="section-title">Choose commander</h2>
+                            <h2 className="section-title">{t('Choose commander')}</h2>
                             <button
                                 type="button"
                                 onClick={() => setPickingCommander(false)}
-                                aria-label="Close"
+                                aria-label={t('Close')}
                                 className="text-ink-faint hover:text-ink"
                             >
                                 <X className="h-4 w-4" />
@@ -1285,8 +1335,8 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                             className="h-9 w-12 shrink-0 rounded-[3px] object-cover"
                                         />
                                         <span className="min-w-0 flex-1">
-                                            <span className="block text-sm text-ink">{item.card.name}</span>
-                                            <span className="block text-xs text-ink-faint">{item.card.type_line}</span>
+                                            <span className="block text-sm text-ink">{cardName(item.card.name)}</span>
+                                            <span className="block text-xs text-ink-faint">{cardType(item.card)}</span>
                                         </span>
                                         {item.card.mana_cost && <ManaCost cost={item.card.mana_cost} size="sm" />}
                                     </button>
@@ -1310,7 +1360,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                         <button
                             type="button"
                             onClick={() => setSelectedItem(null)}
-                            aria-label="Close card inspector"
+                            aria-label={t('Close card inspector')}
                             className="absolute top-4 right-4 rounded border border-line-strong bg-surface-2 p-1.5 text-ink-muted transition hover:bg-surface-3 hover:text-ink"
                         >
                             <X className="h-4 w-4" />
@@ -1344,14 +1394,16 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                             <>
                                                 <span className="text-line-strong">·</span>
                                                 <span className="capitalize text-ink-muted">
-                                                    {selectedItem.card.rarity}
+                                                    {codeName(selectedItem.card.rarity)}
                                                 </span>
                                             </>
                                         )}
                                     </div>
 
                                     <div className="mt-1.5 flex flex-wrap items-center justify-between gap-3">
-                                        <h2 className="text-2xl font-semibold text-ink">{selectedItem.card.name}</h2>
+                                        <h2 className="text-2xl font-semibold text-ink">
+                                            {cardName(selectedItem.card.name)}
+                                        </h2>
                                         {selectedItem.card.mana_cost && (
                                             <ManaCost cost={selectedItem.card.mana_cost} size="md" />
                                         )}
@@ -1359,7 +1411,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
 
                                     <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                                         <p className="text-sm font-medium text-ink-muted">
-                                            {selectedItem.card.type_line}
+                                            {cardType(selectedItem.card)}
                                         </p>
                                         {selectedItem.card.power !== null &&
                                         selectedItem.card.toughness !== null &&
@@ -1370,25 +1422,27 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                             </span>
                                         ) : selectedItem.card.loyalty ? (
                                             <span className="rounded border border-line bg-surface-2 px-2.5 py-0.5 text-xs font-semibold text-gold tabular-nums">
-                                                Loyalty {selectedItem.card.loyalty}
+                                                {t('Loyalty {loyalty}', { loyalty: selectedItem.card.loyalty })}
                                             </span>
                                         ) : null}
                                     </div>
                                 </div>
 
                                 {selectedItem.card.artist && (
-                                    <p className="text-xs text-ink-faint">Illustrated by {selectedItem.card.artist}</p>
+                                    <p className="text-xs text-ink-faint">
+                                        {t('Illustrated by {artist}', { artist: selectedItem.card.artist })}
+                                    </p>
                                 )}
 
                                 {inspectedPrintings.length > 1 && (
                                     <div>
                                         <div className="mb-2 flex items-center justify-between gap-2">
                                             <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-ink-faint">
-                                                Art · {inspectedPrintings.length} printings
+                                                {t('Art · {count} printings', { count: inspectedPrintings.length })}
                                             </span>
                                             {!canEdit && (
                                                 <span className="text-[11px] text-ink-faint">
-                                                    Only the owner can change it
+                                                    {t('Only the owner can change it')}
                                                 </span>
                                             )}
                                         </div>
@@ -1402,7 +1456,9 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                                         type="button"
                                                         disabled={!canEdit || current}
                                                         aria-pressed={current}
-                                                        aria-label={`Use the ${printing.set_name || label} art`}
+                                                        aria-label={t('Use the {value} art', {
+                                                            value: printing.set_name || label,
+                                                        })}
                                                         title={`${printing.set_name} (${label})${printing.artist ? ` · ${printing.artist}` : ''}`}
                                                         onClick={() => updateCardPrinting(selectedItem, printing)}
                                                         className={`rounded-md border p-1 text-left transition ${
@@ -1440,7 +1496,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                             <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-line pt-4">
                                 <div className="flex flex-wrap items-center gap-2">
                                     <label className="inline-flex items-center gap-1.5 rounded border border-line bg-surface-2 px-2.5 py-1.5 text-xs text-ink-muted">
-                                        <span>Finish</span>
+                                        <span>{t('Finish')}</span>
                                         <CustomSelect
                                             value={String(selectedItem.finish)}
                                             onChange={(v) => updateCardFinish(selectedItem, v as CardFinish)}
@@ -1448,23 +1504,23 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                                 value: String(f.id),
                                                 label: String(f.name),
                                             }))}
-                                            label={'Card Finish'}
+                                            label={t('Card Finish')}
                                             disabled={!canEdit}
                                         />
                                     </label>
 
                                     <label className="inline-flex items-center gap-1.5 rounded border border-line bg-surface-2 px-2.5 py-1.5 text-xs text-ink-muted">
-                                        <span>Zone</span>
+                                        <span>{t('Zone')}</span>
                                         <CustomSelect
                                             value={String(selectedItem.zone)}
                                             onChange={(v) => isDeckZone(v) && updateCardZone(selectedItem, v)}
                                             options={[
-                                                { value: 'mainboard', label: 'Mainboard' },
-                                                { value: 'commander', label: 'Commander' },
-                                                { value: 'sideboard', label: 'Sideboard' },
-                                                { value: 'maybeboard', label: 'Maybeboard' },
+                                                { value: 'mainboard', label: t('Mainboard') },
+                                                { value: 'commander', label: t('Commander') },
+                                                { value: 'sideboard', label: t('Sideboard') },
+                                                { value: 'maybeboard', label: t('Maybeboard') },
                                             ]}
-                                            label={'Card Zone'}
+                                            label={t('Card Zone')}
                                             disabled={!canEdit}
                                         />
                                     </label>
@@ -1473,7 +1529,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                 {canEdit && (
                                     <div className="flex items-center gap-2.5">
                                         <div className="flex items-center gap-1.5">
-                                            <span className="text-xs text-ink-muted">Copies</span>
+                                            <span className="text-xs text-ink-muted">{t('Copies')}</span>
                                             <button
                                                 type="button"
                                                 onClick={() => updateCardQty(selectedItem, selectedItem.quantity - 1)}
@@ -1499,7 +1555,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                             className="inline-flex items-center gap-1.5 rounded border border-[#ef4444]/40 bg-[#ef4444]/10 px-2.5 py-1.5 text-sm font-medium text-[#f87171] transition hover:bg-[#ef4444]/20"
                                         >
                                             <Trash2 className="h-3.5 w-3.5" />
-                                            Remove
+                                            {t('Remove')}
                                         </button>
                                     </div>
                                 )}

@@ -1,5 +1,6 @@
 package com.manaforge.tables;
 
+import com.manaforge.engine.tutorial.Tutorial;
 import com.manaforge.persistence.Times;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -47,9 +48,20 @@ class TableRepository {
 
     /** Open tables, newest first. A closed table leaves the lobby list but keeps its matches. */
     List<GameTable> recent(int limit) {
-        return jdbc.sql("SELECT " + COLUMNS + " FROM game_tables WHERE status <> 'closed' "
+        return jdbc.sql("SELECT " + COLUMNS + " FROM game_tables WHERE status <> 'closed' AND format <> :tutorial "
                         + "ORDER BY updated_at DESC, id DESC LIMIT :limit")
                 .param("limit", limit)
+                .param("tutorial", Tutorial.FORMAT)
+                .query(TABLE)
+                .list();
+    }
+
+    /** The tutorial tables a person left open. */
+    List<GameTable> openTutorials(long hostUserId) {
+        return jdbc.sql("SELECT " + COLUMNS + " FROM game_tables WHERE status <> 'closed' AND format = :tutorial "
+                        + "AND host_user_id = :host")
+                .param("tutorial", Tutorial.FORMAT)
+                .param("host", hostUserId)
                 .query(TABLE)
                 .list();
     }

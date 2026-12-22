@@ -109,10 +109,6 @@ public class MatchHistoryService {
     }
 
     static MatchSummary summary(MatchRecord record, int yourSeat) {
-        List<SeatSpec> specs = record.seats();
-        List<SeatName> names = IntStream.range(0, specs.size())
-                .mapToObj(index -> new SeatName(index, specs.get(index).name(), specs.get(index).human()))
-                .toList();
         return new MatchSummary(
                 record.matchId(),
                 record.tableCode(),
@@ -120,7 +116,14 @@ public class MatchHistoryService {
                 record.status(),
                 yourSeat,
                 result(record, yourSeat),
-                names);
+                seatNames(record));
+    }
+
+    static List<SeatName> seatNames(MatchRecord record) {
+        List<SeatSpec> specs = record.seats();
+        return IntStream.range(0, specs.size())
+                .mapToObj(index -> new SeatName(index, specs.get(index).name(), specs.get(index).human()))
+                .toList();
     }
 
     static String result(MatchRecord record, int seat) {

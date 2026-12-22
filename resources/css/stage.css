@@ -1704,6 +1704,82 @@ button.stage-plate-pile:hover {
     opacity: 0.55;
     cursor: wait;
 }
+/* The replay's controls, in the dock where a live match has its answers. */
+.stage-replay {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.stage-replay input {
+    width: 100%;
+    margin: 0;
+    accent-color: #f2c46d;
+}
+.stage-replay-row {
+    display: flex;
+    gap: 6px;
+}
+.stage-replay button {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: rgb(20 22 32 / 0.9);
+    color: #ffffff;
+    font:
+        600 13px/1 Inter,
+        sans-serif;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18);
+    cursor: pointer;
+}
+.stage-replay button:hover:not(:disabled) {
+    box-shadow: inset 0 0 0 1px #f2c46d;
+}
+.stage-replay button:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+.stage-replay button svg {
+    width: 18px;
+    height: 18px;
+}
+.stage-replay .stage-replay-play {
+    background: #f2c46d;
+    color: #1f1505;
+}
+/* The words stay at the right: a full hand's last card reaches the dock's lower left corner. */
+.stage-replay-foot {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    font:
+        500 12px/16px Inter,
+        sans-serif;
+    color: #b9bccb;
+}
+.stage-replay-foot button {
+    flex: none;
+    min-width: 52px;
+    min-height: 32px;
+}
+html[data-device='phone'] .stage-replay-row,
+html[data-device='tablet'] .stage-replay-row {
+    gap: 3px;
+}
+html[data-device='phone'] .stage-replay-row button,
+html[data-device='tablet'] .stage-replay-row button {
+    min-height: 54px;
+}
+html[data-device='phone'] .stage-replay-foot button,
+html[data-device='tablet'] .stage-replay-foot button {
+    min-width: 64px;
+    min-height: 46px;
+}
 /* What answers for the person right now (full control, always-resolves, auto-pass), and the button that stops it all. */
 .stage-dock-automation {
     display: flex;

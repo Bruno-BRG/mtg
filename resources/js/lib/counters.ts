@@ -1,3 +1,5 @@
+import { t } from './i18n';
+
 /** One kind of counter on a permanent, with how many of it there are. */
 export interface CounterTally {
     name: string;
@@ -49,6 +51,6 @@ export function plusLabel(net: number): string {
 
 /** Counter names come from the engine in capitals; show them as words. */
 export function counterName(name: string): string {
-    if (LOYALTY.test(name)) return 'Loyalty';
+    if (LOYALTY.test(name)) return t('Loyalty');
     return name.charAt(0).toUpperCase() + name.slice(1).toLowerCase();
 }

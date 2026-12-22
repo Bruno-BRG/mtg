@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { SeatClock as SeatClockState } from '../../types/match';
+import { t } from '../../lib/i18n';
 
 /** Millis shown at and below which the readout turns urgent. Display only; expiry is the engine's alone. */
 const URGENT_MS = 30_000;
@@ -55,8 +56,12 @@ export function SeatClock({
             ref={value}
             className={className}
             style={style}
-            title={`Time bank: ${formatClock(shown)}${state.running ? ' — thinking' : ''}`}
-            aria-label={`Time bank ${formatClock(shown)}`}
+            title={
+                state.running
+                    ? t('Time bank: {clock} — thinking', { clock: formatClock(shown) })
+                    : t('Time bank: {clock}', { clock: formatClock(shown) })
+            }
+            aria-label={t('Time bank {clock}', { clock: formatClock(shown) })}
         >
             {formatClock(shown)}
         </span>

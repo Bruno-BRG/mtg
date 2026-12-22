@@ -1,3 +1,5 @@
+import { t } from './i18n';
+
 export interface CommanderTheme {
     id: string;
     name: string;
@@ -15,8 +17,8 @@ const STORAGE_KEY = 'manaforge:theme';
 export const COMMANDER_THEMES: CommanderTheme[] = [
     {
         id: 'arcana',
-        name: 'Arcana Gold',
-        subtitle: 'Antique Brass & Obsidian',
+        name: t('Arcana Gold'),
+        subtitle: t('Antique Brass & Obsidian'),
         swatch: ['#f2c46d', '#a98543'],
         vars: {
             '--color-gold': '#f2c46d',
@@ -29,8 +31,8 @@ export const COMMANDER_THEMES: CommanderTheme[] = [
     },
     {
         id: 'izzet',
-        name: 'Izzet · Tony Stark',
-        subtitle: 'Arc-Blue & Crimson Highlights',
+        name: t('Izzet · Tony Stark'),
+        subtitle: t('Arc-Blue & Crimson Highlights'),
         swatch: ['#4fa3d1', '#c84b3e'],
         vars: {
             '--color-gold': '#5bb2e0',
@@ -43,8 +45,8 @@ export const COMMANDER_THEMES: CommanderTheme[] = [
     },
     {
         id: 'golgari',
-        name: 'Golgari · Meren',
-        subtitle: 'Forest Jade & Burnished Bone',
+        name: t('Golgari · Meren'),
+        subtitle: t('Forest Jade & Burnished Bone'),
         swatch: ['#52b788', '#b7a97a'],
         vars: {
             '--color-gold': '#5ec293',
@@ -57,8 +59,8 @@ export const COMMANDER_THEMES: CommanderTheme[] = [
     },
     {
         id: 'rakdos',
-        name: 'Rakdos · Hellfire',
-        subtitle: 'Burnished Ember & Crimson',
+        name: t('Rakdos · Hellfire'),
+        subtitle: t('Burnished Ember & Crimson'),
         swatch: ['#d96b43', '#9e2a2b'],
         vars: {
             '--color-gold': '#e07a52',
@@ -71,8 +73,8 @@ export const COMMANDER_THEMES: CommanderTheme[] = [
     },
     {
         id: 'azorius',
-        name: 'Azorius · Teferi',
-        subtitle: 'Sapphire & Parchment Silver',
+        name: t('Azorius · Teferi'),
+        subtitle: t('Sapphire & Parchment Silver'),
         swatch: ['#7c8fd6', '#cbd5e1'],
         vars: {
             '--color-gold': '#8b9ee0',
@@ -85,8 +87,8 @@ export const COMMANDER_THEMES: CommanderTheme[] = [
     },
     {
         id: 'obsidian',
-        name: 'Obsidian Black',
-        subtitle: 'Pure Black & Classic Gold',
+        name: t('Obsidian Black'),
+        subtitle: t('Pure Black & Classic Gold'),
         swatch: ['#070709', '#d9b26a'],
         vars: {
             '--color-void': '#070709',
@@ -112,8 +114,8 @@ export const COMMANDER_THEMES: CommanderTheme[] = [
     },
     {
         id: 'simic',
-        name: 'Simic · Kinnan',
-        subtitle: 'Deep Teal & Seafoam',
+        name: t('Simic · Kinnan'),
+        subtitle: t('Deep Teal & Seafoam'),
         swatch: ['#3aa8a8', '#52b788'],
         vars: {
             '--color-gold': '#46b8b8',

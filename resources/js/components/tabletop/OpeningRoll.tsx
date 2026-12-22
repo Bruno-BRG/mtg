@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Dices } from 'lucide-react';
 import type { MatchView, OptionView } from '../../types/match';
+import { serverText } from '../../lib/serverText';
+import { t } from '../../lib/i18n';
 
 const TUMBLE_MS = 1300;
 const STAY_MS = 2200;
@@ -76,13 +78,14 @@ export function OpeningRoll({ view, mySeat, seatName, busy, onChoose }: OpeningR
     return (
         <div
             role="dialog"
-            aria-label="Opening roll"
+            aria-label={t('Opening roll')}
             onClick={() => !choosing && setDismissed(key)}
             className="opening-roll fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4"
         >
             <div className="opening-card flex w-[min(520px,100%)] flex-col items-center gap-5 rounded-lg border border-gold/50 bg-surface-1 px-6 py-6 shadow-2xl">
                 <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-gold">
-                    <Dices className="h-4 w-4" /> Roll to start
+                    <Dices className="h-4 w-4" />
+                    {` ${t('Roll to start')}`}
                 </p>
                 <div className="flex flex-wrap items-end justify-center gap-8 pb-6">
                     {opening.rolls.map((roll, seat) => (
@@ -91,7 +94,7 @@ export function OpeningRoll({ view, mySeat, seatName, busy, onChoose }: OpeningR
                             value={roll}
                             rolling={rolling}
                             won={seat === winner}
-                            name={seat === mySeat ? 'You' : seatName(seat)}
+                            name={seat === mySeat ? t('You') : seatName(seat)}
                         />
                     ))}
                 </div>
@@ -99,8 +102,13 @@ export function OpeningRoll({ view, mySeat, seatName, busy, onChoose }: OpeningR
                     className="opening-verdict text-center text-sm text-ink"
                     style={{ animationDelay: `${rolling ? TUMBLE_MS : 0}ms` }}
                 >
-                    {winner === mySeat ? 'You win the roll.' : `${seatName(winner)} wins the roll.`}{' '}
-                    {first !== null && (first === mySeat ? 'You go first.' : `${seatName(first)} goes first.`)}
+                    {winner === mySeat
+                        ? t('You win the roll.')
+                        : t('{seatName} wins the roll.', { seatName: seatName(winner) })}{' '}
+                    {first !== null &&
+                        (first === mySeat
+                            ? t('You go first.')
+                            : t('{seatName} goes first.', { seatName: seatName(first) }))}
                 </p>
                 {choosing && (
                     <div className="flex flex-wrap justify-center gap-3">
@@ -116,7 +124,7 @@ export function OpeningRoll({ view, mySeat, seatName, busy, onChoose }: OpeningR
                                         : 'border border-line-strong bg-surface-2 text-ink hover:bg-surface-3'
                                 }`}
                             >
-                                {option.label}
+                                {serverText(option.label)}
                             </button>
                         ))}
                     </div>

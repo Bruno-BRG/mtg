@@ -1,6 +1,8 @@
 package com.manaforge.tables;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -14,10 +16,13 @@ import com.manaforge.engine.api.EngineTypes.BotLevel;
 import com.manaforge.engine.api.EngineTypes.CardRef;
 import com.manaforge.engine.api.EngineTypes.DeckSpec;
 import com.manaforge.engine.api.EngineTypes.LogLine;
+import com.manaforge.engine.api.EngineTypes.MatchView;
 import com.manaforge.engine.api.EngineTypes.OptionView;
 import com.manaforge.engine.api.EngineTypes.SeatSpec;
+import com.manaforge.engine.api.EngineTypes.TableState;
 import com.manaforge.engine.api.MatchEngine;
 import com.manaforge.engine.api.MatchJournal;
+import com.manaforge.engine.tutorial.Tutorial;
 import com.manaforge.support.ApiTest;
 import com.manaforge.persistence.Times;
 import com.manaforge.support.FakeMatchEngine;
@@ -31,6 +36,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 class TableApiTest extends ApiTest {
 
@@ -270,6 +276,78 @@ class TableApiTest extends ApiTest {
     }
 
     @Test
+    void aFinishedMatchIsWatchedAgainFromTheOwnSeatAndByLinkAsASpectator() throws Exception {
+        MockHttpSession host = register("Host");
+        MockHttpSession stranger = register("Stranger");
+        String card = unique("Forest");
+        insertCard(card);
+        long deck = importDeck(host, "Trees", card);
+        String code = createTable(host, "Replay table");
+        setSeatDeck(host, code, 0, deck, 200);
+        fillWithBot(host, code, 1, 200);
+        setSeatDeck(host, code, 1, deck, 200);
+        startMatch(host, code, 201);
+        String matchId = engine.started.get(0).matchId();
+        call(get("/api/matches/{id}/replay", matchId), host, 409);
+        call(get("/api/matches/{id}/replay/steps", matchId), host, 409);
+        call(csrfPost("/api/matches/{id}/share", matchId), host, 409);
+
+        journal.finish(matchId, 0);
+        engine.replaySteps = List.of(
+                List.of(step(matchId, 0, 1), step(matchId, MatchEngine.SPECTATOR, 1)),
+                List.of(step(matchId, 0, 2), step(matchId, MatchEngine.SPECTATOR, 2)));
+
+        call(get("/api/matches/{id}/replay", matchId), stranger, 404);
+        call(get("/api/matches/{id}/replay/steps", matchId), stranger, 404);
+        call(csrfPost("/api/matches/{id}/share", matchId), stranger, 404);
+        JsonNode info = call(get("/api/matches/{id}/replay", matchId), host, 200);
+        assertThat(info.at("/match/result").asText()).isEqualTo("won");
+        assertThat(info.get("share_token").isNull()).isTrue();
+        JsonNode mine = readySteps(get("/api/matches/{id}/replay/steps", matchId).session(host));
+        assertThat(mine.get("steps").size()).isEqualTo(2);
+        assertThat(mine.get("nodes").get(mine.at("/steps/0").asInt()).get("seat").asInt()).isZero();
+        assertThat(mine.at("/turns/1/turn").asInt()).isEqualTo(2);
+        assertThat(mine.at("/turns/1/chances/0").asInt()).isEqualTo(60);
+
+        String token = call(csrfPost("/api/matches/{id}/share", matchId), host, 200).get("share_token").asText();
+        assertThat(call(csrfPost("/api/matches/{id}/share", matchId), host, 200).get("share_token").asText())
+                .isEqualTo(token);
+        // The link opens without an account, and only the spectator's view is behind it.
+        JsonNode shared = call(get("/api/replays/{token}", token), null, 200);
+        assertThat(shared.at("/match/winner_seat").asInt()).isZero();
+        assertThat(shared.at("/match").has("match_id")).isFalse();
+        JsonNode watched = readySteps(get("/api/replays/{token}/steps", token));
+        // The chances weigh the player's own hand, so they stay with the player.
+        assertThat(watched.get("turns")).isEmpty();
+        for (JsonNode at : watched.get("steps")) {
+            assertThat(watched.get("nodes").get(at.asInt()).get("seat").asInt()).isEqualTo(MatchEngine.SPECTATOR);
+        }
+
+        call(delete("/api/matches/{id}/share", matchId).with(csrf()), stranger, 404);
+        call(delete("/api/matches/{id}/share", matchId).with(csrf()), host, 204);
+        call(get("/api/replays/{token}", token), null, 404);
+        call(get("/api/replays/{token}/steps", token), null, 404);
+    }
+
+    private static MatchView step(String matchId, int seat, int turn) {
+        return new MatchView(matchId, seat, turn, turn, "MAIN1", 0, false, null, "running", List.of(), List.of(), null,
+                "test", null, List.of(), List.of(), null, new TableState(null, null, null), List.of(), List.of(), turn);
+    }
+
+    /** Asks until the replay, which is prepared in the background, is ready. */
+    private JsonNode readySteps(MockHttpServletRequestBuilder request) throws Exception {
+        for (int i = 0; i < 100; i++) {
+            MvcResult result = mvc.perform(request).andReturn();
+            if (result.getResponse().getStatus() != 202) {
+                assertThat(result.getResponse().getStatus()).isEqualTo(200);
+                return JSON.readTree(result.getResponse().getContentAsString());
+            }
+            Thread.sleep(50);
+        }
+        throw new AssertionError("The replay was never ready.");
+    }
+
+    @Test
     void startRefusesUnresolvedCardsBeforeTheEngineRuns() throws Exception {
         MockHttpSession host = register("Host");
         String card = unique("Mystery");
@@ -349,6 +427,32 @@ class TableApiTest extends ApiTest {
                 .isEqualTo(matchId);
         call(get("/api/tables/{code}/match", code), guest, 403);
         startMatch(guest, code, 403);
+    }
+
+    @Test
+    void theTutorialStartsItsOwnMatchAndStaysOutOfTheLobby() throws Exception {
+        MockHttpSession learner = register("Learner");
+
+        JsonNode table = call(csrfPost("/api/tutorial"), learner, 201).get("table");
+
+        String code = table.get("code").asText();
+        assertThat(table.get("format").asText()).isEqualTo("tutorial");
+        List<SeatSpec> seats = engine.started.getLast().seats();
+        assertThat(seats).hasSize(2);
+        assertThat(seats.get(0).name()).isEqualTo("Learner");
+        assertThat(seats.get(1).botLevel()).isEqualTo(BotLevel.EASY);
+        assertThat(engine.started.getLast().seed()).isEqualTo(Tutorial.SEED);
+        assertThat(call(get("/api/tables/{code}/match", code), learner, 200).at("/match/match_id").asText())
+                .startsWith("m_");
+        assertThat(call(get("/api/tables"), learner, 200).toString()).doesNotContain(code);
+
+        // Starting over closes the one left open, and no ordinary table can take the tutorial's format.
+        String again = call(csrfPost("/api/tutorial"), learner, 201).at("/table/code").asText();
+        assertThat(again).isNotEqualTo(code);
+        assertThat(call(get("/api/tables/{code}", code), learner, 200).at("/table/status").asText())
+                .isEqualTo("closed");
+        call(send(post("/api/tables"), Map.of("name", "Fake", "format", "Tutorial")), learner, 422);
+        call(csrfPost("/api/tutorial"), null, 401);
     }
 
     @Test

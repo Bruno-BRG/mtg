@@ -1,5 +1,6 @@
 package com.manaforge.engine.api;
 
+import com.manaforge.engine.api.EngineTypes.BoosterSet;
 import com.manaforge.engine.api.EngineTypes.DeckLines;
 import com.manaforge.engine.api.EngineTypes.DeckSpec;
 import com.manaforge.engine.api.EngineTypes.FormatReport;
@@ -24,7 +25,7 @@ public interface EngineCatalog {
     void check(List<DeckSpec> decks);
 
     /**
-     * The official rules of a deck format ("commander", "brawl", "standard", "pioneer", "modern", "pauper"), checked
+     * The official rules of a deck format ("commander", "brawl", "standard", "pioneer", "modern", "pauper", "limited"), checked
      * with Forge's own rules objects. "casual" has no rules and is always legal. Cards Forge does not know are
      * left out of the counts and named in deckProblems. Throws EngineUnavailable while the card database loads and
      * IllegalArgumentException for a format name this engine does not know.
@@ -36,6 +37,18 @@ public interface EngineCatalog {
      * Throws EngineUnavailable while the card database loads.
      */
     List<PackCard> openPack();
+
+    /** The sets that can be drafted, newest first. Throws EngineUnavailable while the card database loads. */
+    List<BoosterSet> boosterSets();
+
+    /** Opens one booster pack of a set boosterSets names. Throws IllegalArgumentException for any other. */
+    List<PackCard> openPack(String setCode);
+
+    /** The place in the pack of the card a bot takes, given the cards it has taken before. */
+    int draftPick(List<PackCard> pack, List<PackCard> pool);
+
+    /** The 40-card deck a bot builds from the cards it drafted or opened. The cards it leaves out are the sideboard. */
+    DeckLines limitedDeck(List<PackCard> pool);
 
     /**
      * Every card Forge has a script for, one entry a card, with the printings Forge lists for it. Throws

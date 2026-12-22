@@ -17,12 +17,14 @@ import com.manaforge.engine.api.EngineTypes.Selection;
 import com.manaforge.engine.api.EngineTypes.TableState;
 import com.manaforge.engine.api.MatchEngine;
 import com.manaforge.engine.api.MatchJournal;
+import com.manaforge.engine.api.ReplayListener;
 import forge.deck.Deck;
 import forge.game.Game;
 import forge.game.GameRules;
 import forge.game.GameType;
 import forge.game.Match;
 import forge.game.card.Card;
+import forge.game.phase.PhaseType;
 import forge.game.player.Player;
 import forge.game.player.RegisteredPlayer;
 import forge.util.MyRandom;
@@ -30,6 +32,7 @@ import forge.util.MyRandom;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -41,6 +44,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
 
@@ -141,6 +145,10 @@ final class MatchRuntime {
     private Game game;
     private int promptCounter;
     private ArrayDeque<JournalEntry> replay;
+    // Match thread only: set for a finished match played again to be watched, with the steps not handed over yet.
+    private ReplayListener listener;
+    private int recorded;
+    private final ArrayList<Consumer<ReplayListener>> steps = new ArrayList<>();
 
     // Monitor: release() asked for the runtime to be dropped, and the match thread has left run().
     private boolean released;
@@ -208,6 +216,49 @@ final class MatchRuntime {
         this.clockEnabled = clockSeconds != null && clockSeconds > 0;
         this.bankNanos = clockEnabled ? initialBanks(clockSeconds) : null;
         restoreBanksFromReplay();
+    }
+
+    /** Hands every step of this replay to the listener. Before the match thread starts. */
+    void recordTo(ReplayListener listener) {
+        this.listener = listener;
+        this.recorded = replay.size();
+    }
+
+    /** Hands the steps so far over, without the engine lock, so live matches take their turns in between. */
+    private void handOverSteps() {
+        int holds = EngineLock.suspend();
+        try {
+            steps.forEach(step -> step.accept(listener));
+            steps.clear();
+        } finally {
+            EngineLock.resume(this, holds);
+        }
+    }
+
+    private void addStep(MatchView[] views) {
+        int played = Math.toIntExact(acceptedNow());
+        steps.add(to -> to.step(List.of(views), played, recorded));
+    }
+
+    /** How each person could judge the match now, for the replay's analysis. */
+    private void addChances() {
+        List<Player> players = List.copyOf(game.getRegisteredPlayers());
+        var chances = new ArrayList<List<Integer>>();
+        for (int seat = 0; seat < players.size(); seat++) {
+            boolean judges = seats.get(seat).human() && players.get(seat).isInGame();
+            chances.add(judges ? judgedBy(players, seat) : List.of());
+        }
+        int turn = game.getPhaseHandler().getTurn();
+        steps.add(to -> to.turnEnded(turn, chances));
+    }
+
+    private List<Integer> judgedBy(List<Player> players, int seat) {
+        try {
+            return Arrays.stream(WinChances.judgedBy(game, players, seat)).boxed().toList();
+        } catch (RuntimeException unreadable) {
+            // Forge's board score plays the coming combat on a copy, and a rare card breaks the copy (docs/BOTS.md).
+            return List.of();
+        }
     }
 
     private long[] initialBanks(int clockSeconds) {
@@ -453,6 +504,10 @@ final class MatchRuntime {
     private int ask(int seat, String kind, String title, List<Offer> offers, List<Offer> defaults, Card source,
             Selection selection, AmountBounds amountBounds) {
         ensureNotFailed();
+        if (listener != null) {
+            addStep(projectAll(RUNNING, null));
+            handOverSteps();
+        }
         long promptId = ++promptCounter;
         List<OptionView> options = optionsOf(offers, card -> projector.cardView(card, playerAt(seat)));
         boolean searchable = defaults != null;
@@ -473,6 +528,8 @@ final class MatchRuntime {
                 applyConcession(entry.seat());
             } else if (replay != null && !replay.isEmpty()) {
                 return replayChoice(replay.poll(), seat, promptId, options);
+            } else if (listener != null) {
+                throw diverged("The game asked for a choice the finished match never made.");
             } else {
                 replay = null;
                 Integer conceder = nextConcession();
@@ -640,7 +697,7 @@ final class MatchRuntime {
      * grace); other seats' banks are static until they owe a prompt. Bot seats have no bank.
      */
     private ClockView clockView(PendingPrompt owed) {
-        if (!clockEnabled || bankNanos == null) {
+        if (!clockEnabled || bankNanos == null || listener != null) {
             return ClockView.disabled();
         }
         monitor.lock();
@@ -1203,6 +1260,10 @@ final class MatchRuntime {
             return;
         }
         MatchView[] views = projectAll(FINISHED, null);
+        if (listener != null) {
+            addStep(views);
+            handOverSteps();
+        }
         keepTranscripts();
         journal.finish(matchId, views[0].winnerSeat());
         publish(FINISHED, views, acceptedNow());
@@ -1266,6 +1327,10 @@ final class MatchRuntime {
      * shown during a recovery replay or in a fixture, and the engine never waits for a watcher.
      */
     private void showProgress() {
+        if (listener != null) {
+            addStep(projectAll(RUNNING, null));
+            return;
+        }
         if (fixture != null || (replay != null && !replay.isEmpty()) || game == null) {
             return;
         }
@@ -1302,6 +1367,9 @@ final class MatchRuntime {
                     damageShown = step;
                     showProgress();
                 }
+            } else if (listener != null && event instanceof forge.game.event.GameEventTurnPhase phase
+                    && phase.phase() == PhaseType.END_OF_TURN && !game.isGameOver()) {
+                addChances();
             }
         }
     }

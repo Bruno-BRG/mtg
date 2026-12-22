@@ -221,9 +221,9 @@ class ScryfallCatalogUpdaterTest extends ApiTest {
         assertThat(cards.findPlayablePrinting(lotus).orElseThrow().scryfallId())
                 .as("a name still means the printing it meant").isEqualTo(first);
         assertThat(index.scryfallId("LEA", "232")).contains(reprint);
-        assertThat(cards.search(lotus.toLowerCase(java.util.Locale.ROOT), 10, 0)).extracting(CardRecord::scryfallId)
+        assertThat(cards.search(lotus.toLowerCase(java.util.Locale.ROOT), "", 10, 0)).extracting(CardRecord::scryfallId)
                 .containsExactly(first);
-        assertThat(cards.countMatching(lotus.toLowerCase(java.util.Locale.ROOT))).isEqualTo(1);
+        assertThat(cards.countMatching(lotus.toLowerCase(java.util.Locale.ROOT), "")).isEqualTo(1);
         assertThat(updater.addScripted(stream(printings)).printings()).isZero();
     }
 

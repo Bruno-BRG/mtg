@@ -66,6 +66,10 @@ html[data-device='phone'][data-orientation='landscape'] .sx-top {
 html[data-device='phone'][data-orientation='landscape'] .sx-nav {
     height: 48px;
 }
+/* Five pages, three menus and the player's name share the header's one line. */
+html[data-device='phone'][data-orientation='landscape'] .sx-top .sx-right {
+    gap: 4px;
+}
 html[data-device='phone'][data-orientation='landscape'] .sx-nav a,
 html[data-device='phone'][data-orientation='landscape'] .sx-top .sx-iconbtn,
 html[data-device='phone'][data-orientation='landscape'] .sx-top .sx-btn-p,
@@ -142,12 +146,31 @@ html[data-device='phone'][data-orientation='landscape'] .sx-brawl {
 html[data-device='phone'][data-orientation='landscape'] .sx-brawl-side {
     gap: 8px;
 }
+html[data-device='phone'][data-orientation='landscape'] .sx-brawl-side,
+html[data-device='tablet'][data-orientation='landscape'] .sx-brawl-side {
+    min-height: 0;
+    overflow-y: auto;
+}
+html[data-device='phone'][data-orientation='landscape'] .sx-brawl-side .sx-row > :is(.sx-btn-p, .sx-btn-s) {
+    padding: 0 8px;
+    font-size: 13px;
+}
 html[data-device='phone'][data-orientation='landscape'] .sx-brawl-side .sx-h1 {
     font-size: 22px;
     line-height: 26px;
 }
 html[data-device='phone'][data-orientation='landscape'] .sx-brawl-side > .sx-col > .sx-small {
     display: none;
+}
+html[data-device='phone'][data-orientation='landscape'] .sx-pickcard {
+    display: none;
+}
+html[data-device='phone'][data-orientation='landscape'] .sx-holdhint {
+    display: block;
+}
+html[data-device='phone'][data-orientation='landscape'] .sx-packgrid {
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    gap: 10px;
 }
 html[data-device='phone'][data-orientation='landscape'] .sx-brawl-build {
     gap: 6px;
@@ -214,4 +237,24 @@ html[data-device='phone'][data-orientation='landscape'] .sx-tcard .sx-h3 {
 }
 html[data-device='phone'][data-orientation='landscape'] .sx-tcard .sx-tfoot {
     padding-top: 6px;
+}
+
+/* The tutorial's lesson: a phone has room for it beside the opponent's side, not above the buttons. */
+html[data-device='phone'] .coach {
+    top: calc(6px + env(safe-area-inset-top));
+    right: auto;
+    left: calc(6px + env(safe-area-inset-left));
+    width: 164px;
+    font-size: 11.5px;
+    line-height: 15px;
+}
+html[data-device='phone'] .coach-head {
+    padding: 6px 9px;
+}
+html[data-device='phone'] .coach-text {
+    padding: 0 9px 8px;
+}
+html[data-device='phone'] .coach-goals {
+    padding: 7px 9px 8px;
+    font-size: 11px;
 }

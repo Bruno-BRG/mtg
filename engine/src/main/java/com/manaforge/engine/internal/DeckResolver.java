@@ -3,6 +3,7 @@ package com.manaforge.engine.internal;
 import com.manaforge.engine.api.EngineCatalog;
 import com.manaforge.engine.api.EngineExceptions.EngineUnavailable;
 import com.manaforge.engine.api.EngineExceptions.UnsupportedDeck;
+import com.manaforge.engine.api.EngineTypes.BoosterSet;
 import com.manaforge.engine.api.EngineTypes.CardRef;
 import com.manaforge.engine.api.EngineTypes.DeckLines;
 import com.manaforge.engine.api.EngineTypes.DeckSpec;
@@ -26,13 +27,17 @@ import forge.item.generation.BoosterGenerator;
 import forge.model.FModel;
 import org.springframework.stereotype.Service;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 /** Resolves saved deck lines to Forge printings and applies the rules the engine supports. */
@@ -43,10 +48,18 @@ final class DeckResolver implements EngineCatalog {
     private static final int MAX_MAINBOARD = 250;
     private static final String CASUAL = "casual";
 
-    /** The official rules of one format: Forge's deck rules and the card pool of the matching Forge format. */
+    /** The official rules of one format: Forge's deck rules and the card pool of the matching Forge format, if any. */
     private record Rules(String label, DeckFormat deck, GameFormat cards) {}
 
+    /** The kinds of set people draft; the rest are reprints, products and jokes. */
+    private static final Set<CardEdition.Type> DRAFTED = EnumSet.of(
+            CardEdition.Type.CORE, CardEdition.Type.EXPANSION, CardEdition.Type.DRAFT);
+
+    /** Their cards change the draft itself, which this one does not play. */
+    private static final Set<String> CONSPIRACIES = Set.of("CNS", "CN2");
+
     private final ForgeRuntime runtime;
+    private final LimitedCards limited = new LimitedCards();
 
     DeckResolver(ForgeRuntime runtime) {
         this.runtime = runtime;
@@ -229,6 +242,69 @@ final class DeckResolver implements EngineCatalog {
         return text + "\n—\n" + Objects.toString(rules.getOtherPart().getOracleText(), "").replace("\\n", "\n");
     }
 
+    @Override
+    public List<BoosterSet> boosterSets() {
+        requireReady();
+        var boosters = FModel.getMagicDb().getBoosters();
+        var sets = new ArrayList<BoosterSet>();
+        for (CardEdition edition : StaticData.instance().getEditions()) {
+            if (DRAFTED.contains(edition.getType()) && !CONSPIRACIES.contains(edition.getCode()) && boosters.get(edition.getCode()) != null) {
+                sets.add(new BoosterSet(edition.getCode(), edition.getName(),
+                        new SimpleDateFormat("yyyy-MM-dd").format(edition.getDate())));
+            }
+        }
+        sets.sort(Comparator.comparing(BoosterSet::released).reversed().thenComparing(BoosterSet::name));
+        return List.copyOf(sets);
+    }
+
+    @Override
+    public List<PackCard> openPack(String setCode) {
+        if (boosterSets().stream().noneMatch(set -> set.code().equals(setCode))) {
+            throw new IllegalArgumentException("Choose a set with booster packs.");
+        }
+        var cards = new ArrayList<PackCard>();
+        EngineLock.runExclusive(() -> cards.addAll(boosterPack(setCode)));
+        return List.copyOf(cards);
+    }
+
+    @Override
+    public int draftPick(List<PackCard> pack, List<PackCard> pool) {
+        requireReady();
+        int[] picked = {0};
+        EngineLock.runExclusive(() -> picked[0] = limited.pick(printings(pack), printings(pool)));
+        return picked[0];
+    }
+
+    @Override
+    public DeckLines limitedDeck(List<PackCard> pool) {
+        requireReady();
+        var decks = new ArrayList<DeckLines>();
+        EngineLock.runExclusive(() -> {
+            List<PaperCard> all = printings(pool);
+            List<PaperCard> chosen = limited.spellsAndLands(all);
+            var main = new ArrayList<>(refs(chosen));
+            main.addAll(LimitedCards.basics(chosen));
+            decks.add(new DeckLines(List.copyOf(main), refs(LimitedCards.rest(all, chosen)), List.of()));
+        });
+        return decks.get(0);
+    }
+
+    private List<PaperCard> printings(List<PackCard> cards) {
+        return cards.stream()
+                .map(card -> resolve(new CardRef(card.name(), card.setCode(), card.collectorNumber(), 1)))
+                .toList();
+    }
+
+    /** Deck lines of the printings, one a printing. */
+    private static List<CardRef> refs(List<PaperCard> cards) {
+        var copies = new LinkedHashMap<PaperCard, Integer>();
+        cards.forEach(card -> copies.merge(card, 1, Integer::sum));
+        return copies.entrySet().stream()
+                .map(entry -> new CardRef(entry.getKey().getName(), entry.getKey().getEdition(),
+                        entry.getKey().getCollectorNumber(), entry.getValue()))
+                .toList();
+    }
+
     /** One pack of a random Standard set that has a booster template. */
     private static List<PackCard> boosterPack() {
         var boosters = FModel.getMagicDb().getBoosters();
@@ -238,8 +314,11 @@ final class DeckResolver implements EngineCatalog {
         if (sets.isEmpty()) {
             throw new EngineUnavailable("Forge has no Standard booster to open.");
         }
-        String set = sets.get(ThreadLocalRandom.current().nextInt(sets.size()));
-        return BoosterGenerator.getBoosterPack(boosters.get(set)).stream()
+        return boosterPack(sets.get(ThreadLocalRandom.current().nextInt(sets.size())));
+    }
+
+    private static List<PackCard> boosterPack(String set) {
+        return BoosterGenerator.getBoosterPack(FModel.getMagicDb().getBoosters().get(set)).stream()
                 .map(card -> new PackCard(card.getName(), card.getEdition(), card.getCollectorNumber()))
                 .toList();
     }
@@ -331,7 +410,7 @@ final class DeckResolver implements EngineCatalog {
                         + " limit is " + limit + ".");
             }
             boolean basic = card.getRules().getType().isBasicLand();
-            if (!basic && (!rules.deck().isLegalCard(card) || !rules.cards().getFilterRules().test(card))) {
+            if (!basic && (!rules.deck().isLegalCard(card) || rules.cards() != null && !rules.cards().getFilterRules().test(card))) {
                 problems.add(card.getName() + " is not legal in " + rules.label() + ".");
             }
         }
@@ -431,6 +510,8 @@ final class DeckResolver implements EngineCatalog {
             case "pioneer" -> new Rules("Pioneer", DeckFormat.Constructed, cardPool(formats.getPioneer(), "Pioneer"));
             case "modern" -> new Rules("Modern", DeckFormat.Constructed, cardPool(formats.getModern(), "Modern"));
             case "pauper" -> new Rules("Pauper", DeckFormat.Constructed, cardPool(formats.getPauper(), "Pauper"));
+            // The pool is what limits a drafted deck, and its draft keeps it.
+            case "limited" -> new Rules("Limited", DeckFormat.Limited, null);
             case "brawl" -> new Rules("Brawl", DeckFormat.Brawl, cardPool(formats.get("Brawl"), "Brawl"));
             default -> throw new IllegalArgumentException("Unknown deck format: " + format);
         };

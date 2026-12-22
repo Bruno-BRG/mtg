@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { EMOTES, type EmoteId } from '../../../lib/emotes';
+import { t } from '../../../lib/i18n';
 
 interface StageMenuProps {
     x: number;
@@ -39,11 +40,15 @@ interface StageMenuProps {
     watchers: string[];
     /** Copies the link that lets a friend watch; null when the viewer has no link to give. */
     onCopyWatchLink: (() => void) | null;
+    /** For a replay: the way to the match's page and the link to share, and none of what acts on a match. */
+    replay?: { matchPath: string | null; onShare: (() => void) | null };
 }
 
 /** The table settings button (settings() in the prototype) and what it opens: the table's switches and exits. */
 export function StageMenu(props: StageMenuProps) {
     const [open, setOpen] = useState(false);
+    /** The person has a seat in a match under way, and so everything that plays it. */
+    const plays = !props.watching && !props.replay;
     const root = useRef<HTMLDivElement>(null);
     const menu = useRef<HTMLDivElement>(null);
     // The menu opens under a button that can sit halfway down the screen (four players): it ends a little above the
@@ -89,7 +94,7 @@ export function StageMenu(props: StageMenuProps) {
             <button
                 type="button"
                 className="stage-icon"
-                aria-label="Table settings"
+                aria-label={t('Table settings')}
                 aria-expanded={open}
                 style={{ left: props.x, top: props.y }}
                 onClick={() => setOpen((o) => !o)}
@@ -99,7 +104,7 @@ export function StageMenu(props: StageMenuProps) {
                     <circle cx="16" cy="7" r="2" />
                     <circle cx="10" cy="17" r="2" />
                 </svg>
-                {!props.finished && !props.live && <span className="stage-icon-dot" title="Reconnecting…" />}
+                {!props.finished && !props.live && <span className="stage-icon-dot" title={t('Reconnecting…')} />}
             </button>
             {open && (
                 <div
@@ -113,7 +118,7 @@ export function StageMenu(props: StageMenuProps) {
                     }
                 >
                     <button type="button" role="menuitem" onClick={run(props.onShowLog)}>
-                        Game log
+                        {t('Game log')}
                     </button>
                     {props.watching?.sides.map((side) => (
                         <button
@@ -122,19 +127,29 @@ export function StageMenu(props: StageMenuProps) {
                             role="menuitem"
                             onClick={run(() => props.watching?.onSide(side.seat))}
                         >
-                            Watch from {side.name}'s side
+                            {t("Watch from {name}'s side", { name: side.name })}
                         </button>
                     ))}
                     {props.onCopyWatchLink && (
                         <button type="button" role="menuitem" onClick={run(props.onCopyWatchLink)}>
-                            Copy watch link
+                            {t('Copy watch link')}
                         </button>
                     )}
+                    {props.replay?.onShare && (
+                        <button type="button" role="menuitem" onClick={run(props.replay.onShare)}>
+                            {t('Share replay link')}
+                        </button>
+                    )}
+                    {props.replay?.matchPath && (
+                        <Link to={props.replay.matchPath} role="menuitem">
+                            {t('Match page')}
+                        </Link>
+                    )}
                     <Link to="/" role="menuitem">
-                        Lobby
+                        {t('Lobby')}
                     </Link>
                     <Link to="/profile?tab=display" role="menuitem">
-                        Display settings
+                        {t('Display settings')}
                     </Link>
                     {props.viewerIsHost && (
                         <button
@@ -143,15 +158,15 @@ export function StageMenu(props: StageMenuProps) {
                             disabled={!props.canCloseTable || props.busy}
                             title={
                                 props.canCloseTable
-                                    ? 'Close this table'
-                                    : 'Finish the match before you close this table'
+                                    ? t('Close this table')
+                                    : t('Finish the match before you close this table')
                             }
                             onClick={run(props.onCloseTable)}
                         >
-                            Close table
+                            {t('Close table')}
                         </button>
                     )}
-                    {!props.finished && !props.watching && (
+                    {!props.finished && plays && (
                         <button
                             type="button"
                             role="menuitem"
@@ -159,7 +174,7 @@ export function StageMenu(props: StageMenuProps) {
                             disabled={props.busy || props.conceded}
                             onClick={run(props.onConcede)}
                         >
-                            {props.conceded ? 'Conceded' : 'Concede'}
+                            {props.conceded ? t('Conceded') : t('Concede')}
                         </button>
                     )}
                     <hr />
@@ -169,7 +184,8 @@ export function StageMenu(props: StageMenuProps) {
                         aria-checked={!props.muted}
                         onClick={props.onToggleMute}
                     >
-                        Sound <span className="stage-menu-value">{props.muted ? 'Off' : 'On'}</span>
+                        {`${t('Sound')} `}
+                        <span className="stage-menu-value">{props.muted ? t('Off') : t('On')}</span>
                     </button>
                     {props.haptics !== null && (
                         <button
@@ -178,21 +194,23 @@ export function StageMenu(props: StageMenuProps) {
                             aria-checked={props.haptics}
                             onClick={props.onToggleHaptics}
                         >
-                            Vibration <span className="stage-menu-value">{props.haptics ? 'On' : 'Off'}</span>
+                            {`${t('Vibration')} `}
+                            <span className="stage-menu-value">{props.haptics ? t('On') : t('Off')}</span>
                         </button>
                     )}
-                    {!props.watching && props.turnAlerts !== null && (
+                    {plays && props.turnAlerts !== null && (
                         <button
                             type="button"
                             role="menuitemcheckbox"
                             aria-checked={props.turnAlerts}
-                            title="A notification when the table waits for you and ManaForge is not on screen"
+                            title={t('A notification when the table waits for you and ManaForge is not on screen')}
                             onClick={props.onToggleTurnAlerts}
                         >
-                            Turn alerts <span className="stage-menu-value">{props.turnAlerts ? 'On' : 'Off'}</span>
+                            {`${t('Turn alerts')} `}
+                            <span className="stage-menu-value">{props.turnAlerts ? t('On') : t('Off')}</span>
                         </button>
                     )}
-                    {!props.watching && (
+                    {plays && (
                         <>
                             <button
                                 type="button"
@@ -200,19 +218,19 @@ export function StageMenu(props: StageMenuProps) {
                                 aria-checked={props.autoPayMana}
                                 onClick={props.onToggleAutoPay}
                             >
-                                Auto-tap mana{' '}
-                                <span className="stage-menu-value">{props.autoPayMana ? 'On' : 'Off'}</span>
+                                {`${t('Auto-tap mana')} `}
+                                <span className="stage-menu-value">{props.autoPayMana ? t('On') : t('Off')}</span>
                             </button>
                             <button
                                 type="button"
                                 role="menuitemcheckbox"
                                 aria-checked={props.fullControl.on}
                                 disabled={!props.fullControl.available || props.busy}
-                                title="Stop at every step. Hold Ctrl for it, Ctrl+Shift to keep it on."
+                                title={t('Stop at every step. Hold Ctrl for it, Ctrl+Shift to keep it on.')}
                                 onClick={props.onToggleFullControl}
                             >
-                                Full control{' '}
-                                <span className="stage-menu-value">{props.fullControl.on ? 'On' : 'Off'}</span>
+                                {`${t('Full control')} `}
+                                <span className="stage-menu-value">{props.fullControl.on ? t('On') : t('Off')}</span>
                             </button>
                         </>
                     )}
@@ -221,15 +239,15 @@ export function StageMenu(props: StageMenuProps) {
                             type="button"
                             role="menuitem"
                             disabled={!props.autopilot.available || props.busy}
-                            title="The bot plays the rest of this turn for you. Offered on your own turn."
+                            title={t('The bot plays the rest of this turn for you. Offered on your own turn.')}
                             onClick={run(props.autopilot.onRun)}
                         >
-                            Let the bot play this turn
+                            {t('Let the bot play this turn')}
                         </button>
                     )}
                     <hr />
-                    {!props.watching && (
-                        <div className="stage-menu-emotes" role="group" aria-label="Quick emotes">
+                    {plays && (
+                        <div className="stage-menu-emotes" role="group" aria-label={t('Quick emotes')}>
                             {EMOTES.map((emote) => (
                                 <button key={emote.id} type="button" onClick={run(() => props.onEmote(emote.id))}>
                                     {emote.text}
@@ -237,18 +255,29 @@ export function StageMenu(props: StageMenuProps) {
                             ))}
                         </div>
                     )}
-                    <button
-                        type="button"
-                        role="menuitemcheckbox"
-                        aria-checked={!props.hideOpponentEmotes}
-                        onClick={props.onToggleOpponentEmotes}
-                    >
-                        {props.watching ? "Players' emotes" : "Opponents' emotes"}{' '}
-                        <span className="stage-menu-value">{props.hideOpponentEmotes ? 'Hidden' : 'Shown'}</span>
-                    </button>
+                    {!props.replay && (
+                        <button
+                            type="button"
+                            role="menuitemcheckbox"
+                            aria-checked={!props.hideOpponentEmotes}
+                            onClick={props.onToggleOpponentEmotes}
+                        >
+                            {props.watching ? t("Players' emotes") : t("Opponents' emotes")}{' '}
+                            <span className="stage-menu-value">
+                                {props.hideOpponentEmotes ? t('Hidden') : t('Shown')}
+                            </span>
+                        </button>
+                    )}
                     <p className="stage-menu-status">
-                        {props.finished ? 'Match over' : props.live ? 'Live' : 'Reconnecting…'}
-                        {props.watchers.length > 0 && ` · Can watch: ${props.watchers.join(', ')}`}
+                        {props.replay
+                            ? t('Replay')
+                            : props.finished
+                              ? t('Match over')
+                              : props.live
+                                ? t('Live')
+                                : t('Reconnecting…')}
+                        {props.watchers.length > 0 &&
+                            ` ${t('· Can watch: {value}', { value: props.watchers.join(', ') })}`}
                     </p>
                 </div>
             )}

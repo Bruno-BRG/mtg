@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { SPECTATOR, type MatchView } from '../types/match';
 import { api } from './api';
+import { t } from './i18n';
 
 /**
  * Tells the player that the table waits for them while ManaForge is not on screen. A browser shows a system
@@ -13,8 +14,9 @@ const TAG = 'manaforge-turn';
 /** A prompt the page answers by itself (auto-pass, auto-paid mana) is gone before this, and nobody is called for it. */
 const SETTLE_MS = 1500;
 
-export const TURN_ALERTS_REFUSED =
-    'Notifications are blocked for ManaForge. Allow them in the settings of your browser or phone, then try again.';
+export const TURN_ALERTS_REFUSED = t(
+    'Notifications are blocked for ManaForge. Allow them in the settings of your browser or phone, then try again.',
+);
 
 const inApp = () => document.documentElement.hasAttribute('data-mobile-app');
 
@@ -113,9 +115,9 @@ function clearAlert(): void {
 }
 
 async function show(view: MatchView, path: string): Promise<void> {
-    const title = view.active_seat === view.seat ? 'Your turn' : 'The table waits for you';
+    const title = view.active_seat === view.seat ? t('Your turn') : t('The table waits for you');
     const others = view.players.filter((player) => player.seat !== view.seat).map((player) => player.name);
-    const text = `Your decision in the match with ${others.join(', ')}.`;
+    const text = t('Your decision in the match with {others}.', { others: others.join(', ') });
     if (inApp()) {
         shown = true;
         await tellApp('show', { title, text, path });

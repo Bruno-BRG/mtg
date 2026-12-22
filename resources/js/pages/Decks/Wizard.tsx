@@ -25,14 +25,17 @@ import { usePageTitle } from '../../lib/useApi';
 import { useSession } from '../../lib/session';
 import type { Card, Deck } from '../../types/mtg';
 import { ConstructedWizard, type ConstructedFormat } from '../../components/ConstructedWizard';
+import { cardName, cardSearchLanguage, cardType } from '../../lib/cardWords';
+import { serverText } from '../../lib/serverText';
+import { formatLocale, t } from '../../lib/i18n';
 
 const FORMAT_TABS: { id: 'commander' | ConstructedFormat; label: string; size: string }[] = [
-    { id: 'commander', label: 'Commander', size: '100' },
-    { id: 'standard', label: 'Standard', size: '60' },
-    { id: 'pioneer', label: 'Pioneer', size: '60' },
-    { id: 'modern', label: 'Modern', size: '60' },
-    { id: 'pauper', label: 'Pauper', size: '60' },
-    { id: 'casual', label: 'Casual', size: '60' },
+    { id: 'commander', label: t('Commander'), size: '100' },
+    { id: 'standard', label: t('Standard|format'), size: '60' },
+    { id: 'pioneer', label: t('Pioneer'), size: '60' },
+    { id: 'modern', label: t('Modern'), size: '60' },
+    { id: 'pauper', label: t('Pauper'), size: '60' },
+    { id: 'casual', label: t('Casual'), size: '60' },
 ];
 
 // ------------------------------------------------------------------ API shapes (see DeckWizardController)
@@ -91,48 +94,48 @@ interface TrendingCommander {
 
 // Used when EDHREC has no page for the commander.
 const FALLBACK_THEMES: Theme[] = [
-    { slug: 'artifacts', label: 'Artifacts', count: 0 },
-    { slug: 'tokens', label: 'Tokens', count: 0 },
-    { slug: 'spellslinger', label: 'Spellslinger', count: 0 },
-    { slug: 'blink', label: 'Blink', count: 0 },
-    { slug: 'voltron', label: 'Voltron', count: 0 },
-    { slug: 'aristocrats', label: 'Aristocrats', count: 0 },
-    { slug: 'lifegain', label: 'Lifegain', count: 0 },
-    { slug: 'landfall', label: 'Landfall', count: 0 },
-    { slug: 'graveyard', label: 'Graveyard', count: 0 },
-    { slug: 'counters', label: '+1/+1 Counters', count: 0 },
-    { slug: 'control', label: 'Control', count: 0 },
+    { slug: 'artifacts', label: t('Artifacts'), count: 0 },
+    { slug: 'tokens', label: t('Tokens'), count: 0 },
+    { slug: 'spellslinger', label: t('Spellslinger'), count: 0 },
+    { slug: 'blink', label: t('Blink'), count: 0 },
+    { slug: 'voltron', label: t('Voltron'), count: 0 },
+    { slug: 'aristocrats', label: t('Aristocrats'), count: 0 },
+    { slug: 'lifegain', label: t('Lifegain'), count: 0 },
+    { slug: 'landfall', label: t('Landfall'), count: 0 },
+    { slug: 'graveyard', label: t('Graveyard'), count: 0 },
+    { slug: 'counters', label: t('+1/+1 Counters'), count: 0 },
+    { slug: 'control', label: t('Control'), count: 0 },
 ];
 
 const BRACKETS = [
-    { n: 1, name: 'Exhibition', text: 'Ultra-casual. No Game Changers, no combos, no tutors to speak of.' },
-    { n: 2, name: 'Core', text: 'Precon level. No Game Changers, no two-card infinites, no mass land denial.' },
+    { n: 1, name: t('Exhibition'), text: t('Ultra-casual. No Game Changers, no combos, no tutors to speak of.') },
+    { n: 2, name: t('Core'), text: t('Precon level. No Game Changers, no two-card infinites, no mass land denial.') },
     {
         n: 3,
-        name: 'Upgraded',
-        text: 'Up to three Game Changers. No two-card infinites before the late game. No mass land denial.',
+        name: t('Upgraded'),
+        text: t('Up to three Game Changers. No two-card infinites before the late game. No mass land denial.'),
     },
-    { n: 4, name: 'Optimized', text: 'No limits on Game Changers. Fast mana, tutors and combos are fair game.' },
-    { n: 5, name: 'cEDH', text: 'Tournament power. The strongest list the commander can run.' },
+    { n: 4, name: t('Optimized'), text: t('No limits on Game Changers. Fast mana, tutors and combos are fair game.') },
+    { n: 5, name: 'cEDH', text: t('Tournament power. The strongest list the commander can run.') },
 ];
 const BUDGETS = [
-    { label: 'Budget', detail: 'up to ~$50' },
-    { label: 'Casual', detail: 'up to ~$150' },
-    { label: 'Focused', detail: 'up to ~$500' },
-    { label: 'Collector', detail: 'up to ~$2,000' },
-    { label: 'Unlimited', detail: 'no ceiling' },
+    { label: t('Budget'), detail: t('up to ~$50') },
+    { label: t('Casual'), detail: t('up to ~$150') },
+    { label: t('Focused'), detail: t('up to ~$500') },
+    { label: t('Collector'), detail: t('up to ~$2,000') },
+    { label: t('Unlimited'), detail: t('no ceiling') },
 ];
 const MANA_BASES = [
-    { label: 'Basics', detail: 'Mostly basic lands' },
-    { label: 'Budget', detail: 'Guildgates and tapped duals' },
-    { label: 'Balanced', detail: 'Shocks and pain lands, no fetches' },
-    { label: 'Optimized', detail: 'Fetches, shocks, triomes' },
+    { label: t('Basics'), detail: t('Mostly basic lands') },
+    { label: t('Budget'), detail: t('Guildgates and tapped duals') },
+    { label: t('Balanced'), detail: t('Shocks and pain lands, no fetches') },
+    { label: t('Optimized'), detail: t('Fetches, shocks, triomes') },
 ];
 const PACES = ['Aggro', 'Midrange', 'Control'] as const;
 const PACE_TEXT = {
-    Aggro: 'Low curve, early pressure. Wins before the table sets up.',
-    Midrange: 'Flexible threats and answers. Play your own game.',
-    Control: 'Answers first, a few big finishers late.',
+    Aggro: t('Low curve, early pressure. Wins before the table sets up.'),
+    Midrange: t('Flexible threats and answers. Play your own game.'),
+    Control: t('Answers first, a few big finishers late.'),
 };
 const PRESENCES = ['Low-key', 'Straight up', 'Archenemy'] as const;
 
@@ -155,8 +158,8 @@ interface Archetype {
 const ARCHETYPES: Archetype[] = [
     {
         id: 'turbo',
-        name: 'Turbo aggro',
-        blurb: 'Fast creatures, haste and evasion. Win by turn 7.',
+        name: t('Turbo aggro'),
+        blurb: t('Fast creatures, haste and evasion. Win by turn 7.'),
         emoji: '⚔️',
         pace: 1,
         winPlan: 'Combat',
@@ -170,8 +173,8 @@ const ARCHETYPES: Archetype[] = [
     },
     {
         id: 'midrange',
-        name: 'Midrange value',
-        blurb: 'Solid threats, answers and card advantage.',
+        name: t('Midrange value'),
+        blurb: t('Solid threats, answers and card advantage.'),
         emoji: '⚖️',
         pace: 2,
         winPlan: 'Combat',
@@ -185,8 +188,8 @@ const ARCHETYPES: Archetype[] = [
     },
     {
         id: 'control',
-        name: 'Draw-go control',
-        blurb: 'Counters, wipes, instant speed. Win late.',
+        name: t('Draw-go control'),
+        blurb: t('Counters, wipes, instant speed. Win late.'),
         emoji: '🛡️',
         pace: 3,
         winPlan: 'Control',
@@ -200,8 +203,8 @@ const ARCHETYPES: Archetype[] = [
     },
     {
         id: 'combo',
-        name: 'Combo engine',
-        blurb: 'Tutors, protection and the pieces to go off.',
+        name: t('Combo engine'),
+        blurb: t('Tutors, protection and the pieces to go off.'),
         emoji: '♾️',
         pace: 2,
         winPlan: 'Combo',
@@ -215,8 +218,8 @@ const ARCHETYPES: Archetype[] = [
     },
     {
         id: 'bigmana',
-        name: 'Big mana',
-        blurb: 'Ramp hard, cast huge spells, overwhelm.',
+        name: t('Big mana'),
+        blurb: t('Ramp hard, cast huge spells, overwhelm.'),
         emoji: '🌋',
         pace: 3,
         winPlan: 'Combat',
@@ -230,8 +233,8 @@ const ARCHETYPES: Archetype[] = [
     },
     {
         id: 'voltron',
-        name: 'Voltron',
-        blurb: 'Suit up the commander, protect it, swing.',
+        name: t('Voltron'),
+        blurb: t('Suit up the commander, protect it, swing.'),
         emoji: '🗡️',
         pace: 1,
         winPlan: 'Combat',
@@ -245,8 +248,8 @@ const ARCHETYPES: Archetype[] = [
     },
     {
         id: 'grouphug',
-        name: 'Politics',
-        blurb: 'Deals, goad and table-wide effects.',
+        name: t('Politics'),
+        blurb: t('Deals, goad and table-wide effects.'),
         emoji: '🤝',
         pace: 2,
         winPlan: 'Control',
@@ -260,8 +263,8 @@ const ARCHETYPES: Archetype[] = [
     },
     {
         id: 'stax',
-        name: 'Stax & lock',
-        blurb: 'Tax and restrict the table, win slowly.',
+        name: t('Stax & lock'),
+        blurb: t('Tax and restrict the table, win slowly.'),
         emoji: '🔒',
         pace: 3,
         winPlan: 'Control',
@@ -275,8 +278,8 @@ const ARCHETYPES: Archetype[] = [
     },
     {
         id: 'graveyard',
-        name: 'Recursion',
-        blurb: 'Sacrifice, mill and bring it all back.',
+        name: t('Recursion'),
+        blurb: t('Sacrifice, mill and bring it all back.'),
         emoji: '💀',
         pace: 2,
         winPlan: 'Combat',
@@ -290,8 +293,8 @@ const ARCHETYPES: Archetype[] = [
     },
     {
         id: 'spells',
-        name: 'Spellslinger',
-        blurb: 'Instants and sorceries, copy and storm.',
+        name: t('Spellslinger'),
+        blurb: t('Instants and sorceries, copy and storm.'),
         emoji: '✨',
         pace: 2,
         winPlan: 'Combo',
@@ -306,19 +309,19 @@ const ARCHETYPES: Archetype[] = [
 ];
 
 const STYLE_SWITCHES: { id: string; label: string; hint: string }[] = [
-    { id: 'creature-heavy', label: 'Creature heavy', hint: 'Board presence first' },
-    { id: 'spell-heavy', label: 'Spell heavy', hint: 'Instants and sorceries' },
-    { id: 'low-curve', label: 'Low curve', hint: 'Cheap cards' },
-    { id: 'big-spells', label: 'Big spells', hint: 'Six-drops and up' },
-    { id: 'instant-speed', label: 'Instant speed', hint: 'Flash and instants' },
-    { id: 'evasion', label: 'Evasion', hint: 'Flying, trample, unblockable' },
-    { id: 'protection', label: 'Protection', hint: 'Hexproof, indestructible' },
-    { id: 'tutors', label: 'Tutors', hint: 'Find key pieces' },
-    { id: 'recursion', label: 'Recursion', hint: 'Get cards back' },
-    { id: 'politics', label: 'Politics', hint: 'Goad, votes, deals' },
-    { id: 'stax', label: 'Stax', hint: 'Taxes and locks' },
-    { id: 'graveyard-hate', label: 'Graveyard hate', hint: 'Exile graveyards' },
-    { id: 'no-infinites', label: 'No infinites', hint: 'Fair games only' },
+    { id: 'creature-heavy', label: t('Creature heavy'), hint: t('Board presence first') },
+    { id: 'spell-heavy', label: t('Spell heavy'), hint: t('Instants and sorceries') },
+    { id: 'low-curve', label: t('Low curve'), hint: t('Cheap cards') },
+    { id: 'big-spells', label: t('Big spells'), hint: t('Six-drops and up') },
+    { id: 'instant-speed', label: t('Instant speed'), hint: t('Flash and instants') },
+    { id: 'evasion', label: t('Evasion'), hint: t('Flying, trample, unblockable') },
+    { id: 'protection', label: t('Protection'), hint: t('Hexproof, indestructible') },
+    { id: 'tutors', label: t('Tutors'), hint: t('Find key pieces') },
+    { id: 'recursion', label: t('Recursion'), hint: t('Get cards back') },
+    { id: 'politics', label: t('Politics'), hint: t('Goad, votes, deals') },
+    { id: 'stax', label: t('Stax'), hint: t('Taxes and locks') },
+    { id: 'graveyard-hate', label: t('Graveyard hate'), hint: t('Exile graveyards') },
+    { id: 'no-infinites', label: t('No infinites'), hint: t('Fair games only') },
 ];
 const ROLE_COLORS: Record<Role, string> = {
     Synergy: '#c084fc',
@@ -331,7 +334,7 @@ const ROLE_COLORS: Record<Role, string> = {
 
 function fmtDecks(n: number | null | undefined): string {
     if (!n) return '';
-    return n >= 1000 ? `${(n / 1000).toFixed(1)}k decks` : `${n} decks`;
+    return n >= 1000 ? t('{value}k decks', { value: (n / 1000).toFixed(1) }) : t('{count} decks', { count: n });
 }
 
 function shortName(name: string) {
@@ -377,7 +380,7 @@ function SectionLabel({ title, text }: { title: string; text?: string }) {
 // ------------------------------------------------------------------ page
 
 export default function DeckWizard() {
-    usePageTitle('Deck Wizard — ManaForge');
+    usePageTitle(t('Deck Wizard — ManaForge'));
     const navigate = useNavigate();
     const { showToast } = useSession();
 
@@ -386,7 +389,7 @@ export default function DeckWizard() {
     const isCommander = deckFormat === 'commander';
     const formatTabs = (
         <div className="sx-row sx-wfmt-row">
-            <span className="sx-caps">Format</span>
+            <span className="sx-caps">{t('Format')}</span>
             {FORMAT_TABS.map((f) => (
                 <button
                     key={f.id}
@@ -483,7 +486,7 @@ export default function DeckWizard() {
         }
         let cancelled = false;
         const timer = window.setTimeout(() => {
-            api.get<{ data: Card[] }>(`/api/cards/search?q=${encodeURIComponent(q)}&per_page=60`)
+            api.get<{ data: Card[] }>(`/api/cards/search?q=${encodeURIComponent(q)}&per_page=60${cardSearchLanguage()}`)
                 .then((res) => {
                     if (cancelled) return;
                     const seen = new Set<string>();
@@ -509,7 +512,7 @@ export default function DeckWizard() {
 
     function pickCommander(card: Card) {
         setCommander(card);
-        setDeckName(shortName(card.name));
+        setDeckName(shortName(cardName(card.name)));
         setThemes([]);
         setInfo(null);
         setBuilt(null);
@@ -522,7 +525,7 @@ export default function DeckWizard() {
                 const first = res.themes[0];
                 if (first) {
                     setThemes([first.slug]);
-                    setDeckName(`${shortName(card.name)} ${first.label}`);
+                    setDeckName(`${shortName(cardName(card.name))} ${first.label}`);
                 }
                 if (res.average_lands) setLandCount(Math.max(30, Math.min(40, res.average_lands)));
                 const top = Object.entries(res.brackets).sort((a, b) => b[1] - a[1])[0];
@@ -533,13 +536,13 @@ export default function DeckWizard() {
     }
 
     const themeOptions = info && info.themes.length > 0 ? info.themes : FALLBACK_THEMES;
-    const themeLabel = (slug: string) => themeOptions.find((t) => t.slug === slug)?.label ?? slug;
+    const themeLabel = (slug: string) => serverText(themeOptions.find((t) => t.slug === slug)?.label ?? slug);
 
     function toggleTheme(slug: string) {
         setThemes((prev) => {
             const next = prev.includes(slug) ? prev.filter((t) => t !== slug) : [...prev, slug];
             const kept = next.length === 0 ? prev : next;
-            if (commander) setDeckName(`${shortName(commander.name)} ${themeLabel(kept[0])}`);
+            if (commander) setDeckName(`${shortName(cardName(commander.name))} ${themeLabel(kept[0])}`);
             return kept;
         });
     }
@@ -572,7 +575,7 @@ export default function DeckWizard() {
             setStep(3);
             window.scrollTo({ top: 0 });
         } catch (err) {
-            showToast(errorMessage(err, 'Could not assemble deck.'));
+            showToast(errorMessage(err, t('Could not assemble deck.')));
         } finally {
             setBuilding(false);
         }
@@ -583,9 +586,13 @@ export default function DeckWizard() {
         setSaving(true);
         try {
             const created = await api.post<{ deck: Deck }>('/api/decks', {
-                name: deckName.trim() || `${commander.name} Deck`,
+                name: deckName.trim() || t('{name} Deck', { name: cardName(commander.name) }),
                 format: 'commander',
-                description: `Built with the Deck Wizard · ${themes.map(themeLabel).join(', ')} · ${pace} · Bracket ${bracket}`,
+                description: t('Built with the Deck Wizard · {value} · {pace} · Bracket {bracket}', {
+                    value: themes.map(themeLabel).join(', '),
+                    pace,
+                    bracket,
+                }),
             });
             const deckId = created.deck.id;
             await api.post(`/api/decks/${deckId}/cards`, {
@@ -607,10 +614,10 @@ export default function DeckWizard() {
                     ),
                 );
             }
-            showToast('Deck saved!');
+            showToast(t('Deck saved!'));
             void navigate(`/decks/${deckId}`);
         } catch (err) {
-            showToast(errorMessage(err, 'Could not save deck.'));
+            showToast(errorMessage(err, t('Could not save deck.')));
         } finally {
             setSaving(false);
         }
@@ -667,17 +674,17 @@ export default function DeckWizard() {
         };
         const nonland = (e: BuiltEntry) => e.role !== 'Lands';
         add(
-            'High synergy',
-            'Cards that show up far more with this commander than elsewhere',
+            t('High synergy'),
+            t('Cards that show up far more with this commander than elsewhere'),
             (e) => nonland(e) && (e.synergy ?? 0) >= 0.25,
         );
-        add('Staples', 'What most decks for this commander run', (e) => nonland(e) && (e.inclusion ?? 0) >= 0.45);
-        add('Ramp', 'Mana rocks, dorks and land search', (e) => e.role === 'Ramp');
-        add('Card draw', 'Keeps the hand full', (e) => e.role === 'Card Draw');
-        add('Removal', 'Spot answers and counterspells', (e) => e.role === 'Removal');
-        add('Board wipes', 'Resets for when you fall behind', (e) => e.role === 'Board Wipes');
-        add('Strategy', 'The rest of the game plan', (e) => nonland(e));
-        add('Lands', 'Utility lands, fixing and basics', () => true);
+        add(t('Staples'), t('What most decks for this commander run'), (e) => nonland(e) && (e.inclusion ?? 0) >= 0.45);
+        add(t('Ramp'), t('Mana rocks, dorks and land search'), (e) => e.role === 'Ramp');
+        add(t('Card draw'), t('Keeps the hand full'), (e) => e.role === 'Card Draw');
+        add(t('Removal'), t('Spot answers and counterspells'), (e) => e.role === 'Removal');
+        add(t('Board wipes'), t('Resets for when you fall behind'), (e) => e.role === 'Board Wipes');
+        add(t('Strategy'), t('The rest of the game plan'), (e) => nonland(e));
+        add(t('Lands'), t('Utility lands, fixing and basics'), () => true);
         return out;
     }, [entries]);
 
@@ -705,11 +712,11 @@ export default function DeckWizard() {
                     className="sx-tile"
                     style={{ border: 0, padding: 0, cursor: 'pointer', textAlign: 'left' }}
                 >
-                    <CardImage card={t.card} size="art_crop" alt={t.card.name} className="" />
+                    <CardImage card={t.card} size="art_crop" alt={cardName(t.card.name)} className="" />
                     <span className="sx-tfade" />
                     <span className="sx-rank">#{t.rank}</span>
                     <span className="sx-tinfo">
-                        <b className="sx-tname">{t.card.name}</b>
+                        <b className="sx-tname">{cardName(t.card.name)}</b>
                         <small>{fmtDecks(t.num_decks)}</small>
                     </span>
                 </button>
@@ -721,16 +728,16 @@ export default function DeckWizard() {
         <section className="sx-trend">
             <div className="sx-row sx-between">
                 <div className="sx-row">
-                    <h3 className="sx-h3">Trending commanders</h3>
-                    <span className="sx-small sx-muted">on EDHREC</span>
+                    <h3 className="sx-h3">{t('Trending commanders')}</h3>
+                    <span className="sx-small sx-muted">{t('on EDHREC')}</span>
                     {loadingCommanders && <Loader2 className="h-3.5 w-3.5 animate-spin text-gold" />}
                 </div>
                 <Segmented
                     options={
                         [
-                            ['week', 'Top trending'],
-                            ['month', 'This month'],
-                            ['year', 'Classic'],
+                            ['week', t('Top trending')],
+                            ['month', t('This month')],
+                            ['year', t('Classic')],
                         ] as const
                     }
                     value={trendTab}
@@ -738,7 +745,7 @@ export default function DeckWizard() {
                 />
             </div>
             {!loadingCommanders && trending.length === 0 ? (
-                <p className="sx-panel sx-muted">EDHREC could not be reached. Search for a commander above.</p>
+                <p className="sx-panel sx-muted">{t('EDHREC could not be reached. Search for a commander above.')}</p>
             ) : (
                 <>
                     {commanderGrid(showAllTrending ? trending : trending.slice(0, 10))}
@@ -750,7 +757,9 @@ export default function DeckWizard() {
                                 className="sx-more-btn"
                                 style={{ border: 0, background: 'none', cursor: 'pointer' }}
                             >
-                                {showAllTrending ? 'Show less' : `+ See more · ${trending.length - 10}`}
+                                {showAllTrending
+                                    ? t('Show less')
+                                    : t('+ See more · {value}', { value: trending.length - 10 })}
                             </button>
                         </div>
                     )}
@@ -765,16 +774,19 @@ export default function DeckWizard() {
                 <CardImage
                     card={commander}
                     size="normal"
-                    alt={commander.name}
+                    alt={cardName(commander.name)}
                     className="aspect-[63/88] w-full object-cover"
                 />
             </div>
             <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-ink-faint">Commander</p>
-                <p className="font-display text-base font-semibold text-ink">{commander.name}</p>
+                <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-ink-faint">{t('Commander')}</p>
+                <p className="font-display text-base font-semibold text-ink">{cardName(commander.name)}</p>
                 {info?.num_decks ? (
                     <p className="text-xs text-ink-faint">
-                        {info.num_decks.toLocaleString()} decks on EDHREC{info.rank ? ` · rank #${info.rank}` : ''}
+                        {t('{value} decks on EDHREC{value2}', {
+                            value: info.num_decks.toLocaleString(formatLocale()),
+                            value2: info.rank ? ` ${t('· rank #{rank}', { rank: info.rank })}` : '',
+                        })}
                     </p>
                 ) : null}
             </div>
@@ -785,7 +797,7 @@ export default function DeckWizard() {
                     onClick={() => setStep(1)}
                     className="rounded-full border border-line px-3 py-1 text-xs font-medium text-ink-muted hover:text-ink"
                 >
-                    Change
+                    {t('Change')}
                 </button>
             </div>
         </aside>
@@ -799,7 +811,7 @@ export default function DeckWizard() {
                 {step === 0 ? (
                     <Link to="/decks" className="sx-backpill" style={{ textDecoration: 'none' }}>
                         <ArrowLeft className="h-3.5 w-3.5" />
-                        My Decks
+                        {t('My Decks')}
                     </Link>
                 ) : (
                     <button
@@ -809,16 +821,16 @@ export default function DeckWizard() {
                         style={{ border: 0, cursor: 'pointer' }}
                     >
                         <ArrowLeft className="h-3.5 w-3.5" />
-                        {step === 1 ? 'Create a deck' : step === 2 ? 'Commander' : 'Wizard'}
+                        {step === 1 ? t('Create a deck') : step === 2 ? t('Commander') : t('Wizard')}
                     </button>
                 )}
                 {isCommander && step > 0 && (
                     <div className="sx-wpills">
                         {(
                             [
-                                [1, 'Commander'],
-                                [2, 'Wizard'],
-                                [3, 'Your deck'],
+                                [1, t('Commander')],
+                                [2, t('Wizard')],
+                                [3, t('Your deck')],
                             ] as const
                         ).map(([n, label]) => {
                             const enabled = n === 1 || (n === 2 && commander) || (n === 3 && entries.length > 0);
@@ -852,9 +864,9 @@ export default function DeckWizard() {
             {isCommander && step === 0 && (
                 <div className="sx-col" style={{ gap: 16 }}>
                     <div className="sx-col sx-head">
-                        <h1 className="sx-h1">Create a deck</h1>
+                        <h1 className="sx-h1">{t('Create a deck')}</h1>
                         <p className="sx-muted" style={{ margin: 0 }}>
-                            Let the Wizard build a full 100 around a commander, or start from a blank list.
+                            {t('Let the Wizard build a full 100 around a commander, or start from a blank list.')}
                         </p>
                     </div>
                     <div className="sx-split">
@@ -874,11 +886,12 @@ export default function DeckWizard() {
                             ))}
                             <div aria-hidden className="sx-fade" />
                             <div className="sx-rec-body">
-                                <span className="sx-kick">Recommended</span>
-                                <h2 className="sx-h2">Build with the Wizard</h2>
+                                <span className="sx-kick">{t('Recommended')}</span>
+                                <h2 className="sx-h2">{t('Build with the Wizard')}</h2>
                                 <p className="sx-muted sx-wide" style={{ margin: 0 }}>
-                                    Pick a commander and set a short brief. You get all 100 cards with the reason each
-                                    one is in, a bracket check and a mana base, from what thousands of real decks run.
+                                    {t(
+                                        'Pick a commander and set a short brief. You get all 100 cards with the reason each one is in, a bracket check and a mana base, from what thousands of real decks run.',
+                                    )}
                                 </p>
                                 <button
                                     type="button"
@@ -887,33 +900,33 @@ export default function DeckWizard() {
                                     style={{ width: 170 }}
                                 >
                                     <Wand2 className="h-4 w-4" />
-                                    Start the Wizard
+                                    {t('Start the Wizard')}
                                 </button>
                             </div>
                         </div>
                         <div className="sx-panel sx-col">
-                            <h2 className="sx-h2">Start blank</h2>
+                            <h2 className="sx-h2">{t('Start blank')}</h2>
                             <p className="sx-muted sx-small" style={{ margin: 0 }}>
-                                Build it yourself, with the Wizard alongside to suggest cards.
+                                {t('Build it yourself, with the Wizard alongside to suggest cards.')}
                             </p>
                             <div>
                                 {[
                                     {
                                         icon: Sparkles,
-                                        title: 'Choose a commander',
-                                        text: 'Pick a legendary creature and let the Wizard fill the 99',
+                                        title: t('Choose a commander'),
+                                        text: t('Pick a legendary creature and let the Wizard fill the 99'),
                                         to: null,
                                     },
                                     {
                                         icon: FileText,
-                                        title: 'Paste a list',
-                                        text: 'Moxfield, Archidekt or MTGGoldfish text',
+                                        title: t('Paste a list'),
+                                        text: t('Moxfield, Archidekt or MTGGoldfish text'),
                                         to: '/decks',
                                     },
                                     {
                                         icon: Layers,
-                                        title: 'Browse the card catalog',
-                                        text: 'Search every card',
+                                        title: t('Browse the card catalog'),
+                                        text: t('Search every card'),
                                         to: '/cards',
                                     },
                                 ].map((row) => {
@@ -956,9 +969,9 @@ export default function DeckWizard() {
             {isCommander && step === 1 && (
                 <div className="sx-col" style={{ gap: 16 }}>
                     <div className="sx-col sx-head">
-                        <h1 className="sx-h1">Who leads the deck?</h1>
+                        <h1 className="sx-h1">{t('Who leads the deck?')}</h1>
                         <p className="sx-muted" style={{ margin: 0 }}>
-                            Search any legendary creature in the catalog.
+                            {t('Search any legendary creature in the catalog.')}
                         </p>
                     </div>
                     <label className="sx-bigsearch">
@@ -968,15 +981,15 @@ export default function DeckWizard() {
                             autoFocus
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
-                            placeholder="Commander name…"
-                            aria-label="Commander name"
+                            placeholder={t('Commander name…')}
+                            aria-label={t('Commander name')}
                         />
                     </label>
                     {search.trim() ? (
                         <div className="sx-results">
                             {results.length === 0 ? (
                                 <p className="sx-muted" style={{ padding: 24, margin: 0, textAlign: 'center' }}>
-                                    No commanders found for “{search}”.
+                                    {t('No commanders found for “{search}”.', { search })}
                                 </p>
                             ) : (
                                 results.map((card) => (
@@ -988,8 +1001,8 @@ export default function DeckWizard() {
                                     >
                                         <CardImage card={card} size="art_crop" className="" />
                                         <span className="sx-col sx-grow" style={{ gap: 2 }}>
-                                            <b className="clip">{card.name}</b>
-                                            <small className="clip">{card.type_line}</small>
+                                            <b className="clip">{cardName(card.name)}</b>
+                                            <small className="clip">{cardType(card)}</small>
                                         </span>
                                         <SxPips identity={card.color_identity} />
                                         <ChevronRight className="h-3.5 w-3.5" />
@@ -1015,22 +1028,25 @@ export default function DeckWizard() {
                                 className="w-full border-b border-transparent bg-transparent font-display text-4xl font-semibold tracking-wide text-ink hover:border-line focus:border-line focus:outline-none"
                             />
                             <p className="mt-1 text-xs text-ink-faint">
-                                Suggested from the commander and strategy. Rename anytime.
+                                {t('Suggested from the commander and strategy. Rename anytime.')}
                             </p>
                         </div>
 
                         <section>
                             <SectionLabel
-                                title="Strategy"
+                                title={t('Strategy')}
                                 text={
                                     info?.available
-                                        ? `Pick any number, at least one. EDHREC deck counts for ${shortName(commander.name)}.`
-                                        : 'Pick any number, at least one.'
+                                        ? t('Pick any number, at least one. EDHREC deck counts for {shortName}.', {
+                                              shortName: shortName(cardName(commander.name)),
+                                          })
+                                        : t('Pick any number, at least one.')
                                 }
                             />
                             {loadingInfo ? (
                                 <div className="flex items-center gap-2 text-xs text-ink-faint">
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> Reading EDHREC…
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    {` ${t('Reading EDHREC…')}`}
                                 </div>
                             ) : (
                                 <>
@@ -1039,27 +1055,29 @@ export default function DeckWizard() {
                                         <input
                                             value={themeFilter}
                                             onChange={(e) => setThemeFilter(e.target.value)}
-                                            placeholder="Search strategies, e.g. tokens"
+                                            placeholder={t('Search strategies, e.g. tokens')}
                                             className="w-full rounded-full border border-line bg-surface-1 py-1.5 pr-3 pl-8 text-xs text-ink placeholder:text-ink-faint focus:outline-none"
                                         />
                                     </div>
                                     <div className="flex flex-wrap gap-2">
-                                        {themesShown.map((t) => {
-                                            const on = themes.includes(t.slug);
+                                        {themesShown.map((theme) => {
+                                            const on = themes.includes(theme.slug);
                                             return (
                                                 <button
-                                                    key={t.slug}
+                                                    key={theme.slug}
                                                     type="button"
-                                                    onClick={() => toggleTheme(t.slug)}
+                                                    onClick={() => toggleTheme(theme.slug)}
                                                     className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${
                                                         on
                                                             ? 'border-[#e8dcb5] bg-[#e8dcb5]/15 text-ink'
                                                             : 'border-line bg-surface-1 text-ink-muted hover:text-ink'
                                                     }`}
                                                 >
-                                                    {t.label}
-                                                    {t.count > 0 && (
-                                                        <span className="ml-1.5 text-ink-faint">{t.count} decks</span>
+                                                    {serverText(theme.label)}
+                                                    {theme.count > 0 && (
+                                                        <span className="ml-1.5 text-ink-faint">
+                                                            {t('{count} decks', { count: theme.count })}
+                                                        </span>
                                                     )}
                                                 </button>
                                             );
@@ -1070,7 +1088,9 @@ export default function DeckWizard() {
                                                 onClick={() => setShowAllThemes((v) => !v)}
                                                 className="rounded-full border border-line px-3 py-1.5 text-xs text-ink-muted hover:text-ink"
                                             >
-                                                {showAllThemes ? 'Less' : `+ ${visibleThemes.length - 8} more`}
+                                                {showAllThemes
+                                                    ? t('Less')
+                                                    : t('+ {value} more', { value: visibleThemes.length - 8 })}
                                             </button>
                                         )}
                                     </div>
@@ -1078,13 +1098,15 @@ export default function DeckWizard() {
                             )}
                             <div className="mt-6 max-w-md">
                                 <WaveformSlider
-                                    label="Wizard lean"
-                                    subtitle={`Ranks every card from staples to ${themes.map(themeLabel).join(' / ') || 'synergy'}.`}
+                                    label={t('Wizard lean')}
+                                    subtitle={t('Ranks every card from staples to {value}.', {
+                                        value: themes.map(themeLabel).join(' / ') || 'synergy',
+                                    })}
                                     value={lean}
                                     min={0}
                                     max={100}
                                     step={5}
-                                    valueLabel={lean < 35 ? 'Staples' : lean > 65 ? 'Synergy' : 'Balanced'}
+                                    valueLabel={lean < 35 ? t('Staples') : lean > 65 ? t('Synergy') : t('Balanced')}
                                     accentColor="#c4b5fd"
                                     trackGradient="linear-gradient(90deg, #94a3b8, #c4b5fd)"
                                     onChange={setLean}
@@ -1094,8 +1116,8 @@ export default function DeckWizard() {
 
                         <section className="wiz-rise border-t border-line pt-7">
                             <SectionLabel
-                                title="Archetype"
-                                text="One click sets pace, win plan, role targets and lands. Tune anything after."
+                                title={t('Archetype')}
+                                text={t('One click sets pace, win plan, role targets and lands. Tune anything after.')}
                             />
                             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-5">
                                 {ARCHETYPES.map((a, i) => {
@@ -1134,9 +1156,9 @@ export default function DeckWizard() {
                             </div>
                             <div className="mt-5">
                                 <p className="mb-2 text-xs font-semibold text-ink">
-                                    Style switches{' '}
+                                    {`${t('Style switches')} `}
                                     <span className="font-normal text-ink-faint">
-                                        · any number, they nudge every pick
+                                        {t('· any number, they nudge every pick')}
                                     </span>
                                 </p>
                                 <div className="flex flex-wrap gap-2">
@@ -1166,17 +1188,17 @@ export default function DeckWizard() {
                         <section className="border-t border-line pt-7">
                             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                                 <SectionLabel
-                                    title="Playstyle"
-                                    text="Sets the curve, the interaction and the land count."
+                                    title={t('Playstyle')}
+                                    text={t('Sets the curve, the interaction and the land count.')}
                                 />
                                 <div className="flex items-center gap-2">
-                                    <span className="text-xs text-ink-faint">Win plan</span>
+                                    <span className="text-xs text-ink-faint">{t('Win plan')}</span>
                                     <Segmented
                                         options={
                                             [
-                                                ['Combat', 'Combat'],
-                                                ['Combo', 'Combo'],
-                                                ['Control', 'Control'],
+                                                ['Combat', t('Combat')],
+                                                ['Combo', t('Combo')],
+                                                ['Control', t('Control')],
                                             ] as const
                                         }
                                         value={winPlan}
@@ -1186,21 +1208,21 @@ export default function DeckWizard() {
                             </div>
                             <div className="grid grid-cols-1 gap-8 sm:grid-cols-2">
                                 <WaveformSlider
-                                    label="Pace"
+                                    label={t('Pace')}
                                     value={paceVal}
                                     min={1}
                                     max={3}
-                                    valueLabel={pace}
+                                    valueLabel={t(pace)}
                                     accentColor="#c084fc"
                                     trackGradient="linear-gradient(90deg, #ef4444, #a855f7, #38bdf8)"
                                     onChange={setPaceVal}
                                 />
                                 <WaveformSlider
-                                    label="Table presence"
+                                    label={t('Table presence')}
                                     value={presenceVal}
                                     min={1}
                                     max={3}
-                                    valueLabel={presence}
+                                    valueLabel={t(presence)}
                                     accentColor="#cbd5e1"
                                     trackGradient="linear-gradient(90deg, #eab308, #94a3b8, #ef4444)"
                                     onChange={setPresenceVal}
@@ -1211,12 +1233,12 @@ export default function DeckWizard() {
 
                         <section className="border-t border-line pt-7">
                             <WaveformSlider
-                                label="Bracket"
-                                subtitle="Your target. The build keeps Game Changers inside it."
+                                label={t('Bracket')}
+                                subtitle={t('Your target. The build keeps Game Changers inside it.')}
                                 value={bracket}
                                 min={1}
                                 max={5}
-                                valueLabel={`Bracket ${bracket}`}
+                                valueLabel={t('Bracket {bracket}', { bracket })}
                                 valueDetail={bracketInfo.name}
                                 accentColor="#818cf8"
                                 trackGradient="linear-gradient(90deg, #2dd4bf, #60a5fa, #a855f7, #f97316)"
@@ -1225,7 +1247,7 @@ export default function DeckWizard() {
                             <div className="mt-3 flex flex-wrap items-start justify-between gap-4 text-xs">
                                 <p className="max-w-md text-ink-muted">
                                     <span className="font-semibold text-ink">
-                                        Bracket {bracket} · {bracketInfo.name}.
+                                        {t('Bracket {bracket} · {name}.', { bracket, name: bracketInfo.name })}
                                     </span>{' '}
                                     {bracketInfo.text}
                                 </p>
@@ -1243,8 +1265,11 @@ export default function DeckWizard() {
                                             ))}
                                         </div>
                                         <p className="mt-1 text-ink-faint">
-                                            {Math.round(((bracketShare ?? 0) / bracketTotal) * 100)}% of{' '}
-                                            {shortName(commander.name)} decks play Bracket {bracket}. EDHREC.
+                                            {t('{value}% of {shortName} decks play Bracket {bracket}. EDHREC.', {
+                                                value: Math.round(((bracketShare ?? 0) / bracketTotal) * 100),
+                                                shortName: shortName(cardName(commander.name)),
+                                                bracket,
+                                            })}
                                         </p>
                                     </div>
                                 )}
@@ -1253,8 +1278,8 @@ export default function DeckWizard() {
 
                         <section className="grid grid-cols-1 gap-8 border-t border-line pt-7 sm:grid-cols-2">
                             <WaveformSlider
-                                label="Budget"
-                                subtitle="Pulls from EDHREC's budget or expensive lists."
+                                label={t('Budget')}
+                                subtitle={t("Pulls from EDHREC's budget or expensive lists.")}
                                 value={budgetVal}
                                 min={1}
                                 max={5}
@@ -1265,8 +1290,8 @@ export default function DeckWizard() {
                                 onChange={setBudgetVal}
                             />
                             <WaveformSlider
-                                label="Mana base"
-                                subtitle="How many nonbasic lands the Wizard may use."
+                                label={t('Mana base')}
+                                subtitle={t('How many nonbasic lands the Wizard may use.')}
                                 value={manaBaseVal}
                                 min={1}
                                 max={4}
@@ -1285,10 +1310,14 @@ export default function DeckWizard() {
                                 className="flex w-full items-center justify-between text-left"
                             >
                                 <span>
-                                    <span className="font-display text-sm font-semibold text-ink">More options</span>
+                                    <span className="font-display text-sm font-semibold text-ink">
+                                        {t('More options')}
+                                    </span>
                                     <span className="ml-2 text-xs text-ink-faint">
-                                        {landCount} lands · ramp {rampTarget} · draw {drawTarget} · removal{' '}
-                                        {removalTarget} · wipes {wipeTarget}
+                                        {t(
+                                            '{landCount} lands · ramp {rampTarget} · draw {drawTarget} · removal {removalTarget} · wipes {wipeTarget}',
+                                            { landCount, rampTarget, drawTarget, removalTarget, wipeTarget },
+                                        )}
                                     </span>
                                 </span>
                                 <ChevronDown
@@ -1298,54 +1327,58 @@ export default function DeckWizard() {
                             {moreOpen && (
                                 <div className="mt-5 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
                                     <WaveformSlider
-                                        label="Lands"
+                                        label={t('Lands')}
                                         subtitle={
-                                            info?.average_lands ? `EDHREC average is ${info.average_lands}.` : undefined
+                                            info?.average_lands
+                                                ? t('EDHREC average is {average_lands}.', {
+                                                      average_lands: info.average_lands,
+                                                  })
+                                                : undefined
                                         }
                                         value={landCount}
                                         min={30}
                                         max={42}
-                                        valueLabel={`${landCount} lands`}
+                                        valueLabel={t('{lands} lands', { lands: landCount })}
                                         accentColor="#34d399"
                                         trackGradient="linear-gradient(90deg, #fbbf24, #34d399)"
                                         onChange={setLandCount}
                                     />
                                     <WaveformSlider
-                                        label="Ramp"
+                                        label={t('Ramp')}
                                         value={rampTarget}
                                         min={4}
                                         max={18}
-                                        valueLabel={`${rampTarget} cards`}
+                                        valueLabel={t('{count} cards', { count: rampTarget })}
                                         accentColor="#4ade80"
                                         trackGradient="linear-gradient(90deg, #22c55e, #86efac)"
                                         onChange={setRampTarget}
                                     />
                                     <WaveformSlider
-                                        label="Card draw"
+                                        label={t('Card draw')}
                                         value={drawTarget}
                                         min={4}
                                         max={16}
-                                        valueLabel={`${drawTarget} cards`}
+                                        valueLabel={t('{count} cards', { count: drawTarget })}
                                         accentColor="#38bdf8"
                                         trackGradient="linear-gradient(90deg, #0284c7, #7dd3fc)"
                                         onChange={setDrawTarget}
                                     />
                                     <WaveformSlider
-                                        label="Removal"
+                                        label={t('Removal')}
                                         value={removalTarget}
                                         min={3}
                                         max={14}
-                                        valueLabel={`${removalTarget} cards`}
+                                        valueLabel={t('{count} cards', { count: removalTarget })}
                                         accentColor="#fb923c"
                                         trackGradient="linear-gradient(90deg, #ea580c, #fdba74)"
                                         onChange={setRemovalTarget}
                                     />
                                     <WaveformSlider
-                                        label="Board wipes"
+                                        label={t('Board wipes')}
                                         value={wipeTarget}
                                         min={0}
                                         max={6}
-                                        valueLabel={`${wipeTarget} cards`}
+                                        valueLabel={t('{count} cards', { count: wipeTarget })}
                                         accentColor="#f87171"
                                         trackGradient="linear-gradient(90deg, #dc2626, #fca5a5)"
                                         onChange={setWipeTarget}
@@ -1357,8 +1390,10 @@ export default function DeckWizard() {
                         {info && info.combos.length > 0 && (
                             <section className="border-t border-line pt-7">
                                 <SectionLabel
-                                    title="Known combos"
-                                    text={`What ${shortName(commander.name)} players combo with`}
+                                    title={t('Known combos')}
+                                    text={t('What {shortName} players combo with', {
+                                        shortName: shortName(cardName(commander.name)),
+                                    })}
                                 />
                                 <div className="divide-y divide-line rounded-xl border border-line">
                                     {info.combos.slice(0, 4).map((c) => (
@@ -1375,7 +1410,9 @@ export default function DeckWizard() {
                                 </div>
                                 {bracket <= 3 && (
                                     <p className="mt-2 text-xs text-ink-faint">
-                                        Bracket {bracket} keeps early two-card infinites out of the build.
+                                        {t('Bracket {bracket} keeps early two-card infinites out of the build.', {
+                                            bracket,
+                                        })}
                                     </p>
                                 )}
                             </section>
@@ -1385,8 +1422,8 @@ export default function DeckWizard() {
                     <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-void/90 backdrop-blur">
                         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3">
                             <p className="truncate text-xs text-ink-faint">
-                                {shortName(commander.name)} · {themes.map(themeLabel).join(' + ') || 'Any'} · {pace} · B
-                                {bracket} · {BUDGETS[budgetVal - 1].label}
+                                {shortName(cardName(commander.name))} · {themes.map(themeLabel).join(' + ') || t('Any')}{' '}
+                                · {pace} · B{bracket} · {BUDGETS[budgetVal - 1].label}
                             </p>
                             <button
                                 type="button"
@@ -1399,7 +1436,7 @@ export default function DeckWizard() {
                                 ) : (
                                     <Wand2 className="h-4 w-4" />
                                 )}
-                                {building ? 'Building 100 cards…' : 'Build my deck'}
+                                {building ? t('Building 100 cards…') : t('Build my deck')}
                             </button>
                         </div>
                     </div>
@@ -1433,11 +1470,28 @@ export default function DeckWizard() {
                         <div>
                             <p className="text-sm font-semibold text-ink">
                                 <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-indigo-400" />
-                                Bracket {bracket} · {bracketInfo.name}
+                                {t('Bracket {bracket} · {name}', { bracket, name: bracketInfo.name })}
                             </p>
                             <p className="text-xs text-ink-faint">
-                                {gameChangers} Game Changer{gameChangers === 1 ? '' : 's'}
-                                {bracket <= 3 ? ` (Bracket ${bracket} allows ${bracket <= 2 ? 'none' : 'three'})` : ''}
+                                {gameChangers === 1
+                                    ? t('{gameChangers} Game Changer{value}', {
+                                          gameChangers,
+                                          value:
+                                              bracket <= 3
+                                                  ? bracket <= 2
+                                                      ? ` ${t('(Bracket {bracket} allows none)', { bracket })}`
+                                                      : ` ${t('(Bracket {bracket} allows three)', { bracket })}`
+                                                  : '',
+                                      })
+                                    : t('{gameChangers} Game Changers{value}', {
+                                          gameChangers,
+                                          value:
+                                              bracket <= 3
+                                                  ? bracket <= 2
+                                                      ? ` ${t('(Bracket {bracket} allows none)', { bracket })}`
+                                                      : ` ${t('(Bracket {bracket} allows three)', { bracket })}`
+                                                  : '',
+                                      })}
                             </p>
                         </div>
                         <div>
@@ -1449,7 +1503,9 @@ export default function DeckWizard() {
                                 <span
                                     className={`text-xs font-semibold ${totalCount === 100 ? 'text-emerald-400' : 'text-amber-400'}`}
                                 >
-                                    {totalCount === 100 ? 'Complete' : `${100 - totalCount} left`}
+                                    {totalCount === 100
+                                        ? t('Complete')
+                                        : t('{value} left', { value: 100 - totalCount })}
                                 </span>
                             </div>
                             <div className="mt-2 h-1 overflow-hidden rounded-full bg-surface-2">
@@ -1460,17 +1516,21 @@ export default function DeckWizard() {
                             </div>
                         </div>
                         <div className="space-y-1.5 text-sm">
-                            {Object.entries(typeCounts).map(([t, n]) => (
-                                <div key={t} className="flex justify-between">
-                                    <span className="text-ink-muted">{t === 'Sorcery' ? 'Sorceries' : `${t}s`}</span>
+                            {Object.entries(typeCounts).map(([type, n]) => (
+                                <div key={type} className="flex justify-between">
+                                    <span className="text-ink-muted">
+                                        {t(type === 'Sorcery' ? 'Sorceries' : `${type}s`)}
+                                    </span>
                                     <span className="font-semibold text-ink tabular-nums">{n}</span>
                                 </div>
                             ))}
                         </div>
                         <div className="border-t border-line pt-4">
                             <div className="mb-2 flex justify-between text-xs">
-                                <span className="font-semibold text-ink">Mana curve</span>
-                                <span className="text-ink-faint">avg MV {curve.avg.toFixed(2)}</span>
+                                <span className="font-semibold text-ink">{t('Mana curve')}</span>
+                                <span className="text-ink-faint">
+                                    {t('avg MV {value}', { value: curve.avg.toFixed(2) })}
+                                </span>
                             </div>
                             <div className="flex h-24 items-end gap-1.5">
                                 {curve.buckets.map((count, mv) => (
@@ -1486,7 +1546,7 @@ export default function DeckWizard() {
                             </div>
                         </div>
                         <div className="space-y-2 border-t border-line pt-4">
-                            <p className="text-xs font-semibold text-ink">Roles</p>
+                            <p className="text-xs font-semibold text-ink">{t('Roles')}</p>
                             {(
                                 [
                                     ['Ramp', rampTarget],
@@ -1504,7 +1564,7 @@ export default function DeckWizard() {
                                                     className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full"
                                                     style={{ background: ROLE_COLORS[role] }}
                                                 />
-                                                {role}
+                                                {t(role)}
                                             </span>
                                             <span className="text-ink tabular-nums">
                                                 {n} <span className="text-ink-faint">/ {target}</span>
@@ -1526,7 +1586,7 @@ export default function DeckWizard() {
                         {built.notes.length > 0 && (
                             <div className="space-y-1 border-t border-line pt-4 text-[11px] text-ink-faint">
                                 {built.notes.map((n) => (
-                                    <p key={n}>{n}</p>
+                                    <p key={n}>{serverText(n)}</p>
                                 ))}
                             </div>
                         )}
@@ -1538,7 +1598,7 @@ export default function DeckWizard() {
                                 className="flex w-full items-center justify-center gap-2 rounded-full bg-[#f3ead3] py-3 text-sm font-semibold text-[#1a1408] hover:bg-white disabled:opacity-60"
                             >
                                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-                                {saving ? 'Saving deck…' : 'Save to My Decks'}
+                                {saving ? t('Saving deck…') : t('Save to My Decks')}
                             </button>
                             <button
                                 type="button"
@@ -1546,7 +1606,7 @@ export default function DeckWizard() {
                                 className="flex w-full items-center justify-center gap-1.5 rounded-full border border-line py-2 text-xs text-ink-muted hover:text-ink"
                             >
                                 <RefreshCw className="h-3.5 w-3.5" />
-                                Adjust brief and rebuild
+                                {t('Adjust brief and rebuild')}
                             </button>
                         </div>
                     </aside>
@@ -1555,24 +1615,29 @@ export default function DeckWizard() {
                         <div className="flex flex-wrap items-end justify-between gap-3">
                             <div>
                                 <p className="text-xs text-ink-faint">
-                                    Your deck · {totalCount}/100
-                                    {built.source === 'edhrec' && built.num_decks
-                                        ? ` · from ${built.num_decks.toLocaleString()} EDHREC decks`
-                                        : ''}
+                                    {t('Your deck · {totalCount}/100{value}', {
+                                        totalCount,
+                                        value:
+                                            built.source === 'edhrec' && built.num_decks
+                                                ? ` ${t('· from {value} EDHREC decks', { value: built.num_decks.toLocaleString(formatLocale()) })}`
+                                                : '',
+                                    })}
                                 </p>
                                 <h1 className="font-display text-3xl font-semibold text-ink">
-                                    Picked for {shortName(commander.name)}
+                                    {t('Picked for {shortName}', { shortName: shortName(cardName(commander.name)) })}
                                 </h1>
                                 <p className="mt-1 max-w-2xl text-sm text-ink-muted">
-                                    Each card shows how often {shortName(commander.name)} decks run it and its synergy.
-                                    Remove anything you don&rsquo;t want; the gap shows on the counter.
+                                    {t(
+                                        'Each card shows how often {shortName} decks run it and its synergy. Remove anything you don’t want; the gap shows on the counter.',
+                                        { shortName: shortName(cardName(commander.name)) },
+                                    )}
                                 </p>
                             </div>
                             <Segmented
                                 options={
                                     [
-                                        ['sections', 'Cards'],
-                                        ['list', 'List'],
+                                        ['sections', t('Cards')],
+                                        ['list', t('List')],
                                     ] as const
                                 }
                                 value={view}
@@ -1604,7 +1669,10 @@ export default function DeckWizard() {
                                 <div className="mb-3 flex items-baseline gap-2">
                                     <h2 className="font-display text-lg font-semibold text-ink">{section.title}</h2>
                                     <span className="text-xs text-ink-faint">
-                                        {section.items.reduce((s, e) => s + e.quantity, 0)} in deck · {section.text}
+                                        {t('{reduce} in deck · {text}', {
+                                            reduce: section.items.reduce((s, e) => s + e.quantity, 0),
+                                            text: section.text,
+                                        })}
                                     </span>
                                 </div>
                                 {view === 'sections' ? (
@@ -1624,7 +1692,7 @@ export default function DeckWizard() {
                                                     <CardImage
                                                         card={e.card}
                                                         size="normal"
-                                                        alt={e.card.name}
+                                                        alt={cardName(e.card.name)}
                                                         className="aspect-[63/88] w-full object-cover"
                                                     />
                                                     {e.quantity > 1 && (
@@ -1634,30 +1702,38 @@ export default function DeckWizard() {
                                                     )}
                                                     {e.game_changer && (
                                                         <span className="absolute top-2 left-2 rounded bg-amber-400 px-1.5 py-0.5 text-[9px] font-black text-black">
-                                                            GC
+                                                            {t('GC')}
                                                         </span>
                                                     )}
                                                     <button
                                                         type="button"
                                                         onClick={() => removeEntry(e.card.id)}
-                                                        title={`Remove ${e.card.name}`}
+                                                        title={t('Remove {name}', { name: cardName(e.card.name) })}
                                                         className="absolute top-2 right-2 rounded-full bg-void/90 p-1 text-ink-muted opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 hover:text-red-400"
                                                     >
                                                         <X className="h-3.5 w-3.5" />
                                                     </button>
                                                 </div>
                                                 <p className="mt-1.5 truncate text-xs font-semibold text-ink">
-                                                    {e.card.name}
+                                                    {cardName(e.card.name)}
                                                 </p>
                                                 <p className="truncate text-[11px] text-ink-faint">
                                                     {e.synergy != null && (
                                                         <span className={e.synergy > 0 ? 'text-violet-300' : ''}>
-                                                            {e.synergy > 0 ? '+' : ''}
-                                                            {Math.round(e.synergy * 100)} syn
+                                                            {e.synergy > 0
+                                                                ? t('+{value} syn', {
+                                                                      value: Math.round(e.synergy * 100),
+                                                                  })
+                                                                : t('{value} syn', {
+                                                                      value: Math.round(e.synergy * 100),
+                                                                  })}
                                                         </span>
                                                     )}
-                                                    {e.inclusion != null && ` · in ${Math.round(e.inclusion * 100)}%`}
-                                                    {e.synergy == null && e.inclusion == null && (e.category ?? e.role)}
+                                                    {e.inclusion != null &&
+                                                        ` ${t('· in {value}%', { value: Math.round(e.inclusion * 100) })}`}
+                                                    {e.synergy == null &&
+                                                        e.inclusion == null &&
+                                                        t(e.category ?? e.role)}
                                                 </p>
                                             </div>
                                         ))}
@@ -1672,12 +1748,18 @@ export default function DeckWizard() {
                                                 <span className="w-6 text-right text-ink-faint tabular-nums">
                                                     {e.quantity}
                                                 </span>
-                                                <span className="flex-1 truncate text-ink">{e.card.name}</span>
+                                                <span className="flex-1 truncate text-ink">
+                                                    {cardName(e.card.name)}
+                                                </span>
                                                 {e.game_changer && (
-                                                    <span className="text-[10px] font-bold text-amber-400">GC</span>
+                                                    <span className="text-[10px] font-bold text-amber-400">
+                                                        {t('GC')}
+                                                    </span>
                                                 )}
                                                 <span className="w-20 text-right text-xs text-ink-faint">
-                                                    {e.inclusion != null ? `${Math.round(e.inclusion * 100)}%` : e.role}
+                                                    {e.inclusion != null
+                                                        ? `${Math.round(e.inclusion * 100)}%`
+                                                        : t(e.role)}
                                                 </span>
                                                 <span className="w-16 text-right text-xs text-ink-faint">
                                                     {e.card.mana_cost}

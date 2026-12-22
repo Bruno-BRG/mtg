@@ -7,9 +7,11 @@ import {
     readAnimationSpeed,
     readBigAnimationsOnce,
     readCardMotion,
+    readCommanderEntrance,
     setAnimationSpeed,
     setBigAnimationsOnce,
     setCardMotion,
+    setCommanderEntrance,
     type AnimationSpeed,
     type CardMotion,
 } from '../../lib/cardMotion';
@@ -40,21 +42,27 @@ import {
 } from '../../lib/tablePrefs';
 import { applyTheme, COMMANDER_THEMES, getSavedThemeId } from '../../lib/themes';
 import type { CardArtMode } from '../../types/mtg';
+import { currentLanguage, LANGUAGES, setLanguage, t } from '../../lib/i18n';
+import { codeName } from '../../lib/labels';
 
 const MOTION_OPTIONS: { id: CardMotion; name: string; description: string }[] = [
-    { id: 'full', name: 'Full', description: 'Cards tilt and respond the moment you point at them.' },
-    { id: 'subtle', name: 'Subtle', description: 'Gentle motion that stays calm while you browse.' },
-    { id: 'off', name: 'Still', description: 'No tilt, keeps drag and tap controls crisp and steady.' },
+    { id: 'full', name: t('Full'), description: t('Cards tilt and respond the moment you point at them.') },
+    { id: 'subtle', name: t('Subtle'), description: t('Gentle motion that stays calm while you browse.') },
+    { id: 'off', name: t('Still'), description: t('No tilt, keeps drag and tap controls crisp and steady.') },
 ];
 
 const CARD_LOOKS: { id: TableCardStyle; name: string; description: string }[] = [
-    { id: 'full', name: 'Whole cards', description: 'The full card, with its frame and rules text.' },
-    { id: 'art', name: 'Art only', description: 'The picture alone: smaller, and lighter on a slow device.' },
+    { id: 'full', name: t('Whole cards'), description: t('The full card, with its frame and rules text.') },
+    { id: 'art', name: t('Art only'), description: t('The picture alone: smaller, and lighter on a slow device.') },
 ];
 
 const BOARD_VIEWS: { id: BoardView; name: string; description: string }[] = [
-    { id: 'tilted', name: 'Tilted', description: 'The battlefield leans back, like a real table.' },
-    { id: 'flat', name: 'Top-down', description: 'Seen straight from above, so the whole table fits the screen.' },
+    { id: 'tilted', name: t('Tilted'), description: t('The battlefield leans back, like a real table.') },
+    {
+        id: 'flat',
+        name: t('Top-down'),
+        description: t('Seen straight from above, so the whole table fits the screen.'),
+    },
 ];
 
 const PERF_PIPS: Record<PerformanceMode, number> = {
@@ -78,6 +86,7 @@ export const DisplaySettingsTab: React.FC<DisplaySettingsTabProps> = ({
     const [motion, setMotion] = React.useState<CardMotion>(() => readCardMotion());
     const [speed, setSpeed] = React.useState<AnimationSpeed>(() => readAnimationSpeed());
     const [bigOnce, setBigOnce] = React.useState<boolean>(() => readBigAnimationsOnce());
+    const [entrance, setEntrance] = React.useState<boolean>(() => readCommanderEntrance());
     const [themeId, setThemeId] = React.useState<string>(() => getSavedThemeId());
     const performanceMode = usePerformanceMode();
     const showFps = useShowFps();
@@ -115,9 +124,38 @@ export const DisplaySettingsTab: React.FC<DisplaySettingsTabProps> = ({
 
     return (
         <div className="flex flex-col gap-5">
+            {/* LANGUAGE */}
+            <section className="sx-panel flex flex-col gap-3">
+                <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-faint">
+                    {t('Language')}
+                </span>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {LANGUAGES.map((entry) => (
+                        <button
+                            key={entry.id}
+                            type="button"
+                            lang={entry.id}
+                            onClick={() => setLanguage(entry.id)}
+                            className={`rounded-xl border p-3.5 text-left transition ${
+                                currentLanguage() === entry.id
+                                    ? 'border-gold/70 bg-gold-dim/60 text-white'
+                                    : 'border-line bg-surface-2/50 text-ink hover:border-line-strong hover:bg-surface-2'
+                            }`}
+                        >
+                            <b className="text-sm font-semibold">{entry.label}</b>
+                        </button>
+                    ))}
+                </div>
+                <small className="text-xs text-ink-faint">
+                    {t(
+                        'Pages, questions and the game log. Cards keep English words where they were never printed in the language.',
+                    )}
+                </small>
+            </section>
+
             {/* MOTION */}
             <section className="sx-panel flex flex-col gap-3">
-                <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-faint">Motion</span>
+                <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-faint">{t('Motion')}</span>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     {MOTION_OPTIONS.map((opt) => {
                         const active = motion === opt.id;
@@ -141,16 +179,16 @@ export const DisplaySettingsTab: React.FC<DisplaySettingsTabProps> = ({
 
                 <div className="flex items-center justify-between gap-4 border-t border-line pt-3.5">
                     <div>
-                        <b className="block text-xs font-semibold text-ink">Fast table animations</b>
+                        <b className="block text-xs font-semibold text-ink">{t('Fast table animations')}</b>
                         <span className="text-[11px] text-ink-faint">
-                            Draws, plays, combat and spells move in half the time.
+                            {t('Draws, plays, combat and spells move in half the time.')}
                         </span>
                     </div>
                     <button
                         type="button"
                         role="switch"
                         aria-checked={speed === 'fast'}
-                        aria-label="Fast table animations"
+                        aria-label={t('Fast table animations')}
                         onClick={() => {
                             const next = speed === 'fast' ? 'normal' : 'fast';
                             setAnimationSpeed(next);
@@ -164,17 +202,44 @@ export const DisplaySettingsTab: React.FC<DisplaySettingsTabProps> = ({
 
                 <div className="flex items-center justify-between gap-4 border-t border-line pt-3.5">
                     <div>
-                        <b className="block text-xs font-semibold text-ink">Big animations only the first time</b>
+                        <b className="block text-xs font-semibold text-ink">{t('Commander entrance')}</b>
                         <span className="text-[11px] text-ink-faint">
-                            A drawn card held up, a played card's arc and an opponent's spell shown large play once per
-                            card name in a match; after that the card just moves.
+                            {t(
+                                "A commander's art crosses the table as it enters the battlefield. A tap or a key skips it.",
+                            )}
+                        </span>
+                    </div>
+                    <button
+                        type="button"
+                        role="switch"
+                        aria-checked={entrance}
+                        aria-label={t('Commander entrance')}
+                        onClick={() => {
+                            setCommanderEntrance(!entrance);
+                            setEntrance(!entrance);
+                        }}
+                        className={'sx-switch shrink-0' + (entrance ? ' on' : '')}
+                    >
+                        <i />
+                    </button>
+                </div>
+
+                <div className="flex items-center justify-between gap-4 border-t border-line pt-3.5">
+                    <div>
+                        <b className="block text-xs font-semibold text-ink">
+                            {t('Big animations only the first time')}
+                        </b>
+                        <span className="text-[11px] text-ink-faint">
+                            {t(
+                                "A drawn card held up, a played card's arc and an opponent's spell shown large and a commander's entrance play once per card name in a match; after that the card just moves.",
+                            )}
                         </span>
                     </div>
                     <button
                         type="button"
                         role="switch"
                         aria-checked={bigOnce}
-                        aria-label="Big animations only the first time"
+                        aria-label={t('Big animations only the first time')}
                         onClick={() => {
                             setBigAnimationsOnce(!bigOnce);
                             setBigOnce(!bigOnce);
@@ -190,10 +255,11 @@ export const DisplaySettingsTab: React.FC<DisplaySettingsTabProps> = ({
             <section className="sx-panel flex flex-col gap-4" id="performance" style={{ scrollMarginTop: 72 }}>
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-faint">
-                        Graphics &amp; Performance
+                        {t('Graphics & Performance')}
                     </span>
                     <span className="text-xs text-ink-faint">
-                        This device draws at <b className="capitalize text-gold-soft">{levelOf(performanceMode)}</b>
+                        {`${t('This device draws at')} `}
+                        <b className="capitalize text-gold-soft">{codeName(levelOf(performanceMode))}</b>
                     </span>
                 </div>
 
@@ -217,7 +283,7 @@ export const DisplaySettingsTab: React.FC<DisplaySettingsTabProps> = ({
                                         <b className="text-sm font-semibold">{entry.name}</b>
                                         {entry.id === 'auto' && (
                                             <span className="rounded bg-surface-3 px-1.5 py-0.5 text-[10px] capitalize text-ink-faint">
-                                                {levelOf('auto')}
+                                                {codeName(levelOf('auto'))}
                                             </span>
                                         )}
                                     </div>
@@ -242,16 +308,16 @@ export const DisplaySettingsTab: React.FC<DisplaySettingsTabProps> = ({
 
                 <div className="flex items-center justify-between gap-4 border-t border-line pt-3.5">
                     <div>
-                        <b className="block text-xs font-semibold text-ink">Show frame rate on the table</b>
+                        <b className="block text-xs font-semibold text-ink">{t('Show frame rate on the table')}</b>
                         <span className="text-[11px] text-ink-faint">
-                            A small counter in the corner of the table to compare performance modes.
+                            {t('A small counter in the corner of the table to compare performance modes.')}
                         </span>
                     </div>
                     <button
                         type="button"
                         role="switch"
                         aria-checked={showFps}
-                        aria-label="Show frame rate on the table"
+                        aria-label={t('Show frame rate on the table')}
                         onClick={() => setShowFps(!showFps)}
                         className={`sx-switch shrink-0${showFps ? ' on' : ''}`}
                     >
@@ -263,9 +329,11 @@ export const DisplaySettingsTab: React.FC<DisplaySettingsTabProps> = ({
             {/* LOOK / THEME */}
             <section className="sx-panel flex flex-col gap-3.5">
                 <div>
-                    <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-faint">Look</span>
+                    <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-faint">
+                        {t('Look')}
+                    </span>
                     <p className="mt-0.5 text-xs text-ink-faint">
-                        Accent palette across the lobby, your decks, your profile, and the table.
+                        {t('Accent palette across the lobby, your decks, your profile, and the table.')}
                     </p>
                 </div>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
@@ -305,7 +373,7 @@ export const DisplaySettingsTab: React.FC<DisplaySettingsTabProps> = ({
 
             {/* CARDS (2-column with live preview) */}
             <section className="sx-panel flex flex-col gap-4">
-                <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-faint">Cards</span>
+                <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-faint">{t('Cards')}</span>
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(240px,auto)_minmax(0,1fr)] lg:items-start">
                     {/* Live Card Preview */}
                     <div className="flex flex-col items-center gap-2.5 rounded-xl border border-line bg-surface-2/40 p-5">
@@ -322,7 +390,9 @@ export const DisplaySettingsTab: React.FC<DisplaySettingsTabProps> = ({
                             />
                         </div>
                         <span className="text-center text-[11px] text-ink-faint">
-                            Live preview · {hoverCardWidth}px · {savingArtMode ? 'Saving…' : 'Hover to test motion'}
+                            {savingArtMode
+                                ? t('Live preview · {hoverCardWidth}px · Saving…', { hoverCardWidth })
+                                : t('Live preview · {hoverCardWidth}px · Hover to test motion', { hoverCardWidth })}
                         </span>
                     </div>
 
@@ -331,10 +401,10 @@ export const DisplaySettingsTab: React.FC<DisplaySettingsTabProps> = ({
                         <div className="flex flex-col gap-2.5">
                             <div className="flex items-center justify-between gap-2">
                                 <span className="text-xs font-medium text-ink-faint">
-                                    Hover zoom &amp; Stack card size
+                                    {t('Hover zoom & Stack card size')}
                                 </span>
                                 <span className="rounded-md border border-line-strong bg-surface-2 px-2 py-0.5 font-mono text-xs font-semibold text-gold-soft">
-                                    {hoverCardWidth}px
+                                    {t('{hoverCardWidth}px', { hoverCardWidth })}
                                 </span>
                             </div>
                             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -358,23 +428,27 @@ export const DisplaySettingsTab: React.FC<DisplaySettingsTabProps> = ({
                                 })}
                             </div>
                             <div className="flex items-center gap-3 pt-1">
-                                <span className="text-[11px] text-ink-faint">{HOVER_CARD_MIN}px</span>
+                                <span className="text-[11px] text-ink-faint">
+                                    {t('{hOVER_CARD_MIN}px', { hOVER_CARD_MIN: HOVER_CARD_MIN })}
+                                </span>
                                 <input
                                     type="range"
                                     min={HOVER_CARD_MIN}
                                     max={HOVER_CARD_MAX}
                                     step={4}
                                     value={hoverCardWidth}
-                                    aria-label="Hover zoom card size in pixels"
+                                    aria-label={t('Hover zoom card size in pixels')}
                                     onChange={(e) => setHoverCardWidth(Number(e.target.value))}
                                     className="h-1.5 flex-1 cursor-pointer accent-gold"
                                 />
-                                <span className="text-[11px] text-ink-faint">{HOVER_CARD_MAX}px</span>
+                                <span className="text-[11px] text-ink-faint">
+                                    {t('{hOVER_CARD_MAX}px', { hOVER_CARD_MAX: HOVER_CARD_MAX })}
+                                </span>
                             </div>
                         </div>
 
                         <div className="flex flex-col gap-2">
-                            <span className="text-xs font-medium text-ink-faint">Card art frame</span>
+                            <span className="text-xs font-medium text-ink-faint">{t('Card art frame')}</span>
                             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                                 {CARD_ART_MODES.map((mode) => {
                                     const active = cardArtMode === mode.id;
@@ -399,7 +473,7 @@ export const DisplaySettingsTab: React.FC<DisplaySettingsTabProps> = ({
                         </div>
 
                         <div className="flex flex-col gap-2">
-                            <span className="text-xs font-medium text-ink-faint">Hand size</span>
+                            <span className="text-xs font-medium text-ink-faint">{t('Hand size')}</span>
                             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                                 {HAND_SIZES.map((entry) => {
                                     const active = handSize === entry.id;
@@ -425,7 +499,7 @@ export const DisplaySettingsTab: React.FC<DisplaySettingsTabProps> = ({
                         </div>
 
                         <div className="flex flex-col gap-2">
-                            <span className="text-xs font-medium text-ink-faint">Cards on the battlefield</span>
+                            <span className="text-xs font-medium text-ink-faint">{t('Cards on the battlefield')}</span>
                             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                                 {CARD_LOOKS.map((entry) => {
                                     const active = cardStyle === entry.id;
@@ -454,11 +528,11 @@ export const DisplaySettingsTab: React.FC<DisplaySettingsTabProps> = ({
             {/* TABLE & INTERFACE */}
             <section className="sx-panel flex flex-col gap-5" id="table" style={{ scrollMarginTop: 72 }}>
                 <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-faint">
-                    Table &amp; Interface
+                    {t('Table & Interface')}
                 </span>
 
                 <div className="flex flex-col gap-2">
-                    <span className="text-xs font-medium text-ink-faint">Camera</span>
+                    <span className="text-xs font-medium text-ink-faint">{t('Camera')}</span>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         {BOARD_VIEWS.map((view) => {
                             const active = boardView === view.id;
@@ -498,7 +572,7 @@ export const DisplaySettingsTab: React.FC<DisplaySettingsTabProps> = ({
 
                 <div className="flex flex-col gap-2">
                     <span className="text-xs font-medium text-ink-faint">
-                        Interface layout · Auto picks from screen size and touch input
+                        {t('Interface layout · Auto picks from screen size and touch input')}
                     </span>
                     <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                         {DEVICE_OPTIONS.map((entry) => {

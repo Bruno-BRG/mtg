@@ -2,6 +2,7 @@ package com.manaforge.support;
 
 import com.manaforge.engine.api.EngineCatalog;
 import com.manaforge.engine.api.EngineExceptions.EngineUnavailable;
+import com.manaforge.engine.api.EngineTypes.BoosterSet;
 import com.manaforge.engine.api.EngineTypes.CardRef;
 import com.manaforge.engine.api.EngineTypes.DeckLines;
 import com.manaforge.engine.api.EngineTypes.DeckSpec;
@@ -65,6 +66,32 @@ public class FakeEngineCatalog implements EngineCatalog {
             throw new EngineUnavailable("The card database is still loading.");
         }
         return List.copyOf(pack);
+    }
+
+    @Override
+    public List<BoosterSet> boosterSets() {
+        return List.of(new BoosterSet("TST", "Test Set", "2026-01-01"));
+    }
+
+    @Override
+    public List<PackCard> openPack(String setCode) {
+        return openPack();
+    }
+
+    /** A bot takes the first card, so a test knows what is left of a pack. */
+    @Override
+    public int draftPick(List<PackCard> pack, List<PackCard> pool) {
+        return 0;
+    }
+
+    /** The first cards of the pool, up to 23, and Forests for the rest. */
+    @Override
+    public DeckLines limitedDeck(List<PackCard> pool) {
+        var main = new ArrayList<CardRef>();
+        pool.stream().limit(23).forEach(card ->
+                main.add(new CardRef(card.name(), card.setCode(), card.collectorNumber(), 1)));
+        main.add(new CardRef("Forest", null, null, 40 - main.size()));
+        return new DeckLines(main, List.of(), List.of());
     }
 
     @Override

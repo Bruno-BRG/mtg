@@ -10,7 +10,7 @@ import java.util.Set;
 public final class DeckFormats {
 
     public static final String CASUAL = "casual";
-    private static final Set<String> NAMES = Set.of("commander", "brawl", "standard", "pioneer", "modern", "pauper", CASUAL);
+    private static final Set<String> NAMES = Set.of("commander", "brawl", "standard", "pioneer", "modern", "pauper", "limited", CASUAL);
 
     private DeckFormats() {}
 

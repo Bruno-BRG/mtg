@@ -3,11 +3,12 @@ package forge.card;
 import forge.StaticData;
 import forge.deck.CardPool;
 import forge.item.PaperCard;
+import forge.util.FileUtil;
 import forge.util.ItemPool;
 import forge.util.MyRandom;
 import forge.util.storage.IStorage;
 import forge.util.storage.StorageExtendable;
-import forge.util.storage.StorageReaderFileSections;
+import org.apache.commons.lang3.StringUtils;
 
 import java.io.File;
 import java.util.*;
@@ -21,15 +22,45 @@ import java.util.function.Predicate;
 public class PrintSheet {
 
     public static final IStorage<PrintSheet> initializePrintSheets(File sheetsFile, CardEdition.Collection editions) {
-        IStorage<PrintSheet> sheets = new StorageExtendable<>("Special print runs", new PrintSheet.Reader(sheetsFile));
+        return new OnDemand(sheetsFile, editions);
+    }
 
-        for (CardEdition edition : editions) {
-            for (PrintSheet ps : edition.getPrintSheetsBySection()) {
-                sheets.add(ps.name, ps);
-            }
+    /**
+     * The print sheets, each made when it is first asked for by name: a sheet reads all of its cards, and with lazy
+     * card loading making every sheet of every edition at once would read the whole card database.
+     */
+    private static final class OnDemand extends StorageExtendable<PrintSheet> {
+        private final Map<String, List<String>> fileSections;
+        private final CardEdition.Collection editions;
+        private final Set<String> madeEditions = new HashSet<>();
+
+        private OnDemand(File sheetsFile, CardEdition.Collection editions) {
+            super("Special print runs", sheetsFile.getPath(), new TreeMap<>());
+            this.fileSections = new SectionReader(sheetsFile).readAll();
+            this.editions = editions;
         }
 
-        return sheets;
+        @Override
+        public synchronized PrintSheet get(String name) {
+            // An edition's own sections come before a sheet of the file with the same name.
+            CardEdition edition = editions.get(name.split(" ")[0]);
+            if (edition != null && madeEditions.add(edition.getCode())) {
+                for (PrintSheet sheet : edition.getPrintSheetsBySection()) {
+                    add(sheet.name, sheet);
+                }
+            }
+            PrintSheet sheet = super.get(name);
+            if (sheet == null && fileSections.containsKey(name)) {
+                sheet = new PrintSheet(name, CardPool.fromCardList(fileSections.get(name)));
+                add(name, sheet);
+            }
+            return sheet;
+        }
+
+        @Override
+        public boolean contains(String name) {
+            return name != null && get(name) != null;
+        }
     }
 
     private final ItemPool<PaperCard> cardsWithWeights;
@@ -167,15 +198,29 @@ public class PrintSheet {
         return cardsWithWeights.toNameLookup();
     }
 
-    public static class Reader extends StorageReaderFileSections<PrintSheet> {
-        public Reader(File file) {
-            super(file, PrintSheet::getName);
+    /** The sections of the sheets' file, their card lines not read yet. */
+    private static final class SectionReader {
+        private final File file;
+
+        private SectionReader(File file) {
+            this.file = file;
         }
 
-        @Override
-        protected PrintSheet read(String title, Iterable<String> body, int idx) {
-            return new PrintSheet(title, CardPool.fromCardList(body));
+        private Map<String, List<String>> readAll() {
+            Map<String, List<String>> sections = new TreeMap<>();
+            List<String> body = null;
+            for (String line : FileUtil.readFile(file)) {
+                if (line.isBlank() || line.trim().startsWith("#")) {
+                    continue;
+                }
+                if (line.charAt(0) == '[') {
+                    body = new ArrayList<>();
+                    sections.put(StringUtils.strip(line, "[] "), body);
+                } else if (body != null) {
+                    body.add(line);
+                }
+            }
+            return sections;
         }
-
     }
 }

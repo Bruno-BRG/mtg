@@ -8,12 +8,13 @@ import { useSession } from '../../lib/session';
 import { useForm } from '../../lib/useForm';
 import { usePageTitle } from '../../lib/useApi';
 import type { User } from '../../types/mtg';
+import { t } from '../../lib/i18n';
 
 const DEFAULT_AVATAR_ICON = 'dragon';
 const DEFAULT_AVATAR_COLOR = '#d9b26a';
 
 export default function Register() {
-    usePageTitle('Create an account — ManaForge');
+    usePageTitle(t('Create an account — ManaForge'));
     const navigate = useNavigate();
     const { setUser } = useSession();
 
@@ -53,8 +54,8 @@ export default function Register() {
             <div className="mx-auto max-w-md py-16">
                 <div>
                     <div className="mb-6">
-                        <h1 className="text-3xl text-ink">Create an account</h1>
-                        <p className="mt-1 text-sm text-ink-muted">Save your decks and pick your sleeves.</p>
+                        <h1 className="text-3xl text-ink">{t('Create an account')}</h1>
+                        <p className="mt-1 text-sm text-ink-muted">{t('Save your decks and pick your sleeves.')}</p>
                     </div>
 
                     <a
@@ -67,18 +68,18 @@ export default function Register() {
                                 d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.8-5.4 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.3 14.6 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12s4.3 9.6 9.6 9.6c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.1-.2-1.6H12z"
                             />
                         </svg>
-                        Continue with Google
+                        {t('Continue with Google')}
                     </a>
 
                     <div className="mb-5 flex items-center gap-3 text-xs text-ink-faint">
                         <span className="h-px flex-1 bg-line" />
-                        <span>or with email</span>
+                        <span>{t('or with email')}</span>
                         <span className="h-px flex-1 bg-line" />
                     </div>
 
                     <form onSubmit={handleSubmit} className="space-y-4">
                         <div>
-                            <p className="mb-2 text-sm font-medium text-ink-muted">Avatar</p>
+                            <p className="mb-2 text-sm font-medium text-ink-muted">{t('Avatar')}</p>
                             <div className="flex flex-wrap gap-2">
                                 {AVATAR_OPTIONS.map((opt) => (
                                     <button
@@ -114,7 +115,7 @@ export default function Register() {
                         </div>
 
                         <div>
-                            <label className="mb-1.5 block text-sm font-medium text-ink-muted">Name</label>
+                            <label className="mb-1.5 block text-sm font-medium text-ink-muted">{t('Name')}</label>
                             <input
                                 type="text"
                                 required
@@ -126,13 +127,13 @@ export default function Register() {
                         </div>
 
                         <div>
-                            <label className="mb-1.5 block text-sm font-medium text-ink-muted">Email</label>
+                            <label className="mb-1.5 block text-sm font-medium text-ink-muted">{t('Email')}</label>
                             <input
                                 type="email"
                                 required
                                 value={form.data.email}
                                 onChange={(e) => form.setData('email', e.target.value)}
-                                placeholder="you@example.com"
+                                placeholder={t('you@example.com')}
                                 className="w-full rounded-md border border-line bg-void px-4 py-2.5 text-sm text-ink placeholder:text-ink-faint focus:border-gold focus:outline-none"
                             />
                             {form.errors.email && <p className="mt-1 text-xs text-danger">{form.errors.email}</p>}
@@ -140,13 +141,15 @@ export default function Register() {
 
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div>
-                                <label className="mb-1.5 block text-sm font-medium text-ink-muted">Password</label>
+                                <label className="mb-1.5 block text-sm font-medium text-ink-muted">
+                                    {t('Password')}
+                                </label>
                                 <input
                                     type="password"
                                     required
                                     value={form.data.password}
                                     onChange={(e) => form.setData('password', e.target.value)}
-                                    placeholder="At least 8 characters"
+                                    placeholder={t('At least 8 characters')}
                                     className="w-full rounded-md border border-line bg-void px-4 py-2.5 text-sm text-ink placeholder:text-ink-faint focus:border-gold focus:outline-none"
                                 />
                                 {form.errors.password && (
@@ -155,14 +158,14 @@ export default function Register() {
                             </div>
                             <div>
                                 <label className="mb-1.5 block text-sm font-medium text-ink-muted">
-                                    Confirm password
+                                    {t('Confirm password')}
                                 </label>
                                 <input
                                     type="password"
                                     required
                                     value={form.data.password_confirmation}
                                     onChange={(e) => form.setData('password_confirmation', e.target.value)}
-                                    placeholder="Repeat password"
+                                    placeholder={t('Repeat password')}
                                     className="w-full rounded-md border border-line bg-void px-4 py-2.5 text-sm text-ink placeholder:text-ink-faint focus:border-gold focus:outline-none"
                                 />
                             </div>
@@ -179,14 +182,14 @@ export default function Register() {
                             disabled={form.processing}
                             className="btn-primary w-full rounded-md px-4 py-2.5 text-sm font-semibold"
                         >
-                            {form.processing ? 'Creating account…' : 'Create account'}
+                            {form.processing ? t('Creating account…') : t('Create account')}
                         </button>
                     </form>
 
                     <p className="mt-6 text-sm text-ink-muted">
-                        Already have an account?{' '}
+                        {`${t('Already have an account?')} `}
                         <Link to="/login" className="font-medium text-ink underline underline-offset-4 hover:text-gold">
-                            Sign in
+                            {t('Sign in')}
                         </Link>
                     </p>
                 </div>

@@ -3,6 +3,7 @@ import { api, errorMessage } from './api';
 import type { MatchView } from '../types/match';
 import { emoteText, type SeatEmote } from './emotes';
 import { forgetTurns, noteTurn } from './turnAlerts';
+import { t } from './i18n';
 
 const MAX_BACKOFF_MS = 10_000;
 /** The first retry after a drop comes quickly; only a server that stays away is asked less and less often. */
@@ -190,7 +191,7 @@ export function useMatch(code: string, enabled = true): MatchState {
             if (body.match) apply(body.match);
             setLoadError(null);
         } catch (failure) {
-            setLoadError(errorMessage(failure, 'The match could not be loaded.'));
+            setLoadError(errorMessage(failure, t('The match could not be loaded.')));
         } finally {
             setLoaded(true);
         }

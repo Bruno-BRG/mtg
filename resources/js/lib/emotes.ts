@@ -1,10 +1,12 @@
+import { t } from './i18n';
+
 /** The table's quick emotes, as the server accepts them (POST /match/emotes), with the text each one shows. */
 export const EMOTES = [
-    { id: 'hello', text: 'Hello!' },
-    { id: 'nice', text: 'Nice!' },
-    { id: 'thinking', text: 'Thinking…' },
-    { id: 'oops', text: 'Oops' },
-    { id: 'good_game', text: 'Good game' },
+    { id: 'hello', text: t('Hello!') },
+    { id: 'nice', text: t('Nice!') },
+    { id: 'thinking', text: t('Thinking…') },
+    { id: 'oops', text: t('Oops') },
+    { id: 'good_game', text: t('Good game') },
 ] as const;
 
 export type EmoteId = (typeof EMOTES)[number]['id'];

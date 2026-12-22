@@ -12,6 +12,8 @@ import { useSession } from '../../lib/session';
 import { useForm } from '../../lib/useForm';
 import { useApi, usePageTitle } from '../../lib/useApi';
 import type { Deck, DeckPower, DeckSummary, GameTable } from '../../types/mtg';
+import { serverText } from '../../lib/serverText';
+import { formatLocale, t } from '../../lib/i18n';
 
 /** Decks other players shared. The API has no such list yet (see the report). */
 const COMMUNITY_DECKS = '/api/decks?scope=public';
@@ -57,13 +59,13 @@ function editedAgo(timestamp: string): string | null {
     const ms = Date.now() - new Date(timestamp).getTime();
     if (!Number.isFinite(ms) || ms < 0) return null;
     const minutes = Math.floor(ms / 60000);
-    if (minutes < 1) return 'just now';
-    if (minutes < 60) return `${minutes}m ago`;
+    if (minutes < 1) return t('just now');
+    if (minutes < 60) return t('{minutes}m ago', { minutes });
     const hours = Math.floor(minutes / 60);
-    if (hours < 24) return `${hours}h ago`;
+    if (hours < 24) return t('{hours}h ago', { hours });
     const days = Math.floor(hours / 24);
-    if (days < 30) return `${days}d ago`;
-    return new Date(timestamp).toLocaleDateString('en-US');
+    if (days < 30) return t('{days}d ago', { days });
+    return new Date(timestamp).toLocaleDateString(formatLocale());
 }
 
 function PowerLine({ power }: { power: DeckPower }) {
@@ -71,7 +73,11 @@ function PowerLine({ power }: { power: DeckPower }) {
     return (
         <span
             className="sx-power"
-            title={`Bracket ${ROMAN[power.bracket - 1]} (${power.label}) · power ${power.score}/100`}
+            title={t('Bracket {value} ({label}) · power {score}/100', {
+                value: ROMAN[power.bracket - 1],
+                label: serverText(power.label),
+                score: power.score,
+            })}
         >
             <span className="sx-bars2" aria-hidden="true">
                 {ROMAN.map((_, i) => (
@@ -79,16 +85,18 @@ function PowerLine({ power }: { power: DeckPower }) {
                 ))}
             </span>
             <span className={hot ? 'sx-danger' : 'sx-gold'}>
-                {ROMAN[power.bracket - 1]} · {power.label}
+                {ROMAN[power.bracket - 1]} · {serverText(power.label)}
             </span>
             {power.game_changers > 0 && (
-                <span className="sx-chip gold" title="Game Changers in this deck">
-                    GC {power.game_changers}
+                <span className="sx-chip gold" title={t('Game Changers in this deck')}>
+                    {t('GC {game_changers}', { game_changers: power.game_changers })}
                 </span>
             )}
             {power.combos > 0 && (
-                <span className="sx-chip" title="Known two-card combos in this deck">
-                    {power.combos} combo{power.combos > 1 ? 's' : ''}
+                <span className="sx-chip" title={t('Known two-card combos in this deck')}>
+                    {power.combos > 1
+                        ? t('{combos} combos', { combos: power.combos })
+                        : t('{combos} combo', { combos: power.combos })}
                 </span>
             )}
         </span>
@@ -96,7 +104,7 @@ function PowerLine({ power }: { power: DeckPower }) {
 }
 
 export default function DecksIndex() {
-    usePageTitle('Decks — ManaForge');
+    usePageTitle(t('Decks — ManaForge'));
     const navigate = useNavigate();
     const { user, showToast } = useSession();
     const mine = useApi<{ decks: DeckSummary[] }>(user ? '/api/decks' : null);
@@ -136,8 +144,11 @@ export default function DecksIndex() {
                 mine.reload();
                 showToast(
                     body.unresolved.length > 0
-                        ? `Imported ${body.imported} cards. Not found: ${body.unresolved.join(', ')}`
-                        : `Imported ${body.imported} cards.`,
+                        ? t('Imported {imported} cards. Not found: {value}', {
+                              imported: body.imported,
+                              value: body.unresolved.join(', '),
+                          })
+                        : t('Imported {imported} cards.', { imported: body.imported }),
                 );
             },
         });
@@ -156,23 +167,24 @@ export default function DecksIndex() {
 
     const launchPlaytest = (summary: DeckSummary) => {
         api.post<{ table: GameTable }>('/api/tables', {
-            name: `Playtest • ${summary.deck.name}`,
+            name: t('Playtest • {name}', { name: summary.deck.name }),
             format: summary.deck.format,
         })
             .then(({ table }) => navigate(`/tables/${table.code}`, { state: { playerDeckId: summary.deck.id } }))
-            .catch((failure: unknown) => showToast(errorMessage(failure, 'The table could not be created.')));
+            .catch((failure: unknown) => showToast(errorMessage(failure, t('The table could not be created.'))));
     };
 
     const deleteDeck = (summary: DeckSummary) => {
         const { deck } = summary;
-        if (!window.confirm(`Delete "${deck.name}" and all of its cards? This cannot be undone.`)) return;
+        if (!window.confirm(t('Delete "{name}" and all of its cards? This cannot be undone.', { name: deck.name })))
+            return;
         setDeletingId(deck.id);
         api.del(`/api/decks/${deck.id}`)
             .then(() => {
-                showToast(`Deleted "${deck.name}".`);
+                showToast(t('Deleted "{name}".', { name: deck.name }));
                 mine.reload();
             })
-            .catch((failure: unknown) => showToast(errorMessage(failure, 'The deck could not be deleted.')))
+            .catch((failure: unknown) => showToast(errorMessage(failure, t('The deck could not be deleted.'))))
             .finally(() => setDeletingId(null));
     };
 
@@ -222,8 +234,8 @@ export default function DecksIndex() {
     }, [source, formatFilter, query, sort]);
 
     const tabs = [
-        ...(user ? [{ id: 'mine' as const, label: 'My decks', count: myDecks.length }] : []),
-        { id: 'community' as const, label: 'Community', count: publicDecks.length },
+        ...(user ? [{ id: 'mine' as const, label: t('My decks'), count: myDecks.length }] : []),
+        { id: 'community' as const, label: t('Community'), count: publicDecks.length },
     ];
 
     const listState = tab === 'mine' ? mine : community;
@@ -231,7 +243,7 @@ export default function DecksIndex() {
     return (
         <AppLayout>
             {/* The tabs name the page and count its decks, so no title row repeats them. */}
-            <h1 className="sr-only">Decks</h1>
+            <h1 className="sr-only">{t('Decks')}</h1>
             <div className="sx-tabs tools">
                 {tabs.map((t) => (
                     <button
@@ -264,14 +276,14 @@ export default function DecksIndex() {
                                 else next.delete('q');
                             });
                         }}
-                        placeholder="Search decks or commanders"
-                        aria-label="Search decks or commanders"
+                        placeholder={t('Search decks or commanders')}
+                        aria-label={t('Search decks or commanders')}
                     />
                 </label>
                 {user ? (
                     <div className="sx-row">
                         <Link to="/decks/wizard" className="sx-btn-p" style={{ width: 120 }}>
-                            + New deck
+                            {t('+ New deck')}
                         </Link>
                         <button
                             type="button"
@@ -279,12 +291,12 @@ export default function DecksIndex() {
                             className="sx-btn-s"
                             style={{ width: 120 }}
                         >
-                            Import list
+                            {t('Import list')}
                         </button>
                     </div>
                 ) : (
                     <Link to="/register" className="sx-btn-p">
-                        Create account to import decks
+                        {t('Create account to import decks')}
                     </Link>
                 )}
             </div>
@@ -302,13 +314,13 @@ export default function DecksIndex() {
                         }
                         className={`sx-fpill${formatFilter === f ? ' on' : ''}`}
                     >
-                        {f === 'all' ? 'All' : f}
+                        {f === 'all' ? t('All') : f}
                     </button>
                 ))}
                 <span className="sx-grow" />
                 {visible.length !== source.length && (
                     <span className="sx-small sx-faint">
-                        {visible.length} of {source.length}
+                        {t('{count} of {count2}', { count: visible.length, count2: source.length })}
                     </span>
                 )}
                 <div className="sx-sortsel w-44">
@@ -322,32 +334,32 @@ export default function DecksIndex() {
                             })
                         }
                         options={[
-                            { value: 'recent', label: 'Recently edited' },
-                            { value: 'name', label: 'Name' },
-                            { value: 'size', label: 'Card count' },
+                            { value: 'recent', label: t('Recently edited') },
+                            { value: 'name', label: t('Name') },
+                            { value: 'size', label: t('Card count') },
                         ]}
-                        label={'Sort decks'}
+                        label={t('Sort decks')}
                     />
                 </div>
             </div>
 
             {listState.error ? (
                 <p role="alert" className="sx-muted">
-                    {errorMessage(listState.error, 'The decks could not be loaded.')}
+                    {errorMessage(listState.error, t('The decks could not be loaded.'))}
                 </p>
             ) : listState.loading && visible.length === 0 ? (
-                <p className="sx-muted">Loading decks…</p>
+                <p className="sx-muted">{t('Loading decks…')}</p>
             ) : visible.length === 0 ? (
                 <div className="sx-panel">
                     <p className="sx-h4">
                         {source.length === 0
                             ? tab === 'mine'
-                                ? 'No decks yet.'
-                                : 'No public decks yet.'
-                            : 'No decks match.'}
+                                ? t('No decks yet.')
+                                : t('No public decks yet.')
+                            : t('No decks match.')}
                     </p>
                     {tab === 'mine' && source.length === 0 && (
-                        <p className="sx-muted">Import a list from Moxfield, Archidekt or plain text.</p>
+                        <p className="sx-muted">{t('Import a list from Moxfield, Archidekt or plain text.')}</p>
                     )}
                 </div>
             ) : (
@@ -391,7 +403,8 @@ export default function DecksIndex() {
                                         <span className="sx-muted sx-small clip">
                                             {item.cover?.is_commander
                                                 ? item.cover.name
-                                                : (item.deck.commander_name ?? `by ${item.owner_name}`)}
+                                                : (item.deck.commander_name ??
+                                                  t('by {owner_name}', { owner_name: item.owner_name }))}
                                         </span>
                                         <div className="sx-row">
                                             <SxPips identity={item.deck.color_identity} />
@@ -399,9 +412,9 @@ export default function DecksIndex() {
                                                 className={`sx-chip${item.legality?.legal ? ' ok' : ''}`}
                                                 title={
                                                     item.legality?.legal
-                                                        ? 'Follows the official rules of its format'
-                                                        : (item.legality?.problems.join('\n') ??
-                                                          'Rules check unavailable')
+                                                        ? t('Follows the official rules of its format')
+                                                        : (item.legality?.problems.map(serverText).join('\n') ??
+                                                          t('Rules check unavailable'))
                                                 }
                                             >
                                                 {item.legality?.legal && (
@@ -410,7 +423,11 @@ export default function DecksIndex() {
                                                 {item.total_cards}
                                             </span>
                                         </div>
-                                        {edited && <span className="sx-small sx-muted">Edited {edited}</span>}
+                                        {edited && (
+                                            <span className="sx-small sx-muted">
+                                                {t('Edited {edited}', { edited })}
+                                            </span>
+                                        )}
                                     </div>
                                 </div>
 
@@ -427,8 +444,8 @@ export default function DecksIndex() {
                                                     deleteDeck(item);
                                                 }}
                                                 disabled={deletingId === item.deck.id}
-                                                title="Delete deck"
-                                                aria-label={`Delete ${item.deck.name}`}
+                                                title={t('Delete deck')}
+                                                aria-label={t('Delete {name}', { name: item.deck.name })}
                                                 className="sx-playbtn sx-deckdel"
                                             >
                                                 <Trash2 className="h-3.5 w-3.5" />
@@ -440,8 +457,8 @@ export default function DecksIndex() {
                                                 e.preventDefault();
                                                 launchPlaytest(item);
                                             }}
-                                            title="Playtest"
-                                            aria-label={`Playtest ${item.deck.name}`}
+                                            title={t('Playtest')}
+                                            aria-label={t('Playtest {name}', { name: item.deck.name })}
                                             className="sx-playbtn"
                                         >
                                             <Play className="h-3 w-3 fill-current" />
@@ -467,65 +484,73 @@ export default function DecksIndex() {
                         <button
                             type="button"
                             onClick={() => setShowImport(false)}
-                            aria-label="Close modal"
+                            aria-label={t('Close modal')}
                             className="absolute right-4 top-4 rounded-md p-1.5 text-ink-faint hover:bg-surface-2 hover:text-ink"
                         >
                             <X className="h-4 w-4" />
                         </button>
 
-                        <h2 className="text-lg font-semibold text-ink">Import a deck</h2>
+                        <h2 className="text-lg font-semibold text-ink">{t('Import a deck')}</h2>
                         <p className="mt-1 text-xs text-ink-muted">
-                            Paste a decklist (`1 Sol Ring`, `4x Lightning Bolt`) and pick the site or app it came from.
+                            {t(
+                                'Paste a decklist (`1 Sol Ring`, `4x Lightning Bolt`) and pick the site or app it came from.',
+                            )}
                         </p>
 
                         <form onSubmit={handleImport} className="mt-5 space-y-4">
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                                 <div className="sm:col-span-2">
-                                    <label className="mb-1.5 block text-sm font-medium text-ink-muted">Deck Name</label>
+                                    <label className="mb-1.5 block text-sm font-medium text-ink-muted">
+                                        {t('Deck Name')}
+                                    </label>
                                     <input
                                         type="text"
                                         required
                                         value={importForm.data.name}
                                         onChange={(e) => importForm.setData('name', e.target.value)}
-                                        placeholder="e.g. Atraxa Superfriends"
+                                        placeholder={t('e.g. Atraxa Superfriends')}
                                         className="w-full rounded-md border border-line bg-void px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-faint focus:border-gold focus:outline-none"
                                     />
                                 </div>
                                 <div>
-                                    <label className="mb-1.5 block text-sm font-medium text-ink-muted">Format</label>
+                                    <label className="mb-1.5 block text-sm font-medium text-ink-muted">
+                                        {t('Format')}
+                                    </label>
                                     <CustomSelect
                                         value={String(importForm.data.format)}
                                         onChange={(v) => importForm.setData('format', v)}
                                         options={[
-                                            { value: 'commander', label: 'Commander / EDH' },
-                                            { value: 'standard', label: 'Standard (60)' },
-                                            { value: 'modern', label: 'Modern (60)' },
-                                            { value: 'pauper', label: 'Pauper (60)' },
-                                            { value: 'pioneer', label: 'Pioneer (60)' },
-                                            { value: 'casual', label: 'Casual' },
+                                            { value: 'commander', label: t('Commander / EDH') },
+                                            { value: 'standard', label: t('Standard (60)') },
+                                            { value: 'modern', label: t('Modern (60)') },
+                                            { value: 'pauper', label: t('Pauper (60)') },
+                                            { value: 'pioneer', label: t('Pioneer (60)') },
+                                            { value: 'casual', label: t('Casual') },
                                         ]}
                                     />
                                 </div>
                             </div>
 
                             <div>
-                                <label className="mb-1.5 block text-sm font-medium text-ink-muted">List format</label>
+                                <label className="mb-1.5 block text-sm font-medium text-ink-muted">
+                                    {t('List format')}
+                                </label>
                                 <CustomSelect
                                     value={String(importForm.data.list_format)}
                                     onChange={(v) => importForm.setData('list_format', v)}
                                     options={[
-                                        { value: 'text', label: 'Plain text' },
-                                        { value: 'moxfield', label: 'Moxfield' },
-                                        { value: 'archidekt', label: 'Archidekt' },
-                                        { value: 'mtggoldfish', label: 'MTGGoldfish' },
-                                        { value: 'arena', label: 'MTG Arena' },
+                                        { value: 'text', label: t('Plain text') },
+                                        { value: 'moxfield', label: t('Moxfield') },
+                                        { value: 'archidekt', label: t('Archidekt') },
+                                        { value: 'mtggoldfish', label: t('MTGGoldfish') },
+                                        { value: 'arena', label: t('MTG Arena') },
                                     ]}
                                 />
                             </div>
 
                             <div>
                                 <div className="mb-1.5 flex items-center justify-between">
-                                    <label className="text-sm font-medium text-ink-muted">Card List</label>
+                                    <label className="text-sm font-medium text-ink-muted">{t('Card List')}</label>
                                     <button
                                         type="button"
                                         onClick={() => {
@@ -538,7 +563,7 @@ export default function DecksIndex() {
                                         }}
                                         className="text-xs font-medium text-gold transition hover:text-gold-soft"
                                     >
-                                        Use a sample list
+                                        {t('Use a sample list')}
                                     </button>
                                 </div>
                                 <textarea
@@ -546,9 +571,9 @@ export default function DecksIndex() {
                                     rows={10}
                                     value={importForm.data.raw_list}
                                     onChange={(e) => importForm.setData('raw_list', e.target.value)}
-                                    placeholder={
-                                        "Commander\n1 Atraxa, Praetors' Voice\n\nDeck\n1 Sol Ring\n1 Arcane Signet..."
-                                    }
+                                    placeholder={t(
+                                        "Commander\n1 Atraxa, Praetors' Voice\n\nDeck\n1 Sol Ring\n1 Arcane Signet...",
+                                    )}
                                     className="w-full rounded-md border border-line bg-void p-3.5 font-mono text-xs text-ink placeholder:text-ink-faint focus:border-gold focus:outline-none"
                                 />
                             </div>
@@ -563,7 +588,7 @@ export default function DecksIndex() {
                                 disabled={importForm.processing}
                                 className="btn-primary w-full rounded-md py-2.5 text-sm font-semibold"
                             >
-                                {importForm.processing ? 'Importing…' : 'Import Deck'}
+                                {importForm.processing ? t('Importing…') : t('Import Deck')}
                             </button>
                         </form>
                     </div>
@@ -583,35 +608,35 @@ export default function DecksIndex() {
                         <button
                             type="button"
                             onClick={() => setShowCreate(false)}
-                            aria-label="Close modal"
+                            aria-label={t('Close modal')}
                             className="absolute right-4 top-4 rounded-md p-1.5 text-ink-faint hover:bg-surface-2 hover:text-ink"
                         >
                             <X className="h-4 w-4" />
                         </button>
-                        <h2 className="text-lg font-semibold text-ink">New deck</h2>
+                        <h2 className="text-lg font-semibold text-ink">{t('New deck')}</h2>
                         <form onSubmit={handleCreate} className="mt-4 space-y-4">
                             <div>
-                                <label className="mb-1.5 block text-sm font-medium text-ink-muted">Name</label>
+                                <label className="mb-1.5 block text-sm font-medium text-ink-muted">{t('Name')}</label>
                                 <input
                                     type="text"
                                     required
                                     value={createForm.data.name}
                                     onChange={(e) => createForm.setData('name', e.target.value)}
-                                    placeholder="e.g. Izzet Spellslinger"
+                                    placeholder={t('e.g. Izzet Spellslinger')}
                                     className="w-full rounded-md border border-line bg-void px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-faint focus:border-gold focus:outline-none"
                                 />
                             </div>
                             <div>
-                                <label className="mb-1.5 block text-sm font-medium text-ink-muted">Format</label>
+                                <label className="mb-1.5 block text-sm font-medium text-ink-muted">{t('Format')}</label>
                                 <CustomSelect
                                     value={String(createForm.data.format)}
                                     onChange={(v) => createForm.setData('format', v)}
                                     options={[
-                                        { value: 'commander', label: 'Commander / EDH' },
-                                        { value: 'standard', label: 'Standard (60)' },
-                                        { value: 'modern', label: 'Modern (60)' },
-                                        { value: 'pauper', label: 'Pauper (60)' },
-                                        { value: 'casual', label: 'Casual' },
+                                        { value: 'commander', label: t('Commander / EDH') },
+                                        { value: 'standard', label: t('Standard (60)') },
+                                        { value: 'modern', label: t('Modern (60)') },
+                                        { value: 'pauper', label: t('Pauper (60)') },
+                                        { value: 'casual', label: t('Casual') },
                                     ]}
                                 />
                             </div>
@@ -625,7 +650,7 @@ export default function DecksIndex() {
                                 disabled={createForm.processing}
                                 className="btn-primary w-full rounded-md py-2.5 text-sm font-semibold"
                             >
-                                {createForm.processing ? 'Creating…' : 'Create deck'}
+                                {createForm.processing ? t('Creating…') : t('Create deck')}
                             </button>
                         </form>
                     </div>

@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { cardMotionStrength, motionMs } from '../../lib/cardMotion';
 import { combatImpact, CONTACT_MS } from '../../lib/combatImpact';
 import { BoardPlane, HoloField, type BoardLayout } from '../../components/tabletop/stage/HoloBoard';
-import { Navigate, useLocation, useNavigate, useParams } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
 import { X } from 'lucide-react';
+import { AppLayout } from '../../layouts/AppLayout';
 import { ProxyCard } from '../../components/ProxyCard';
 import type { CombatRole } from '../../components/tabletop/Battlefield';
 import { CardChoice, needsCardChoice } from '../../components/tabletop/CardChoice';
@@ -45,8 +46,10 @@ import { StageDock } from '../../components/tabletop/stage/StageDock';
 import { StageFace } from '../../components/tabletop/stage/StageFace';
 import { StageMenu } from '../../components/tabletop/stage/StageMenu';
 import { useStage } from '../../components/tabletop/stage/useStage';
+import { CommanderEntrance } from '../../components/tabletop/CommanderEntrance';
 import { TableFlourishes } from '../../components/tabletop/TableFlourishes';
 import { TableReadyRoom } from '../../components/tabletop/TableReadyRoom';
+import { TutorialCoach } from '../../components/tabletop/TutorialCoach';
 import { api, ApiError, errorMessage } from '../../lib/api';
 import { preloadLargeImages, useCardArtMode } from '../../lib/cardArt';
 import { readSavedStops, saveStops, stackYieldKey } from '../../lib/tableAutomation';
@@ -80,6 +83,11 @@ import { useApi, usePageTitle } from '../../lib/useApi';
 import { DeckFinishes } from '../../components/CardFinish';
 import { useMatch, type MatchState } from '../../lib/useMatch';
 import { useTableEvents } from '../../lib/useTableEvents';
+import { useTutorial } from '../../lib/useTutorial';
+import { TUTORIAL_FORMAT } from '../../lib/tutorial';
+import { cardName, usePrintedRules } from '../../lib/cardWords';
+import { serverText } from '../../lib/serverText';
+import { t } from '../../lib/i18n';
 import { TURN_ALERTS_REFUSED, useTurnAlerts } from '../../lib/turnAlerts';
 import {
     SPECTATOR,
@@ -115,7 +123,8 @@ export default function TablesShow() {
     const tableLoaded = table.data !== null;
     const setTable = table.setData;
     const refetchMatch = match.refetch;
-    usePageTitle(`${table.data?.table.name ?? 'Table'} — ManaForge`);
+    const title = table.data?.table.format === TUTORIAL_FORMAT ? t('Learn to play') : table.data?.table.name;
+    usePageTitle(t('{value} — ManaForge', { value: title ?? t('Table') }));
 
     // A friend sat down, a deck changed or the host started the match: reload the table, and look for the match. A
     // finished match is not open any more: the next start is a rematch, and brings every seat along.
@@ -149,7 +158,7 @@ export default function TablesShow() {
             : open('watch');
         opened
             .then((detail) => setTable(detail))
-            .catch((failure: unknown) => setJoinError(errorMessage(failure, 'This table could not be joined.')))
+            .catch((failure: unknown) => setJoinError(errorMessage(failure, t('This table could not be joined.'))))
             .finally(() => {
                 joining.current = false;
                 void navigate(location.pathname, { replace: true });
@@ -174,15 +183,17 @@ export default function TablesShow() {
             return <Navigate to="/login" replace />;
         }
         const status = table.error instanceof ApiError ? table.error.status : 500;
-        return <ErrorPage status={status} message={errorMessage(table.error, 'This table could not be loaded.')} />;
+        return <ErrorPage status={status} message={errorMessage(table.error, t('This table could not be loaded.'))} />;
     }
 
     if (!table.data || !match.loaded) {
-        return <p className="px-6 py-16 text-sm text-ink-muted">Loading table…</p>;
+        return <p className="px-6 py-16 text-sm text-ink-muted">{t('Loading table…')}</p>;
     }
 
+    const tutorial = table.data.table.format === TUTORIAL_FORMAT;
     if (!view) {
         if (match.loadError) return <LoadFailed message={match.loadError} onRetry={() => void match.refetch()} />;
+        if (tutorial) return <TutorialAgain />;
         const initialPlayerDeckId = (location.state as { playerDeckId?: number } | null)?.playerDeckId ?? null;
         return (
             <TableReadyRoom
@@ -229,11 +240,32 @@ export default function TablesShow() {
                 avatarIcon={spectating ? (near?.avatar_icon ?? null) : (user?.avatar_icon ?? null)}
                 playerName={
                     spectating
-                        ? (view.players.find((player) => player.seat === seat)?.name ?? 'Player')
-                        : (user?.name ?? 'You')
+                        ? (view.players.find((player) => player.seat === seat)?.name ?? t('Player'))
+                        : (user?.name ?? t('You'))
                 }
             />
         </DeckFinishes>
+    );
+}
+
+/** The tutorial's table once its match is over: it has no seats or decks to set up, so it only offers another go. */
+function TutorialAgain() {
+    const { start, starting } = useTutorial();
+    return (
+        <AppLayout>
+            <div className="sx-panel" style={{ maxWidth: 520 }}>
+                <p className="sx-h4">{t('This lesson is over')}</p>
+                <p className="sx-muted">{t('Play it again, or take a deck to a real table.')}</p>
+                <div className="sx-row" style={{ marginTop: 14 }}>
+                    <button type="button" className="sx-btn-p" disabled={starting} onClick={start}>
+                        {starting ? t('Starting…') : t('Play the tutorial')}
+                    </button>
+                    <Link to="/" className="sx-btn-s">
+                        {t('Back to lobby')}
+                    </Link>
+                </div>
+            </div>
+        </AppLayout>
     );
 }
 
@@ -248,7 +280,7 @@ function LoadFailed({ message, onRetry }: { message: string; onRetry: () => void
                 onClick={onRetry}
                 className="mt-4 rounded border border-line-strong bg-surface-2 px-3 py-1.5 text-xs font-semibold text-ink hover:bg-surface-3"
             >
-                Try again
+                {t('Try again')}
             </button>
         </div>
     );
@@ -275,6 +307,16 @@ interface MatchTableProps {
     playmatId: string | null;
     avatarIcon: string | null;
     playerName: string;
+    /** A finished match watched again: the dock drives the replay, and nothing here acts on a match or a table. */
+    replay?: {
+        controls: ReactNode;
+        /** Each seat's commander, known from the start: a jump may land after it left its command zone. */
+        commanders: Map<number, CardView>;
+        /** The match's own page, for a player of it. */
+        matchPath: string | null;
+        /** Shares the replay and answers its link; null for whoever has nothing to share. */
+        share: (() => Promise<string>) | null;
+    };
 }
 
 interface ZoneRef {
@@ -394,7 +436,7 @@ const NO_SEAT = -2;
 const NO_STOPS: Set<string> = new Set();
 
 /** The seat's view of a running match. Every action is a choice the engine offered; nothing is decided here. */
-function MatchTable({
+export function MatchTable({
     table,
     seats,
     hostUserId,
@@ -412,6 +454,7 @@ function MatchTable({
     playmatId,
     avatarIcon,
     playerName,
+    replay,
 }: MatchTableProps) {
     const [busy, setBusy] = useState(false);
     /** The prompt the engine last refused as stale, and when. */
@@ -518,7 +561,9 @@ function MatchTable({
     /** The latest Full-Control-follows-Ctrl handler, so the window listeners below never call a stale one. */
     const fullControlRef = useRef<(held: boolean) => void>(() => {});
     /** Each seat's commander as last seen in its command zone, so the portrait keeps its art once it is cast. */
-    const commanders = useRef(new Map<number, CardView>());
+    const commanders = useRef(new Map(replay?.commanders));
+    /** A replay throws the opening dice only when it is watched from its first step, not after a jump near it. */
+    const [showsOpening] = useState(!replay || view.frame === 0);
     const ctrlLocked = useRef(false);
     const ctrlTurnedOn = useRef(false);
     /** Life-hit shake flag when the viewer takes damage. */
@@ -603,6 +648,7 @@ function MatchTable({
     const prompt = view.prompt;
     /** Every card this view names, by engine id, built once per view: prompts, logs and the inspector all read it. */
     const cardIndex = useMemo(() => indexCards(view), [view]);
+    usePrintedRules(cardIndex);
     const choosingCards = !prompt?.searchable && needsCardChoice(prompt, (id) => cardIndex.has(id));
     /** The prompt whose choice window is lowered to read the table. The next prompt opens its own window raised. */
     const [loweredChoice, setLoweredChoice] = useState<number | null>(null);
@@ -862,7 +908,7 @@ function MatchTable({
         if (!next.delete(id)) next.add(id);
         setSavedStops(next);
         saveStops(viewerId, next);
-        if (!stopOptionFor(id)) setNotice('Stop saved. It takes effect at your next decision.');
+        if (!stopOptionFor(id)) setNotice(t('Stop saved. It takes effect at your next decision.'));
     }
 
     /** Lets the top ability or trigger resolve now and every time it comes back this match. */
@@ -1000,7 +1046,7 @@ function MatchTable({
         } catch (failure) {
             // Too soon after the last one (429), or the match ended: the emote is simply not sent.
             if (!(failure instanceof ApiError && failure.status === 429)) {
-                setNotice(errorMessage(failure, 'The emote could not be sent.'));
+                setNotice(errorMessage(failure, t('The emote could not be sent.')));
             }
             return;
         }
@@ -1309,10 +1355,12 @@ function MatchTable({
     const combat = useMemo(() => combatRoles(view), [view.combat]);
     /** Play or draw is answered on the opening roll screen, not in the prompt bar. */
     const choosingOpening = prompt?.kind === 'play_or_draw' && view.opening !== null;
-    const seatName = (seat: number) => view.players.find((player) => player.seat === seat)?.name ?? `Seat ${seat}`;
+    const seatName = (seat: number) =>
+        view.players.find((player) => player.seat === seat)?.name ?? t('Seat {seat}', { seat });
     const playmat = getPlaymat(playmatId);
     const finished = view.finished || view.status === 'finished';
     const navigate = useNavigate();
+    const tutorial = table.format === TUTORIAL_FORMAT;
     const viewerIsHost = viewerId !== null && viewerId === hostUserId;
     // Only a table whose other seats are all bots may close in the middle of a match. A person there keeps their game.
     const personBesideHost = seats.some((seat) => seat.user_id !== null && seat.user_id !== hostUserId);
@@ -1324,24 +1372,40 @@ function MatchTable({
         if (!watchLink) return;
         try {
             await navigator.clipboard.writeText(watchLink);
-            setNotice('Watch link copied. Whoever opens it follows this match without seeing any hand.');
+            setNotice(t('Watch link copied. Whoever opens it follows this match without seeing any hand.'));
         } catch {
-            setNotice('The browser would not copy the link. Copy it in the table room instead.');
+            setNotice(t('The browser would not copy the link. Copy it in the table room instead.'));
+        }
+    }
+
+    async function shareReplay() {
+        if (!replay?.share) return;
+        try {
+            const link = await replay.share();
+            await navigator.clipboard.writeText(link).then(
+                () => setNotice(t('Replay link copied. Whoever opens it watches this match without seeing any hand.')),
+                () =>
+                    setNotice(
+                        t('The replay is shared, but the browser would not copy the link. It is on the match page.'),
+                    ),
+            );
+        } catch (failure) {
+            setNotice(errorMessage(failure, t('The replay could not be shared.')));
         }
     }
 
     /** The host closes the table from the match. A match still running with only bots at the table is abandoned. */
     async function closeTable() {
         const question = finished
-            ? 'Close this table? It leaves the lobby list. The match stays saved.'
-            : 'Close this table? The match in progress ends. It stays saved, but cannot be played on.';
+            ? t('Close this table? It leaves the lobby list. The match stays saved.')
+            : t('Close this table? The match in progress ends. It stays saved, but cannot be played on.');
         if (!window.confirm(question)) return;
         setBusy(true);
         try {
             await api.post(`/api/tables/${encodeURIComponent(table.code)}/close`);
             void navigate('/');
         } catch (failure) {
-            setNotice(errorMessage(failure, 'The table could not be closed.'));
+            setNotice(errorMessage(failure, t('The table could not be closed.')));
             setBusy(false);
         }
     }
@@ -1355,7 +1419,7 @@ function MatchTable({
             const body = await api.post<{ match: MatchView }>(`/api/tables/${encodeURIComponent(table.code)}/start`);
             apply(body.match);
         } catch (failure) {
-            setRematchProblem(errorMessage(failure, 'The match could not be started.'));
+            setRematchProblem(errorMessage(failure, t('The match could not be started.')));
             setStarting(false);
         }
     }
@@ -1406,10 +1470,10 @@ function MatchTable({
                 await refetch();
             } else if (failure instanceof ApiError && failure.status === 409) {
                 rejected.current = { id: prompt.prompt_id, at: performance.now() };
-                setNotice('The table moved on. Showing the latest decision.');
+                setNotice(t('The table moved on. Showing the latest decision.'));
                 await refetch();
             } else {
-                setNotice(errorMessage(failure, 'That choice is not legal right now.'));
+                setNotice(errorMessage(failure, t('That choice is not legal right now.')));
             }
         } finally {
             window.clearTimeout(giveUp);
@@ -1434,7 +1498,7 @@ function MatchTable({
     /** Gives up the match for the viewer's seat. The engine removes the seat from the game at its next decision. */
     async function concede() {
         if (busy || conceded || finished) return;
-        if (!window.confirm('Concede this match? You lose, and this cannot be undone.')) return;
+        if (!window.confirm(t('Concede this match? You lose, and this cannot be undone.'))) return;
         setBusy(true);
         setNotice(null);
         try {
@@ -1448,10 +1512,10 @@ function MatchTable({
             setSelection(null);
         } catch (failure) {
             if (failure instanceof ApiError && failure.status === 409) {
-                setNotice('The table moved on. Showing the latest decision.');
+                setNotice(t('The table moved on. Showing the latest decision.'));
                 await refetch();
             } else {
-                setNotice(errorMessage(failure, 'The match could not be conceded.'));
+                setNotice(errorMessage(failure, t('The match could not be conceded.')));
             }
         } finally {
             setBusy(false);
@@ -1484,7 +1548,7 @@ function MatchTable({
             return;
         }
         if (prompt?.kind === 'pay_mana') {
-            setNotice('This card cannot pay for it. Use the option below the table to continue.');
+            setNotice(t('This card cannot pay for it. Use the option below the table to continue.'));
             return;
         }
         if (coarse) return;
@@ -1717,7 +1781,7 @@ function MatchTable({
                     counters={plusCounters(card.counters)}
                     playable={options.some((o) => o.kind !== 'tap_mana') && !isTarget && !canBlock && under === null}
                     selected={selectedId === card.id}
-                    title={card.name}
+                    title={cardName(card.name)}
                     onClick={onTap}
                     onHold={fieldHandler('hold', card.id)}
                     onHoldEnd={fieldHandler('holdEnd', card.id)}
@@ -1785,7 +1849,7 @@ function MatchTable({
                     zone={zoneOf(seat, 'command')}
                     playable={options.length > 0}
                     selected={selectedId === card.id}
-                    title={`Commander: ${card.name}`}
+                    title={t('Commander: {name}', { name: cardName(card.name) })}
                     onClick={() => (seat === mySeat ? tapCard(card) : opponentCardAction(card))}
                     onHold={() => holdZoom(card, 'command')}
                     onHoldEnd={() => releaseZoom(card)}
@@ -2013,7 +2077,7 @@ function MatchTable({
     });
 
     if (!me) {
-        return <p className="px-6 py-16 text-sm text-ink-muted">Your seat is missing from this match.</p>;
+        return <p className="px-6 py-16 text-sm text-ink-muted">{t('Your seat is missing from this match.')}</p>;
     }
 
     const myCommander = me.command.find((c) => c.commander);
@@ -2028,14 +2092,27 @@ function MatchTable({
     const dockHeading =
         prompt?.kind === 'blockers'
             ? blockFollowUp
-                ? { title: `Block with ${blockerName ?? 'your creature'}`, detail: 'Click an attacking creature' }
+                ? {
+                      title: t('Block with {value}', {
+                          value: blockerName ? cardName(blockerName) : t('your creature'),
+                      }),
+                      detail: t('Click an attacking creature'),
+                  }
                 : {
-                      title: 'Choose blockers',
+                      title: t('Choose blockers'),
                       // The engine says what is wrong with the declaration, or that Auto-block found nothing worth it,
                       // after the " · " of its title.
                       detail:
                           blockProblem(prompt.title) ??
-                          `${attackersFacingMe.length} attacker${attackersFacingMe.length === 1 ? '' : 's'} · ${blockedCount} assigned · click a creature, then an attacker`,
+                          (attackersFacingMe.length === 1
+                              ? t('{count} attacker · {blockedCount} assigned · click a creature, then an attacker', {
+                                    count: attackersFacingMe.length,
+                                    blockedCount,
+                                })
+                              : t('{count} attackers · {blockedCount} assigned · click a creature, then an attacker', {
+                                    count: attackersFacingMe.length,
+                                    blockedCount,
+                                })),
                   }
             : null;
     const actionHint =
@@ -2044,15 +2121,16 @@ function MatchTable({
             ? payManaHint(prompt, (id) => me?.battlefield.find((c) => c.id === id)?.name ?? null)
             : prompt && plainOptions.length === 0 && optionsByCard.size > 0
               ? selectedId === null
-                  ? 'Tap a highlighted card to select it. Hold it for details.'
+                  ? t('Tap a highlighted card to select it. Hold it for details.')
                   : prompt.kind === 'choose_card'
-                    ? 'Tap the selected card again to choose it.'
-                    : 'Tap the selected card again to play it.'
+                    ? t('Tap the selected card again to choose it.')
+                    : t('Tap the selected card again to play it.')
               : null);
     // On a choice made one pick at a time, the count comes first: how many are chosen and how many are still owed.
     const progress = selectionLine(prompt);
     const dockHint = progress && actionHint ? `${progress}. ${actionHint}` : (progress ?? actionHint);
-    const dockShown = !finished && !choosingCards && !(prompt?.searchable ?? false) && !choosingOpening;
+    const dockShown =
+        (!finished || replay !== undefined) && !choosingCards && !(prompt?.searchable ?? false) && !choosingOpening;
     // The hand fans out over the bottom edge; with many cards the step shrinks so it keeps clear of the dock.
     const hand = me.hand;
     // A spectator knows how many cards the hand holds, and reads them only while every player may.
@@ -2202,7 +2280,7 @@ function MatchTable({
                                                 className="stage-chip stage-chip-alert"
                                                 style={{ left: panel.x + panel.width - 150, top: 310 }}
                                             >
-                                                Under attack
+                                                {t('Under attack')}
                                             </span>
                                         )}
                                     </>
@@ -2296,7 +2374,7 @@ function MatchTable({
                         sleeveId={sleeveId}
                         libraryTop={
                             me.library_top ? (
-                                <div title="Top card of your library">
+                                <div title={t('Top card of your library')}>
                                     <BoardCard
                                         card={me.library_top}
                                         zone={zoneOf(mySeat, 'library')}
@@ -2348,9 +2426,11 @@ function MatchTable({
                                 {me.combat_life !== null && (
                                     <span
                                         className={`stage-chip stage-chip-inline${incomingDamage > 0 ? ' stage-chip-alert' : ''}`}
-                                        title="Life after this combat, with the blocks declared so far"
+                                        title={t('Life after this combat, with the blocks declared so far')}
                                     >
-                                        {incomingDamage > 0 ? `${incomingDamage} incoming · ` : 'No damage · '}
+                                        {incomingDamage > 0
+                                            ? `${t('{incomingDamage} incoming ·', { incomingDamage })} `
+                                            : `${t('No damage ·')} `}
                                         {me.life} → {me.combat_life}
                                     </span>
                                 )}
@@ -2446,7 +2526,7 @@ function MatchTable({
                     autoPayMana={autoPayMana}
                     fullControl={{ on: fullControlOn, available: !!fullControlOption }}
                     autopilot={
-                        againstBotsOnly && !watching
+                        againstBotsOnly && !watching && !replay
                             ? {
                                   available: !!autopilotOption,
                                   onRun: () => autopilotOption && void choose(autopilotOption),
@@ -2473,22 +2553,31 @@ function MatchTable({
                     }
                     watchers={watchers}
                     onCopyWatchLink={watchLink && !finished ? () => void copyWatchLink() : null}
+                    replay={
+                        replay && {
+                            matchPath: replay.matchPath,
+                            onShare: replay.share && (() => void shareReplay()),
+                        }
+                    }
                 />
                 {dockShown && (
                     <StageDock
-                        watching={watching !== null}
+                        watching={watching !== null || replay !== undefined}
                         x={L.dock.x}
                         bottom={L.dock.bottom}
                         prompt={prompt}
                         options={dockOptions}
-                        status={dockHeading?.title ?? statusLine(view, yourSeat, seatName)}
+                        status={
+                            dockHeading?.title ??
+                            (replay ? replayLine(view, yourSeat, seatName) : statusLine(view, yourSeat, seatName))
+                        }
                         hint={dockHint}
                         turn={view.turn}
                         phase={view.phase}
                         myTurn={view.active_seat === yourSeat}
                         stackSize={view.stack.length}
                         busy={busy}
-                        stops={watching ? NO_STOPS : shownStops}
+                        stops={watching || replay ? NO_STOPS : shownStops}
                         onToggleStop={togglePhaseStop}
                         autoPass={autoPass}
                         onToggleAutoPass={() => setAutoPass((v) => !v)}
@@ -2508,8 +2597,8 @@ function MatchTable({
                                     data-floating-source="true"
                                     data-small={L.multi ? '' : undefined}
                                     className="stage-source"
-                                    title={`See ${targetSource.name}`}
-                                    aria-label={`See ${targetSource.name}`}
+                                    title={t('See {name}', { name: targetSource.name })}
+                                    aria-label={t('See {name}', { name: targetSource.name })}
                                     onClick={() => setInspected(targetSource)}
                                     onContextMenu={(e) => {
                                         e.preventDefault();
@@ -2533,18 +2622,22 @@ function MatchTable({
                                     compact={L.multi || boardView === 'flat' || device === 'phone'}
                                     plateBeside={L.multi || boardView === 'flat'}
                                     busy={busy}
-                                    onAlwaysResolve={topYieldKey && !topYielded ? alwaysResolveTop : undefined}
+                                    onAlwaysResolve={
+                                        topYieldKey && !topYielded && !replay ? alwaysResolveTop : undefined
+                                    }
                                 />
                             ) : null
                         }
                         extra={
-                            selectedId !== null ? (
+                            replay ? (
+                                replay.controls
+                            ) : selectedId !== null ? (
                                 <>
                                     {selectedCard && (
                                         <div className="stage-dock-card">
                                             <b>{selectedCard.name}</b>
                                             {prompt?.source_card && prompt.source_card.id !== selectedCard.id && (
-                                                <span>For {prompt.source_card.name}</span>
+                                                <span>{t('For {name}', { name: prompt.source_card.name })}</span>
                                             )}
                                         </div>
                                     )}
@@ -2564,7 +2657,7 @@ function MatchTable({
                                         className="stage-secondary"
                                         onClick={() => setSelection(null)}
                                     >
-                                        {selectedActions.length > 0 ? 'Cancel' : 'Clear selection'}
+                                        {selectedActions.length > 0 ? t('Cancel') : t('Clear selection')}
                                     </button>
                                 </>
                             ) : null
@@ -2581,11 +2674,13 @@ function MatchTable({
                         <span>
                             {notice ??
                                 (view.status === 'error'
-                                    ? 'The engine stopped this match. Reload the page to restore it from the journal.'
-                                    : 'You conceded. The rest of the table plays on without you.')}
+                                    ? t(
+                                          'The engine stopped this match. Reload the page to restore it from the journal.',
+                                      )
+                                    : t('You conceded. The rest of the table plays on without you.'))}
                         </span>
                         {notice && (
-                            <button type="button" onClick={() => setNotice(null)} aria-label="Dismiss">
+                            <button type="button" onClick={() => setNotice(null)} aria-label={t('Dismiss')}>
                                 <X className="h-4 w-4" />
                             </button>
                         )}
@@ -2611,10 +2706,11 @@ function MatchTable({
             <CombatBanner view={view} mySeat={yourSeat} />
             <TableNotices view={view} mySeat={yourSeat} />
             <TableFlourishes view={view} mySeat={yourSeat} sleeveId={sleeveId} />
+            {!finished && <CommanderEntrance view={view} mySeat={yourSeat} />}
             {!finished && (
                 <DungeonMap view={view} mySeat={yourSeat} busy={busy} onChoose={(option) => void choose(option)} />
             )}
-            {!finished && (
+            {!finished && showsOpening && (
                 <OpeningRoll
                     view={view}
                     mySeat={yourSeat}
@@ -2623,7 +2719,8 @@ function MatchTable({
                     onChoose={(option) => void choose(option)}
                 />
             )}
-            {finished && (
+            {tutorial && !replay && !finished && <TutorialCoach view={view} />}
+            {finished && !replay && (
                 <MatchResult
                     view={view}
                     mySeat={yourSeat}
@@ -2631,7 +2728,14 @@ function MatchTable({
                     conceded={conceded}
                     seatName={seatName}
                     onRematch={viewerIsHost ? () => void rematch() : null}
-                    onTableRoom={leave}
+                    onTableRoom={tutorial ? null : leave}
+                    next={
+                        tutorial
+                            ? t(
+                                  'Those are the basics. Next, take a ready deck to a table with a bot, or build your own.',
+                              )
+                            : null
+                    }
                     starting={starting}
                     problem={rematchProblem}
                 />
@@ -2674,8 +2778,8 @@ function MatchTable({
                 <ZoneViewer
                     title={
                         zone.zone === 'deck'
-                            ? 'Your decklist'
-                            : `${seatName(zone.seat)} · ${zone.zone === 'graveyard' ? 'Graveyard' : 'Exile'}`
+                            ? t('Your decklist')
+                            : `${seatName(zone.seat)} · ${zone.zone === 'graveyard' ? t('Graveyard') : t('Exile')}`
                     }
                     cards={zoneCards}
                     decklist={zone.zone === 'deck' ? (view.decklist ?? []) : null}
@@ -2713,10 +2817,10 @@ function MatchTable({
                         <rect x="7" y="2" width="10" height="20" rx="2" />
                         <path d="M11 18h2" strokeLinecap="round" />
                     </svg>
-                    <b>Turn your device sideways</b>
-                    <span>The table plays in landscape only. Rotate your phone or tablet to keep playing.</span>
+                    <b>{t('Turn your device sideways')}</b>
+                    <span>{t('The table plays in landscape only. Rotate your phone or tablet to keep playing.')}</span>
                     <button type="button" className="sx-btn-s" onClick={() => navigate('/')}>
-                        Back to lobby
+                        {t('Back to lobby')}
                     </button>
                 </div>
             )}
@@ -2776,7 +2880,7 @@ function BoardCard({
                 counters={plusCounters(card.counters)}
                 playable={playable}
                 selected={selected}
-                title={card.name}
+                title={cardName(card.name)}
                 onClick={onTap}
                 onHold={onHold}
                 onHoldEnd={onHoldEnd}
@@ -2813,7 +2917,9 @@ function HoverPreview({ hidden, sleeveOf }: { hidden: boolean; sleeveOf: (seat: 
 /** What the engine adds to "Declare blockers · …": a rule the blocks break, or "no block worth making". */
 function blockProblem(title: string): string | null {
     const match = /^Declare blockers · (.+)$/.exec(title.trim());
-    return match ? `${match[1][0].toUpperCase()}${match[1].slice(1)}.` : null;
+    if (!match) return null;
+    const problem = serverText(match[1]);
+    return `${problem[0].toUpperCase()}${problem.slice(1)}.`;
 }
 
 function blockerNameFromTitle(title: string): string | null {
@@ -2840,7 +2946,7 @@ function ZoneViewer({
     const shownCards = q ? cards.filter((card) => card.name.toLowerCase().includes(q)) : cards;
     const shownDeck = decklist?.filter((entry) => !q || entry.name.toLowerCase().includes(q)) ?? null;
     const isDeck = decklist != null;
-    const emptyText = isDeck ? 'Your decklist is not shown in this game.' : 'No cards in this zone.';
+    const emptyText = isDeck ? t('Your decklist is not shown in this game.') : t('No cards in this zone.');
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" onClick={onClose}>
             <div
@@ -2851,7 +2957,7 @@ function ZoneViewer({
                     type="button"
                     onClick={onClose}
                     className="absolute top-4 right-4 rounded border border-line-strong bg-surface-2 p-1.5 text-ink-muted hover:text-ink"
-                    title="Close"
+                    title={t('Close')}
                 >
                     <X className="h-4 w-4" />
                 </button>
@@ -2860,8 +2966,8 @@ function ZoneViewer({
                     type="search"
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
-                    placeholder="Search this zone…"
-                    aria-label="Search this zone"
+                    placeholder={t('Search this zone…')}
+                    aria-label={t('Search this zone')}
                     className="mb-4 w-full rounded border border-line bg-surface-2 px-3 py-1.5 text-sm text-ink placeholder:text-ink-faint"
                 />
                 {isDeck && shownDeck ? (
@@ -2870,12 +2976,15 @@ function ZoneViewer({
                             <p className="text-sm text-ink-muted">{emptyText}</p>
                         ) : (
                             shownDeck.map((entry) => (
-                                <div key={entry.name} className="stage-deck-row">
-                                    <span className="stage-deck-name">{entry.name}</span>
+                                <div key={cardName(entry.name)} className="stage-deck-row">
+                                    <span className="stage-deck-name">{cardName(entry.name)}</span>
                                     <span
                                         className={`stage-deck-count${entry.in_library === 0 ? ' stage-deck-gone' : ''}`}
                                     >
-                                        {entry.in_library} of {entry.copies} in library
+                                        {t('{in_library} of {copies} in library', {
+                                            in_library: entry.in_library,
+                                            copies: entry.copies,
+                                        })}
                                     </span>
                                 </div>
                             ))
@@ -2886,14 +2995,14 @@ function ZoneViewer({
                         {cards.length === 0 ? (
                             <p className="text-sm text-ink-muted">{emptyText}</p>
                         ) : shownCards.length === 0 ? (
-                            <p className="text-sm text-ink-muted">No cards match your search.</p>
+                            <p className="text-sm text-ink-muted">{t('No cards match your search.')}</p>
                         ) : (
                             shownCards.map((card) => (
                                 <TableCard
                                     key={card.id}
                                     card={cardFromView(card)}
                                     width={120}
-                                    title={card.name}
+                                    title={cardName(card.name)}
                                     onClick={() => onInspect(card)}
                                 />
                             ))
@@ -2936,7 +3045,7 @@ function CardInspector({
             <div
                 role="dialog"
                 aria-modal="true"
-                aria-label={card.name}
+                aria-label={cardName(card.name)}
                 onClick={(event) => event.stopPropagation()}
                 className="card-inspector relative flex max-h-[calc(100dvh-2rem)] flex-col items-center gap-4"
             >
@@ -2962,7 +3071,7 @@ function CardInspector({
                             type="button"
                             onClick={onClose}
                             autoFocus
-                            aria-label="Close card"
+                            aria-label={t('Close card')}
                             className="absolute -top-3 -right-3 z-30 rounded-full border border-line-strong bg-surface-2 p-1.5 text-ink-muted shadow-lg transition hover:bg-surface-3 hover:text-ink"
                         >
                             <X className="h-4 w-4" />
@@ -3022,28 +3131,43 @@ function CardInspector({
 function payManaHint(prompt: PromptView, nameOf: (cardId: number) => string | null): string {
     const auto = prompt.options.find((o) => o.kind === 'auto_pay');
     const taps = prompt.options.some((o) => o.kind === 'tap_mana');
-    const undo = prompt.options.some((o) => o.kind === 'undo_mana') ? ' Z undoes the last one.' : '';
+    const undo = prompt.options.some((o) => o.kind === 'undo_mana') ? ` ${t('Z undoes the last one.')}` : '';
     const names = (auto?.uses ?? []).map(nameOf).filter((name): name is string => name !== null);
     const autoLine =
-        names.length > 0 ? `Space auto pays with ${names.join(', ')} (outlined in blue).` : 'Press Space to auto pay.';
-    if (taps && auto) return `Tap lands to pay. ${autoLine}${undo}`;
-    if (taps) return `Tap lands to pay.${undo}`;
+        names.length > 0
+            ? t('Space auto pays with {names} (outlined in blue).', { names: names.map(cardName).join(', ') })
+            : t('Press Space to auto pay.');
+    if (taps && auto) return t('Tap lands to pay. {autoLine}{undo}', { autoLine, undo });
+    if (taps) return t('Tap lands to pay.{undo}', { undo });
     if (auto) return `${autoLine}${undo}`;
     if (undo) return undo.trim();
     const refuse = prompt.options.find((o) => o.kind === 'decline');
     return refuse
-        ? `No untapped mana can pay this. Choose "${refuse.label}" below to continue.`
-        : 'No untapped mana can pay this.';
+        ? t('No untapped mana can pay this. Choose "{label}" below to continue.', { label: serverText(refuse.label) })
+        : t('No untapped mana can pay this.');
+}
+
+/** What a replay shows, over its controls: nobody is waited for. */
+function replayLine(view: MatchView, mySeat: number, seatName: (seat: number) => string): string {
+    if (view.finished)
+        return view.winner_seat === null
+            ? t('Draw')
+            : t('{seatName} won the match', { seatName: seatName(view.winner_seat) });
+    if (view.active_seat < 0) return t('Before the first turn');
+    return view.active_seat === mySeat
+        ? t('Your turn')
+        : t("{seatName}'s turn", { seatName: seatName(view.active_seat) });
 }
 
 function statusLine(view: MatchView, mySeat: number, seatName: (seat: number) => string): string {
-    if (view.finished) return 'Game over';
-    if (view.prompt) return view.prompt.title;
-    if (view.status === 'running') return 'Forge is working…';
+    if (view.finished) return t('Game over');
+    if (view.prompt) return serverText(view.prompt.title);
+    if (view.status === 'running') return t('Forge is working…');
     // Someone who watches is told who holds the match up, which can be another seat than the active one.
-    if (mySeat === NO_SEAT && view.waiting_seat !== null) return `${seatName(view.waiting_seat)} is deciding`;
+    if (mySeat === NO_SEAT && view.waiting_seat !== null)
+        return t('{seatName} is deciding', { seatName: seatName(view.waiting_seat) });
     // Forge names no active seat while the opening decisions run; the seats still owing one are not shown here.
-    if (view.active_seat < 0) return 'Waiting for the other players';
-    if (view.active_seat === mySeat) return 'Your turn';
-    return `${seatName(view.active_seat)} is playing`;
+    if (view.active_seat < 0) return t('Waiting for the other players');
+    if (view.active_seat === mySeat) return t('Your turn');
+    return t('{seatName} is playing', { seatName: seatName(view.active_seat) });
 }

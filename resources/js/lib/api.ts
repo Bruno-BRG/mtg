@@ -1,4 +1,6 @@
 import { clearGetCache } from './getCache';
+import { t } from './i18n';
+import { serverText } from './serverText';
 
 /** Thrown for every non-2xx response. `message` is the server's text when it sent one. */
 export class ApiError extends Error {
@@ -136,10 +138,10 @@ export const api = {
 };
 
 /** Human text for an error, using the first field message when the server gives field errors. */
-export function errorMessage(error: unknown, fallback = 'Something went wrong.'): string {
+export function errorMessage(error: unknown, fallback = t('Something went wrong.')): string {
     if (error instanceof ApiError) {
         const first = Object.values(error.errors)[0]?.[0];
-        return first || error.message || fallback;
+        return serverText(first || error.message) || fallback;
     }
-    return error instanceof Error ? error.message : fallback;
+    return error instanceof Error ? serverText(error.message) : fallback;
 }

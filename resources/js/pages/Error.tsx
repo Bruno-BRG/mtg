@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { usePageTitle } from '../lib/useApi';
+import { t } from '../lib/i18n';
 
 interface ErrorPageProps {
     status: number;
@@ -7,7 +8,7 @@ interface ErrorPageProps {
 }
 
 export default function ErrorPage({ status, message }: ErrorPageProps) {
-    usePageTitle(`${status} — ManaForge`);
+    usePageTitle(t('{status} — ManaForge', { status }));
 
     return (
         <div className="flex min-h-screen items-center justify-center bg-void px-6 text-ink">
@@ -18,7 +19,7 @@ export default function ErrorPage({ status, message }: ErrorPageProps) {
                     to="/"
                     className="mt-6 inline-block text-sm font-medium text-ink underline underline-offset-4 hover:text-gold"
                 >
-                    Back to tables
+                    {t('Back to tables')}
                 </Link>
             </main>
         </div>

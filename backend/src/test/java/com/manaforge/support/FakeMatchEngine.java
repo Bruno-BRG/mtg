@@ -7,6 +7,7 @@ import com.manaforge.engine.api.EngineTypes.MatchView;
 import com.manaforge.engine.api.EngineTypes.OptionView;
 import com.manaforge.engine.api.EngineTypes.TableState;
 import com.manaforge.engine.api.MatchEngine;
+import com.manaforge.engine.api.ReplayListener;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -30,6 +31,9 @@ public class FakeMatchEngine implements MatchEngine {
     public record Search(String matchId, int seat, long promptId, String query, int limit) {}
     public Optional<MatchView> changeOnWait = Optional.empty();
     public List<LogLine> transcript = List.of();
+    /** The views each step of a replay carries, seats first and the spectator last. */
+    public List<List<MatchView>> replaySteps = List.of();
+    public RuntimeException replayFailure;
     private final Map<String, MatchView> views = new HashMap<>();
 
     public static MatchView sample(String matchId, long revision, String status, boolean finished) {
@@ -44,6 +48,17 @@ public class FakeMatchEngine implements MatchEngine {
         MatchView view = sample(spec.matchId(), 1, "waiting", false);
         views.put(spec.matchId(), view);
         return view;
+    }
+
+    @Override
+    public void replay(String matchId, ReplayListener listener) {
+        if (replayFailure != null) {
+            throw replayFailure;
+        }
+        for (int i = 0; i < replaySteps.size(); i++) {
+            listener.step(replaySteps.get(i), i, replaySteps.size());
+            listener.turnEnded(i + 1, List.of(List.of(60, 40), List.of()));
+        }
     }
 
     /** The stored view, as seen from the given seat. */

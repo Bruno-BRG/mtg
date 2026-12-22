@@ -56,6 +56,11 @@ final class LearnedPositionValue implements FlatMonteCarloPicker.PositionValue {
         if (opponent == null) {
             return null;
         }
-        return Math.round(model.scale() * model.margin(PositionFeatures.of(game, ai, opponent)));
+        return Math.round(model.scale() * margin(game, ai, opponent));
+    }
+
+    /** The model's log-odds that me, not opponent, wins, from what me could know. */
+    double margin(Game game, Player me, Player opponent) {
+        return model.margin(PositionFeatures.of(game, me, opponent));
     }
 }

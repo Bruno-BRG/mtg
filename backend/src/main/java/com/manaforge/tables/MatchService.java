@@ -21,6 +21,7 @@ import com.manaforge.engine.api.EngineTypes.OptionView;
 import com.manaforge.engine.api.EngineTypes.SeatSpec;
 import com.manaforge.engine.api.MatchEngine;
 import com.manaforge.engine.api.MatchJournal;
+import com.manaforge.engine.tutorial.Tutorial;
 import com.manaforge.tables.MatchRequests.ChoiceRequest;
 import com.manaforge.tables.TableRepository.SeatRow;
 import com.manaforge.web.ApiException;
@@ -86,6 +87,16 @@ public class MatchService {
         this.transactions = transactions;
         this.properties = properties;
         this.tableDecks = tableDecks;
+    }
+
+    /** Opens the tutorial's table and starts its match. */
+    public GameTable startTutorial(AuthPrincipal principal) {
+        if (!catalog.ready()) {
+            throw new EngineUnavailable("The card database is still loading.");
+        }
+        GameTable table = tableService.createTutorial(principal);
+        start(principal, table.code());
+        return table;
     }
 
     public MatchView start(AuthPrincipal principal, String code) {
@@ -189,6 +200,9 @@ public class MatchService {
             throw ApiException.conflict("A match is already running on this table.");
         }
         List<SeatRow> rows = tables.seatRows(table.id());
+        if (Tutorial.FORMAT.equals(table.format())) {
+            return journal(table, rows, Tutorial.seats(seatName(rows.getFirst(), new HashMap<>())), Tutorial.SEED);
+        }
         boolean empty = rows.stream().anyMatch(row -> row.userId() == null && !row.bot());
         boolean noDeck = rows.stream().anyMatch(row -> row.deckId() == null);
         if (empty || noDeck) {
@@ -211,11 +225,15 @@ public class MatchService {
         for (SeatRow row : rows) {
             checkFormat(decksById.get(row.deckId()), cardsByDeck.get(row.deckId()));
         }
+        return journal(table, rows, List.copyOf(seats), RANDOM.nextLong());
+    }
+
+    private MatchRecord journal(GameTable table, List<SeatRow> rows, List<SeatSpec> seats, long seed) {
         MatchRecord record = new MatchRecord(
                 "m_" + UUID.randomUUID().toString().replace("-", ""),
                 table.code(),
-                RANDOM.nextLong(),
-                List.copyOf(seats),
+                seed,
+                seats,
                 "running",
                 Instant.now(),
                 properties.forge().revision(),

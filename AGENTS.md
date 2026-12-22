@@ -8,10 +8,10 @@ The Rust engine and the Laravel/Inertia server were removed. Git keeps them at t
 
 - `forge/`: vendored Forge at `1e586452` (GPL-3.0). Four modules: `forge-core`, `forge-game`, `forge-ai` and `forge-gui`, with the resources they load. The pin and the trim list are in `forge/README.md`.
 - `engine/`: Maven module `com.manaforge.engine`, the Forge host. `engine/src/main/java/com/manaforge/engine/api/` is the contract the backend calls (`MatchEngine`, `EngineCatalog`, `EngineExceptions`, `EngineTypes`). `.../internal/` holds the match runtime, the seat view projection, the engine lock and the Forge wiring.
-- `backend/`: Spring Boot 3.5, Java 21, Maven. Packages: `auth`, `cards`, `config`, `decks`, `mobile` (what the phone app reads: its newest release and the card catalog), `persistence` (the JDBC match journal), `tables` (tables and matches), `web` (shared API types and error mapping). Flyway migrations are in `src/main/resources/db/migration`. `src/main/resources/static` is filled from `dist/` only during the Docker build. Do not commit built assets there.
+- `backend/`: Spring Boot 3.5, Java 21, Maven. Packages: `auth`, `cards`, `config`, `decks`, `draft` (draft and sealed pods), `mobile` (what the phone app reads: its newest release and the card catalog), `persistence` (the JDBC match journal), `tables` (tables and matches), `web` (shared API types and error mapping). Flyway migrations are in `src/main/resources/db/migration`. `src/main/resources/static` is filled from `dist/` only during the Docker build. Do not commit built assets there.
 - `resources/js/`: React and TypeScript front end, with react-router and `fetch`. `resources/css/` and `resources/images/` hold the styles and images. `index.html`, `public/`, `vite.config.ts`, `tsconfig.json` and `package.json` sit at the root.
 - `docs/`: `ARCHITECTURE.md` explains the system with diagrams. `DESIGN.md` maps the design canvas in `docs/design/` to the CSS and pages. `API.md` is the HTTP contract and the source for JSON shapes. `FORGE-JAVA-MIGRATION.md` holds the architecture, the Forge trim policy, the verification gates and the open items.
-- `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `.env.example`: the image and the local stack. `.github/workflows/ci.yml` runs `mvn verify`, `npm run types:check`, `npm run build` and a Docker build on pushes to `main`, `master` and `0.x`, and on pull requests.
+- `Dockerfile`, `docker-compose.yml`, `.dockerignore`, `.env.example`: the image and the local stack. `.github/workflows/ci.yml` runs `mvn verify`, `npm run types:check`, `npm run i18n:check`, `npm run build` and a Docker build on pushes to `main`, `master` and `0.x`, and on pull requests.
 - Local only, all gitignored: `import/database.sqlite` (the card catalog), `data/` and `backend/data/` (H2 files and the card image cache), and `dist/` (Vite output).
 
 ## Commands
@@ -28,6 +28,7 @@ Front end, from the repo root:
 
 - `npm ci`, then `npm run dev`: Vite on port 5173, proxying `/api` to 8080.
 - `npm run types:check`: TypeScript without emit.
+- `npm run i18n:check`: every text of the pages has its Portuguese in `lib/locales/pt-BR.ts`, and no translation is left over.
 - `npm run build`: writes `dist/`.
 - `npm run check` lints and checks formatting; `npm run check:fix` fixes. On Windows with `core.autocrlf=true`, the working copies are CRLF and the formatter reports every file. Check only the files you changed, for example `npx vp check <files>`.
 
@@ -48,7 +49,7 @@ Stack:
 - Restart recovery replays the journal: seed, every seat's deck and kind (person or bot), Forge revision and accepted choices with their seat and `optionKey`. If a replayed prompt does not match its recorded `optionKey`, the match is marked `error`. Never resume a match on a different game.
 - Deck checks run before any engine work. `EngineCatalog.unresolved` lists card names Forge cannot resolve. The engine also requires 7 to 250 mainboard cards, one or two commanders in a Commander deck, two to four seats each with a deck, and decks of one kind (all Commander or none). Failures answer `422`.
 - Deck formats follow the official rules through `EngineCatalog.formatReport`, which uses Forge's `DeckFormat` and `GameFormat`. `DeckService` refuses card writes that break copy limits or the card pool (`422`, `errors.cards`). `MatchService.start` refuses a deck that is not legal in its own format (size, sideboard, commander, colour identity). Basic lands count as Wastes in the colour check, because the rules give them no colour identity. `casual` has no rules.
-- Supported formats are constructed and Commander, with two to four seats. Each seat is a person or the Forge bot. The engine picks the game type from the commander zone, not from the format name. Add a format only after its checks and browser tests pass.
+- Supported formats are constructed, Commander and Limited (decks from a draft or sealed pod), with two to four seats. Each seat is a person or the Forge bot. The engine picks the game type from the commander zone, not from the format name. Add a format only after its checks and browser tests pass.
 - Before calling a migration step done, run the verification gates in `docs/FORGE-JAVA-MIGRATION.md`.
 
 ### Known gaps

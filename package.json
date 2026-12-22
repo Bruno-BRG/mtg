@@ -6,6 +6,7 @@
         "dev": "vp dev",
         "build": "vp build",
         "types:check": "tsc --noEmit",
+        "i18n:check": "node scripts/i18n-check.mjs",
         "check": "vp check",
         "check:fix": "vp check --fix"
     },

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { t } from './i18n';
 
 /** How much the table and the pages may draw. `auto` picks one from the device. */
 export type PerformanceMode = 'auto' | 'high' | 'balanced' | 'light';
@@ -8,23 +9,23 @@ export type PerformanceLevel = Exclude<PerformanceMode, 'auto'>;
 export const PERFORMANCE_MODES: { id: PerformanceMode; name: string; description: string }[] = [
     {
         id: 'auto',
-        name: 'Auto',
-        description: 'Balanced on tablets and phones, full on a computer.',
+        name: t('Auto'),
+        description: t('Balanced on tablets and phones, full on a computer.'),
     },
     {
         id: 'high',
-        name: 'High',
-        description: 'Every glow, hologram, foil and tilt.',
+        name: t('High'),
+        description: t('Every glow, hologram, foil and tilt.'),
     },
     {
         id: 'balanced',
-        name: 'Balanced',
-        description: 'Glows hold still, no blur. Keeps the tilted table.',
+        name: t('Balanced'),
+        description: t('Glows hold still, no blur. Keeps the tilted table.'),
     },
     {
         id: 'light',
-        name: 'Light',
-        description: 'Top-down table, art-only cards, no overlays. For tablets and older devices.',
+        name: t('Light'),
+        description: t('Top-down table, art-only cards, no overlays. For tablets and older devices.'),
     },
 ];
 

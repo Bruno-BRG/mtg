@@ -10,25 +10,28 @@ import { ProxyCard, type ProxyCardArtMode } from '../../components/ProxyCard';
 import { useCardArtMode } from '../../lib/cardArt';
 import { FINISH_OPTIONS } from '../../lib/cosmetics';
 import type { Card, CardFinish } from '../../types/mtg';
+import { cardName, cardSearchLanguage, cardType } from '../../lib/cardWords';
+import { t } from '../../lib/i18n';
+import { codeName } from '../../lib/labels';
 
 /** What the catalog shows before anyone searches. */
 const DEFAULT_QUERY = 'is:commander order:edhrec';
 
 const QUICK_FILTERS = [
-    { label: 'Popular commanders', q: 'is:commander order:edhrec' },
-    { label: 'Mythic dragons', q: 't:dragon r:mythic' },
-    { label: 'Cheap instants', q: 't:instant cmc<=2 order:edhrec' },
-    { label: 'Mana rocks', q: 't:artifact o:mana order:edhrec' },
-    { label: 'Dual lands', q: 't:land produces>=2 order:edhrec' },
-    { label: 'Planeswalkers', q: 't:planeswalker order:edhrec' },
+    { label: t('Popular commanders'), q: 'is:commander order:edhrec' },
+    { label: t('Mythic dragons'), q: 't:dragon r:mythic' },
+    { label: t('Cheap instants'), q: 't:instant cmc<=2 order:edhrec' },
+    { label: t('Mana rocks'), q: 't:artifact o:mana order:edhrec' },
+    { label: t('Dual lands'), q: 't:land produces>=2 order:edhrec' },
+    { label: t('Planeswalkers'), q: 't:planeswalker order:edhrec' },
 ];
 
 export default function CardsIndex() {
-    usePageTitle('Cards — ManaForge');
+    usePageTitle(t('Cards — ManaForge'));
     const [params, setParams] = useSearchParams();
     const query = params.get('q') ?? '';
     const results = useApi<{ data: Card[] }>(
-        `/api/cards/search?q=${encodeURIComponent(query.trim() || DEFAULT_QUERY)}&per_page=24`,
+        `/api/cards/search?q=${encodeURIComponent(query.trim() || DEFAULT_QUERY)}&per_page=24${cardSearchLanguage()}`,
     );
     const cards = results.data?.data ?? [];
 
@@ -52,8 +55,8 @@ export default function CardsIndex() {
         <AppLayout>
             <div className="sx-row sx-between sx-mb">
                 <div className="sx-col" style={{ gap: 4 }}>
-                    <h1 className="sx-h1">Cards</h1>
-                    <p className="sx-muted">Every Magic card, searchable by name or Scryfall syntax.</p>
+                    <h1 className="sx-h1">{t('Cards')}</h1>
+                    <p className="sx-muted">{t('Every Magic card, searchable by name or Scryfall syntax.')}</p>
                 </div>
 
                 {/* Preview Controls: Art Mode & Compact Finish Select */}
@@ -64,20 +67,20 @@ export default function CardsIndex() {
                             onClick={() => setArtMode('framed')}
                             className={artMode === 'framed' ? 'on' : ''}
                         >
-                            Proxy frame
+                            {t('Proxy frame')}
                         </button>
                         <button
                             type="button"
                             onClick={() => setArtMode('full')}
                             className={artMode === 'full' ? 'on' : ''}
                         >
-                            Full card
+                            {t('Full card')}
                         </button>
                     </div>
 
                     <CustomSelect
-                        label="Preview Finish"
-                        prefix="Finish:"
+                        label={t('Preview Finish')}
+                        prefix={t('Finish:')}
                         value={activeFinish}
                         onChange={(v) => setActiveFinish(v as CardFinish)}
                         options={FINISH_OPTIONS.map((f) => ({ value: f.id, label: f.name }))}
@@ -94,11 +97,11 @@ export default function CardsIndex() {
                         type="text"
                         value={searchText}
                         onChange={(e) => setSearchText(e.target.value)}
-                        placeholder="Sol Ring, Atraxa, c:ur t:instant…"
+                        placeholder={t('Sol Ring, Atraxa, c:ur t:instant…')}
                     />
                 </label>
                 <button type="submit" className="sx-btn-p" style={{ width: 120, height: 48 }}>
-                    Search
+                    {t('Search')}
                 </button>
             </form>
 
@@ -128,14 +131,14 @@ export default function CardsIndex() {
                     role="alert"
                     className="rounded-lg border border-dashed border-line py-16 text-center text-sm text-danger"
                 >
-                    {errorMessage(results.error, 'The catalog could not be searched.')}
+                    {errorMessage(results.error, t('The catalog could not be searched.'))}
                 </p>
             ) : results.loading && cards.length === 0 ? (
-                <p className="py-16 text-center text-sm text-ink-muted">Searching…</p>
+                <p className="py-16 text-center text-sm text-ink-muted">{t('Searching…')}</p>
             ) : cards.length === 0 ? (
                 <div className="rounded-lg border border-dashed border-line py-16 text-center">
-                    <p className="text-base font-semibold text-ink">No cards found.</p>
-                    <p className="mt-1 text-xs text-ink-muted">Try a different name or filter.</p>
+                    <p className="text-base font-semibold text-ink">{t('No cards found.')}</p>
+                    <p className="mt-1 text-xs text-ink-muted">{t('Try a different name or filter.')}</p>
                 </div>
             ) : (
                 <div className="sx-cardgrid sx-cardgrid-live">
@@ -169,7 +172,7 @@ export default function CardsIndex() {
                         <button
                             type="button"
                             onClick={() => setSelectedCard(null)}
-                            aria-label="Close card inspector"
+                            aria-label={t('Close card inspector')}
                             className="sx-iconbtn"
                             style={{ position: 'absolute', right: 16, top: 16 }}
                         >
@@ -194,18 +197,20 @@ export default function CardsIndex() {
                                         {selectedCard.rarity && (
                                             <>
                                                 <span className="text-line-strong">•</span>
-                                                <span>{selectedCard.rarity}</span>
+                                                <span>{codeName(selectedCard.rarity)}</span>
                                             </>
                                         )}
                                     </div>
 
                                     <div className="mt-1.5 flex flex-wrap items-center justify-between gap-3">
-                                        <h2 className="text-2xl font-semibold text-ink">{selectedCard.name}</h2>
+                                        <h2 className="text-2xl font-semibold text-ink">
+                                            {cardName(selectedCard.name)}
+                                        </h2>
                                         {selectedCard.mana_cost && <ManaCost cost={selectedCard.mana_cost} size="md" />}
                                     </div>
 
                                     <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                                        <p className="text-sm font-medium text-ink-muted">{selectedCard.type_line}</p>
+                                        <p className="text-sm font-medium text-ink-muted">{cardType(selectedCard)}</p>
                                         {selectedCard.power !== null &&
                                         selectedCard.toughness !== null &&
                                         selectedCard.power !== '' &&
@@ -215,7 +220,7 @@ export default function CardsIndex() {
                                             </span>
                                         ) : selectedCard.loyalty ? (
                                             <span className="rounded border border-line-strong bg-surface-2 px-2.5 py-0.5 text-xs font-bold tracking-wide text-gold">
-                                                Loyalty {selectedCard.loyalty}
+                                                {t('Loyalty {loyalty}', { loyalty: selectedCard.loyalty })}
                                             </span>
                                         ) : null}
                                     </div>
@@ -224,11 +229,13 @@ export default function CardsIndex() {
 
                             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
                                 <p className="text-xs text-ink-faint">
-                                    {selectedCard.artist ? `Illustrated by ${selectedCard.artist}` : ''}
+                                    {selectedCard.artist
+                                        ? t('Illustrated by {artist}', { artist: selectedCard.artist })
+                                        : ''}
                                 </p>
 
                                 <label className="inline-flex items-center gap-2 rounded border border-line bg-surface-2 px-3 py-1.5 text-xs text-ink-muted">
-                                    <span>Finish:</span>
+                                    <span>{t('Finish:')}</span>
                                     <CustomSelect
                                         value={String(modalFinish)}
                                         onChange={(v) => setModalFinish(v as CardFinish)}
@@ -236,7 +243,7 @@ export default function CardsIndex() {
                                             value: String(f.id),
                                             label: String(f.name),
                                         }))}
-                                        label={'Modal Card Finish'}
+                                        label={t('Modal Card Finish')}
                                     />
                                 </label>
                             </div>

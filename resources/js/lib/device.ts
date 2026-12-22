@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { t } from './i18n';
 
 /** The layout the page is drawn for. `desktop` is the stylesheet as written. */
 export type DeviceClass = 'phone' | 'tablet' | 'desktop';
@@ -16,23 +17,23 @@ export interface DeviceInfo {
 export const DEVICE_OPTIONS: { id: DeviceSetting; name: string; description: string }[] = [
     {
         id: 'auto',
-        name: 'Auto',
-        description: 'Picks the layout from the screen and touch input.',
+        name: t('Auto'),
+        description: t('Picks the layout from the screen and touch input.'),
     },
     {
         id: 'phone',
-        name: 'Phone',
-        description: 'Compact layout for small touch screens.',
+        name: t('Phone'),
+        description: t('Compact layout for small touch screens.'),
     },
     {
         id: 'tablet',
-        name: 'Tablet',
-        description: 'Touch layout for larger screens.',
+        name: t('Tablet'),
+        description: t('Touch layout for larger screens.'),
     },
     {
         id: 'desktop',
-        name: 'Desktop',
-        description: 'The computer layout.',
+        name: t('Desktop'),
+        description: t('The computer layout.'),
     },
 ];
 

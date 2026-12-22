@@ -207,6 +207,14 @@ export const tableSounds = {
         playTone(140 - weight * 70, 0.35 + weight * 0.4, 'sine', 0.1 + weight * 0.08, 40, 0.28);
         sweep(900, 120, 0.4 + weight * 0.3, 0.08 + weight * 0.1, 0.01, 0.28);
     },
+    /** A commander taking the table: a low drum and rush under a chord in the voice of its colour. */
+    commander(color: string) {
+        playTone(65, 0.9, 'sine', 0.16, 38);
+        sweep(200, 3400, 0.5, 0.14, 0.3);
+        sweep(1400, 160, 0.8, 0.12, 0.01, 0.3);
+        this.cast(color, 0.22);
+        [196, 293.66, 392].forEach((f) => playTone(f, 1.1, 'triangle', 0.035, undefined, 0.26));
+    },
     /** A permanent cracking apart. */
     destroy() {
         sweep(6000, 1500, 0.12, 0.18, 0.002);

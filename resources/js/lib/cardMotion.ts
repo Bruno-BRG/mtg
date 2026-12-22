@@ -32,6 +32,7 @@ export type AnimationSpeed = 'normal' | 'fast';
 
 const SPEED_KEY = 'manaforge.animationSpeed';
 const ONCE_KEY = 'manaforge.bigAnimationsOnce';
+const COMMANDER_KEY = 'manaforge.commanderEntrance';
 
 function readStored(key: string): string | null {
     try {
@@ -51,6 +52,7 @@ function store(key: string, value: string) {
 
 let speed: AnimationSpeed = readStored(SPEED_KEY) === 'fast' ? 'fast' : 'normal';
 let bigOnce = readStored(ONCE_KEY) === 'true';
+let commanderEntrance = readStored(COMMANDER_KEY) !== 'false';
 
 export function readAnimationSpeed(): AnimationSpeed {
     return speed;
@@ -75,15 +77,29 @@ export function setBigAnimationsOnce(value: boolean) {
     store(ONCE_KEY, String(value));
 }
 
+/** Whether a commander entering the battlefield takes the table for a moment. On unless the player turned it off. */
+export function readCommanderEntrance(): boolean {
+    return commanderEntrance;
+}
+
+export function setCommanderEntrance(value: boolean) {
+    commanderEntrance = value;
+    store(COMMANDER_KEY, String(value));
+}
+
 /** The card names each big animation has already shown, per match. */
 const shown = new Map<string, Set<string>>();
 
 /**
- * Whether a big animation (a drawn card held up in the middle, a played card's arc, an opponent's spell shown large)
- * plays for this card. Always, unless the player chose to see each one only the first time a card name does it in a
+ * Whether a big animation (a drawn card held up in the middle, a played card's arc, an opponent's spell shown large, a
+ * commander's entrance) plays for this card. Always, unless the player chose to see each one only the first time a card name does it in a
  * match, as Master Duel offers.
  */
-export function bigAnimationFor(matchId: string, kind: 'draw' | 'play' | 'reveal', name: string | undefined): boolean {
+export function bigAnimationFor(
+    matchId: string,
+    kind: 'draw' | 'play' | 'reveal' | 'commander',
+    name: string | undefined,
+): boolean {
     if (!bigOnce || name === undefined) return true;
     const key = `${matchId}|${kind}`;
     let names = shown.get(key);

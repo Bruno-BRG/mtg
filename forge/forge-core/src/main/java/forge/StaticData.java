@@ -286,6 +286,20 @@ public class StaticData {
         }
     }
 
+    /** With lazy card loading, reads the cards of one edition, so that a search of the database finds all of them. */
+    public void ensureEditionLoaded(String code) {
+        if (allCardsLoaded || !cardReader.isLoadingCardsLazily()) {
+            return;
+        }
+        CardEdition edition = editions.get(code);
+        if (edition == null) {
+            return;
+        }
+        for (CardEdition.EditionEntry card : edition.getAllCardsInSet()) {
+            commonCards.getAllCards(card.name());
+        }
+    }
+
     private void loadAllCardsEntry(CardRules rules) {
         final String cardName = rules.getPreInitName();
         if (commonCards.getRules(cardName, false) != null || variantCards.getRules(cardName, false) != null) {

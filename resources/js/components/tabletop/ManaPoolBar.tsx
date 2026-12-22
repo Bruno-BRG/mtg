@@ -1,6 +1,7 @@
 import React from 'react';
 import { RotateCcw } from 'lucide-react';
 import { ManaPip } from '../ManaSymbols';
+import { t } from '../../lib/i18n';
 
 export type ManaColor = 'W' | 'U' | 'B' | 'R' | 'G' | 'C';
 
@@ -18,12 +19,12 @@ export const EMPTY_MANA_POOL: ManaPool = {
 };
 
 const COLOR_LABELS: Record<ManaColor, string> = {
-    W: 'White',
-    U: 'Blue',
-    B: 'Black',
-    R: 'Red',
-    G: 'Green',
-    C: 'Colorless',
+    W: t('White'),
+    U: t('Blue'),
+    B: t('Black'),
+    R: t('Red'),
+    G: t('Green'),
+    C: t('Colorless'),
 };
 
 interface ManaPoolBarProps {
@@ -39,10 +40,10 @@ export function FloatingMana({ manaPool, className = '' }: { manaPool: ManaPool;
     return (
         <div
             className={`flex flex-wrap items-center gap-2 rounded border border-gold-deep/60 bg-surface-2 px-2 py-1 ${className}`}
-            title="Mana floating now"
+            title={t('Mana floating now')}
             data-floating-mana=""
         >
-            <span className="text-[10px] font-semibold tracking-wider text-gold-soft uppercase">Pool</span>
+            <span className="text-[10px] font-semibold tracking-wider text-gold-soft uppercase">{t('Pool')}</span>
             {floating.map((color) => (
                 <span key={color} className="flex items-center gap-1 text-xs font-bold text-ink tabular-nums">
                     <ManaPip symbol={color} size="sm" />
@@ -59,7 +60,9 @@ export const ManaPoolBar: React.FC<ManaPoolBarProps> = ({ manaPool, onAdjust, on
     return (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-surface-1 px-3 py-2">
             <div className="flex items-center gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Mana Pool</span>
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                    {t('Mana Pool')}
+                </span>
                 <span
                     className={`rounded border px-2 py-0.5 text-[10px] font-bold ${
                         totalMana > 0 ? 'border-gold bg-gold text-gold-ink' : 'border-line bg-surface-2 text-ink-faint'
@@ -91,7 +94,7 @@ export const ManaPoolBar: React.FC<ManaPoolBarProps> = ({ manaPool, onAdjust, on
                                 }}
                                 title={
                                     onAdjust
-                                        ? `${COLOR_LABELS[color]}: left-click +1 • right-click -1`
+                                        ? t('{value}: left-click +1 • right-click -1', { value: COLOR_LABELS[color] })
                                         : COLOR_LABELS[color]
                                 }
                                 className="flex items-center gap-1.5 rounded px-1 py-0.5 text-xs font-bold text-ink"
@@ -109,7 +112,7 @@ export const ManaPoolBar: React.FC<ManaPoolBarProps> = ({ manaPool, onAdjust, on
                                 <button
                                     type="button"
                                     onClick={() => onAdjust?.(color, -1)}
-                                    title={`Remove 1 ${COLOR_LABELS[color]}`}
+                                    title={t('Remove 1 {value}', { value: COLOR_LABELS[color] })}
                                     className="rounded px-1 text-[10px] font-bold text-ink-muted hover:bg-[#2a1215] hover:text-[#fda4af]"
                                 >
                                     -
@@ -127,7 +130,7 @@ export const ManaPoolBar: React.FC<ManaPoolBarProps> = ({ manaPool, onAdjust, on
                 className="flex items-center gap-1 rounded border border-line-strong bg-surface-2 px-2.5 py-1.5 text-[11px] font-semibold text-ink transition hover:border-[#7f1d1d] hover:bg-[#2a1215] hover:text-[#fda4af] disabled:cursor-not-allowed disabled:opacity-40"
             >
                 <RotateCcw className="h-3 w-3" />
-                Clear Mana
+                {t('Clear Mana')}
             </button>
         </div>
     );

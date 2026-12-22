@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import type { Card, DeckCardWithCard } from '../types/mtg';
 import { isLandType } from './cardType';
+import { t } from './i18n';
 
 export type ManaColor = 'W' | 'U' | 'B' | 'R' | 'G' | 'C';
 
@@ -404,28 +405,28 @@ function evaluateGaugeStatus(
 const BRACKET_META: Record<BracketNumber, { roman: BracketRoman; label: string; playsLike: string }> = {
     1: {
         roman: 'I',
-        label: 'Exhibition',
-        playsLike: 'Theme- and lore-driven table focused on casual fun without competitive pressure.',
+        label: t('Exhibition'),
+        playsLike: t('Theme- and lore-driven table focused on casual fun without competitive pressure.'),
     },
     2: {
         roman: 'II',
-        label: 'Core',
-        playsLike: 'Comparable to a modern, well-structured Commander Precon.',
+        label: t('Core'),
+        playsLike: t('Comparable to a modern, well-structured Commander Precon.'),
     },
     3: {
         roman: 'III',
-        label: 'Upgraded',
-        playsLike: 'Focused deck with strong synergies, efficient interaction, and a few Game Changers.',
+        label: t('Upgraded'),
+        playsLike: t('Focused deck with strong synergies, efficient interaction, and a few Game Changers.'),
     },
     4: {
         roman: 'IV',
-        label: 'Optimized',
-        playsLike: 'High-power build featuring tutors, fast mana, and explosive win conditions.',
+        label: t('Optimized'),
+        playsLike: t('High-power build featuring tutors, fast mana, and explosive win conditions.'),
     },
     5: {
         roman: 'V',
         label: 'cEDH',
-        playsLike: 'Tuned for the competitive meta: maximum speed, compact combos, and free interaction.',
+        playsLike: t('Tuned for the competitive meta: maximum speed, compact combos, and free interaction.'),
     },
 };
 
@@ -635,79 +636,104 @@ export function analyzeDeck(cards: DeckCardWithCard[], format: string): DeckAnal
 
     const reasons: string[] = [];
     if (gameChangers.length > 0) {
-        reasons.push(`${gameChangers.length} Game Changer${gameChangers.length > 1 ? 's' : ''} detected`);
+        reasons.push(
+            gameChangers.length > 1
+                ? t('{count} Game Changers detected', { count: gameChangers.length })
+                : t('{count} Game Changer detected', { count: gameChangers.length }),
+        );
     } else {
-        reasons.push('No listed Game Changers');
+        reasons.push(t('No listed Game Changers'));
     }
     if (completeCombos.length > 0) {
-        reasons.push(`${completeCombos.length} complete 2-card combo${completeCombos.length > 1 ? 's' : ''}`);
+        reasons.push(
+            completeCombos.length > 1
+                ? t('{count} complete 2-card combos', { count: completeCombos.length })
+                : t('{count} complete 2-card combo', { count: completeCombos.length }),
+        );
     }
     if (fastMana.length > 0) {
-        reasons.push(`${fastMana.length} fast mana piece${fastMana.length > 1 ? 's' : ''}`);
+        reasons.push(
+            fastMana.length > 1
+                ? t('{count} fast mana pieces', { count: fastMana.length })
+                : t('{count} fast mana piece', { count: fastMana.length }),
+        );
     }
     if (roleCounts.tutors > 0) {
         reasons.push(`${roleCounts.tutors} non-land tutor${roleCounts.tutors > 1 ? 's' : ''}`);
     }
     if (massLandDenial.length > 0) {
-        reasons.push(`${massLandDenial.length} mass land denial (MLD) effect${massLandDenial.length > 1 ? 's' : ''}`);
+        reasons.push(
+            massLandDenial.length > 1
+                ? t('{count} mass land denial (MLD) effects', { count: massLandDenial.length })
+                : t('{count} mass land denial (MLD) effect', { count: massLandDenial.length }),
+        );
     }
     if (extraTurns.length > 0) {
-        reasons.push(`${extraTurns.length} extra turn spell${extraTurns.length > 1 ? 's' : ''}`);
+        reasons.push(
+            extraTurns.length > 1
+                ? t('{count} extra turn spells', { count: extraTurns.length })
+                : t('{count} extra turn spell', { count: extraTurns.length }),
+        );
     }
     if (nonLandCount > 0) {
-        reasons.push(`Average CMC of ${averageCmc.toFixed(2)}`);
+        reasons.push(t('Average CMC of {averageCmc}', { averageCmc: averageCmc.toFixed(2) }));
     }
 
+    // A drafted deck has 40 cards, 23 of them spells.
+    const limited = normalizedFormat === 'limited';
+    const [landMin, landMax, drawMin, drawMax, removalMin, removalMax] = limited
+        ? [16, 18, 1, 5, 3, 8]
+        : [21, 25, 4, 8, 6, 10];
     const roleGauges: RoleGauge[] = isCommanderFormat
         ? [
               {
                   role: 'lands',
-                  label: 'Lands',
+                  label: t('Lands'),
                   count: roleCounts.lands,
                   minTarget: 35,
                   maxTarget: 38,
                   status: evaluateGaugeStatus(roleCounts.lands, 35, 38, 32, 42),
-                  description: 'Recommended mana base: 35–38 lands for a 100-card deck.',
+                  description: t('Recommended mana base: 35–38 lands for a 100-card deck.'),
               },
               {
                   role: 'ramp',
-                  label: 'Ramp',
+                  label: t('Ramp'),
                   count: roleCounts.ramp,
                   minTarget: 10,
                   maxTarget: 13,
                   status: evaluateGaugeStatus(roleCounts.ramp, 10, 13, 7),
-                  description: 'Mana acceleration (rocks, dorks, rituals, and land ramp).',
+                  description: t('Mana acceleration (rocks, dorks, rituals, and land ramp).'),
               },
               {
                   role: 'draw',
-                  label: 'Card Draw',
+                  label: t('Card Draw'),
                   count: roleCounts.draw,
                   minTarget: 9,
                   maxTarget: 12,
                   status: evaluateGaugeStatus(roleCounts.draw, 9, 12, 6),
-                  description: 'Draw engines and card advantage to keep your hand full.',
+                  description: t('Draw engines and card advantage to keep your hand full.'),
               },
               {
                   role: 'removal',
-                  label: 'Targeted Removal',
+                  label: t('Targeted Removal'),
                   count: roleCounts.removal,
                   minTarget: 7,
                   maxTarget: 10,
                   status: evaluateGaugeStatus(roleCounts.removal, 7, 10, 4),
-                  description: 'Direct answers to threats and combo pieces.',
+                  description: t('Direct answers to threats and combo pieces.'),
               },
               {
                   role: 'wipes',
-                  label: 'Board Wipes',
+                  label: t('Board Wipes'),
                   count: roleCounts.wipes,
                   minTarget: 2,
                   maxTarget: 4,
                   status: evaluateGaugeStatus(roleCounts.wipes, 2, 4, 1, 6),
-                  description: 'Mass removal to reset unfavorable boards.',
+                  description: t('Mass removal to reset unfavorable boards.'),
               },
               {
                   role: 'tutors',
-                  label: 'Tutors',
+                  label: t('Tutors'),
                   count: roleCounts.tutors,
                   minTarget: bracket >= 4 ? 4 : bracket === 3 ? 1 : 0,
                   maxTarget: bracket >= 4 ? 10 : bracket === 3 ? 3 : 1,
@@ -717,63 +743,67 @@ export function analyzeDeck(cards: DeckCardWithCard[], format: string): DeckAnal
                           : bracket >= 4 && roleCounts.tutors < 3
                             ? 'warn'
                             : 'ok',
-                  description: 'Reduces variance; high impact on Bracket placement.',
+                  description: t('Reduces variance; high impact on Bracket placement.'),
               },
           ]
         : [
               {
                   role: 'lands',
-                  label: 'Lands',
+                  label: t('Lands'),
                   count: roleCounts.lands,
-                  minTarget: 21,
-                  maxTarget: 25,
-                  status: evaluateGaugeStatus(roleCounts.lands, 21, 25, 18, 28),
-                  description: 'Recommended base of 21–25 lands for 60-card formats.',
+                  minTarget: landMin,
+                  maxTarget: landMax,
+                  status: evaluateGaugeStatus(roleCounts.lands, landMin, landMax, landMin - 3, landMax + 3),
+                  description: limited
+                      ? t('Most 40-card decks play 17 lands.')
+                      : t('Recommended base of 21–25 lands for 60-card formats.'),
               },
               {
                   role: 'ramp',
-                  label: 'Ramp',
+                  label: t('Ramp'),
                   count: roleCounts.ramp,
                   minTarget: 0,
                   maxTarget: 8,
                   status: roleCounts.ramp > 10 ? 'warn' : 'ok',
-                  description: 'Optional in 60-card decks; mainly for Big Mana archetypes.',
+                  description: limited
+                      ? t('Optional in 40-card decks; helps to play a third color.')
+                      : t('Optional in 60-card decks; mainly for Big Mana archetypes.'),
               },
               {
                   role: 'draw',
-                  label: 'Card Draw',
+                  label: t('Card Draw'),
                   count: roleCounts.draw,
-                  minTarget: 4,
-                  maxTarget: 8,
-                  status: evaluateGaugeStatus(roleCounts.draw, 4, 8, 2),
-                  description: 'Cantrips and card advantage for consistency.',
+                  minTarget: drawMin,
+                  maxTarget: drawMax,
+                  status: evaluateGaugeStatus(roleCounts.draw, drawMin, drawMax, Math.floor(drawMin / 2)),
+                  description: t('Cantrips and card advantage for consistency.'),
               },
               {
                   role: 'removal',
-                  label: 'Targeted Removal',
+                  label: t('Targeted Removal'),
                   count: roleCounts.removal,
-                  minTarget: 6,
-                  maxTarget: 10,
-                  status: evaluateGaugeStatus(roleCounts.removal, 6, 10, 3),
-                  description: 'Cheap interaction to answer early threats.',
+                  minTarget: removalMin,
+                  maxTarget: removalMax,
+                  status: evaluateGaugeStatus(roleCounts.removal, removalMin, removalMax, Math.floor(removalMin / 2)),
+                  description: t('Cheap interaction to answer early threats.'),
               },
               {
                   role: 'wipes',
-                  label: 'Board Wipes',
+                  label: t('Board Wipes'),
                   count: roleCounts.wipes,
                   minTarget: 0,
                   maxTarget: 3,
                   status: roleCounts.wipes > 4 ? 'warn' : 'ok',
-                  description: 'Sweepers tailored to Control or Midrange game plans.',
+                  description: t('Sweepers tailored to Control or Midrange game plans.'),
               },
               {
                   role: 'tutors',
-                  label: 'Tutors',
+                  label: t('Tutors'),
                   count: roleCounts.tutors,
                   minTarget: 0,
                   maxTarget: 4,
                   status: 'ok',
-                  description: 'Targeted search effects for key pieces.',
+                  description: t('Targeted search effects for key pieces.'),
               },
           ];
 
@@ -783,8 +813,8 @@ export function analyzeDeck(cards: DeckCardWithCard[], format: string): DeckAnal
     if (totalCards === 0) {
         tuningTips.push({
             severity: 'warn',
-            title: 'Empty deck',
-            detail: 'Add cards to the Mainboard to calculate Bracket, mana curve, and tuning recommendations.',
+            title: t('Empty deck'),
+            detail: t('Add cards to the Mainboard to calculate Bracket, mana curve, and tuning recommendations.'),
         });
     } else {
         // Land and hand probability tips
@@ -793,14 +823,25 @@ export function analyzeDeck(cards: DeckCardWithCard[], format: string): DeckAnal
             if (landGauge.count < landGauge.minTarget) {
                 tuningTips.push({
                     severity: landGauge.status,
-                    title: `Low land count (${landGauge.count}/${landGauge.minTarget})`,
-                    detail: `Your odds of opening 2+ lands are ${openingHand.prob2PlusLands.toFixed(1)}%. Add ${landGauge.minTarget - landGauge.count} lands to avoid mana screw.`,
+                    title: t('Low land count ({count}/{minTarget})', {
+                        count: landGauge.count,
+                        minTarget: landGauge.minTarget,
+                    }),
+                    detail: t('Your odds of opening 2+ lands are {value}%. Add {value2} lands to avoid mana screw.', {
+                        value: openingHand.prob2PlusLands.toFixed(1),
+                        value2: landGauge.minTarget - landGauge.count,
+                    }),
                 });
             } else {
                 tuningTips.push({
                     severity: landGauge.status,
-                    title: `High land count (${landGauge.count}/${landGauge.maxTarget})`,
-                    detail: `You can trim ${landGauge.count - landGauge.maxTarget} lands for higher-impact spells or card draw.`,
+                    title: t('High land count ({count}/{maxTarget})', {
+                        count: landGauge.count,
+                        maxTarget: landGauge.maxTarget,
+                    }),
+                    detail: t('You can trim {value} lands for higher-impact spells or card draw.', {
+                        value: landGauge.count - landGauge.maxTarget,
+                    }),
                 });
             }
         }
@@ -809,8 +850,13 @@ export function analyzeDeck(cards: DeckCardWithCard[], format: string): DeckAnal
         if (rampGauge && rampGauge.status !== 'ok' && rampGauge.count < rampGauge.minTarget) {
             tuningTips.push({
                 severity: rampGauge.status,
-                title: `Low mana acceleration (${rampGauge.count}/${rampGauge.minTarget})`,
-                detail: `Add ${rampGauge.minTarget - rampGauge.count} more mana rocks (Arcane Signet, Signets/Talismans) or 2-mana ramp.`,
+                title: t('Low mana acceleration ({count}/{minTarget})', {
+                    count: rampGauge.count,
+                    minTarget: rampGauge.minTarget,
+                }),
+                detail: t('Add {value} more mana rocks (Arcane Signet, Signets/Talismans) or 2-mana ramp.', {
+                    value: rampGauge.minTarget - rampGauge.count,
+                }),
             });
         }
 
@@ -818,8 +864,13 @@ export function analyzeDeck(cards: DeckCardWithCard[], format: string): DeckAnal
         if (drawGauge && drawGauge.status !== 'ok' && drawGauge.count < drawGauge.minTarget) {
             tuningTips.push({
                 severity: drawGauge.status,
-                title: `Low card draw (${drawGauge.count}/${drawGauge.minTarget})`,
-                detail: `Include ${drawGauge.minTarget - drawGauge.count} more recurring draw sources so you do not run out of gas mid-game.`,
+                title: t('Low card draw ({count}/{minTarget})', {
+                    count: drawGauge.count,
+                    minTarget: drawGauge.minTarget,
+                }),
+                detail: t('Include {value} more recurring draw sources so you do not run out of gas mid-game.', {
+                    value: drawGauge.minTarget - drawGauge.count,
+                }),
             });
         }
 
@@ -827,8 +878,13 @@ export function analyzeDeck(cards: DeckCardWithCard[], format: string): DeckAnal
         if (removalGauge && removalGauge.status !== 'ok' && removalGauge.count < removalGauge.minTarget) {
             tuningTips.push({
                 severity: removalGauge.status,
-                title: `Light targeted interaction (${removalGauge.count}/${removalGauge.minTarget})`,
-                detail: `Modern tables punish low interaction. Add ${removalGauge.minTarget - removalGauge.count} cheap instant-speed removal spells.`,
+                title: t('Light targeted interaction ({count}/{minTarget})', {
+                    count: removalGauge.count,
+                    minTarget: removalGauge.minTarget,
+                }),
+                detail: t('Modern tables punish low interaction. Add {value} cheap instant-speed removal spells.', {
+                    value: removalGauge.minTarget - removalGauge.count,
+                }),
             });
         }
 
@@ -836,8 +892,8 @@ export function analyzeDeck(cards: DeckCardWithCard[], format: string): DeckAnal
         if (wipeGauge && isCommanderFormat && wipeGauge.count === 0) {
             tuningTips.push({
                 severity: 'critical',
-                title: 'No Board Wipes in Commander',
-                detail: 'Add 2–3 mass removal spells to answer wide or developed boards.',
+                title: t('No Board Wipes in Commander'),
+                detail: t('Add 2–3 mass removal spells to answer wide or developed boards.'),
             });
         }
 
@@ -845,40 +901,55 @@ export function analyzeDeck(cards: DeckCardWithCard[], format: string): DeckAnal
             const firstNear = nearCombos[0];
             tuningTips.push({
                 severity: 'warn',
-                title: `1 card away from combo (${firstNear.combo.name})`,
-                detail: `You already run ${firstNear.presentCards.join(', ')}. Add ${firstNear.missingCards.join(', ')} to raise your ceiling — or omit it to keep the deck more casual.`,
+                title: t('1 card away from combo ({name})', { name: firstNear.combo.name }),
+                detail: t(
+                    'You already run {value}. Add {value2} to raise your ceiling — or omit it to keep the deck more casual.',
+                    { value: firstNear.presentCards.join(', '), value2: firstNear.missingCards.join(', ') },
+                ),
             });
         }
 
         if (bracket <= 2) {
             tuningTips.push({
                 severity: 'ok',
-                title: 'Moving up to Bracket III (Upgraded)',
-                detail: 'Include 1 to 3 Game Changers, trim tapped lands for faster mana, and bring average CMC below 3.0.',
+                title: t('Moving up to Bracket III (Upgraded)'),
+                detail: t(
+                    'Include 1 to 3 Game Changers, trim tapped lands for faster mana, and bring average CMC below 3.0.',
+                ),
             });
         } else if (bracket === 3) {
             tuningTips.push({
                 severity: 'ok',
-                title: 'Bracket Tuning (II ↔ IV)',
+                title: t('Bracket Tuning (II ↔ IV)'),
                 detail:
                     gameChangers.length > 0
-                        ? `To step down to Bracket II (Core): cut ${gameChangers.slice(0, 3).join(', ')}. To push to Bracket IV: add 2-card combos and 1–2 mana tutors.`
-                        : 'To push to Bracket IV: add efficient tutors, fast mana, and a compact 2-card combo.',
+                        ? t(
+                              'To step down to Bracket II (Core): cut {value}. To push to Bracket IV: add 2-card combos and 1–2 mana tutors.',
+                              { value: gameChangers.slice(0, 3).join(', ') },
+                          )
+                        : t('To push to Bracket IV: add efficient tutors, fast mana, and a compact 2-card combo.'),
             });
         } else if (bracket === 4) {
             tuningTips.push({
                 severity: 'ok',
-                title: 'Bracket Tuning (III ↔ V)',
+                title: t('Bracket Tuning (III ↔ V)'),
                 detail:
                     gameChangers.length > 3
-                        ? `To drop to Bracket III: cap Game Changers at 3 (currently ${gameChangers.length}) and cut MLD. For cEDH (V): lower average CMC to ≤ 2.2 with free interaction.`
-                        : 'To compete in cEDH (Bracket V): maximize fast mana, free counterspells, and tutors to threaten a turn 3–4 win.',
+                        ? t(
+                              'To drop to Bracket III: cap Game Changers at 3 (currently {count}) and cut MLD. For cEDH (V): lower average CMC to ≤ 2.2 with free interaction.',
+                              { count: gameChangers.length },
+                          )
+                        : t(
+                              'To compete in cEDH (Bracket V): maximize fast mana, free counterspells, and tutors to threaten a turn 3–4 win.',
+                          ),
             });
         } else {
             tuningTips.push({
                 severity: 'ok',
-                title: 'cEDH-ready build (Bracket V)',
-                detail: 'Highly competitive list. To play at Bracket III–IV tables, cut 2-card combos, fast mana, and some free interaction.',
+                title: t('cEDH-ready build (Bracket V)'),
+                detail: t(
+                    'Highly competitive list. To play at Bracket III–IV tables, cut 2-card combos, fast mana, and some free interaction.',
+                ),
             });
         }
     }

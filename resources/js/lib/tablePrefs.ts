@@ -1,14 +1,15 @@
 import { useSyncExternalStore } from 'react';
 import type { BoardView } from '../components/tabletop/stage/geometry';
 import { performanceLevel } from './performance';
+import { t } from './i18n';
 
 /** How large the cards in your hand draw, as a step of the table's card size. */
 export type HandSize = 'small' | 'medium' | 'large';
 
 export const HAND_SIZES: { id: HandSize; name: string; description: string; scale: number }[] = [
-    { id: 'small', name: 'Small', description: 'Smaller cards in hand, more of the table in view.', scale: 0.8 },
-    { id: 'medium', name: 'Medium', description: 'The default size.', scale: 1 },
-    { id: 'large', name: 'Large', description: 'Bigger cards in hand, easier to read.', scale: 1.2 },
+    { id: 'small', name: t('Small'), description: t('Smaller cards in hand, more of the table in view.'), scale: 0.8 },
+    { id: 'medium', name: t('Medium'), description: t('The default size.'), scale: 1 },
+    { id: 'large', name: t('Large'), description: t('Bigger cards in hand, easier to read.'), scale: 1.2 },
 ];
 
 export const HOVER_CARD_MIN = 220;
@@ -16,10 +17,10 @@ export const HOVER_CARD_MAX = 440;
 export const HOVER_CARD_DEFAULT = 308;
 
 export const HOVER_CARD_PRESETS: { id: string; name: string; width: number; description: string }[] = [
-    { id: 'compact', name: 'Compact', width: 248, description: '248px · Lighter footprint' },
-    { id: 'standard', name: 'Standard', width: 308, description: '308px · Default balance' },
-    { id: 'large', name: 'Large', width: 364, description: '364px · Easier to read' },
-    { id: 'xlarge', name: 'Extra large', width: 420, description: '420px · Maximum detail' },
+    { id: 'compact', name: t('Compact'), width: 248, description: t('248px · Lighter footprint') },
+    { id: 'standard', name: t('Standard'), width: 308, description: t('308px · Default balance') },
+    { id: 'large', name: t('Large'), width: 364, description: t('364px · Easier to read') },
+    { id: 'xlarge', name: t('Extra large'), width: 420, description: t('420px · Maximum detail') },
 ];
 
 const HAND_KEY = 'manaforge.hand_size';

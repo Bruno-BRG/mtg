@@ -12,7 +12,7 @@ flowchart LR
         UI["React app<br/>resources/js"]
     end
     subgraph JVM["Spring Boot process (backend/)"]
-        WEB["Controllers<br/>auth · cards · decks · tables · brawl"]
+        WEB["Controllers<br/>auth · cards · decks · tables · brawl · draft"]
         SVC["Domain services<br/>DeckService · TableService · MatchService"]
         JRN["JdbcMatchJournal"]
         subgraph ENG["engine/ (Forge host)"]
@@ -63,6 +63,7 @@ flowchart TB
     decks["decks<br/>CRUD · formats · wizard · analytics · power"]
     tables["tables<br/>tables · seats · bots · matches"]
     brawl["brawl<br/>packs · pool · deck builder"]
+    draft["draft<br/>pods · picks · pool · deck"]
     prices["prices"]
     cosmetics["cosmetics"]
     persistence["persistence<br/>match journal"]
@@ -77,6 +78,9 @@ flowchart TB
     decks --> prices
     brawl --> decks
     brawl --> cards
+    draft --> decks
+    draft --> tables
+    draft --> engine
     auth --> cosmetics
 ```
 
@@ -87,6 +91,7 @@ flowchart TB
 | `decks` | `DeckController`, `DeckService`, `DeckFormats`, `DeckWizardController`, `DeckPower`, `DeckTuner` | Decks and their cards, format checks through Forge, wizard suggestions, power and bracket. |
 | `tables` | `TableController`, `TableService`, `MatchService`, `IdleTables`, `BotPersonas` | Tables and seats, bot seats, starting a match, submitting choices, closing idle tables. |
 | `brawl` | `BrawlController`, `BrawlService`, `BrawlBuilder` | Booster packs, the player's pool, building a Brawl deck from it. |
+| `draft` | `DraftController`, `DraftService`, `DraftRepository` | Draft and sealed pods: boosters, picks, the bots' picks and decks through the engine's `DraftPod`, and tables between the pod's seats. |
 | `persistence` | `JdbcMatchJournal` | Write-ahead journal of matches and choices. |
 | `web` | error mapping | `{ message, errors?, unresolved? }` with the status codes in `API.md`. |
 
@@ -102,6 +107,7 @@ flowchart TB
 | `ViewProjector` | Builds the per-seat view. Opponent hands, libraries and face-down cards become counts or placeholders. |
 | `DeckResolver` | Resolves deck card names to Forge cards; `EngineCatalog.unresolved` lists the ones it cannot. |
 | `ReplayDriver` | Rebuilds a match from its journal after a restart. |
+| `ReadOnlyJournal`, `engine/replay/BoardReplays` | Play a finished match again to be watched on the table, and pack its steps per viewer. |
 | `EngineBot`, `BotSettings`, `LearnedPositionValue`, `PositionModel` | The bot levels and the learned position model ([BOTS.md](BOTS.md)). |
 | `ForgeProperties` | Binds `manaforge.forge.*`: the resource directory and the pinned Forge revision reported in every view. |
 | `PromptedCosts` | Costs where a person chooses, such as which cards to exile. Forge's AI picks them for a bot seat; a person's seat is asked. |
@@ -179,6 +185,15 @@ flowchart LR
 
 Bots stay replayable because Forge's AI runs in fixed-work mode and draws its randomness from the match seed ([BOTS.md](BOTS.md)).
 
+## Watching a finished match again
+
+The same journal plays a finished match again for its players, or for whoever has the link one of them shared.
+`MatchEngine.replay` runs it in a game of its own, on a journal that ignores writes, so a replay that fails never touches
+the finished match. It hands over the views of every step, one per seat and the spectator's, and gives up `EngineLock`
+between decisions so live matches take their turns. `BoardReplays` keeps the newest results in memory, one match at a time
+and each viewer's steps apart: a player gets their own seat's, a shared link gets the spectator's. The page draws the steps
+with the live match's own table and computes nothing.
+
 ## Data
 
 ```mermaid
@@ -192,6 +207,12 @@ erDiagram
     decks ||--o{ table_seats : brings
     game_tables ||--o{ matches : plays
     matches ||--o{ match_choices : journals
+    matches ||--o| match_shares : "shared by link"
+    users ||--o{ drafts : hosts
+    drafts ||--o{ draft_seats : has
+    draft_seats }o--o| decks : builds
+    drafts ||--o{ draft_tables : plays
+    game_tables ||--o| draft_tables : "made for"
     users ||--o{ brawl_packs : opens
     users ||--o{ brawl_cards : pools
     cards ||--o| card_prices : priced
@@ -213,11 +234,14 @@ flowchart TB
     layout --> wizard["Decks/Wizard<br/>/decks/wizard"]
     layout --> cardsP["Cards/Index<br/>/cards"]
     layout --> brawlP["Brawl/Index<br/>/brawl"]
+    layout --> draftP["Draft/Index · Draft/Show<br/>/drafts · /drafts/:code"]
     layout --> profile["Profile/Edit<br/>/profile"]
     app --> table["Tables/Show<br/>/tables/:code"]
     table --> ready["TableReadyRoom<br/>before the match"]
     table --> stage["tabletop/stage<br/>Hud · SeatField · StageDock · StageStack"]
     table --> useMatch["useMatch<br/>SSE match view + submit"]
+    app --> replayP["Matches/BoardReplay<br/>/matches/:id/table · /replays/:token"]
+    replayP --> table
 ```
 
 - `lib/api.ts` wraps `fetch` with the CSRF cookie and the error shape. `useApi` loads data for a page.

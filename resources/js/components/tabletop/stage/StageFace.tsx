@@ -6,39 +6,41 @@ import type { CardView } from '../../../types/match';
 import { SleeveBack } from '../../SleeveBack';
 import { TokenArt } from '../TokenArt';
 import type { StageMode } from './geometry';
+import { cardName } from '../../../lib/cardWords';
+import { t } from '../../../lib/i18n';
 
 /** Keyword icons in the prototype's line style, in the order a card shows them. */
 const KEYWORD_ICONS: { names: string[]; label: string; d: string }[] = [
-    { names: ['flying'], label: 'Flying', d: 'M3 15c5-1 8-5 9-11 1 6 4 10 9 11-4 0-7 2-9 5-2-3-5-5-9-5z' },
-    { names: ['reach'], label: 'Reach', d: 'M12 21V5M6 11l6-6 6 6M5 3h14' },
+    { names: ['flying'], label: t('Flying'), d: 'M3 15c5-1 8-5 9-11 1 6 4 10 9 11-4 0-7 2-9 5-2-3-5-5-9-5z' },
+    { names: ['reach'], label: t('Reach'), d: 'M12 21V5M6 11l6-6 6 6M5 3h14' },
     {
         names: ['vigilance'],
-        label: 'Vigilance',
+        label: t('Vigilance'),
         d: 'M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12zM12 9.4a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 0 0 0-5.2z',
     },
-    { names: ['haste'], label: 'Haste', d: 'M13 2L4 14h7l-1 8 9-12h-7z' },
-    { names: ['trample'], label: 'Trample', d: 'M4 18l5-5 4 3 7-9M15 7h5v5' },
+    { names: ['haste'], label: t('Haste'), d: 'M13 2L4 14h7l-1 8 9-12h-7z' },
+    { names: ['trample'], label: t('Trample'), d: 'M4 18l5-5 4 3 7-9M15 7h5v5' },
     {
         names: ['first_strike', 'double_strike'],
-        label: 'First strike',
+        label: t('First strike'),
         d: 'M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4',
     },
     {
         names: ['deathtouch'],
-        label: 'Deathtouch',
+        label: t('Deathtouch'),
         d: 'M12 3a7 7 0 0 0-4 12.7V20h8v-4.3A7 7 0 0 0 12 3zM9.5 9.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8zM14.5 9.6a1.4 1.4 0 1 0 0 2.8 1.4 1.4 0 0 0 0-2.8z',
     },
     {
         names: ['lifelink'],
-        label: 'Lifelink',
+        label: t('Lifelink'),
         d: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z',
     },
-    { names: ['menace'], label: 'Menace', d: 'M4 4l4 6-4 10 8-5 8 5-4-10 4-6-8 4z' },
-    { names: ['hexproof', 'shroud'], label: 'Hexproof', d: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4' },
-    { names: ['indestructible'], label: 'Indestructible', d: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z' },
+    { names: ['menace'], label: t('Menace'), d: 'M4 4l4 6-4 10 8-5 8 5-4-10 4-6-8 4z' },
+    { names: ['hexproof', 'shroud'], label: t('Hexproof'), d: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4' },
+    { names: ['indestructible'], label: t('Indestructible'), d: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z' },
 ];
 
-const KEYWORD_LABEL: Record<string, string> = { double_strike: 'Double strike', shroud: 'Shroud' };
+const KEYWORD_LABEL: Record<string, string> = { double_strike: t('Double strike'), shroud: t('Shroud') };
 
 export function KeywordIcon({ d, label, size }: { d: string; label: string; size: number }) {
     return (
@@ -188,7 +190,7 @@ function StageMarks({
     const raised = net > 0;
     return (
         <>
-            {!real && !land && <span className="stage-name">{card.name}</span>}
+            {!real && !land && <span className="stage-name">{cardName(card.name)}</span>}
             {/* Keywords run down the left edge, under the name, so a card with many never covers its stats. */}
             {icons.length > 0 && (
                 <span className="stage-kws">
@@ -205,12 +207,17 @@ function StageMarks({
             {(card.ring_bearer || card.goaded) && (
                 <span className="stage-status">
                     {card.ring_bearer && (
-                        <span className="stage-status-ring" role="img" aria-label="Ring-bearer" title="Ring-bearer">
+                        <span
+                            className="stage-status-ring"
+                            role="img"
+                            aria-label={t('Ring-bearer')}
+                            title={t('Ring-bearer')}
+                        >
                             <FlagIcon d={RING_PATH} size={small ? 15 : 18} />
                         </span>
                     )}
                     {card.goaded && (
-                        <span className="stage-status-goad" role="img" aria-label="Goaded" title="Goaded">
+                        <span className="stage-status-goad" role="img" aria-label={t('Goaded')} title={t('Goaded')}>
                             <FlagIcon d={GOAD_PATH} size={small ? 12 : 14} />
                         </span>
                     )}
@@ -220,13 +227,13 @@ function StageMarks({
                 <span
                     className={`stage-flag stage-flag-${combat}`}
                     role="img"
-                    aria-label={combat === 'attacking' ? 'Attacking' : 'Blocking'}
+                    aria-label={combat === 'attacking' ? t('Attacking') : t('Blocking')}
                 >
                     <FlagIcon d={combat === 'attacking' ? SWORD_PATH : SHIELD_PATH} />
                 </span>
             )}
             {hit !== undefined && hit > 0 && (
-                <span className="stage-hit" role="img" aria-label={`Takes ${hit} from its blockers`}>
+                <span className="stage-hit" role="img" aria-label={t('Takes {hit} from its blockers', { hit })}>
                     −{hit}
                 </span>
             )}
@@ -234,7 +241,7 @@ function StageMarks({
                 <span
                     className="stage-flag stage-flag-aim"
                     role="img"
-                    aria-label={aim === 'targeted' ? 'Targeted' : 'Can be targeted'}
+                    aria-label={aim === 'targeted' ? t('Targeted') : t('Can be targeted')}
                 >
                     <FlagIcon d={AIM_PATH} />
                 </span>
@@ -252,12 +259,16 @@ function StageMarks({
                         </span>
                     )}
                     {loyalty !== null && (
-                        <span className="stage-counter stage-counter-loyalty" title="Loyalty">
+                        <span className="stage-counter stage-counter-loyalty" title={t('Loyalty')}>
                             {loyalty}
                         </span>
                     )}
                     {others.map(({ name, count }) => (
-                        <span key={name} className="stage-counter" title={`${counterName(name)} counters`}>
+                        <span
+                            key={name}
+                            className="stage-counter"
+                            title={t('{counterName} counters', { counterName: counterName(name) })}
+                        >
                             {count} {counterName(name)}
                         </span>
                     ))}

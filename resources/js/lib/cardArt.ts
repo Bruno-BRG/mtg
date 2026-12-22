@@ -2,17 +2,19 @@ import type { SyntheticEvent } from 'react';
 import type { CardArtMode } from '../types/mtg';
 import { performanceLevel } from './performance';
 import { useSession } from './session';
+import { cardLanguage } from './cardWords';
+import { t } from './i18n';
 
 export const CARD_ART_MODES: { id: CardArtMode; name: string; description: string }[] = [
     {
         id: 'full',
-        name: 'Full Art Original',
-        description: 'The official card image, whole, as printed.',
+        name: t('Full Art Original'),
+        description: t('The official card image, whole, as printed.'),
     },
     {
         id: 'framed',
-        name: 'Borderless proxy',
-        description: 'Edge-to-edge art with the text over a dark gradient.',
+        name: t('Borderless proxy'),
+        description: t('Edge-to-edge art with the text over a dark gradient.'),
     },
 ];
 
@@ -23,9 +25,13 @@ export function useCardArtMode(): CardArtMode {
 
 export type CatalogImageSize = 'normal' | 'art_crop';
 
-/** Card image from the backend's disk cache, by Scryfall id. */
+/**
+ * Card image from the backend's disk cache, by Scryfall id. The whole card comes in the page's language where that
+ * printing exists in it.
+ */
 export function catalogImageUrl(scryfallId: string, size: CatalogImageSize): string {
-    return `/api/cards/${encodeURIComponent(scryfallId)}/image?size=${size}`;
+    const lang = size === 'normal' ? cardLanguage() : null;
+    return `/api/cards/${encodeURIComponent(scryfallId)}/image?size=${size}${lang ? `&lang=${lang}` : ''}`;
 }
 
 const SCRYFALL_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -43,6 +49,8 @@ export function scryfallImageUrl(scryfallId: string, size: CatalogImageSize): st
 /** High-resolution (672×936) Scryfall card image for large previews, hover zooms, and stack overlays. */
 export function scryfallLargeImageUrl(scryfallId: string): string | null {
     if (!SCRYFALL_UUID.test(scryfallId)) return null;
+    const lang = cardLanguage();
+    if (lang) return `/api/cards/${encodeURIComponent(scryfallId)}/image?size=large&lang=${lang}`;
     const id = scryfallId.toLowerCase();
     return `https://cards.scryfall.io/large/front/${id[0]}/${id[1]}/${id}.jpg`;
 }

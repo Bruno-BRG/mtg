@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { Crown, Handshake, Skull } from 'lucide-react';
 import type { MatchView } from '../../types/match';
+import { t } from '../../lib/i18n';
 
 interface MatchResultProps {
     view: MatchView;
@@ -13,7 +14,9 @@ interface MatchResultProps {
     /** Starts the next match with the same seats and decks; null for a seat that is not the host's. */
     onRematch: (() => void) | null;
     /** Returns to the table's room, where decks and seats can change before the next match. */
-    onTableRoom: () => void;
+    onTableRoom: (() => void) | null;
+    /** What to do after this match, when there is something to suggest. */
+    next?: string | null;
     starting: boolean;
     /** Why the rematch did not start. */
     problem: string | null;
@@ -39,6 +42,7 @@ export function MatchResult({
     seatName,
     onRematch,
     onTableRoom,
+    next = null,
     starting,
     problem,
 }: MatchResultProps) {
@@ -46,15 +50,15 @@ export function MatchResult({
     const won = view.winner_seat === mySeat;
     const drawn = view.winner_seat === null;
     const tone = drawn ? 'draw' : won || watching ? 'victory' : 'defeat';
-    const title = drawn ? 'Draw' : won ? 'Victory' : watching ? 'Match over' : 'Defeat';
+    const title = drawn ? t('Draw') : won ? t('Victory') : watching ? t('Match over') : t('Defeat');
     const Icon = drawn ? Handshake : won || watching ? Crown : Skull;
     const subtitle = drawn
-        ? 'Nobody won this match.'
+        ? t('Nobody won this match.')
         : won
-          ? 'You won the match.'
+          ? t('You won the match.')
           : conceded
-            ? 'You conceded the match.'
-            : `${seatName(view.winner_seat as number)} won the match.`;
+            ? t('You conceded the match.')
+            : t('{seatName} won the match.', { seatName: seatName(view.winner_seat as number) });
 
     if (!open) {
         return (
@@ -64,7 +68,7 @@ export function MatchResult({
                 <Icon className="h-4 w-4" />
                 <span className="font-semibold">{title}</span>
                 <button type="button" onClick={() => setOpen(true)} className="underline underline-offset-2">
-                    Details
+                    {t('Details')}
                 </button>
                 {onRematch && (
                     <button
@@ -73,11 +77,11 @@ export function MatchResult({
                         onClick={onRematch}
                         className="btn-primary rounded px-2.5 py-1 font-semibold disabled:opacity-40"
                     >
-                        {starting ? 'Starting…' : 'Rematch'}
+                        {starting ? t('Starting…') : t('Rematch')}
                     </button>
                 )}
                 <Link to="/" className="rounded bg-surface-2 px-2.5 py-1 font-semibold text-ink hover:bg-surface-3">
-                    Back to lobby
+                    {t('Back to lobby')}
                 </Link>
             </div>
         );
@@ -111,15 +115,18 @@ export function MatchResult({
                 </span>
                 <h2 className="result-title font-display text-5xl tracking-wide">{title}</h2>
                 <p className="text-sm text-ink">{subtitle}</p>
+                {next && <p className="text-sm text-ink-muted">{next}</p>}
                 <dl className="grid w-full grid-cols-2 gap-2 text-left text-xs sm:grid-cols-3">
                     <div className="rounded border border-line bg-surface-2/70 px-3 py-2">
-                        <dt className="text-ink-muted">Turns</dt>
+                        <dt className="text-ink-muted">{t('Turns')}</dt>
                         <dd className="text-base font-bold text-ink">{view.turn}</dd>
                     </div>
                     {view.players.map((player) => (
                         <div key={player.seat} className="rounded border border-line bg-surface-2/70 px-3 py-2">
-                            <dt className="truncate text-ink-muted">{player.seat === mySeat ? 'You' : player.name}</dt>
-                            <dd className="text-base font-bold text-ink">{player.life} life</dd>
+                            <dt className="truncate text-ink-muted">
+                                {player.seat === mySeat ? t('You') : player.name}
+                            </dt>
+                            <dd className="text-base font-bold text-ink">{t('{life} life', { life: player.life })}</dd>
                         </div>
                     ))}
                 </dl>
@@ -129,7 +136,9 @@ export function MatchResult({
                     </p>
                 ) : (
                     !onRematch && (
-                        <p className="text-xs text-ink-muted">If the host starts a rematch, it opens here by itself.</p>
+                        <p className="text-xs text-ink-muted">
+                            {t('If the host starts a rematch, it opens here by itself.')}
+                        </p>
                     )
                 )}
                 <div className="flex flex-wrap justify-center gap-3 pt-1">
@@ -140,29 +149,39 @@ export function MatchResult({
                             onClick={onRematch}
                             className="btn-primary rounded px-5 py-2 text-sm font-semibold disabled:opacity-40"
                         >
-                            {starting ? 'Starting…' : 'Rematch'}
+                            {starting ? t('Starting…') : t('Rematch')}
                         </button>
                     )}
-                    <button
-                        type="button"
-                        disabled={starting}
-                        onClick={onTableRoom}
-                        className="rounded border border-line-strong bg-surface-2 px-5 py-2 text-sm font-semibold text-ink hover:bg-surface-3 disabled:opacity-40"
-                    >
-                        {watching ? 'Table room' : 'Change decks'}
-                    </button>
+                    {onTableRoom && (
+                        <button
+                            type="button"
+                            disabled={starting}
+                            onClick={onTableRoom}
+                            className="rounded border border-line-strong bg-surface-2 px-5 py-2 text-sm font-semibold text-ink hover:bg-surface-3 disabled:opacity-40"
+                        >
+                            {watching ? t('Table room') : t('Change decks')}
+                        </button>
+                    )}
                     <Link
                         to="/"
                         className="rounded border border-line-strong bg-surface-2 px-5 py-2 text-sm font-semibold text-ink hover:bg-surface-3"
                     >
-                        Back to lobby
+                        {t('Back to lobby')}
                     </Link>
+                    {!watching && (
+                        <Link
+                            to={`/matches/${encodeURIComponent(view.match_id)}/table`}
+                            className="rounded border border-line-strong bg-surface-2 px-5 py-2 text-sm font-semibold text-ink hover:bg-surface-3"
+                        >
+                            {t('Watch replay')}
+                        </Link>
+                    )}
                     <button
                         type="button"
                         onClick={() => setOpen(false)}
                         className="rounded border border-line-strong bg-surface-2 px-5 py-2 text-sm font-semibold text-ink hover:bg-surface-3"
                     >
-                        Look at the table
+                        {t('Look at the table')}
                     </button>
                 </div>
             </div>

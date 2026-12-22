@@ -59,8 +59,15 @@ public class BoosterGenerator {
 
     private static synchronized PrintSheet getPrintSheet(String key) {
         String cacheKey = CardDb.areExclusionsLifted() ? key + "|withHidden" : key;
-        if (!cachedSheets.containsKey(cacheKey))
+        if (!cachedSheets.containsKey(cacheKey)) {
+            String[] parts = TextUtil.splitWithParenthesis(key, ' ', 2);
+            if (parts.length > 1) {
+                for (String edition : parts[1].split(" ")) {
+                    StaticData.instance().ensureEditionLoaded(edition);
+                }
+            }
             cachedSheets.put(cacheKey, makeSheet(key, StaticData.instance().getCommonCards().getAllCards()));
+        }
         return applyExclusions(cachedSheets.get(cacheKey));
     }
 
