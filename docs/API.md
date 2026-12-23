@@ -35,7 +35,7 @@ and its secret on `/api/auth/mobile/finish`. A code is single use and lasts two 
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/api/cards/search?q=&page=&per_page=&lang=` | `200 { data: Card[], meta: { page, per_page, total } }`. One row a card, its first printing; `total` counts cards. A name matches the card's own name or a name a printing carries instead (flavor or printed name), and with `lang=pt` its printed name in Portuguese. |
+| GET | `/api/cards/search?q=&page=&per_page=&lang=` | `200 { data: Card[], meta: { page, per_page, total } }`. One row a card, its first printing; `total` counts cards. A name matches the card's own name or a name a printing carries instead (flavor or printed name), and with `lang=pt` its printed name in Portuguese. A card found only by the name a printing carries ("Pain Box") is that printing, with the name in `flavor_name`; other rows and routes leave the field out. An ellipsis matches however it is written (`...`, `. . .` or `…`). |
 | GET | `/api/cards/{scryfall_id}/printings` | `200 { data: Card[] }`: every printing of that card in the catalog, for picking an art. |
 | GET | `/api/cards/{scryfall_id}` | `200 Card`, including `mana_cost`, `type_line`, `oracle_text`, `colors`. `404` if unknown. Used by the card inspector. |
 | GET | `/api/cards/{scryfall_id}/image?size=normal\|art_crop` | Image bytes, cached on disk. `404` if the card is unknown or Scryfall has no such file. `502` if Scryfall cannot be reached or answers with an error. A printing with no stored URL uses Scryfall's file for its id. |
@@ -365,6 +365,7 @@ What ManaForge Mobile reads to stay current. Both are public: a phone asks wheth
 | --- | --- | --- |
 | GET | `/api/mobile/manifest` | `200 { app: { version_code, version_name, apk_url, sha256, min_version_code, notes }, catalog: { printings, latest_id } }`. `404` while no app release is published. |
 | GET | `/api/mobile/catalog?after=<id>&limit=<n>` | `200 { cards: CatalogCard[], next_after: number \| null, latest_id }`: the printings with an id above `after`, oldest first. `limit` defaults to 1000 and is capped at 2000. `next_after` is the id to ask after for the next page, `null` once the page is empty. |
+| GET | `/api/mobile/aliases` | `200 { aliases: [{ alias, name, scryfall_id }] }`: every name a printing carries instead of the card's own, the card's name and that printing's id (`null` until the server's next daily read). |
 | GET | `/api/mobile/translations?lang=pt&after=<name>&limit=<n>` | `200 { cards: [{ name, printed_name, type_line, oracle_text }], next_after, version }`: the cards printed in the language, by English name in lower case. `version` changes when the server reads the language again, and the phone then copies it anew. |
 | GET | `/api/mobile/translated-printings?lang=pt&after=<id>&limit=<n>` | `200 { printings: [{ id, scryfall_id, translated_id }], next_after, version }`: the catalog printings that exist in the language and the id of that image, by catalog id. |
 

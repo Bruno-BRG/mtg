@@ -6,7 +6,7 @@ import { catalogImageUrl } from '../lib/cardArt';
 import { CardImage } from './CardImage';
 import { WaveformSlider } from './WaveformSlider';
 import type { Card, Deck } from '../types/mtg';
-import { cardName, cardSearchLanguage } from '../lib/cardWords';
+import { cardName, cardSearchLanguage, cardTitle } from '../lib/cardWords';
 import { serverText } from '../lib/serverText';
 import { formatLocale, t } from '../lib/i18n';
 
@@ -682,7 +682,7 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
                                                     alt=""
                                                     className="h-6 w-8 rounded object-cover"
                                                 />
-                                                {cardName(c.name)}
+                                                {cardTitle(c)}
                                             </button>
                                         ))}
                                     </div>
