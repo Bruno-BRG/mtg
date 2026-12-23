@@ -16,6 +16,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -31,14 +33,24 @@ public class CardRepository {
     private static final String SELECT = String.join(", ", COLUMNS);
 
     /** A name search matches the card's own name or a name one of its printings carries instead. */
-    private static final String NAME_OR_ALIAS_MATCHES = "(LOWER(name) LIKE :pattern ESCAPE '!' OR LOWER(name) IN "
+    private static final String NAME_OR_ALIAS_MATCHES = "(LOWER(name) LIKE :pattern ESCAPE '!'"
+            + " OR LOWER(name) LIKE :spacedPattern ESCAPE '!' OR LOWER(name) IN "
             + "(SELECT LOWER(a.name) FROM card_name_aliases a WHERE a.lower_alias LIKE :aliasPattern ESCAPE '!')"
+            // The printing itself, for a name that is only one face of the card.
+            + " OR name IN (SELECT p.name FROM card_name_aliases a JOIN cards p ON p.scryfall_id = a.scryfall_id"
+            + " WHERE a.lower_alias LIKE :aliasPattern ESCAPE '!')"
             + " OR LOWER(name) IN (SELECT tr.lower_name FROM card_translations tr WHERE tr.lang = :lang"
             + " AND tr.search_name LIKE :aliasPattern ESCAPE '!'))";
 
     /** Names that mean a card besides its own: a printing's flavor name, or its name in another language. */
     private static final String OTHER_NAMES = "(SELECT lower_alias, name FROM card_name_aliases"
             + " UNION ALL SELECT search_name AS lower_alias, name FROM card_translations)";
+
+    /** An ellipsis as Scryfall ("Things..."), Forge ("Things . . .") or a keyboard ("Things…") writes it. */
+    private static final Pattern ELLIPSIS = Pattern.compile("\\s*(?:…|\\.\\s?\\.\\s?\\.)");
+
+    /** A card found by a name search, and the name a printing carries when that is what matched, else null. */
+    public record Found(CardRecord card, String alias) {}
 
     private final JdbcClient jdbc;
 
@@ -136,14 +148,28 @@ public class CardRepository {
         if (card.isPresent()) {
             return card;
         }
-        return aliasedName(lowerName).flatMap(name -> findByOwnNameOrFrontFace(name.toLowerCase(Locale.ROOT)));
+        Optional<CardRecord> printing = aliasPrintings(List.of(aliasKey(lowerName))).values().stream().findFirst();
+        return printing.isPresent() ? printing
+                : aliasedName(lowerName).flatMap(name -> findByOwnNameOrFrontFace(name.toLowerCase(Locale.ROOT)));
+    }
+
+    /** The printings that carry these names, by alias key. A name whose printing the catalog lacks is left out. */
+    private Map<String, CardRecord> aliasPrintings(Collection<String> aliasKeys) {
+        Map<String, CardRecord> found = new HashMap<>();
+        jdbc.sql("SELECT " + prefixedColumns("c", "c_") + ", a.lower_alias AS alias_key FROM card_name_aliases a "
+                        + "JOIN cards c ON c.scryfall_id = a.scryfall_id WHERE a.lower_alias IN (:keys)")
+                .param("keys", aliasKeys)
+                .query((rs, row) -> Map.entry(rs.getString("alias_key"), read(rs, "c_")))
+                .list()
+                .forEach(entry -> found.put(entry.getKey(), entry.getValue()));
+        return found;
     }
 
     /**
      * Resolves many names at once, each the way {@link #findByNameOrFrontFace} resolves one: the card's own name, a
      * double-faced card's front face, or a name a printing carries instead. Keys are the lower-case names the caller
      * asks by; a name the catalog cannot resolve is absent from the map. One query reads the names and front faces,
-     * and only the names still unresolved pay for the alias fallback, so a whole decklist costs two queries at most.
+     * and only the names still unresolved pay for the alias fallback, so a whole decklist costs three queries at most.
      */
     public Map<String, CardRecord> findByNamesOrFrontFaces(Collection<String> lowerNames) {
         Map<String, CardRecord> found = new HashMap<>();
@@ -155,7 +181,7 @@ public class CardRepository {
                         + "WHERE LOWER(name) IN (:names) "
                         + "OR (POSITION(' // ' IN name) > 0 AND LOWER(SUBSTRING(name FROM 1 FOR POSITION(' // ' IN name) "
                         + "- 1)) IN (:names))")
-                .param("names", names)
+                .param("names", names.stream().flatMap(name -> Stream.of(spaced(name), dotted(name))).distinct().toList())
                 .query((rs, row) -> read(rs, ""))
                 .list();
         List<String> unresolved = new ArrayList<>();
@@ -166,6 +192,7 @@ public class CardRepository {
         if (unresolved.isEmpty()) {
             return found;
         }
+        Map<String, CardRecord> printings = aliasPrintings(unresolved);
         Map<String, List<CardRecord>> byAlias = new HashMap<>();
         jdbc.sql("SELECT " + prefixedColumns("c", "c_") + ", a.lower_alias AS alias_key"
                         + " FROM " + OTHER_NAMES + " a JOIN cards c ON LOWER(c.name) = LOWER(a.name) "
@@ -178,6 +205,11 @@ public class CardRepository {
                 .forEach(entry -> byAlias.computeIfAbsent(entry.getKey(), k -> new ArrayList<>()).add(entry.getValue()));
         for (String name : names) {
             if (found.containsKey(name)) {
+                continue;
+            }
+            CardRecord printing = printings.get(aliasKey(name));
+            if (printing != null) {
+                found.put(name, printing);
                 continue;
             }
             List<CardRecord> aliased = byAlias.get(aliasKey(name));
@@ -196,8 +228,9 @@ public class CardRepository {
     }
 
     private static boolean matches(CardRecord card, String lowerName) {
-        String name = card.name().toLowerCase(Locale.ROOT);
-        return name.equals(lowerName) || name.startsWith(lowerName + " // ");
+        String name = dotted(card.name().toLowerCase(Locale.ROOT));
+        String wanted = dotted(lowerName);
+        return name.equals(wanted) || name.startsWith(wanted + " // ");
     }
 
     /** A theme card, art card or emblem can share a real card's name; the printing that is played comes first. */
@@ -207,11 +240,12 @@ public class CardRepository {
 
     private Optional<CardRecord> findByOwnNameOrFrontFace(String lowerName) {
         // A theme card, art card or emblem can share a real card's name; the printing that is played comes first.
-        return jdbc.sql("SELECT " + SELECT + " FROM cards WHERE LOWER(name) = :name "
-                        + "OR LOWER(name) LIKE :frontFace ESCAPE '!' "
+        return jdbc.sql("SELECT " + SELECT + " FROM cards WHERE LOWER(name) IN (:names) "
+                        + "OR LOWER(name) LIKE :frontFace ESCAPE '!' OR LOWER(name) LIKE :spacedFront ESCAPE '!' "
                         + "ORDER BY CASE WHEN LOWER(type_line) IN (" + NOT_GAME_TYPES + ") THEN 1 ELSE 0 END, id LIMIT 1")
-                .param("name", lowerName)
-                .param("frontFace", likeEscape(lowerName) + " // %")
+                .param("names", List.of(spaced(lowerName), dotted(lowerName)))
+                .param("frontFace", likeEscape(dotted(lowerName)) + " // %")
+                .param("spacedFront", likeEscape(spaced(lowerName)) + " // %")
                 .query((rs, row) -> read(rs, ""))
                 .optional();
     }
@@ -324,26 +358,56 @@ public class CardRepository {
 
     /**
      * Name search: case-insensitive contains, one row a card (its first printing; {@link #printingsOf} lists the
-     * rest). An empty query lists the newest cards first. With a language, the names printed in it count too.
+     * rest). An empty query lists the newest cards first. With a language, the names printed in it count too. A card
+     * that only a printing's name matches is that printing, with the name.
      */
-    public List<CardRecord> search(String lowerQuery, String lang, int limit, int offset) {
+    public List<Found> search(String lowerQuery, String lang, int limit, int offset) {
         if (lowerQuery.isEmpty()) {
             return jdbc.sql("SELECT " + SELECT + " FROM cards WHERE " + firstPrinting("")
                             + " ORDER BY id DESC LIMIT :limit OFFSET :offset")
                     .param("limit", limit)
                     .param("offset", offset)
-                    .query((rs, row) -> read(rs, ""))
+                    .query((rs, row) -> new Found(read(rs, ""), null))
                     .list();
         }
-        return jdbc.sql("SELECT " + SELECT + " FROM cards WHERE " + NAME_OR_ALIAS_MATCHES + " AND " + firstPrinting("")
+        List<CardRecord> found = jdbc.sql("SELECT " + SELECT + " FROM cards WHERE " + NAME_OR_ALIAS_MATCHES + " AND " + firstPrinting("")
                         + " ORDER BY name, id LIMIT :limit OFFSET :offset")
-                .param("pattern", containsPattern(lowerQuery))
+                .param("pattern", containsPattern(dotted(lowerQuery)))
+                .param("spacedPattern", containsPattern(spaced(lowerQuery)))
                 .param("aliasPattern", containsPattern(aliasKey(lowerQuery)))
                 .param("lang", lang)
                 .param("limit", limit)
                 .param("offset", offset)
                 .query((rs, row) -> read(rs, ""))
                 .list();
+        return byMatchedPrinting(found, lowerQuery);
+    }
+
+    /** Puts the printing whose name matched in place of each card whose own name does not hold the query. */
+    private List<Found> byMatchedPrinting(List<CardRecord> cards, String lowerQuery) {
+        String query = dotted(lowerQuery);
+        Set<String> aliased = new HashSet<>();
+        for (CardRecord card : cards) {
+            if (!dotted(card.name().toLowerCase(Locale.ROOT)).contains(query)) {
+                aliased.add(card.name());
+            }
+        }
+        Map<String, Found> printings = new HashMap<>();
+        if (!aliased.isEmpty()) {
+            // The shortest name is the closest to what was typed.
+            jdbc.sql("SELECT " + prefixedColumns("c", "c_") + ", a.alias AS alias FROM card_name_aliases a "
+                            + "JOIN cards c ON c.scryfall_id = a.scryfall_id "
+                            + "WHERE a.lower_alias LIKE :aliasPattern ESCAPE '!' AND c.name IN (:names) "
+                            + "ORDER BY LENGTH(a.alias), a.alias")
+                    .param("aliasPattern", containsPattern(aliasKey(lowerQuery)))
+                    .param("names", aliased)
+                    .query((rs, row) -> new Found(read(rs, "c_"), rs.getString("alias")))
+                    .list()
+                    .forEach(match -> printings.putIfAbsent(match.card().name(), match));
+        }
+        return cards.stream()
+                .map(card -> printings.getOrDefault(card.name(), new Found(card, null)))
+                .toList();
     }
 
     public long countMatching(String lowerQuery, String lang) {
@@ -351,7 +415,8 @@ public class CardRepository {
             return jdbc.sql("SELECT COUNT(DISTINCT name) FROM cards").query(Long.class).single();
         }
         return jdbc.sql("SELECT COUNT(DISTINCT name) FROM cards WHERE " + NAME_OR_ALIAS_MATCHES)
-                .param("pattern", containsPattern(lowerQuery))
+                .param("pattern", containsPattern(dotted(lowerQuery)))
+                .param("spacedPattern", containsPattern(spaced(lowerQuery)))
                 .param("aliasPattern", containsPattern(aliasKey(lowerQuery)))
                 .param("lang", lang)
                 .query(Long.class)
@@ -448,19 +513,28 @@ public class CardRepository {
                 .optional();
     }
 
-    /** Replaces every alias with the given ones (alias to the card's own name). The first of two equal keys wins. */
-    public void replaceAliases(Map<String, String> aliases) {
+    /** Every name a printing carries instead of the card's own, for the phone's copy. */
+    public List<CardAlias> aliases() {
+        return jdbc.sql("SELECT alias, name, scryfall_id FROM card_name_aliases ORDER BY lower_alias")
+                .query((rs, row) -> new CardAlias(rs.getString("alias"), rs.getString("name"),
+                        rs.getString("scryfall_id")))
+                .list();
+    }
+
+    /** Replaces every alias with the given ones. The first of two equal keys wins. */
+    public void replaceAliases(Collection<CardAlias> aliases) {
         jdbc.sql("DELETE FROM card_name_aliases").update();
         LocalDateTime now = Times.utcNow();
         Set<String> keys = new HashSet<>();
-        aliases.forEach((alias, name) -> {
-            String key = aliasKey(alias);
+        aliases.forEach(alias -> {
+            String key = aliasKey(alias.alias());
             if (keys.add(key)) {
-                jdbc.sql("INSERT INTO card_name_aliases (lower_alias, alias, name, updated_at) "
-                                + "VALUES (:key, :alias, :name, :now)")
+                jdbc.sql("INSERT INTO card_name_aliases (lower_alias, alias, name, scryfall_id, updated_at) "
+                                + "VALUES (:key, :alias, :name, :scryfallId, :now)")
                         .param("key", key)
-                        .param("alias", alias)
-                        .param("name", name)
+                        .param("alias", alias.alias())
+                        .param("name", alias.name())
+                        .param("scryfallId", alias.scryfallId())
                         .param("now", now)
                         .update();
             }
@@ -471,6 +545,16 @@ public class CardRepository {
     static String aliasKey(String value) {
         String decomposed = Normalizer.normalize(value.strip().toLowerCase(Locale.ROOT), Normalizer.Form.NFD);
         return decomposed.replaceAll("\\p{M}", "");
+    }
+
+    /** The name with Scryfall's ellipsis: "all good things . . ." is "all good things...". */
+    private static String dotted(String lowerName) {
+        return ELLIPSIS.matcher(lowerName).replaceAll("...");
+    }
+
+    /** The name with Forge's ellipsis: "all good things..." is "all good things . . .". */
+    private static String spaced(String lowerName) {
+        return ELLIPSIS.matcher(lowerName).replaceAll(" . . .");
     }
 
     private static String containsPattern(String lowerQuery) {

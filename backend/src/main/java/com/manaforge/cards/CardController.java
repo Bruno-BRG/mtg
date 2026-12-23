@@ -44,7 +44,7 @@ class CardController {
         int size = Math.clamp(perPage, 1, MAX_PER_PAGE);
         int current = Math.max(page, 1);
         List<CardView> data = cards.search(query, lang, size, (current - 1) * size).stream()
-                .map(CardView::of)
+                .map(found -> CardView.of(found.card(), found.alias()))
                 .toList();
         return new SearchResponse(data, new Meta(current, size, cards.countMatching(query, lang)));
     }

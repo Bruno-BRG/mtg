@@ -136,7 +136,7 @@ public class ScryfallCatalogUpdater {
         } catch (RuntimeException ex) {
             log.warn("Catalog update from Scryfall failed; the next try is in a day", ex);
         }
-        Map<String, String> printedNames = Map.of();
+        Map<String, CardAlias> printedNames = Map.of();
         try {
             printedNames = addScripted().printedNames();
         } catch (RuntimeException ex) {
@@ -271,40 +271,41 @@ public class ScryfallCatalogUpdater {
      * Reads every printing that carries a flavor name and stores each as an alias of the card's name, together with
      * the printed names given (see {@link #addScripted}). A flavor name wins over a printed name that is the same.
      */
-    public int refreshAliases(Map<String, String> printedNames) {
-        Map<String, String> aliases = new LinkedHashMap<>();
+    public int refreshAliases(Map<String, CardAlias> printedNames) {
+        Map<String, CardAlias> aliases = new LinkedHashMap<>();
         forEachPage(FLAVOR_NAMES, page -> {
             collectAliases(page, aliases);
             return true;
         });
         int flavorNames = aliases.size();
         printedNames.forEach(aliases::putIfAbsent);
-        storeAliases(aliases);
+        storeAliases(aliases.values());
         log.info("Card name aliases from Scryfall: {} flavor names, {} in all with printed names", flavorNames,
                 aliases.size());
         return aliases.size();
     }
 
-    /** Replaces the stored aliases with these (alias to the card's own name) in one transaction. */
-    public void storeAliases(Map<String, String> aliases) {
+    /** Replaces the stored aliases with these in one transaction. */
+    public void storeAliases(Collection<CardAlias> aliases) {
         transactions.executeWithoutResult(status -> cards.replaceAliases(aliases));
     }
 
     /** Adds a search page's flavor names, of the card or of each face, mapped to the card's name or face name. */
-    static void collectAliases(JsonNode page, Map<String, String> aliases) {
+    static void collectAliases(JsonNode page, Map<String, CardAlias> aliases) {
         for (JsonNode listed : page.path("data")) {
             JsonNode card = oneCard(listed);
             String name = card.path("name").asText("");
-            addAlias(aliases, card.path("flavor_name").asText(""), name);
+            String id = card.path("id").asText(null);
+            addAlias(aliases, card.path("flavor_name").asText(""), name, id);
             for (JsonNode face : card.path("card_faces")) {
-                addAlias(aliases, face.path("flavor_name").asText(""), face.path("name").asText(name));
+                addAlias(aliases, face.path("flavor_name").asText(""), face.path("name").asText(name), id);
             }
         }
     }
 
-    private static void addAlias(Map<String, String> aliases, String alias, String name) {
+    private static void addAlias(Map<String, CardAlias> aliases, String alias, String name, String scryfallId) {
         if (!alias.isBlank() && !name.isBlank() && !alias.equalsIgnoreCase(name)) {
-            aliases.putIfAbsent(alias.strip(), name);
+            aliases.putIfAbsent(alias.strip(), new CardAlias(alias.strip(), name, scryfallId));
         }
     }
 
@@ -431,9 +432,9 @@ public class ScryfallCatalogUpdater {
 
     /**
      * What the printings pass did: the scripted card names it added, how many printings of cards the catalog had it
-     * added, and the printed names it read (alias to the card's name).
+     * added, and the printed names it read, by the name.
      */
-    public record ScriptedPass(List<String> added, int printings, Map<String, String> printedNames) {}
+    public record ScriptedPass(List<String> added, int printings, Map<String, CardAlias> printedNames) {}
 
     /** Downloads the file of every printing and runs {@link #addScripted(InputStream)} over it. */
     public ScriptedPass addScripted() {
@@ -489,7 +490,7 @@ public class ScryfallCatalogUpdater {
             byLooseName.putIfAbsent(looseName(card.name()), card);
         }
 
-        Map<String, String> printedNames = new LinkedHashMap<>();
+        Map<String, CardAlias> printedNames = new LinkedHashMap<>();
         Map<String, JsonNode> exact = new HashMap<>();
         Map<String, JsonNode> loose = new HashMap<>();
         LocalDateTime now = Times.utcNow();
@@ -551,7 +552,7 @@ public class ScryfallCatalogUpdater {
      * catalog already has. Whether a printing's card is in the catalog is one IN query a batch, so the whole name
      * table is never loaded. Returns how many printings it queued.
      */
-    private int addPrintings(List<JsonNode> batch, Set<String> takenIds, Map<String, String> printedNames,
+    private int addPrintings(List<JsonNode> batch, Set<String> takenIds, Map<String, CardAlias> printedNames,
             Map<String, JsonNode> exact, Map<String, JsonNode> loose, Map<String, ScriptedCard> byPrinting,
             Map<String, ScriptedCard> byLooseName, List<SqlParameterSource> pending, LocalDateTime now) {
         if (batch.isEmpty()) {
@@ -626,14 +627,15 @@ public class ScryfallCatalogUpdater {
     }
 
     /** An English printing's printed name, of the card or of a face, when it is not the card's own name. */
-    static void collectPrintedNames(JsonNode printing, Map<String, String> printedNames) {
+    static void collectPrintedNames(JsonNode printing, Map<String, CardAlias> printedNames) {
         if (!"en".equals(printing.path("lang").asText("en"))) {
             return;
         }
         String name = printing.path("name").asText("");
-        addAlias(printedNames, printing.path("printed_name").asText(""), name);
+        String id = printing.path("id").asText(null);
+        addAlias(printedNames, printing.path("printed_name").asText(""), name, id);
         for (JsonNode face : printing.path("card_faces")) {
-            addAlias(printedNames, face.path("printed_name").asText(""), face.path("name").asText(name));
+            addAlias(printedNames, face.path("printed_name").asText(""), face.path("name").asText(name), id);
         }
     }
 

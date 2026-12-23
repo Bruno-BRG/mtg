@@ -1,5 +1,6 @@
 package com.manaforge.mobile;
 
+import com.manaforge.cards.CardAlias;
 import com.manaforge.cards.CardRecord;
 import com.manaforge.cards.CardRepository;
 import com.manaforge.cards.CardTranslations;
@@ -83,6 +84,14 @@ class MobileController {
         Long next = page.isEmpty() ? null : page.getLast().id();
         return new TranslatedPrintingsPage(page, next, translations.listed(lang));
     }
+
+    /** Every name a printing carries instead of the card's own ("Pain Box"), so the phone finds cards by them offline. */
+    @GetMapping("/aliases")
+    AliasesResponse aliases() {
+        return new AliasesResponse(cards.aliases());
+    }
+
+    record AliasesResponse(List<CardAlias> aliases) {}
 
     record TranslationsPage(List<CardTranslations.Translation> cards, String nextAfter, long version) {}
 

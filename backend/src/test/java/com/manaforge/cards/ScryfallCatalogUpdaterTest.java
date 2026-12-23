@@ -197,7 +197,7 @@ class ScryfallCatalogUpdaterTest extends ApiTest {
         assertThat(arena.imageArtCrop()).as("the original card's art").isEqualTo("https://img/a.jpg");
         assertThat(arena.imageNormal()).isEmpty();
         assertThat(cards.findByNameOrFrontFace(avatar.toLowerCase(java.util.Locale.ROOT))).isEmpty();
-        assertThat(pass.printedNames()).containsEntry(rick, greymond);
+        assertThat(pass.printedNames().get(rick).name()).isEqualTo(greymond);
 
         assertThat(updater.addScripted(stream(printings)).added()).as("a second run adds nothing").isEmpty();
     }
@@ -221,7 +221,7 @@ class ScryfallCatalogUpdaterTest extends ApiTest {
         assertThat(cards.findPlayablePrinting(lotus).orElseThrow().scryfallId())
                 .as("a name still means the printing it meant").isEqualTo(first);
         assertThat(index.scryfallId("LEA", "232")).contains(reprint);
-        assertThat(cards.search(lotus.toLowerCase(java.util.Locale.ROOT), "", 10, 0)).extracting(CardRecord::scryfallId)
+        assertThat(cards.search(lotus.toLowerCase(java.util.Locale.ROOT), "", 10, 0)).extracting(found -> found.card().scryfallId())
                 .containsExactly(first);
         assertThat(cards.countMatching(lotus.toLowerCase(java.util.Locale.ROOT), "")).isEqualTo(1);
         assertThat(updater.addScripted(stream(printings)).printings()).isZero();

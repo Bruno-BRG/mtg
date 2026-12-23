@@ -60,7 +60,7 @@ class CardRepositoryPlayablePrintingsTest extends ApiTest {
         insertPrinting(name, "Instant", "lea", "");
         long preferred = insertPrinting(name, "Instant", "c16", "https://img/library.jpg");
         String alias = unique("La abundancia de Yucahú");
-        updater.storeAliases(Map.of(alias, name));
+        updater.storeAliases(List.of(new CardAlias(alias, name, null)));
 
         Map<String, CardRecord> found = assertBatchMatchesSingles(alias);
 

@@ -22,6 +22,8 @@ export interface Card {
     id: number;
     scryfall_id: string;
     name: string;
+    /** The name the printing carries instead of the card's own ("Pain Box"), on a search result found by it. */
+    flavor_name?: string;
     mana_cost: string;
     cmc: number;
     type_line: string;

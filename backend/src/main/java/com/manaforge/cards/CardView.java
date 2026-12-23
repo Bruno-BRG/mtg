@@ -1,5 +1,7 @@
 package com.manaforge.cards;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 /** The Card shape the React app reads. Image fields are API-relative URLs, or null when Scryfall has no image. */
 public record CardView(
         long id,
@@ -22,9 +24,15 @@ public record CardView(
         String artist,
         String keywords,
         String imageArtCrop,
-        String imageNormal) {
+        String imageNormal,
+        @JsonInclude(JsonInclude.Include.NON_NULL) String flavorName) {
 
     public static CardView of(CardRecord card) {
+        return of(card, null);
+    }
+
+    /** The card with the name its printing carries instead of its own, which a search found it by. */
+    static CardView of(CardRecord card, String flavorName) {
         return new CardView(
                 card.id(),
                 card.scryfallId(),
@@ -46,7 +54,8 @@ public record CardView(
                 card.artist(),
                 card.keywords(),
                 card.imageArtCrop().isBlank() ? null : imageUrl(card.scryfallId(), "art_crop"),
-                card.imageNormal().isBlank() ? null : imageUrl(card.scryfallId(), "normal"));
+                card.imageNormal().isBlank() ? null : imageUrl(card.scryfallId(), "normal"),
+                flavorName);
     }
 
     static String imageUrl(String scryfallId, String size) {

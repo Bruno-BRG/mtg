@@ -10,7 +10,7 @@ import { ProxyCard, type ProxyCardArtMode } from '../../components/ProxyCard';
 import { useCardArtMode } from '../../lib/cardArt';
 import { FINISH_OPTIONS } from '../../lib/cosmetics';
 import type { Card, CardFinish } from '../../types/mtg';
-import { cardName, cardSearchLanguage, cardType } from '../../lib/cardWords';
+import { cardSearchLanguage, cardTitle, cardType } from '../../lib/cardWords';
 import { t } from '../../lib/i18n';
 import { codeName } from '../../lib/labels';
 
@@ -203,9 +203,7 @@ export default function CardsIndex() {
                                     </div>
 
                                     <div className="mt-1.5 flex flex-wrap items-center justify-between gap-3">
-                                        <h2 className="text-2xl font-semibold text-ink">
-                                            {cardName(selectedCard.name)}
-                                        </h2>
+                                        <h2 className="text-2xl font-semibold text-ink">{cardTitle(selectedCard)}</h2>
                                         {selectedCard.mana_cost && <ManaCost cost={selectedCard.mana_cost} size="md" />}
                                     </div>
 

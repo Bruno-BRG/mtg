@@ -33,6 +33,11 @@ export function cardName(name: string): string {
     return printed.get(name)?.[0] ?? name;
 }
 
+/** A search result's name: the one its printing carries and the card's own, "Pain Box (Darksteel Forge)". */
+export function cardTitle(card: { name: string; flavor_name?: string }): string {
+    return card.flavor_name ? `${card.flavor_name} (${cardName(card.name)})` : cardName(card.name);
+}
+
 /** A card's type line in the page's language. Compare types with card.type_line, which stays English. */
 export function cardType(card: { name: string; type_line?: string | null }): string {
     return printed.get(card.name)?.[1] || (card.type_line ?? '');

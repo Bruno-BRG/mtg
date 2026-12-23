@@ -48,7 +48,7 @@ import { useForm } from '../../lib/useForm';
 import { useApi, usePageTitle } from '../../lib/useApi';
 import ErrorPage from '../Error';
 import type { Card, CardFinish, Deck, DeckCardWithCard, DeckDetail, DeckLegality, GameTable } from '../../types/mtg';
-import { cardName, cardSearchLanguage, cardType } from '../../lib/cardWords';
+import { cardName, cardSearchLanguage, cardTitle, cardType } from '../../lib/cardWords';
 import { serverText } from '../../lib/serverText';
 import { t } from '../../lib/i18n';
 import { codeName } from '../../lib/labels';
@@ -926,9 +926,7 @@ function DeckView({ deck, cards, ownerName, canEdit, legality, reload }: DeckVie
                                                 >
                                                     <div className="min-w-0 flex-1">
                                                         <div className="flex items-center gap-2">
-                                                            <p className="truncate text-sm text-ink">
-                                                                {cardName(c.name)}
-                                                            </p>
+                                                            <p className="truncate text-sm text-ink">{cardTitle(c)}</p>
                                                             {c.mana_cost && <ManaCost cost={c.mana_cost} size="sm" />}
                                                         </div>
                                                         <p className="truncate text-xs text-ink-faint">{cardType(c)}</p>

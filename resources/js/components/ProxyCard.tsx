@@ -7,7 +7,7 @@ import { catalogImageUrl, scryfallImageUrl, scryfallLargeImageUrl, useCardArtMod
 import { ManaCost, ManaPip } from './ManaSymbols';
 import { SleeveBack } from './SleeveBack';
 import { TokenArt } from './tabletop/TokenArt';
-import { cardName, cardType, useCardText } from '../lib/cardWords';
+import { cardTitle, cardType, useCardText } from '../lib/cardWords';
 import { t } from '../lib/i18n';
 
 export type ProxyCardArtMode = CardArtMode;
@@ -344,7 +344,7 @@ const ProxyCardBase: React.FC<ProxyCardProps> = ({
                 {artMode === 'full' && showRealArt ? (
                     !imgLoaded ? (
                         <div className="flex flex-1 items-center justify-center bg-surface-1 px-2 text-center text-[10px] font-medium text-ink-faint">
-                            <span className="line-clamp-2">{cardName(card.name)}</span>
+                            <span className="line-clamp-2">{cardTitle(card)}</span>
                         </div>
                     ) : null
                 ) : frameless ? (
@@ -368,7 +368,7 @@ const ProxyCardBase: React.FC<ProxyCardProps> = ({
                             )}
                         </div>
                         <div className="proxy-bleed-title">
-                            <span title={cardName(card.name)}>{cardName(card.name)}</span>
+                            <span title={cardTitle(card)}>{cardTitle(card)}</span>
                             {size !== 'xs' && <ManaCost cost={card.mana_cost} size="xs" />}
                         </div>
                         <div className="proxy-bleed-copy">
@@ -433,7 +433,7 @@ const ProxyCardBase: React.FC<ProxyCardProps> = ({
                                                   : 'text-[13.5px]'
                                     }`}
                                 >
-                                    {cardName(card.name)}
+                                    {cardTitle(card)}
                                 </span>
                                 {!isCompact || size === 'sm' ? <ManaCost cost={card.mana_cost} size="xs" /> : null}
                             </div>
@@ -695,7 +695,7 @@ const ProxyCardBase: React.FC<ProxyCardProps> = ({
                 {artMode === 'full' && showRealArt && (
                     <img
                         src={artUrl!}
-                        alt={cardName(card.name)}
+                        alt={cardTitle(card)}
                         loading={wantLarge ? 'eager' : 'lazy'}
                         decoding="async"
                         draggable={false}

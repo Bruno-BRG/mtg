@@ -25,7 +25,7 @@ import { usePageTitle } from '../../lib/useApi';
 import { useSession } from '../../lib/session';
 import type { Card, Deck } from '../../types/mtg';
 import { ConstructedWizard, type ConstructedFormat } from '../../components/ConstructedWizard';
-import { cardName, cardSearchLanguage, cardType } from '../../lib/cardWords';
+import { cardName, cardSearchLanguage, cardTitle, cardType } from '../../lib/cardWords';
 import { serverText } from '../../lib/serverText';
 import { formatLocale, t } from '../../lib/i18n';
 
@@ -1001,7 +1001,7 @@ export default function DeckWizard() {
                                     >
                                         <CardImage card={card} size="art_crop" className="" />
                                         <span className="sx-col sx-grow" style={{ gap: 2 }}>
-                                            <b className="clip">{cardName(card.name)}</b>
+                                            <b className="clip">{cardTitle(card)}</b>
                                             <small className="clip">{cardType(card)}</small>
                                         </span>
                                         <SxPips identity={card.color_identity} />
