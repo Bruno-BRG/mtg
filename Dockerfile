@@ -20,8 +20,9 @@ COPY forge ./forge
 COPY engine ./engine
 COPY backend ./backend
 COPY --from=web /app/dist ./backend/src/main/resources/static
+# Maven Central answers 429 when it is busy, and Maven gives up after 3 retries: wait longer instead.
 RUN --mount=type=cache,target=/root/.m2 \
-    mvn -B -ntp -pl backend -am package -Dmaven.test.skip=true \
+    mvn -B -ntp -Daether.connector.http.retryHandler.count=8 -pl backend -am package -Dmaven.test.skip=true \
  && cp backend/target/manaforge-backend.jar /src/app.jar
 
 # 3. Runtime: JRE, non-root user, Forge card resources.
