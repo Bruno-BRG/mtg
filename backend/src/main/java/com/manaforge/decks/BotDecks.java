@@ -8,6 +8,7 @@ import com.manaforge.decks.DeckRequests.UpdateDeckRequest;
 import com.manaforge.engine.api.EngineCatalog;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -265,7 +266,11 @@ public class BotDecks {
     /** Creates each starter deck that does not exist yet. A deck waits while the catalog lacks one of its cards. */
     public synchronized void seed() {
         AuthPrincipal owner = systemUsers.ensure(OWNER_NAME, OWNER_EMAIL);
-        for (Starter starter : STARTERS) {
+        // Filling a new database takes minutes: what "Play now" gives a newcomer comes first.
+        List<Starter> newcomersFirst = STARTERS.stream()
+                .sorted(Comparator.comparing(starter -> !FIRST_DECKS.contains(starter.name())))
+                .toList();
+        for (Starter starter : newcomersFirst) {
             try {
                 seedOne(owner, starter);
             } catch (RuntimeException ex) {
@@ -282,6 +287,17 @@ public class BotDecks {
                 .filter(starter -> starter.format().equalsIgnoreCase(format))
                 .flatMap(starter -> owned.stream().filter(deck -> deck.name().equals(starter.name())))
                 .toList();
+    }
+
+    /** Straightforward decks for someone who has none yet: creatures and burn, nothing to combine or to count. */
+    private static final List<String> FIRST_DECKS = List.of(
+            "Casual Mono-Red Burn", "Casual Mono-Green Ramp", "Casual White Weenie", "Casual Tokens");
+
+    /** The ready decks for someone who has none, or any casual starter while those do not exist. */
+    public List<DeckRecord> firstDecks() {
+        List<DeckRecord> casual = decksFor(DeckFormats.CASUAL);
+        List<DeckRecord> first = casual.stream().filter(deck -> FIRST_DECKS.contains(deck.name())).toList();
+        return first.isEmpty() ? casual : first;
     }
 
     /** The bots' own account, which owns their starter decks and the copies tuned for a table. */

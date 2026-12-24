@@ -123,6 +123,17 @@ public class TableService {
         return tables.findById(id).orElseThrow();
     }
 
+    /** A new table named after the deck, with the person and it in the first seat and a bot in the other. */
+    @Transactional
+    public GameTable createQuick(AuthPrincipal principal, DeckRecord deck) {
+        String name = deck.name().length() > MAX_NAME ? deck.name().substring(0, MAX_NAME) : deck.name();
+        GameTable table = create(principal,
+                new CreateTableRequest(name, deck.format(), null, MIN_PLAYERS, null, null, null, null));
+        tables.setSeatDeck(table.id(), 0, deck.id());
+        fillWithBot(principal, table.code(), 1, null);
+        return tables.findById(table.id()).orElseThrow();
+    }
+
     /** Who sits at a table made by a draft: a person, or a bot with this name, and the deck they drafted. */
     public record DraftedSeat(Long userId, String botName, long deckId) {}
 
@@ -346,7 +357,8 @@ public class TableService {
         }
     }
 
-    private DeckRecord usableDeck(AuthPrincipal principal, long deckId) {
+    /** The deck, when the person may sit down with it: their own, or a public one. */
+    DeckRecord usableDeck(AuthPrincipal principal, long deckId) {
         DeckRecord deck = decks.find(deckId)
                 .orElseThrow(() -> ApiException.invalid("deck_id", "That deck does not exist."));
         if (deck.userId() != principal.id() && !deck.isPublic()) {

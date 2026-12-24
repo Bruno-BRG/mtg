@@ -7,6 +7,7 @@ import com.manaforge.decks.DeckCardRow;
 import com.manaforge.decks.DeckFormats;
 import com.manaforge.decks.DeckRecord;
 import com.manaforge.decks.DeckRepository;
+import com.manaforge.decks.DeckService;
 import com.manaforge.engine.api.EngineCatalog;
 import com.manaforge.engine.api.EngineExceptions.EngineUnavailable;
 import com.manaforge.engine.api.EngineExceptions.UnsupportedDeck;
@@ -63,6 +64,7 @@ public class MatchService {
     private final TableDecks tableDecks;
     private final TableEvents events;
     private final MatchSeatRepository matchSeats;
+    private final DeckService deckService;
 
     public MatchService(
             TableService tableService,
@@ -75,7 +77,9 @@ public class MatchService {
             ManaForgeProperties properties,
             TableDecks tableDecks,
             TableEvents events,
-            MatchSeatRepository matchSeats) {
+            MatchSeatRepository matchSeats,
+            DeckService deckService) {
+        this.deckService = deckService;
         this.matchSeats = matchSeats;
         this.events = events;
         this.tableService = tableService;
@@ -91,19 +95,38 @@ public class MatchService {
 
     /** Opens the tutorial's table and starts its match. */
     public GameTable startTutorial(AuthPrincipal principal) {
-        if (!catalog.ready()) {
-            throw new EngineUnavailable("The card database is still loading.");
-        }
+        requireReady();
         GameTable table = tableService.createTutorial(principal);
         start(principal, table.code());
         return table;
     }
 
-    public MatchView start(AuthPrincipal principal, String code) {
-        GameTable table = tableService.hostedTable(principal, code);
+    void requireReady() {
         if (!catalog.ready()) {
             throw new EngineUnavailable("The card database is still loading.");
         }
+    }
+
+    /** Whether a match could start with this deck. True while the card database loads, when nothing can be checked. */
+    boolean canStart(DeckRecord deck) {
+        if (!catalog.ready()) {
+            return true;
+        }
+        if (!deckService.legal(deck)) {
+            return false;
+        }
+        DeckSpec spec = deckSpec(deck, decks.cardRows(deck.id()));
+        try {
+            checkPlayable(List.of(spec, spec));
+            return true;
+        } catch (UnsupportedDeck ex) {
+            return false;
+        }
+    }
+
+    public MatchView start(AuthPrincipal principal, String code) {
+        GameTable table = tableService.hostedTable(principal, code);
+        requireReady();
         MatchRecord record = transactions.execute(status -> journalNewMatch(table));
         try {
             MatchView view = engine.start(new MatchSpec(record.matchId(), code, record.seed(), record.seats(),

@@ -240,6 +240,17 @@ class TableRepository {
                 .optional();
     }
 
+    /** The decks a person sat down with, the table used last first, each once. */
+    List<Long> lastDecks(long userId, int limit) {
+        return jdbc.sql("SELECT s.deck_id FROM table_seats s JOIN game_tables t ON t.id = s.table_id "
+                        + "WHERE s.user_id = :userId AND s.deck_id IS NOT NULL "
+                        + "GROUP BY s.deck_id ORDER BY MAX(t.updated_at) DESC, MAX(t.id) DESC LIMIT :limit")
+                .param("userId", userId)
+                .param("limit", limit)
+                .query(Long.class)
+                .list();
+    }
+
     /** Lets a person watch the table's matches. The caller holds the table's lock and checked they are not in the list. */
     void addWatcher(long tableId, long userId) {
         jdbc.sql("INSERT INTO table_watchers (table_id, user_id) VALUES (:tableId, :userId)")

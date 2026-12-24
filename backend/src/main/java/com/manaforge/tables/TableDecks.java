@@ -135,6 +135,11 @@ public class TableDecks {
         return Optional.of(forceTune(table, starters));
     }
 
+    /** Whether a bot has a deck of its own to play at a table of this format. */
+    boolean botPlays(String format) {
+        return BrawlService.FORMAT.equals(format) || !botDecks.decksFor(format).isEmpty();
+    }
+
     /** A bot's deck that no longer fits is swapped for one that does, before the match starts. */
     public long botDeckFitting(GameTable table, long deckId) {
         if (!DeckRules.of(table).any() || fit(table, deckId).eligible()) {

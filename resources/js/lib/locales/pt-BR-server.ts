@@ -826,6 +826,12 @@ const texts: [english: string, portuguese: string][] = [
 
     // Decks and cards
     ['Deck not found.', 'Deck não encontrado.'],
+    [
+        'The ready decks are still being prepared. Try again in a minute.',
+        'Os decks prontos ainda estão sendo preparados. Tente de novo em um minuto.',
+    ],
+    ['The bots on this device do not play this format.', 'Os bots deste aparelho não jogam este formato.'],
+    ['There is no deck on this device to play.', 'Não há nenhum deck neste aparelho para jogar.'],
     ['Card not found.', 'Card não encontrado.'],
     ['Card not found in this deck.', 'Card não encontrado neste deck.'],
     ['Commander not found.', 'Comandante não encontrado.'],

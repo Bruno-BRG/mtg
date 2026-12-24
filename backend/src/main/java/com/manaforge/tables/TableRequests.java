@@ -41,6 +41,9 @@ public final class TableRequests {
     /** The invite link carries the token; a friend sends it to take an open seat, or to watch the table. */
     public record JoinTableRequest(@NotBlank @Size(max = 64) String inviteToken) {}
 
+    /** deckId is left out for the deck GET /api/play names. */
+    public record QuickPlayRequest(Long deckId) {}
+
     public record SeatDeckRequest(@NotNull Long deckId) {}
 
     /** A deck to check against the table's limits. */

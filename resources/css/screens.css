@@ -3463,10 +3463,44 @@ button.sx-sleeve {
     text-align: left;
 }
 
+/* The lobby's first row: play against a bot at once, and the lesson for a newcomer beside it. */
+.sx-playrow {
+    display: grid;
+    gap: 16px;
+}
+.sx-playrow.two {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+.sx-playnow {
+    justify-content: space-between;
+    gap: 18px;
+    padding: 26px 28px;
+}
+.sx-playnow > .sx-tcard-fade {
+    background: linear-gradient(90deg, rgba(9, 10, 16, 0.92) 0%, rgba(9, 10, 16, 0.72) 50%, rgba(9, 10, 16, 0.25) 100%);
+}
+.sx-playnow .sx-btn-p {
+    height: 46px;
+    padding: 0 26px;
+    font-size: 16px;
+}
+.sx-playnow .sx-btn-s {
+    height: 46px;
+}
 .sx-newcomer {
-    flex: none;
-    flex-wrap: wrap;
-    gap: 12px 20px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+}
+.sx-newcomer > .sx-row {
+    align-self: stretch;
+}
+@media (max-width: 720px) {
+    .sx-playrow.two {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 /* What someone without an account sees in place of the tables and the decks. */
