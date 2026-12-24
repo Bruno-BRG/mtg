@@ -545,7 +545,7 @@ function cards() {
     ['Serra Angel', CARD.serra], ['Hero of Bladehold', CARD.hero], ['Mulldrifter', CARD.mull], ['Goblin Guide', CARD.guide], ['Gishath, Sun’s Avatar', CARD.gishath], ['Oloro, Ageless Ascetic', CARD.oloro],
     ['Muldrotha, the Gravetide', CARD.muldrotha], ['Urza, Lord High Artificer', CARD.urza], ['Grizzly Bears', CARD.bears], ['Lightning Bolt', CARD.bolt], ['Chain Lightning', CARD.chain], ['Inferno Titan', CARD.inferno],
   ];
-  const quick = ['Popular commanders', 'Mythic dragons', 'Cheap instants', 'Mana rocks', 'Dual lands', 'Planeswalkers'];
+  const quick = ['Commanders', 'Mythic dragons', 'Cheap instants', 'Mana rocks', 'Dual lands', 'Planeswalkers'];
   const modal = `<div class="sx-scrim"></div>
 <div class="sx-modal">
   <span class="sx-close">${ic(P.close, 14)}</span>
@@ -562,7 +562,7 @@ function cards() {
   </div>
 </div>`;
   return root('cards', `
-<div class="sx-row sx-between"><div class="sx-col"><h1 class="sx-h1">Cards</h1><span class="sx-muted">Every Magic card, searchable by name or Scryfall syntax.</span></div>
+<div class="sx-row sx-between"><div class="sx-col"><h1 class="sx-h1">Cards</h1><span class="sx-muted">Every Magic card, searchable by name, type, color, rarity and cost.</span></div>
 <div class="sx-row">${seg(['Proxy frame', 'Full card'], 1)}${sel('Finish: Standard', 190)}</div></div>
 <div class="sx-row">${searchBig('Sol Ring, Atraxa, c:ur t:instant…')}${btnP('Search', 110)}</div>
 <div class="sx-row wrap">${quick.map((q, i) => chip(q, i === 0 ? 'on' : '')).join('')}</div>

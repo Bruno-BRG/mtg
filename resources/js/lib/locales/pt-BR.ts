@@ -894,15 +894,15 @@ const texts = {
     'Just opened': 'Acabou de abrir',
     '· no legendary creature yet': '· nenhuma criatura lendária ainda',
     'Your pool is empty. Open a pack to start it.': 'Sua coleção está vazia. Abra um booster para começar.',
-    'Popular commanders': 'Comandantes populares',
+    Commanders: 'Comandantes',
     'Mythic dragons': 'Dragões míticos',
     'Cheap instants': 'Instantâneas baratas',
     'Mana rocks': 'Pedras de mana',
     'Dual lands': 'Terrenos duplos',
     Planeswalkers: 'Planeswalkers',
     'Cards — ManaForge': 'Cards — ManaForge',
-    'Every Magic card, searchable by name or Scryfall syntax.':
-        'Todos os cards de Magic, com busca por nome ou sintaxe do Scryfall.',
+    'Every Magic card, searchable by name, type, color, rarity and cost.':
+        'Todos os cards de Magic, com busca por nome, tipo, cor, raridade e custo.',
     'Proxy frame': 'Moldura proxy',
     'Full card': 'Card completo',
     'Preview Finish': 'Testar acabamento',
@@ -911,7 +911,8 @@ const texts = {
     Search: 'Buscar',
     'The catalog could not be searched.': 'Não foi possível buscar no catálogo.',
     'No cards found.': 'Nenhum card encontrado.',
-    'Try a different name or filter.': 'Tente outro nome ou filtro.',
+    'Try a different name, or filters such as t:dragon (type), c:ur (colors), r:mythic (rarity) and mv<=2 (cost).':
+        'Tente outro nome, ou filtros como t:dragon (tipo, em inglês), c:ur (cores), r:mythic (raridade) e mv<=2 (custo).',
     'Close card inspector': 'Fechar inspetor do card',
     'Loyalty {loyalty}': 'Lealdade {loyalty}',
     'Illustrated by {artist}': 'Ilustrado por {artist}',

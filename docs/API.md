@@ -35,7 +35,7 @@ and its secret on `/api/auth/mobile/finish`. A code is single use and lasts two 
 
 | Method | Path | Notes |
 | --- | --- | --- |
-| GET | `/api/cards/search?q=&page=&per_page=&lang=` | `200 { data: Card[], meta: { page, per_page, total } }`. One row a card, its first printing; `total` counts cards. A name matches the card's own name or a name a printing carries instead (flavor or printed name), and with `lang=pt` its printed name in Portuguese. A card found only by the name a printing carries ("Pain Box") is that printing, with the name in `flavor_name`; other rows and routes leave the field out. An ellipsis matches however it is written (`...`, `. . .` or `…`). |
+| GET | `/api/cards/search?q=&page=&per_page=&lang=` | `200 { data: Card[], meta: { page, per_page, total } }`. One row a card, its first printing; `total` counts cards. A name matches the card's own name or a name a printing carries instead (flavor or printed name), and with `lang=pt` its printed name in Portuguese. A card found only by the name a printing carries ("Pain Box") is that printing, with the name in `flavor_name`; other rows and routes leave the field out. An ellipsis matches however it is written (`...`, `. . .` or `…`). `q` may also hold filters, in Scryfall's syntax; see [Card search filters](#card-search-filters). |
 | GET | `/api/cards/{scryfall_id}/printings` | `200 { data: Card[] }`: every printing of that card in the catalog, for picking an art. |
 | GET | `/api/cards/{scryfall_id}` | `200 Card`, including `mana_cost`, `type_line`, `oracle_text`, `colors`. `404` if unknown. Used by the card inspector. |
 | GET | `/api/cards/{scryfall_id}/image?size=normal\|art_crop` | Image bytes, cached on disk. `404` if the card is unknown or Scryfall has no such file. `502` if Scryfall cannot be reached or answers with an error. A printing with no stored URL uses Scryfall's file for its id. |
@@ -43,6 +43,20 @@ and its secret on `/api/auth/mobile/finish`. A code is single use and lasts two 
 | GET | `/api/cards/translations/names?lang=pt` | `200 { names: { "<English name>": ["<printed name>", "<printed type line>"] } }` for every card printed in the language, with an `ETag` that changes when the server reads the language again. `422` for another language. |
 | GET | `/api/cards/translations?lang=pt&name=&name=` | `200 { data: [{ name, printed_name, type_line, oracle_text }] }` for up to 60 English names. A card never printed in the language is left out. |
 | GET | `/api/cards/image?name=<card name>&size=normal\|art_crop` | The same bytes as the id route, for a client that knows the name: case-insensitive exact name or a front face, resolved to its catalog printing. `Cache-Control: max-age=86400, public` (not immutable: the name-to-printing choice can change). `404` if the name is unknown. |
+
+### Card search filters
+
+Filters and words of a name go together in `q` and must all hold: `t:dragon r:mythic`. A `-` before a filter excludes, and quotes keep words together (`o:"draw a card"`). They read the printing the search lists. Filters alone list the most reprinted cards first, and leave out tokens, emblems and other game pieces. A term that is not in this table is looked for in the name. ManaForge Mobile answers the same filters offline.
+
+| Filter | Matches |
+| --- | --- |
+| `t:` `type:` | Text in the English type line |
+| `o:` `oracle:` | Text in the English rules text |
+| `c:` `color:` | Colours, as letters (`ur`), a name (`red`), `colorless`, `multicolor` or how many (`c=2`). `:` is at least these; `=`, `<=`, `>=`, `<` and `>` compare |
+| `id:` `identity:` | The same for the colour identity, where `:` is within these |
+| `r:` `rarity:` | `common`, `uncommon`, `rare` or `mythic`, or its first letter; also with `<=`, `>=`, `<` and `>` |
+| `mv` `cmc` `manavalue` | The mana value: `mv:3`, `mv<=2` |
+| `is:commander` | Cards that can be a commander |
 
 `Card` is the interface in `types/mtg.ts`. `image_normal` and `image_art_crop` are API-relative URLs.
 
