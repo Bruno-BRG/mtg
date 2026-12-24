@@ -13,7 +13,7 @@ import { useSession } from '../../lib/session';
 import { useForm } from '../../lib/useForm';
 import { useApi, usePageTitle } from '../../lib/useApi';
 import { useTableEvents } from '../../lib/useTableEvents';
-import { dismissTutorial, tutorialOffered, useTutorial } from '../../lib/useTutorial';
+import { dismissTutorial, tutorialOffered, useAfterSignIn, useTutorial } from '../../lib/useTutorial';
 import { seatFilled } from '../../types/match';
 import type { Deck, DeckSummary, GameTable } from '../../types/mtg';
 import { codeName, formatName } from '../../lib/labels';
@@ -107,6 +107,7 @@ export default function LobbyIndex() {
     const [onlyMine, setOnlyMine] = useState(false);
 
     const tutorial = useTutorial();
+    useAfterSignIn(tutorial.start);
     const [newcomer, setNewcomer] = useState(tutorialOffered);
     const hideNewcomer = () => {
         dismissTutorial();

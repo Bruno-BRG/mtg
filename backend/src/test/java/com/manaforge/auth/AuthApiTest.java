@@ -70,6 +70,15 @@ class AuthApiTest extends ApiTest {
                 .andExpect(status().isUnprocessableEntity());
     }
 
+    /** The web shows its presentation on exactly this answer; an error there means the server is unwell instead. */
+    @Test
+    void meAnswersNoUserToSomeoneWithoutAnAccount() throws Exception {
+        JsonNode me = call(get("/api/auth/me"), null, 200);
+
+        assertThat(me.has("user")).isTrue();
+        assertThat(me.get("user").isNull()).isTrue();
+    }
+
     @Test
     void protectedRoutesNeedASession() throws Exception {
         JsonNode body = call(get("/api/decks"), null, 401);

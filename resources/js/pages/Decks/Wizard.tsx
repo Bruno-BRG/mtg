@@ -412,6 +412,7 @@ export default function DeckWizard() {
     const [trendTab, setTrendTab] = useState<'week' | 'month' | 'year'>('week');
     const [trending, setTrending] = useState<TrendingCommander[]>([]);
     const [results, setResults] = useState<Card[]>([]);
+    const [trendingError, setTrendingError] = useState<string | null>(null);
     const [loadingCommanders, setLoadingCommanders] = useState(true);
     const [showAllTrending, setShowAllTrending] = useState(false);
     const [commander, setCommander] = useState<Card | null>(null);
@@ -468,9 +469,14 @@ export default function DeckWizard() {
     useEffect(() => {
         let cancelled = false;
         setLoadingCommanders(true);
+        setTrendingError(null);
         api.get<TrendingCommander[]>(`/api/decks/wizard/trending?window=${trendTab}`)
             .then((res) => !cancelled && setTrending(res ?? []))
-            .catch(() => !cancelled && setTrending([]))
+            .catch((failure: unknown) => {
+                if (cancelled) return;
+                setTrending([]);
+                setTrendingError(errorMessage(failure));
+            })
             .finally(() => !cancelled && setLoadingCommanders(false));
         return () => {
             cancelled = true;
@@ -531,7 +537,10 @@ export default function DeckWizard() {
                 const top = Object.entries(res.brackets).sort((a, b) => b[1] - a[1])[0];
                 if (top) setBracket(Math.max(1, Math.min(5, Number(top[0]))));
             })
-            .catch(() => setInfo(null))
+            .catch((failure: unknown) => {
+                setInfo(null);
+                showToast(errorMessage(failure));
+            })
             .finally(() => setLoadingInfo(false));
     }
 
@@ -745,7 +754,9 @@ export default function DeckWizard() {
                 />
             </div>
             {!loadingCommanders && trending.length === 0 ? (
-                <p className="sx-panel sx-muted">{t('EDHREC could not be reached. Search for a commander above.')}</p>
+                <p className="sx-panel sx-muted">
+                    {trendingError ?? t('EDHREC could not be reached. Search for a commander above.')}
+                </p>
             ) : (
                 <>
                     {commanderGrid(showAllTrending ? trending : trending.slice(0, 10))}

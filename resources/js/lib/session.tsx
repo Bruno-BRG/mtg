@@ -1,13 +1,16 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Navigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { api, ApiError } from './api';
 import type { User } from '../types/mtg';
 import { t } from './i18n';
+import { rememberNext } from './signIn';
 
 interface SessionValue {
     user: User | null;
     /** True until the first GET /api/auth/me has answered. */
     loading: boolean;
+    /** The server could not say who is here, so a missing user does not mean a missing account. */
+    unreachable: boolean;
     setUser: (user: User | null) => void;
     refresh: () => Promise<User | null>;
     logout: () => Promise<void>;
@@ -22,15 +25,19 @@ const TOAST_MS = 3500;
 export function SessionProvider({ children }: { children: ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
     const [loading, setLoading] = useState(true);
+    const [unreachable, setUnreachable] = useState(false);
     const [toast, setToast] = useState<string | null>(null);
 
     const refresh = useCallback(async () => {
         try {
             const body = await api.get<{ user: User | null }>('/api/auth/me');
             setUser(body.user);
+            setUnreachable(false);
             return body.user;
         } catch (failure) {
-            if (failure instanceof ApiError && failure.status === 401) setUser(null);
+            const signedOut = failure instanceof ApiError && failure.status === 401;
+            if (signedOut) setUser(null);
+            setUnreachable(!signedOut);
             return null;
         }
     }, []);
@@ -53,8 +60,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }, [refresh]);
 
     const value = useMemo<SessionValue>(
-        () => ({ user, loading, setUser, refresh, logout, toast, showToast: setToast }),
-        [user, loading, refresh, logout, toast],
+        () => ({ user, loading, unreachable, setUser, refresh, logout, toast, showToast: setToast }),
+        [user, loading, unreachable, refresh, logout, toast],
     );
 
     return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
@@ -66,10 +73,33 @@ export function useSession(): SessionValue {
     return session;
 }
 
-/** Shows the page only to a signed-in user; anyone else is sent to the sign-in page. */
-export function RequireUser({ children }: { children: ReactNode }) {
-    const { user, loading } = useSession();
+/** Sends someone without an account to sign in, which says why and then brings them back to this page. */
+export function SendToSignIn() {
+    const { pathname, search } = useLocation();
+    const navigate = useNavigate();
+    useEffect(() => {
+        rememberNext(pathname + search);
+        void navigate('/login', { replace: true });
+    }, [pathname, search, navigate]);
+    return null;
+}
+
+/** Shows the page only to a signed-in user; anyone else gets `guest`, or the sign-in page without one. */
+export function RequireUser({ children, guest }: { children: ReactNode; guest?: ReactNode }) {
+    const { user, loading, unreachable, refresh } = useSession();
     if (loading) return <p className="px-6 py-16 text-sm text-ink-muted">{t('Loading…')}</p>;
-    if (!user) return <Navigate to="/login" replace />;
-    return <>{children}</>;
+    if (user) return <>{children}</>;
+    if (unreachable) {
+        return (
+            <div className="px-6 py-16">
+                <p role="alert" className="text-sm text-danger">
+                    {t('The server could not be reached. Check your connection.')}
+                </p>
+                <button type="button" onClick={() => void refresh()} className="sx-btn-s mt-4">
+                    {t('Try again')}
+                </button>
+            </div>
+        );
+    }
+    return <>{guest ?? <SendToSignIn />}</>;
 }

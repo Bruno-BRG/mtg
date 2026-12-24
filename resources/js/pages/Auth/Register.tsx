@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { AppLayout } from '../../layouts/AppLayout';
 import { api } from '../../lib/api';
 import { AvatarMark } from '../../components/AvatarMark';
 import { AVATAR_COLORS, AVATAR_OPTIONS } from '../../lib/cosmetics';
 import { useSession } from '../../lib/session';
+import { signInReason } from '../../lib/signIn';
 import { useForm } from '../../lib/useForm';
 import { usePageTitle } from '../../lib/useApi';
 import type { User } from '../../types/mtg';
@@ -17,6 +18,7 @@ export default function Register() {
     usePageTitle(t('Create an account — ManaForge'));
     const navigate = useNavigate();
     const { setUser } = useSession();
+    const [reason] = useState(signInReason);
 
     const form = useForm({
         name: '',
@@ -55,7 +57,9 @@ export default function Register() {
                 <div>
                     <div className="mb-6">
                         <h1 className="text-3xl text-ink">{t('Create an account')}</h1>
-                        <p className="mt-1 text-sm text-ink-muted">{t('Save your decks and pick your sleeves.')}</p>
+                        <p className="mt-1 text-sm text-ink-muted">
+                            {reason ?? t('Save your decks and pick your sleeves.')}
+                        </p>
                     </div>
 
                     <a

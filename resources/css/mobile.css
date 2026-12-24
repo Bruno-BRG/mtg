@@ -66,6 +66,10 @@ html[data-device='phone'][data-orientation='landscape'] .sx-top {
 html[data-device='phone'][data-orientation='landscape'] .sx-nav {
     height: 48px;
 }
+/* Someone without an account has two more buttons in the header; the last page name still fits. */
+html[data-device='phone'][data-orientation='landscape'] .sx-nav a {
+    padding: 0 6px;
+}
 /* Five pages, three menus and the player's name share the header's one line. */
 html[data-device='phone'][data-orientation='landscape'] .sx-top .sx-right {
     gap: 4px;

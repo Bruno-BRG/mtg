@@ -939,7 +939,6 @@ const texts = {
     'Search decks or commanders': 'Buscar decks ou comandantes',
     '+ New deck': '+ Novo deck',
     'Import list': 'Importar lista',
-    'Create account to import decks': 'Crie uma conta para importar decks',
     All: 'Todos',
     '{count} of {count2}': '{count} de {count2}',
     'Recently edited': 'Editados recentemente',
@@ -1723,6 +1722,28 @@ const texts = {
     'A bot sits here at the start': 'Um bot ocupa este lugar no início',
     Picking: 'Escolhendo',
     'Waiting for a pack': 'Esperando um booster',
+    'Play right away': 'Jogue na hora',
+    'Against bots or friends, on a computer, tablet or phone. The rules are applied for you.':
+        'Contra bots ou amigos, no computador, no tablet ou no celular. O jogo cuida das regras.',
+    'Build your deck': 'Monte seu deck',
+    'Import a list, or let the wizard build one around a card you like.':
+        'Importe uma lista, ou deixe o Assistente montar um deck em torno de um card de que você gosta.',
+    'Draft and Brawl': 'Draft e Brawl',
+    'Open packs, pick your cards and play with what you got.':
+        'Abra boosters, escolha seus cards e jogue com o que saiu.',
+    'Magic: The Gathering, ready to play': 'Magic: The Gathering, pronto para jogar',
+    'New to the game? The first match teaches you, one step at a time, against an easy bot.':
+        'Nunca jogou? A primeira partida ensina você, um passo de cada vez, contra um bot fácil.',
+    'Tables, decks and drafts need a free account. You can search the cards without one.':
+        'Mesas, decks e drafts precisam de uma conta grátis. Você pode buscar os cards sem conta.',
+    'The server could not be reached. Check your connection.':
+        'Não foi possível falar com o servidor. Verifique sua conexão.',
+    'The lesson is a match of your own, so it needs a free account. It starts as soon as you sign in.':
+        'A lição é uma partida só sua, por isso precisa de uma conta grátis. Ela começa assim que você entrar.',
+    'You need an account to sit at a table. You go to it after you sign in.':
+        'Você precisa de uma conta para sentar em uma mesa. Depois de entrar, você vai direto para ela.',
+    'This page needs an account. You go back to it after you sign in.':
+        'Esta página precisa de uma conta. Depois de entrar, você volta para ela.',
 };
 
 /** Words that reach t() through a variable: a group, a role, a table's status, a rarity. */

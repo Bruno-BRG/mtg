@@ -165,6 +165,7 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
     // Metagame
     const [archetypes, setArchetypes] = useState<Archetype[]>([]);
     const [loadingMeta, setLoadingMeta] = useState(false);
+    const [metaError, setMetaError] = useState<string | null>(null);
     const [artPending, setArtPending] = useState(false);
     const [metaFilter, setMetaFilter] = useState('');
     const [category, setCategory] = useState('All');
@@ -212,7 +213,10 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
         let timer = 0;
         let tries = 0;
         const load = (first: boolean) => {
-            if (first) setLoadingMeta(true);
+            if (first) {
+                setLoadingMeta(true);
+                setMetaError(null);
+            }
             api.get<{ archetypes: Archetype[]; pending: boolean }>(
                 `/api/decks/wizard/constructed/archetypes?format=${format}`,
             )
@@ -222,7 +226,11 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
                     setArtPending(r.pending);
                     if (r.pending && tries++ < 45) timer = window.setTimeout(() => load(false), 8000);
                 })
-                .catch(() => !cancelled && first && setArchetypes([]))
+                .catch((failure: unknown) => {
+                    if (cancelled || !first) return;
+                    setArchetypes([]);
+                    setMetaError(errorMessage(failure));
+                })
                 .finally(() => !cancelled && first && setLoadingMeta(false));
         };
         load(true);
@@ -926,7 +934,7 @@ export function ConstructedWizard({ format }: { format: ConstructedFormat }) {
                     )}
                     {!loadingMeta && archetypes.length === 0 && (
                         <p className="rounded-lg border border-line p-6 text-center text-xs text-ink-faint">
-                            {t('MTGTop8 could not be reached. Use “Build my own idea” instead.')}
+                            {metaError ?? t('MTGTop8 could not be reached. Use “Build my own idea” instead.')}
                         </p>
                     )}
                     {!loadingMeta && archetypes.length > 0 && filtered.length === 0 && (

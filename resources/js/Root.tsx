@@ -11,6 +11,7 @@ import { RequireUser, SessionProvider } from './lib/session';
 import Login from './pages/Auth/Login';
 import Register from './pages/Auth/Register';
 import ErrorPage from './pages/Error';
+import { GuestWelcome } from './components/GuestWelcome';
 import LobbyIndex from './pages/Lobby/Index';
 import { t } from './lib/i18n';
 
@@ -51,7 +52,14 @@ createRoot(root).render(
                     }
                 >
                     <Routes>
-                        <Route index element={<LobbyIndex />} />
+                        <Route
+                            index
+                            element={
+                                <RequireUser guest={<GuestWelcome />}>
+                                    <LobbyIndex />
+                                </RequireUser>
+                            }
+                        />
                         <Route path="login" element={<Login />} />
                         <Route path="register" element={<Register />} />
                         <Route
@@ -79,7 +87,14 @@ createRoot(root).render(
                             }
                         />
                         <Route path="replays/:token" element={<SharedBoardReplay />} />
-                        <Route path="brawl" element={<BrawlIndex />} />
+                        <Route
+                            path="brawl"
+                            element={
+                                <RequireUser>
+                                    <BrawlIndex />
+                                </RequireUser>
+                            }
+                        />
                         <Route path="cards" element={<CardsIndex />} />
                         <Route
                             path="drafts"
@@ -97,9 +112,30 @@ createRoot(root).render(
                                 </RequireUser>
                             }
                         />
-                        <Route path="decks" element={<DecksIndex />} />
-                        <Route path="decks/wizard" element={<DeckWizard />} />
-                        <Route path="decks/:id" element={<DeckShow />} />
+                        <Route
+                            path="decks"
+                            element={
+                                <RequireUser guest={<GuestWelcome />}>
+                                    <DecksIndex />
+                                </RequireUser>
+                            }
+                        />
+                        <Route
+                            path="decks/wizard"
+                            element={
+                                <RequireUser>
+                                    <DeckWizard />
+                                </RequireUser>
+                            }
+                        />
+                        <Route
+                            path="decks/:id"
+                            element={
+                                <RequireUser>
+                                    <DeckShow />
+                                </RequireUser>
+                            }
+                        />
                         <Route path="tables/:code" element={<TablesShow />} />
                         <Route path="*" element={<ErrorPage status={404} message={t('Page not found')} />} />
                     </Routes>

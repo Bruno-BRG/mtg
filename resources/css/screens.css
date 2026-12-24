@@ -3468,3 +3468,21 @@ button.sx-sleeve {
     flex-wrap: wrap;
     gap: 12px 20px;
 }
+
+/* What someone without an account sees in place of the tables and the decks. */
+.sx-welcome {
+    flex: none;
+    gap: 14px;
+    padding: 34px 32px;
+}
+.sx-welcome > p {
+    max-width: 56ch;
+}
+.sx-welcome > .sx-tcard-fade {
+    background: linear-gradient(90deg, rgba(9, 10, 16, 0.94) 0%, rgba(9, 10, 16, 0.8) 50%, rgba(9, 10, 16, 0.3) 100%);
+}
+.sx-welcome-points {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+}

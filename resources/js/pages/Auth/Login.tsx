@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { AppLayout } from '../../layouts/AppLayout';
 import { useSession } from '../../lib/session';
+import { signInReason } from '../../lib/signIn';
 import { useForm } from '../../lib/useForm';
 import { usePageTitle } from '../../lib/useApi';
 import type { User } from '../../types/mtg';
@@ -17,6 +18,7 @@ export default function Login() {
     usePageTitle(t('Sign in — ManaForge'));
     const navigate = useNavigate();
     const { setUser } = useSession();
+    const [reason] = useState(signInReason);
     const [params] = useSearchParams();
     const googleError = GOOGLE_ERRORS[params.get('error') ?? ''] ?? null;
 
@@ -41,7 +43,7 @@ export default function Login() {
                 <div>
                     <div className="mb-6">
                         <h1 className="text-3xl text-ink">{t('Sign in')}</h1>
-                        <p className="mt-1 text-sm text-ink-muted">{t('Welcome back.')}</p>
+                        <p className="mt-1 text-sm text-ink-muted">{reason ?? t('Welcome back.')}</p>
                     </div>
 
                     {googleError && (

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { cardMotionStrength, motionMs } from '../../lib/cardMotion';
 import { combatImpact, CONTACT_MS } from '../../lib/combatImpact';
 import { BoardPlane, HoloField, type BoardLayout } from '../../components/tabletop/stage/HoloBoard';
-import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { X } from 'lucide-react';
 import { AppLayout } from '../../layouts/AppLayout';
 import { ProxyCard } from '../../components/ProxyCard';
@@ -78,7 +78,7 @@ import { isMuted, setMuted, tableSounds } from '../../lib/tableSounds';
 import { useTableMotion, zoneOf } from '../../lib/tableMotion';
 import { useSpellFx } from '../../lib/spellFx';
 import { heldByFinger, useCoarsePointer } from '../../lib/useCoarsePointer';
-import { useSession } from '../../lib/session';
+import { SendToSignIn, useSession } from '../../lib/session';
 import { useApi, usePageTitle } from '../../lib/useApi';
 import { DeckFinishes } from '../../components/CardFinish';
 import { useMatch, type MatchState } from '../../lib/useMatch';
@@ -180,7 +180,7 @@ export default function TablesShow() {
 
     if (table.error) {
         if (table.error instanceof ApiError && table.error.status === 401) {
-            return <Navigate to="/login" replace />;
+            return <SendToSignIn />;
         }
         const status = table.error instanceof ApiError ? table.error.status : 500;
         return <ErrorPage status={status} message={errorMessage(table.error, t('This table could not be loaded.'))} />;

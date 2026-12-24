@@ -16,6 +16,7 @@ import { getAvatar } from '../lib/cosmetics';
 import { errorMessage } from '../lib/api';
 import { PERFORMANCE_MODES, setPerformanceMode, setShowFps, usePerformanceMode, useShowFps } from '../lib/performance';
 import { useSession } from '../lib/session';
+import { forgetNext } from '../lib/signIn';
 import { applyTheme, COMMANDER_THEMES, getSavedThemeId } from '../lib/themes';
 import { currentLanguage, LANGUAGES, setLanguage, t } from '../lib/i18n';
 
@@ -89,7 +90,10 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fit = false }) =
 
     const signOut = () => {
         logout()
-            .then(() => navigate('/'))
+            .then(() => {
+                forgetNext();
+                return navigate('/');
+            })
             .catch((failure: unknown) => showToast(errorMessage(failure, t('Sign out failed.'))));
     };
 
@@ -387,10 +391,10 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fit = false }) =
                         </div>
                     ) : (
                         <>
-                            <Link to="/login" className="sx-btn-s">
+                            <Link to="/login" onClick={forgetNext} className="sx-btn-s">
                                 {t('Sign in')}
                             </Link>
-                            <Link to="/register" className="sx-btn-p">
+                            <Link to="/register" onClick={forgetNext} className="sx-btn-p">
                                 {t('Create account')}
                             </Link>
                         </>
