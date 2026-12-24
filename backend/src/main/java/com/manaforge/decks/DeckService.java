@@ -74,6 +74,17 @@ public class DeckService {
         return summaries(decks.publicDecks());
     }
 
+    /** One deck as the lists show it. */
+    public Summary summary(DeckRecord deck) {
+        return summaries(List.of(deck)).getFirst();
+    }
+
+    /** Whether the deck follows its format's rules. False while the card database loads for a format with rules. */
+    public boolean legal(DeckRecord deck) {
+        DeckViews.Legality legality = legality(deck, decks.cardRows(deck.id()));
+        return legality != null && legality.legal();
+    }
+
     private List<Summary> summaries(List<DeckRecord> found) {
         Map<Long, List<DeckCardRow>> rows = decks.cardRowsFor(found.stream().map(DeckRecord::id).toList());
         Map<Long, String> owners = decks.ownerNames(found.stream().map(DeckRecord::userId).toList());

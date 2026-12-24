@@ -1240,9 +1240,7 @@ const texts = {
     '5 · cEDH': '5 · cEDH',
     'Play — ManaForge': 'Jogar — ManaForge',
     'Casual Commander Table': 'Mesa casual de Commander',
-    'Play · {name}': 'Jogar · {name}',
     'Quick game': 'Jogo rápido',
-    'Find a table': 'Encontre uma mesa',
     'Name or code': 'Nome ou código',
     'Host a table': 'Criar uma mesa',
     '{count} open': '{count} abertas',
@@ -1784,6 +1782,16 @@ const dynamic = {
     Quick: 'Rápido',
     Aggressive: 'Agressivo',
     Tempo: 'Tempo',
+    'Play against a bot': 'Jogue contra um bot',
+    'Shuffling the decks…': 'Embaralhando os decks…',
+    'One tap and you are at your first hand.': 'Um toque e você já está na primeira mão.',
+    'With your deck {name}.': 'Com o seu deck {name}.',
+    'With the ready deck {name}.': 'Com o deck pronto {name}.',
+    'Play now': 'Jogar agora',
+    'Choose the deck': 'Escolher o deck',
+    'Open tables': 'Mesas abertas',
+    'No open tables now.': 'Nenhuma mesa aberta agora.',
+    'Host one and send the link to your friends.': 'Crie uma e mande o link aos seus amigos.',
 };
 
 export default { ...texts, ...dynamic } as Record<string, string>;

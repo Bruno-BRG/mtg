@@ -66,7 +66,7 @@ Mana colours, used for identity dots (`SxPips`) and card frame rings (`ringStyle
 
 | Route | Page | Board | Main classes |
 | --- | --- | --- | --- |
-| `/` | `Lobby/Index.tsx` | `Home.dc.html` | `sx-banners`, `sx-solo`, `sx-tables`, `sx-tcard` |
+| `/` | `Lobby/Index.tsx` | `Home.dc.html` | `sx-playrow`, `sx-playnow`, `sx-tables`, `sx-tcard` |
 | `/` and `/decks` without an account | `components/GuestWelcome.tsx` | follows `Home` | `sx-tcard`, `sx-welcome` |
 | `/tables/:code` (before start) | `TableReadyRoom.tsx` | `Ready.dc.html` | ready room |
 | `/tables/:code` (match) | `Tables/Show.tsx` + `stage/` | `Main`, `Mesa4`, `Real1v1`, `Real4`, `Choice*`, `Combat*` | `stage.css` |

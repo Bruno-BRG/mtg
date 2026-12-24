@@ -215,6 +215,15 @@ html[data-device='tablet'][data-orientation='landscape'] .sx-fit > .sx-scroll {
 }
 
 /* The lobby on a phone: smaller title and controls, and each table a compact row with its buttons on the right. */
+html[data-device='phone'][data-orientation='landscape'] .sx-playnow {
+    gap: 10px;
+    padding: 14px 16px;
+}
+html[data-device='phone'][data-orientation='landscape'] .sx-playnow .sx-h1,
+html[data-device='phone'][data-orientation='landscape'] .sx-main > .sx-row .sx-h2 {
+    font-size: 22px;
+    line-height: 26px;
+}
 html[data-device='phone'][data-orientation='landscape'] .sx-fit .sx-h1 {
     font-size: 22px;
     line-height: 26px;

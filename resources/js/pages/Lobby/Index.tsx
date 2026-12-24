@@ -6,13 +6,14 @@ import { AppLayout } from '../../layouts/AppLayout';
 import { AvatarMark } from '../../components/AvatarMark';
 import { ColorIdentityPips } from '../../components/ManaSymbols';
 import { api, errorMessage } from '../../lib/api';
-import { cardArtUrl } from '../../lib/cardArt';
+import { cardArtUrl, catalogImageUrl } from '../../lib/cardArt';
 import { deckLimits, hasLimits, limitsLine } from '../../lib/tableRules';
 import { t } from '../../lib/i18n';
 import { useSession } from '../../lib/session';
 import { useForm } from '../../lib/useForm';
 import { useApi, usePageTitle } from '../../lib/useApi';
 import { useTableEvents } from '../../lib/useTableEvents';
+import { usePlayNow } from '../../lib/usePlayNow';
 import { dismissTutorial, tutorialOffered, useAfterSignIn, useTutorial } from '../../lib/useTutorial';
 import { seatFilled } from '../../types/match';
 import type { Deck, DeckSummary, GameTable } from '../../types/mtg';
@@ -66,6 +67,11 @@ const TABLE_ART = [
     'Command Tower',
 ];
 
+/** The art of the card a deck is pictured by. */
+function deckArt(summary: DeckSummary): string | null {
+    return summary.cover ? catalogImageUrl(summary.cover.scryfall_id, 'art_crop') : null;
+}
+
 function tableArt(code: string): string {
     let hash = 0;
     for (const char of code) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
@@ -91,17 +97,15 @@ export default function LobbyIndex() {
     const myDecks = useMemo<Deck[]>(() => (decks.data?.decks ?? []).map((item) => item.deck), [decks.data]);
     const tableList = tables.data?.tables ?? [];
 
+    // The deck "Play now" takes: the one used last, or a ready one for someone without a deck.
+    const quick = useApi<{ deck: DeckSummary | null }>('/api/play');
+    const quickDeck = quick.data?.deck ?? null;
+    const playNow = usePlayNow();
+
     const [showHostModal, setShowHostModal] = useState(false);
     const [showPlayBlade, setShowPlayBlade] = useState(false);
     const [bladeFormat, setBladeFormat] = useState<string>('commander');
-    const [bladeDeckId, setBladeDeckId] = useState<number | null>(() => {
-        try {
-            const raw = localStorage.getItem('manaforge:last_deck_id');
-            return raw ? Number(raw) : null;
-        } catch {
-            return null;
-        }
-    });
+    const [bladeDeckId, setBladeDeckId] = useState<number | null>(null);
     const [format, setFormat] = useState<(typeof FORMATS)[number]>('any');
     const [query, setQuery] = useState('');
     const [onlyMine, setOnlyMine] = useState(false);
@@ -161,22 +165,18 @@ export default function LobbyIndex() {
         });
     };
 
-    /** Opens a table in a format and seats the person with the deck, when they have one of that format. */
-    const launchPlay = (selectedDeck: Deck | null, tableFormat: string) => {
-        if (selectedDeck) {
-            try {
-                localStorage.setItem('manaforge:last_deck_id', String(selectedDeck.id));
-            } catch {
-                // Ignore storage errors
-            }
+    const openPlayBlade = () => {
+        if (quickDeck && quickDeck.deck.user_id === user?.id) {
+            setBladeFormat(quickDeck.deck.format);
+            setBladeDeckId(quickDeck.deck.id);
         }
-        api.post<{ table: GameTable }>('/api/tables', {
-            name: selectedDeck ? t('Play · {name}', { name: selectedDeck.name }) : t('Quick game'),
-            format: tableFormat,
-        })
-            .then(({ table }) =>
-                navigate(`/tables/${table.code}`, { state: { playerDeckId: selectedDeck?.id ?? null } }),
-            )
+        setShowPlayBlade(true);
+    };
+
+    /** Opens a table in a format the person has no deck for, so they choose a public one there. */
+    const openTable = (tableFormat: string) => {
+        api.post<{ table: GameTable }>('/api/tables', { name: t('Quick game'), format: tableFormat })
+            .then(({ table }) => navigate(`/tables/${table.code}`))
             .catch((failure: unknown) => showToast(errorMessage(failure, t('The table could not be created.'))));
     };
 
@@ -193,10 +193,78 @@ export default function LobbyIndex() {
     });
 
     return (
-        <AppLayout fit>
-            {/* Title row */}
+        <AppLayout>
+            <div className={newcomer ? 'sx-playrow two' : 'sx-playrow'}>
+                <section className="sx-panel sx-tcard sx-playnow">
+                    {quickDeck && deckArt(quickDeck) && (
+                        <img
+                            className="sx-tcard-art"
+                            src={deckArt(quickDeck) ?? undefined}
+                            alt=""
+                            onError={(event) => (event.currentTarget.style.display = 'none')}
+                        />
+                    )}
+                    <div className="sx-tcard-fade" />
+                    <div>
+                        <h1 className="sx-h1">{t('Play against a bot')}</h1>
+                        <p className="sx-muted">
+                            {playNow.starting
+                                ? t('Shuffling the decks…')
+                                : quickDeck === null
+                                  ? t('One tap and you are at your first hand.')
+                                  : quickDeck.deck.user_id === user?.id
+                                    ? t('With your deck {name}.', { name: quickDeck.deck.name })
+                                    : t('With the ready deck {name}.', { name: quickDeck.deck.name })}
+                        </p>
+                    </div>
+                    <div className="sx-row">
+                        <button
+                            type="button"
+                            className="sx-btn-p"
+                            disabled={playNow.starting}
+                            onClick={() => playNow.play()}
+                        >
+                            <Play className="h-4 w-4 fill-current" />
+                            {playNow.starting ? t('Starting…') : t('Play now')}
+                        </button>
+                        <button type="button" className="sx-btn-s" disabled={playNow.starting} onClick={openPlayBlade}>
+                            {t('Choose the deck')}
+                        </button>
+                    </div>
+                </section>
+
+                {newcomer && (
+                    <section className="sx-panel sx-newcomer">
+                        <div className="sx-row sx-between">
+                            <h2 className="sx-h4">{t('New to Magic?')}</h2>
+                            <button
+                                type="button"
+                                className="sx-iconbtn"
+                                aria-label={t('Hide this')}
+                                title={t('Hide this')}
+                                onClick={hideNewcomer}
+                            >
+                                <X className="h-4 w-4" />
+                            </button>
+                        </div>
+                        <p className="sx-muted">
+                            {t('Play a first match against an easy bot, with a lesson at every step.')}
+                        </p>
+                        <button
+                            type="button"
+                            className="sx-btn-s"
+                            disabled={tutorial.starting}
+                            onClick={tutorial.start}
+                        >
+                            <GraduationCap className="h-3.5 w-3.5" />
+                            {tutorial.starting ? t('Starting…') : t('Learn to play')}
+                        </button>
+                    </section>
+                )}
+            </div>
+
             <div className="sx-row sx-between">
-                <h1 className="sx-h1">{t('Find a table')}</h1>
+                <h2 className="sx-h2">{t('Open tables')}</h2>
                 <div className="sx-row">
                     <label className="sx-search sx-lobby-search">
                         <Search className="h-[13px] w-[13px] shrink-0" />
@@ -208,18 +276,9 @@ export default function LobbyIndex() {
                             aria-label={t('Name or code')}
                         />
                     </label>
-                    <button type="button" onClick={openHostModal} className="sx-btn-s" style={{ width: 150 }}>
+                    <button type="button" onClick={openHostModal} className="sx-btn-s">
                         <Plus className="h-3.5 w-3.5" strokeWidth={2} />
                         {t('Host a table')}
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setShowPlayBlade(true)}
-                        className="sx-btn-p"
-                        style={{ width: 110 }}
-                    >
-                        <Play className="h-3.5 w-3.5 fill-current" />
-                        {t('Play')}
                     </button>
                 </div>
             </div>
@@ -260,45 +319,17 @@ export default function LobbyIndex() {
                 )}
             </div>
 
-            {newcomer && (
-                <div className="sx-panel sx-row sx-between sx-newcomer">
-                    <div>
-                        <p className="sx-h4">{t('New to Magic?')}</p>
-                        <p className="sx-muted">
-                            {t('Play a first match against an easy bot, with a lesson at every step.')}
-                        </p>
-                    </div>
-                    <div className="sx-row">
-                        <button
-                            type="button"
-                            className="sx-btn-p"
-                            disabled={tutorial.starting}
-                            onClick={tutorial.start}
-                        >
-                            <GraduationCap className="h-3.5 w-3.5" />
-                            {tutorial.starting ? t('Starting…') : t('Learn to play')}
-                        </button>
-                        <button
-                            type="button"
-                            className="sx-iconbtn"
-                            aria-label={t('Hide this')}
-                            title={t('Hide this')}
-                            onClick={hideNewcomer}
-                        >
-                            <X className="h-4 w-4" />
-                        </button>
-                    </div>
-                </div>
-            )}
-
-            {/* Tables: on a phone or tablet the one part of the page that scrolls. */}
-
             {tables.error ? (
                 <p role="alert" className="sx-muted">
                     {errorMessage(tables.error, t('The tables could not be loaded.'))}
                 </p>
             ) : tables.loading && visible.length === 0 ? (
                 <p className="sx-muted">{t('Loading tables…')}</p>
+            ) : tableList.length === 0 ? (
+                <div className="sx-panel">
+                    <p className="sx-h4">{t('No open tables now.')}</p>
+                    <p className="sx-muted">{t('Host one and send the link to your friends.')}</p>
+                </div>
             ) : visible.length === 0 ? (
                 <div className="sx-panel">
                     <p className="sx-h4">{t('No tables match.')}</p>
@@ -524,7 +555,8 @@ export default function LobbyIndex() {
                                 type="button"
                                 onClick={() => {
                                     setShowPlayBlade(false);
-                                    launchPlay(bladeDeck, bladeFormat);
+                                    if (bladeDeck) playNow.play(bladeDeck.id);
+                                    else openTable(bladeFormat);
                                 }}
                                 className="btn-primary flex w-full items-center justify-center gap-2 rounded-md py-3 text-sm font-bold uppercase tracking-wider shadow-[0_6px_24px_color-mix(in_srgb,var(--color-gold)_35%,transparent)]"
                             >
