@@ -1,4 +1,4 @@
-import type { MatchHistoryEntry } from '../../types/match';
+import type { MatchHistoryEntry, Progress } from '../../types/match';
 import type { DeckSummary } from '../../types/mtg';
 import { t } from '../../lib/i18n';
 
@@ -28,11 +28,6 @@ export interface PlayerStats {
     streakTone: 'win' | 'loss' | 'neutral';
     decksCount: number;
     formatsCount: number;
-    level: number;
-    xp: number;
-    xpInLevel: number;
-    xpForNext: number;
-    xpPct: number;
     colors: ColorStat[];
     brackets: BracketStat[];
 }
@@ -53,13 +48,18 @@ const BRACKET_LABELS: Record<number, string> = {
     5: t('Bracket 5 · cEDH'),
 };
 
-export function computePlayerStats(matches: MatchHistoryEntry[], decks: DeckSummary[]): PlayerStats {
+/** The totals come from the server; matches holds only the newest ones, for the streak and what still runs. */
+export function computePlayerStats(
+    matches: MatchHistoryEntry[],
+    decks: DeckSummary[],
+    progress: Progress | null,
+): PlayerStats {
     const finished = matches.filter((m) => m.result === 'won' || m.result === 'lost' || m.result === 'draw');
-    const wins = finished.filter((m) => m.result === 'won').length;
-    const losses = finished.filter((m) => m.result === 'lost').length;
-    const draws = finished.filter((m) => m.result === 'draw').length;
     const inProgress = matches.filter((m) => m.result === 'in_progress').length;
-    const gamesPlayed = finished.length;
+    const wins = progress?.won ?? 0;
+    const losses = progress?.lost ?? 0;
+    const draws = progress?.drawn ?? 0;
+    const gamesPlayed = wins + losses + draws;
     const winRate = gamesPlayed > 0 ? Math.round((wins / gamesPlayed) * 100) : 0;
 
     // Streak from newest finished match
@@ -84,13 +84,6 @@ export function computePlayerStats(matches: MatchHistoryEntry[], decks: DeckSumm
     }
 
     const formats = new Set(decks.map((d) => d.deck.format.toLowerCase()));
-
-    // Deterministic XP from real activity
-    const xp = wins * 120 + losses * 50 + draws * 70 + decks.length * 25;
-    const xpPerLevel = 500;
-    const level = Math.floor(xp / xpPerLevel) + 1;
-    const xpInLevel = xp % xpPerLevel;
-    const xpPct = Math.round((xpInLevel / xpPerLevel) * 100);
 
     // Color identity breakdown across user's decks
     const colorCounts: Record<string, number> = { W: 0, U: 0, B: 0, R: 0, G: 0 };
@@ -142,11 +135,6 @@ export function computePlayerStats(matches: MatchHistoryEntry[], decks: DeckSumm
         streakTone,
         decksCount: decks.length,
         formatsCount: formats.size,
-        level,
-        xp,
-        xpInLevel,
-        xpForNext: xpPerLevel,
-        xpPct,
         colors,
         brackets,
     };

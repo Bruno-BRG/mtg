@@ -6,7 +6,7 @@ import { api, errorMessage } from '../../lib/api';
 import { useSession } from '../../lib/session';
 import { useApi, usePageTitle } from '../../lib/useApi';
 import { useForm } from '../../lib/useForm';
-import type { MatchHistoryEntry } from '../../types/match';
+import type { MatchHistoryEntry, Progress } from '../../types/match';
 import type { CardArtMode, DeckSummary, User } from '../../types/mtg';
 import { AccountSettingsTab, type ProfileFormData } from './AccountSettingsTab';
 import { DisplaySettingsTab } from './DisplaySettingsTab';
@@ -55,6 +55,7 @@ function ProfileHub({ user }: { user: User }) {
     }, [activeTab]);
 
     const history = useApi<{ matches: MatchHistoryEntry[] }>('/api/matches');
+    const progress = useApi<Progress>('/api/progress');
     const decksApi = useApi<{ decks: DeckSummary[] }>('/api/decks');
 
     const form = useForm<ProfileFormData>({
@@ -150,6 +151,7 @@ function ProfileHub({ user }: { user: User }) {
                 {activeTab === 'overview' && (
                     <ProfileOverviewTab
                         user={user}
+                        progress={progress.data}
                         matches={history.data?.matches ?? []}
                         matchesLoading={history.loading}
                         matchesError={history.error}

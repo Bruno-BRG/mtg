@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Crown, Handshake, Skull } from 'lucide-react';
-import type { MatchView } from '../../types/match';
+import type { MatchProgress, MatchView } from '../../types/match';
 import { t } from '../../lib/i18n';
+import { useApi } from '../../lib/useApi';
+import { XpBar } from '../XpBar';
 
 interface MatchResultProps {
     view: MatchView;
@@ -30,6 +32,26 @@ const CONFETTI = Array.from({ length: 28 }, (_, index) => ({
     drift: ((index % 7) - 3) * 18,
 }));
 
+const ASK_AGAIN_MS = 700;
+const ASK_AGAIN = 10;
+
+/** What the match gave. The board shows its end a moment before the server has stored it, so a refusal asks again. */
+function useMatchProgress(matchId: string | null): MatchProgress | null {
+    const { data, error, reload } = useApi<MatchProgress>(
+        matchId === null ? null : `/api/matches/${encodeURIComponent(matchId)}/progress`,
+    );
+    const asked = useRef(0);
+    useEffect(() => {
+        if (!error || asked.current >= ASK_AGAIN) return;
+        const timer = window.setTimeout(() => {
+            asked.current += 1;
+            reload();
+        }, ASK_AGAIN_MS);
+        return () => window.clearTimeout(timer);
+    }, [error, reload]);
+    return data;
+}
+
 /**
  * The end of the match: Victory, Defeat or a draw. It covers the table until the player chooses to look at the board,
  * then stays as a bar so the way back to the lobby is never lost.
@@ -47,6 +69,7 @@ export function MatchResult({
     problem,
 }: MatchResultProps) {
     const [open, setOpen] = useState(true);
+    const progress = useMatchProgress(watching ? null : view.match_id);
     const won = view.winner_seat === mySeat;
     const drawn = view.winner_seat === null;
     const tone = drawn ? 'draw' : won || watching ? 'victory' : 'defeat';
@@ -130,6 +153,17 @@ export function MatchResult({
                         </div>
                     ))}
                 </dl>
+                {progress && (
+                    <div className="flex w-full items-center gap-4 text-left">
+                        <div className="shrink-0">
+                            <b className="block text-xl font-bold text-gold-soft">
+                                {t('+{gained} XP', { gained: progress.gained })}
+                            </b>
+                            {progress.leveled_up && <span className="text-xs text-ink">{t('New level!')}</span>}
+                        </div>
+                        <XpBar progress={progress.progress} />
+                    </div>
+                )}
                 {problem ? (
                     <p role="alert" className="text-sm text-danger">
                         {problem}

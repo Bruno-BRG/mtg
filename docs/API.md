@@ -343,6 +343,8 @@ who sat in it.
 |---|---|---|---|
 | GET | `/api/matches` | — | `200 { matches: [MatchSummary] }`. |
 | GET | `/api/matches/{matchId}` | — | `200 { match: MatchSummary, log: [LogLine] }`. The log is the one the caller's seat saw, oldest first. `404` when the caller did not sit in the match, `409` until the match is over. |
+| GET | `/api/progress` | — | `200 Progress`: the caller's level, from every match they finished. |
+| GET | `/api/matches/{matchId}/progress` | — | `200 { gained, leveled_up, progress: Progress }`: the experience the match gave the caller, whether it brought a new level, and where they stand now. `404` when the caller did not sit in the match, `409` until it is over (an engine error ends a match without experience). |
 | GET | `/api/matches/{matchId}/export?format=txt` or `?format=json` | — | `200`, sent as an attachment. `txt` is plain text: the match and its seats, then one line per entry. `json` has the same body as the replay. `422` for any other format. Same access as the replay. |
 | GET | `/api/matches/{matchId}/replay` | — | `200 { match: MatchSummary, share_token: string \| null }`: the match, and the token of its link while it is shared. Same access as the log. |
 | GET | `/api/matches/{matchId}/replay/steps` | — | `202 { percent }` while Forge plays the match again, then `200 ReplaySteps` as the caller's seat saw it. Ask again about once a second. `422` when the saved choices no longer lead through the same game, `503` while too many replays wait. |
@@ -364,6 +366,12 @@ ManaForge Mobile answers the same history for the matches played on the phone. T
 
 `MatchSummary`: `match_id`, `table_code`, `created_at`, `status` (`running`, `waiting`, `finished` or `error`), `your_seat`,
 `result` (`won`, `lost`, `draw`, `in_progress` or `stopped`), and `seats: [{ seat, name, human }]`.
+
+`Progress`: `scope`, `level`, `xp`, `xp_in_level`, `xp_for_next` (the size of a level, 500), and `won`, `lost`, `drawn`:
+all finished matches, without the limit of the list. A finished match gives each person 120 for a win, 70 for a draw and
+50 for a defeat, a concession included; it is stored with the match when it ends, so a level never falls. `scope` is
+`account` on the server. ManaForge Mobile answers `device` for the matches played on the phone, which count apart: they
+are not added to the account.
 
 `LogLine`: `type`, `text`, `card_id` and `count`, as the view's log. Public information only.
 

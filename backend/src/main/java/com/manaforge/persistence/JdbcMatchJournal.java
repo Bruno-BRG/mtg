@@ -31,6 +31,11 @@ public class JdbcMatchJournal implements MatchJournal {
     /** How many ids one statement binds. */
     private static final int CHUNK = 500;
 
+    /** The experience a match gives the person in a seat. ManaForge Mobile gives the same (AppStore). */
+    private static final int XP_WON = 120;
+    private static final int XP_DRAWN = 70;
+    private static final int XP_LOST = 50;
+
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final TypeReference<List<SeatSpec>> SEATS = new TypeReference<>() {};
     private static final TypeReference<List<DeckSpec>> LEGACY_DECKS = new TypeReference<>() {};
@@ -162,6 +167,18 @@ public class JdbcMatchJournal implements MatchJournal {
     public void finish(String matchId, Integer winnerSeat) {
         jdbc.sql("UPDATE matches SET status = 'finished', winner_seat = :winnerSeat WHERE match_id = :matchId")
                 .param("winnerSeat", winnerSeat, Types.INTEGER)
+                .param("matchId", matchId)
+                .update();
+        awardXp(matchId, winnerSeat);
+    }
+
+    /** Playing a match to its end gives experience, winning more. A second finish of the same match gives none. */
+    private void awardXp(String matchId, Integer winnerSeat) {
+        jdbc.sql("UPDATE match_seats SET xp = CASE WHEN seat = :winnerSeat THEN :won ELSE :played END "
+                        + "WHERE match_id = :matchId AND user_id IS NOT NULL AND xp IS NULL")
+                .param("winnerSeat", winnerSeat, Types.INTEGER)
+                .param("won", XP_WON)
+                .param("played", winnerSeat == null ? XP_DRAWN : XP_LOST)
                 .param("matchId", matchId)
                 .update();
     }

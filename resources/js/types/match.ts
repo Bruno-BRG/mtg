@@ -366,6 +366,25 @@ export interface MatchHistoryEntry {
     seats: MatchHistorySeat[];
 }
 
+/** The player's level. device: the matches played on this phone, which the account does not count. */
+export interface Progress {
+    scope: 'account' | 'device';
+    level: number;
+    xp: number;
+    xp_in_level: number;
+    xp_for_next: number;
+    won: number;
+    lost: number;
+    drawn: number;
+}
+
+/** What one finished match gave. */
+export interface MatchProgress {
+    gained: number;
+    leveled_up: boolean;
+    progress: Progress;
+}
+
 /** A match with the log from the caller's seat, oldest line first. */
 export interface MatchReplay {
     match: MatchHistoryEntry;

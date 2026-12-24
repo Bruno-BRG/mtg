@@ -1083,16 +1083,23 @@
 /* A phone in landscape has 390 px of height: the panel tightens so its title and every button fit. */
 html[data-device='phone'][data-orientation='landscape'] .result-panel {
     width: min(640px, 100%);
-    gap: 10px;
-    padding-block: 16px;
+    gap: 8px;
+    max-height: 100%;
+    padding-block: 12px;
+    overflow-y: auto;
 }
 html[data-device='phone'][data-orientation='landscape'] .result-icon {
-    width: 52px;
-    height: 52px;
+    flex: none;
+    width: 40px;
+    height: 40px;
+}
+html[data-device='phone'][data-orientation='landscape'] .result-icon svg {
+    width: 26px;
+    height: 26px;
 }
 html[data-device='phone'][data-orientation='landscape'] .result-title {
-    font-size: 36px;
-    line-height: 40px;
+    font-size: 32px;
+    line-height: 36px;
 }
 .result-bar {
     background: rgb(18 16 13 / 0.95);
