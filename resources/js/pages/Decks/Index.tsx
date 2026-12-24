@@ -280,7 +280,7 @@ export default function DecksIndex() {
                         aria-label={t('Search decks or commanders')}
                     />
                 </label>
-                {user ? (
+                {user && (
                     <div className="sx-row">
                         <Link to="/decks/wizard" className="sx-btn-p" style={{ width: 120 }}>
                             {t('+ New deck')}
@@ -294,10 +294,6 @@ export default function DecksIndex() {
                             {t('Import list')}
                         </button>
                     </div>
-                ) : (
-                    <Link to="/register" className="sx-btn-p">
-                        {t('Create account to import decks')}
-                    </Link>
                 )}
             </div>
 
