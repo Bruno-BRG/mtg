@@ -8,14 +8,17 @@ import { catalogImageUrl } from '../../lib/cardArt';
 import { playmatStyle } from '../../lib/cosmeticArt';
 import { getAvatar, getPlaymat } from '../../lib/cosmetics';
 import { RESULT_LABEL, hasLog, opponentsOf } from '../../lib/matchHistory';
-import type { MatchHistoryEntry } from '../../types/match';
+import type { MatchHistoryEntry, Progress } from '../../types/match';
 import type { DeckSummary, User } from '../../types/mtg';
+import { XpBar } from '../../components/XpBar';
 import { computePlayerStats } from './profileStats';
 import { cardName } from '../../lib/cardWords';
 import { formatLocale, t } from '../../lib/i18n';
 
 interface ProfileOverviewTabProps {
     user: User;
+    /** Null until it is loaded. */
+    progress: Progress | null;
     matches: MatchHistoryEntry[];
     matchesLoading: boolean;
     matchesError: unknown;
@@ -25,13 +28,14 @@ interface ProfileOverviewTabProps {
 
 export const ProfileOverviewTab: React.FC<ProfileOverviewTabProps> = ({
     user,
+    progress,
     matches,
     matchesLoading,
     matchesError,
     decks,
     decksLoading,
 }) => {
-    const stats = React.useMemo(() => computePlayerStats(matches, decks), [matches, decks]);
+    const stats = React.useMemo(() => computePlayerStats(matches, decks, progress), [matches, decks, progress]);
     const avatar = getAvatar(user.avatar_icon);
     const playmat = getPlaymat(user.default_playmat);
     const memberSince = user.created_at
@@ -64,7 +68,7 @@ export const ProfileOverviewTab: React.FC<ProfileOverviewTabProps> = ({
                                 <AvatarMark id={avatar.id} className="h-8 w-8" />
                             </span>
                             <span className="absolute -bottom-1 -right-1 flex h-6 min-w-6 items-center justify-center rounded-full border border-line-strong bg-surface-1 px-1.5 text-[11px] font-bold text-gold-soft">
-                                {stats.level}
+                                {progress?.level ?? '—'}
                             </span>
                         </div>
                         <div className="min-w-0">
@@ -81,34 +85,7 @@ export const ProfileOverviewTab: React.FC<ProfileOverviewTabProps> = ({
                         </div>
                     </div>
 
-                    <div className="w-full sm:w-64">
-                        <div className="flex items-baseline justify-between text-xs">
-                            <span className="font-semibold text-gold-soft">
-                                {t('Level {level}', { level: stats.level })}
-                            </span>
-                            <span className="text-[11px] text-ink-faint">
-                                {t('{xpInLevel} / {xpForNext} XP', {
-                                    xpInLevel: stats.xpInLevel,
-                                    xpForNext: stats.xpForNext,
-                                })}
-                            </span>
-                        </div>
-                        <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-white/10">
-                            <div
-                                className="h-full rounded-full transition-all duration-500"
-                                style={{
-                                    width: `${Math.max(4, stats.xpPct)}%`,
-                                    background: 'linear-gradient(90deg, var(--color-gold-deep), var(--color-gold))',
-                                }}
-                            />
-                        </div>
-                        <p className="mt-1 text-right text-[10px] text-ink-faint">
-                            {t('{value} XP to Level {value2}', {
-                                value: stats.xpForNext - stats.xpInLevel,
-                                value2: stats.level + 1,
-                            })}
-                        </p>
-                    </div>
+                    <div className="w-full sm:w-64">{progress && <XpBar progress={progress} />}</div>
                 </div>
             </section>
 
