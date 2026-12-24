@@ -14,17 +14,18 @@ import { cardSearchLanguage, cardTitle, cardType } from '../../lib/cardWords';
 import { t } from '../../lib/i18n';
 import { codeName } from '../../lib/labels';
 
-/** What the catalog shows before anyone searches. */
-const DEFAULT_QUERY = 'is:commander order:edhrec';
-
+/** Searches in the syntax the server's CardQuery reads. */
 const QUICK_FILTERS = [
-    { label: t('Popular commanders'), q: 'is:commander order:edhrec' },
+    { label: t('Commanders'), q: 'is:commander' },
     { label: t('Mythic dragons'), q: 't:dragon r:mythic' },
-    { label: t('Cheap instants'), q: 't:instant cmc<=2 order:edhrec' },
-    { label: t('Mana rocks'), q: 't:artifact o:mana order:edhrec' },
-    { label: t('Dual lands'), q: 't:land produces>=2 order:edhrec' },
-    { label: t('Planeswalkers'), q: 't:planeswalker order:edhrec' },
+    { label: t('Cheap instants'), q: 't:instant mv<=2' },
+    { label: t('Mana rocks'), q: 't:artifact -t:creature -t:land o:"{T}: Add"' },
+    { label: t('Dual lands'), q: 't:land id=2 o:"} or {"' },
+    { label: t('Planeswalkers'), q: 't:planeswalker' },
 ];
+
+/** What the catalog shows before anyone searches. */
+const DEFAULT_QUERY = QUICK_FILTERS[0].q;
 
 export default function CardsIndex() {
     usePageTitle(t('Cards — ManaForge'));
@@ -54,9 +55,11 @@ export default function CardsIndex() {
     return (
         <AppLayout>
             <div className="sx-row sx-between sx-mb">
-                <div className="sx-col" style={{ gap: 4 }}>
+                <div className="sx-col sx-grow" style={{ gap: 4, whiteSpace: 'normal' }}>
                     <h1 className="sx-h1">{t('Cards')}</h1>
-                    <p className="sx-muted">{t('Every Magic card, searchable by name or Scryfall syntax.')}</p>
+                    <p className="sx-muted">
+                        {t('Every Magic card, searchable by name, type, color, rarity and cost.')}
+                    </p>
                 </div>
 
                 {/* Preview Controls: Art Mode & Compact Finish Select */}
@@ -108,7 +111,7 @@ export default function CardsIndex() {
             {/* Quick Filter Buttons */}
             <div className="sx-row sx-wrap" style={{ gap: 8, marginBottom: 28 }}>
                 {QUICK_FILTERS.map((f) => {
-                    const active = searchText.trim().toLowerCase() === f.q.toLowerCase();
+                    const active = (query || DEFAULT_QUERY).toLowerCase() === f.q.toLowerCase();
                     return (
                         <button
                             key={f.label}
@@ -138,7 +141,11 @@ export default function CardsIndex() {
             ) : cards.length === 0 ? (
                 <div className="rounded-lg border border-dashed border-line py-16 text-center">
                     <p className="text-base font-semibold text-ink">{t('No cards found.')}</p>
-                    <p className="mt-1 text-xs text-ink-muted">{t('Try a different name or filter.')}</p>
+                    <p className="mt-1 text-xs text-ink-muted">
+                        {t(
+                            'Try a different name, or filters such as t:dragon (type), c:ur (colors), r:mythic (rarity) and mv<=2 (cost).',
+                        )}
+                    </p>
                 </div>
             ) : (
                 <div className="sx-cardgrid sx-cardgrid-live">

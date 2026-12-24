@@ -357,30 +357,40 @@ public class CardRepository {
     }
 
     /**
-     * Name search: case-insensitive contains, one row a card (its first printing; {@link #printingsOf} lists the
-     * rest). An empty query lists the newest cards first. With a language, the names printed in it count too. A card
-     * that only a printing's name matches is that printing, with the name.
+     * Card search: words match the names (case-insensitive contains) and filters such as "t:dragon" the card itself, as
+     * {@link CardQuery} reads them. One row a card (its first printing; {@link #printingsOf} lists the rest). An empty
+     * query lists the newest cards first, and filters alone the most reprinted. With a language, the names printed in it
+     * count too. A card that only a printing's name matches is that printing, with the name.
      */
     public List<Found> search(String lowerQuery, String lang, int limit, int offset) {
-        if (lowerQuery.isEmpty()) {
-            return jdbc.sql("SELECT " + SELECT + " FROM cards WHERE " + firstPrinting("")
-                            + " ORDER BY id DESC LIMIT :limit OFFSET :offset")
-                    .param("limit", limit)
-                    .param("offset", offset)
-                    .query((rs, row) -> new Found(read(rs, ""), null))
-                    .list();
-        }
-        List<CardRecord> found = jdbc.sql("SELECT " + SELECT + " FROM cards WHERE " + NAME_OR_ALIAS_MATCHES + " AND " + firstPrinting("")
-                        + " ORDER BY name, id LIMIT :limit OFFSET :offset")
-                .param("pattern", containsPattern(dotted(lowerQuery)))
-                .param("spacedPattern", containsPattern(spaced(lowerQuery)))
-                .param("aliasPattern", containsPattern(aliasKey(lowerQuery)))
-                .param("lang", lang)
+        CardQuery query = CardQuery.parse(lowerQuery);
+        String order = !query.name().isEmpty() ? "name, id" : query.conditions().isEmpty() ? "id DESC"
+                : "(SELECT COUNT(*) FROM cards p WHERE p.name = cards.name) DESC, name, id";
+        List<CardRecord> found = matching("SELECT " + SELECT, query, lang, " ORDER BY " + order + " LIMIT :limit OFFSET :offset")
                 .param("limit", limit)
                 .param("offset", offset)
                 .query((rs, row) -> read(rs, ""))
                 .list();
-        return byMatchedPrinting(found, lowerQuery);
+        return query.name().isEmpty() ? found.stream().map(card -> new Found(card, null)).toList()
+                : byMatchedPrinting(found, query.name());
+    }
+
+    /** The statement that reads the cards a query means, one row a card. */
+    private JdbcClient.StatementSpec matching(String select, CardQuery query, String lang, String tail) {
+        StringBuilder sql = new StringBuilder(select).append(" FROM cards WHERE ").append(firstPrinting(""));
+        Map<String, Object> params = new HashMap<>(query.params());
+        if (!query.name().isEmpty()) {
+            sql.append(" AND ").append(NAME_OR_ALIAS_MATCHES);
+            params.put("pattern", containsPattern(dotted(query.name())));
+            params.put("spacedPattern", containsPattern(spaced(query.name())));
+            params.put("aliasPattern", containsPattern(aliasKey(query.name())));
+            params.put("lang", lang);
+        }
+        if (!query.conditions().isEmpty()) {
+            sql.append(' ').append(PLAYABLE_FILTER);
+            query.conditions().forEach(condition -> sql.append(" AND ").append(condition));
+        }
+        return jdbc.sql(sql.append(tail).toString()).params(params);
     }
 
     /** Puts the printing whose name matched in place of each card whose own name does not hold the query. */
@@ -411,16 +421,7 @@ public class CardRepository {
     }
 
     public long countMatching(String lowerQuery, String lang) {
-        if (lowerQuery.isEmpty()) {
-            return jdbc.sql("SELECT COUNT(DISTINCT name) FROM cards").query(Long.class).single();
-        }
-        return jdbc.sql("SELECT COUNT(DISTINCT name) FROM cards WHERE " + NAME_OR_ALIAS_MATCHES)
-                .param("pattern", containsPattern(dotted(lowerQuery)))
-                .param("spacedPattern", containsPattern(spaced(lowerQuery)))
-                .param("aliasPattern", containsPattern(aliasKey(lowerQuery)))
-                .param("lang", lang)
-                .query(Long.class)
-                .single();
+        return matching("SELECT COUNT(*)", CardQuery.parse(lowerQuery), lang, "").query(Long.class).single();
     }
 
     public long count() {
