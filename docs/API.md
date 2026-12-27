@@ -20,13 +20,13 @@ The React app is the one in `resources/js`; the shapes below match `resources/js
 | POST | `/api/auth/register` | `{ name, email, password, password_confirmation }` | `201 { user }` |
 | POST | `/api/auth/login` | `{ email, password }` | `200 { user }` |
 | POST | `/api/auth/logout` | — | `204` |
-| GET | `/api/auth/mobile/google?challenge=` | — | `302` to Google sign-in, opened in the phone's browser by ManaForge Mobile. `challenge` is the SHA-256 of a secret the app keeps, URL-safe base64 without padding. `404` when Google sign-in is not set up. |
+| GET | `/api/auth/mobile/google?challenge=&app=` | — | `302` to Google sign-in, opened in the phone's browser by ManaForge Mobile. `challenge` is the SHA-256 of a secret the app keeps, URL-safe base64 without padding. `app` is the app's Android package, `com.manaforge.app` or `com.manaforge.mobile` (the default, and the only one up to version 1.0.11); any other answers `422`. `404` when Google sign-in is not set up. |
 | GET | `/api/auth/mobile/finish?code=&verifier=` | — | `302` to `/` with the session and remember-me cookies, opened in the app's web view; `302` to `/login?error=google_failed` for an unknown, used or expired code or a secret that does not match. |
 | PATCH | `/api/profile` | `{ name?, title?, avatar_icon?, avatar_color?, default_sleeve?, default_playmat?, card_art_mode? }` | `200 { user }`. `default_sleeve` and `default_playmat` must be ids the app offers, or `422` with `errors`. |
 
 Google refuses sign-in inside an app's web view, so ManaForge Mobile signs in with Google in the phone's browser. When
 the sign-in began on `/api/auth/mobile/google`, the browser is not signed in after Google: it gets a page that opens the
-app through `intent://auth?code=…#Intent;scheme=manaforge;package=com.manaforge.mobile;end`, and the app trades the code
+app through `intent://auth?code=…#Intent;scheme=manaforge;package=<app>;end`, and the app trades the code
 and its secret on `/api/auth/mobile/finish`. A code is single use and lasts two minutes.
 
 `User` is the interface in `types/mtg.ts`. Password hashes stay BCrypt. Laravel `$2y$` hashes are accepted.
@@ -388,6 +388,7 @@ What ManaForge Mobile reads to stay current. Both are public: a phone asks wheth
 | Method | Path | Response |
 | --- | --- | --- |
 | GET | `/api/mobile/manifest` | `200 { app: { version_code, version_name, apk_url, sha256, min_version_code, notes }, catalog: { printings, latest_id } }`. `404` while no app release is published. |
+| GET | `/api/mobile/apk` | `200`: the newest app's APK, when the server carries it; `302` to the one on the release page otherwise. `404` while no app release is published. |
 | GET | `/api/mobile/catalog?after=<id>&limit=<n>` | `200 { cards: CatalogCard[], next_after: number \| null, latest_id }`: the printings with an id above `after`, oldest first. `limit` defaults to 1000 and is capped at 2000. `next_after` is the id to ask after for the next page, `null` once the page is empty. |
 | GET | `/api/mobile/aliases` | `200 { aliases: [{ alias, name, scryfall_id }] }`: every name a printing carries instead of the card's own, the card's name and that printing's id (`null` until the server's next daily read). |
 | GET | `/api/mobile/translations?lang=pt&after=<name>&limit=<n>` | `200 { cards: [{ name, printed_name, type_line, oracle_text }], next_after, version }`: the cards printed in the language, by English name in lower case. `version` changes when the server reads the language again, and the phone then copies it anew. |
@@ -396,7 +397,9 @@ What ManaForge Mobile reads to stay current. Both are public: a phone asks wheth
 `app` describes the newest release of the mobile repository (`MANAFORGE_MOBILE_LATEST_RELEASE_URL`, GitHub's latest-release
 API for `Bruno-BRG/mtg-mobile` by default), read again at most every ten minutes. A release counts once it carries an
 `.apk` and a `manifest.json` asset: `{ version_code, version_name, sha256, min_version_code }`, the SHA-256 being the
-APK's. `apk_url` is the APK's download address on the release, and `notes` is the release text. The phone offers the
+APK's. `apk_url` is the APK's download address on the release, and `notes` is the release text. The server can also carry
+an app itself, in `MANAFORGE_MOBILE_BUNDLED_DIR` (`mobile-release/` in this repository): `manaforge.apk`, `manifest.json`
+and `notes.md`. It is offered, with `apk_url` `/api/mobile/apk`, unless the release page has a higher `version_code`. The phone offers the
 update when `version_code` is above its own, checks the downloaded file against `sha256` before handing it to the system
 installer, and treats a version below `min_version_code` as too old to play online.
 

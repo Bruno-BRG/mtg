@@ -10,11 +10,16 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -31,6 +36,7 @@ class MobileApiTest extends ApiTest {
     @DynamicPropertySource
     static void releaseUrl(DynamicPropertyRegistry registry) {
         registry.add("manaforge.mobile.latest-release-url", () -> base() + "/releases/latest");
+        registry.add("manaforge.mobile.bundled-dir", () -> "");
     }
 
     @AfterAll
@@ -61,6 +67,43 @@ class MobileApiTest extends ApiTest {
         long newest = jdbc.sql("SELECT MAX(id) FROM cards").query(Long.class).single();
         assertThat(manifest.at("/catalog/printings").asLong()).isEqualTo(count);
         assertThat(manifest.at("/catalog/latest_id").asLong()).isEqualTo(newest);
+    }
+
+    @Test
+    void theDownloadLeadsToTheReleasePageWhileTheServerCarriesNoApp() throws Exception {
+        var response = mvc.perform(get("/api/mobile/apk")).andReturn().getResponse();
+
+        assertThat(response.getStatus()).isEqualTo(302);
+        assertThat(response.getHeader("Location")).isEqualTo(base() + "/download/manaforge-0.2.0.apk");
+    }
+
+    /** The app in mobile-release/ is offered under the server's own address until the release page has a newer one. */
+    @Test
+    void theNewerOfTheServersAppAndTheReleasePagesIsOffered(@TempDir Path dir) throws Exception {
+        byte[] apk = "the app".getBytes(StandardCharsets.UTF_8);
+        String sha = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(apk));
+        Files.write(dir.resolve("manaforge.apk"), apk);
+        Files.writeString(dir.resolve("notes.md"), "Copies the images.\n");
+
+        MobileReleases newer = carrying(dir, 3, sha);
+        assertThat(newer.latest()).contains(
+                new MobileReleases.App(3, "0.3.0", "/api/mobile/apk", sha, 0, "Copies the images."));
+        assertThat(newer.bundledApk()).contains(dir.resolve("manaforge.apk"));
+
+        MobileReleases older = carrying(dir, 1, sha);
+        assertThat(older.latest().orElseThrow().versionCode()).isEqualTo(2);
+        assertThat(older.bundledApk()).isEmpty();
+
+        MobileReleases broken = carrying(dir, 3, SHA);
+        assertThat(broken.latest().orElseThrow().versionCode()).as("not the APK its manifest names").isEqualTo(2);
+    }
+
+    private static MobileReleases carrying(Path dir, int versionCode, String sha) throws IOException {
+        Files.writeString(dir.resolve("manifest.json"), "{\"version_code\":" + versionCode
+                + ",\"version_name\":\"0.3.0\",\"sha256\":\"" + sha + "\",\"min_version_code\":0}");
+        var releases = new MobileReleases(base() + "/releases/latest", dir.toString(), new ObjectMapper());
+        releases.refresh();
+        return releases;
     }
 
     @Test

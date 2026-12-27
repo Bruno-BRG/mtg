@@ -66,6 +66,20 @@ class MobileSignInApiTest extends ApiTest {
         assertThat(finish(second, VERIFIER)).as("a code works once").isEqualTo("/login?error=google_failed");
     }
 
+    /** Two ManaForge apps can be on one phone while the images move over: the code goes to the one that asked. */
+    @Test
+    void theCodeGoesToTheAppThatBeganTheSignIn() throws Exception {
+        MockHttpServletRequest browser = new MockHttpServletRequest();
+        browser.getSession(true).setAttribute(MobileSignIn.CHALLENGE, MobileSignIn.challengeOf(VERIFIER));
+        browser.getSession(true).setAttribute(MobileSignIn.APP, "com.manaforge.app");
+        MockHttpServletResponse page = new MockHttpServletResponse();
+
+        google.onAuthenticationSuccess(browser, page, googleUser(uniqueEmail()));
+
+        assertThat(page.getContentAsString()).contains("#Intent;scheme=manaforge;package=com.manaforge.app;end")
+                .doesNotContain("com.manaforge.mobile");
+    }
+
     @Test
     void aSignInTheAppDidNotBeginStillSignsTheBrowserIn() throws Exception {
         MockHttpServletRequest browser = new MockHttpServletRequest();

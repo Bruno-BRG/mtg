@@ -3,13 +3,24 @@ package com.manaforge.mobile;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.DigestOutputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
+import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.stream.Stream;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
@@ -21,6 +32,9 @@ import org.springframework.stereotype.Component;
  * the APK and a manifest.json with its version code, version name, SHA-256 and the oldest version code that may still
  * play; the release notes are its body. The phone checks this, downloads the APK from the release and checks its hash.
  * The release host is read in the background, so a phone's request never waits for it.
+ *
+ * The server can also carry an app itself (mobile-release/ in this repository): manaforge.apk, its manifest.json and
+ * notes.md. Phones get that one from GET /api/mobile/apk unless the release page has a newer one.
  */
 @Component
 class MobileReleases {
@@ -32,18 +46,61 @@ class MobileReleases {
             .connectTimeout(Duration.ofSeconds(5))
             .followRedirects(HttpClient.Redirect.NORMAL)
             .build();
-    private final String latestReleaseUrl;
-    private final ObjectMapper json;
-    private volatile Optional<App> latest = Optional.empty();
+    private static final Logger LOG = LoggerFactory.getLogger(MobileReleases.class);
+    static final String APK_PATH = "/api/mobile/apk";
 
-    MobileReleases(@Value("${manaforge.mobile.latest-release-url}") String latestReleaseUrl, ObjectMapper json) {
+    private final String latestReleaseUrl;
+    private final Path bundledApk;
+    private final Optional<App> bundled;
+    private final ObjectMapper json;
+    private volatile Optional<App> released = Optional.empty();
+
+    MobileReleases(@Value("${manaforge.mobile.latest-release-url}") String latestReleaseUrl,
+            @Value("${manaforge.mobile.bundled-dir}") String bundledDir, ObjectMapper json) {
         this.latestReleaseUrl = latestReleaseUrl;
         this.json = json;
+        this.bundledApk = Path.of(bundledDir, "manaforge.apk");
+        this.bundled = bundledDir.isBlank() ? Optional.empty() : readBundled(Path.of(bundledDir));
     }
 
-    /** The newest app, or empty when no release with an APK and its manifest is published (or none can be read). */
+    /** The newest app, or empty when neither the server nor the release page has one (or none can be read). */
     Optional<App> latest() {
-        return latest;
+        return Stream.concat(bundled.stream(), released.stream())
+                .reduce((ours, theirs) -> theirs.versionCode() > ours.versionCode() ? theirs : ours);
+    }
+
+    /** The APK the server carries, when that is the newest one. */
+    Optional<Path> bundledApk() {
+        return latest().filter(app -> app.apkUrl().equals(APK_PATH)).map(app -> bundledApk);
+    }
+
+    /** An APK that is not the one its manifest describes is left out: no phone would install it. */
+    private Optional<App> readBundled(Path dir) {
+        if (!Files.isRegularFile(bundledApk)) {
+            return Optional.empty();
+        }
+        try {
+            Path notes = dir.resolve("notes.md");
+            Optional<App> app = app(json.readTree(dir.resolve("manifest.json").toFile()), "", APK_PATH,
+                    Files.exists(notes) ? Files.readString(notes).strip() : "");
+            if (app.isPresent() && app.get().sha256().equals(sha256(bundledApk))) {
+                return app;
+            }
+            LOG.error("{} does not match its manifest.json, so phones are not offered it", bundledApk);
+        } catch (IOException e) {
+            LOG.error("The app in {} cannot be read", dir, e);
+        }
+        return Optional.empty();
+    }
+
+    private static String sha256(Path file) throws IOException {
+        try (InputStream in = Files.newInputStream(file)) {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            in.transferTo(new DigestOutputStream(OutputStream.nullOutputStream(), digest));
+            return HexFormat.of().formatHex(digest.digest());
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** Reads the release host once at startup, off the request threads, then again every ten minutes. */
@@ -60,7 +117,7 @@ class MobileReleases {
     /** Reads the release page. A failed read keeps the last answer; a published release outlives one bad request. */
     synchronized void refresh() {
         try {
-            latest = read();
+            released = read();
         } catch (IOException | RuntimeException e) {
             // Keep the previous snapshot.
         } catch (InterruptedException e) {
@@ -87,18 +144,22 @@ class MobileReleases {
         if (apkUrl == null || manifestUrl == null) {
             return Optional.empty();
         }
-        JsonNode manifest = json.readTree(get(manifestUrl));
+        return app(json.readTree(get(manifestUrl)), release.path("tag_name").asText(""), apkUrl,
+                release.path("body").asText(""));
+    }
+
+    private static Optional<App> app(JsonNode manifest, String fallbackName, String apkUrl, String notes) {
         String sha256 = manifest.path("sha256").asText("");
         if (!manifest.path("version_code").canConvertToInt() || !sha256.matches("[0-9a-fA-F]{64}")) {
             return Optional.empty();
         }
         return Optional.of(new App(
                 manifest.path("version_code").asInt(),
-                manifest.path("version_name").asText(release.path("tag_name").asText("")),
+                manifest.path("version_name").asText(fallbackName),
                 apkUrl,
                 sha256.toLowerCase(Locale.ROOT),
                 manifest.path("min_version_code").asInt(0),
-                release.path("body").asText("")));
+                notes));
     }
 
     private String get(String url) throws IOException, InterruptedException {

@@ -14,6 +14,12 @@ export function shareOrigin(): string {
     return server ? server.replace(/\/+$/, '') : window.location.origin;
 }
 
+/** Whether this page runs inside ManaForge Mobile. */
+export const inPhoneApp = (): boolean => document.documentElement.hasAttribute('data-mobile-app');
+
+/** Where the server hands out the newest Android app. */
+export const ANDROID_APP = '/api/mobile/apk';
+
 /** The link of a shared replay, which opens without an account. */
 export function replayLink(token: string): string {
     return `${shareOrigin()}/replays/${encodeURIComponent(token)}`;

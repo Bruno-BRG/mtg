@@ -9,12 +9,14 @@ import {
     Monitor,
     Palette,
     Settings,
+    Smartphone,
     User as UserIcon,
 } from 'lucide-react';
 import { AvatarMark } from '../components/AvatarMark';
 import { getAvatar } from '../lib/cosmetics';
 import { errorMessage } from '../lib/api';
 import { PERFORMANCE_MODES, setPerformanceMode, setShowFps, usePerformanceMode, useShowFps } from '../lib/performance';
+import { ANDROID_APP, inPhoneApp } from '../lib/origin';
 import { useSession } from '../lib/session';
 import { forgetNext } from '../lib/signIn';
 import { applyTheme, COMMANDER_THEMES, getSavedThemeId } from '../lib/themes';
@@ -370,6 +372,18 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children, fit = false }) =
                                             <Monitor className="h-4 w-4 text-ink-faint" />
                                             <span>{t('Display settings')}</span>
                                         </Link>
+                                        {!inPhoneApp() && (
+                                            <a
+                                                href={ANDROID_APP}
+                                                download
+                                                role="menuitem"
+                                                onClick={() => setUserMenuOpen(false)}
+                                                className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-ink transition hover:bg-surface-2 hover:text-white"
+                                            >
+                                                <Smartphone className="h-4 w-4 text-ink-faint" />
+                                                <span>{t('Android app')}</span>
+                                            </a>
+                                        )}
                                     </div>
 
                                     <div className="mt-1.5 border-t border-line pt-1.5">

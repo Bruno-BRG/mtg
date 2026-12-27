@@ -1249,6 +1249,7 @@ const texts = {
     'Play a first match against an easy bot, with a lesson at every step.':
         'Jogue uma primeira partida contra um bot fácil, com uma lição a cada passo.',
     'Learn to play': 'Aprender a jogar',
+    'Android app': 'App para Android',
     'Hide this': 'Esconder',
     'The tables could not be loaded.': 'Não foi possível carregar as mesas.',
     'Loading tables…': 'Carregando mesas…',

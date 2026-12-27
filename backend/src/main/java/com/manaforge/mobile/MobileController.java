@@ -6,8 +6,18 @@ import com.manaforge.cards.CardRepository;
 import com.manaforge.cards.CardTranslations;
 import com.manaforge.config.CatalogStats;
 import com.manaforge.web.ApiException;
+import java.net.URI;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -83,6 +93,24 @@ class MobileController {
                 translations.printingsAfter(lang, Math.max(0, after), Math.clamp(limit, 1, MAX_PAGE));
         Long next = page.isEmpty() ? null : page.getLast().id();
         return new TranslatedPrintingsPage(page, next, translations.listed(lang));
+    }
+
+    /** The newest app's APK: the one the server carries, or the way to the one on the release page. */
+    @GetMapping("/apk")
+    ResponseEntity<Resource> apk() {
+        MobileReleases.App app = releases.latest()
+                .orElseThrow(() -> ApiException.notFound("No app release is published."));
+        Path apk = releases.bundledApk().orElse(null);
+        if (apk == null) {
+            return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(app.apkUrl())).build();
+        }
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("application/vnd.android.package-archive"))
+                .cacheControl(CacheControl.noCache())
+                .eTag(app.sha256())
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                        .filename("manaforge-" + app.versionName() + ".apk").build().toString())
+                .body(new FileSystemResource(apk));
     }
 
     /** Every name a printing carries instead of the card's own ("Pain Box"), so the phone finds cards by them offline. */
