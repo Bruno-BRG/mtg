@@ -1,8 +1,9 @@
-import { GraduationCap } from 'lucide-react';
+import { GraduationCap, Smartphone } from 'lucide-react';
 import { Link } from 'react-router';
 import { AppLayout } from '../layouts/AppLayout';
 import { cardArtUrl } from '../lib/cardArt';
 import { t } from '../lib/i18n';
+import { ANDROID_APP, inPhoneApp } from '../lib/origin';
 import { forgetNext } from '../lib/signIn';
 import { usePageTitle } from '../lib/useApi';
 import { useTutorial } from '../lib/useTutorial';
@@ -43,6 +44,12 @@ export function GuestWelcome() {
                     <Link to="/login" onClick={forgetNext} className="sx-btn-s">
                         {t('Sign in')}
                     </Link>
+                    {!inPhoneApp() && (
+                        <a href={ANDROID_APP} download className="sx-btn-s">
+                            <Smartphone className="h-3.5 w-3.5" />
+                            {t('Android app')}
+                        </a>
+                    )}
                 </div>
                 <p className="sx-small sx-muted">
                     {t('Tables, decks and drafts need a free account. You can search the cards without one.')}

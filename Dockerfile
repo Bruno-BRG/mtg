@@ -31,6 +31,7 @@ FROM eclipse-temurin:21-jre AS runtime
 ENV SPRING_PROFILES_ACTIVE=prod \
     MANAFORGE_FORGE_RES_DIR=/app/forge-gui \
     MANAFORGE_IMAGES_CACHE_DIR=/app/data/card-images \
+    MANAFORGE_MOBILE_BUNDLED_DIR=/app/mobile-release \
     JAVA_OPTS="-XX:MaxRAMPercentage=75 -XX:+UseG1GC"
 WORKDIR /app
 RUN groupadd --system --gid 10001 manaforge \
@@ -40,6 +41,8 @@ RUN groupadd --system --gid 10001 manaforge \
  && chown -R manaforge:manaforge /app/data /app/forge-gui/data /app/forge-gui/cache
 COPY --from=build /src/app.jar /app/app.jar
 COPY --from=build /src/forge/forge-gui/res /app/forge-gui/res
+# The Android app the site hands out.
+COPY mobile-release /app/mobile-release
 COPY LICENSE.md /app/LICENSE.md
 USER manaforge
 EXPOSE 8080

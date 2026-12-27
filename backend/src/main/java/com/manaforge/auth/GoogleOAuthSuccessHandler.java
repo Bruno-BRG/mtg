@@ -20,9 +20,6 @@ import org.springframework.stereotype.Component;
 @Component
 public class GoogleOAuthSuccessHandler implements AuthenticationSuccessHandler {
 
-    /** The Android package of ManaForge Mobile, the only app a mobile sign-in is handed back to. */
-    static final String MOBILE_PACKAGE = "com.manaforge.mobile";
-
     private final UserRepository users;
     private final PasswordEncoder passwords;
     private final SessionAuth session;
@@ -61,8 +58,10 @@ public class GoogleOAuthSuccessHandler implements AuthenticationSuccessHandler {
         HttpSession browserSession = request.getSession(false);
         Object challenge = browserSession == null ? null : browserSession.getAttribute(MobileSignIn.CHALLENGE);
         if (challenge instanceof String mobileChallenge) {
+            Object app = browserSession.getAttribute(MobileSignIn.APP);
             browserSession.removeAttribute(MobileSignIn.CHALLENGE);
-            backToApp(response, mobileSignIn.issue(principal, mobileChallenge));
+            browserSession.removeAttribute(MobileSignIn.APP);
+            backToApp(response, app instanceof String name ? name : MobileSignIn.FIRST_APP, mobileSignIn.issue(principal, mobileChallenge));
             return;
         }
 
@@ -76,8 +75,8 @@ public class GoogleOAuthSuccessHandler implements AuthenticationSuccessHandler {
      * A page that opens the app with the code. The intent link names the app's package, so Android gives the code to
      * ManaForge Mobile alone; the button is there for a browser that does not follow the link by itself.
      */
-    private static void backToApp(HttpServletResponse response, String code) throws IOException {
-        String link = "intent://auth?code=" + code + "#Intent;scheme=manaforge;package=" + MOBILE_PACKAGE + ";end";
+    private static void backToApp(HttpServletResponse response, String app, String code) throws IOException {
+        String link = "intent://auth?code=" + code + "#Intent;scheme=manaforge;package=" + app + ";end";
         response.setStatus(200);
         response.setContentType("text/html;charset=UTF-8");
         response.setHeader("Cache-Control", "no-store");

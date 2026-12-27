@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { SPECTATOR, type MatchView } from '../types/match';
 import { api } from './api';
 import { t } from './i18n';
+import { inPhoneApp } from './origin';
 
 /**
  * Tells the player that the table waits for them while ManaForge is not on screen. A browser shows a system
@@ -18,8 +19,6 @@ export const TURN_ALERTS_REFUSED = t(
     'Notifications are blocked for ManaForge. Allow them in the settings of your browser or phone, then try again.',
 );
 
-const inApp = () => document.documentElement.hasAttribute('data-mobile-app');
-
 /** The phone app's own endpoint. The alert is a courtesy: a call that fails never disturbs the match. */
 async function tellApp(event: 'allow' | 'watch' | 'show' | 'clear' | 'stop', detail: object = {}): Promise<boolean> {
     try {
@@ -31,7 +30,7 @@ async function tellApp(event: 'allow' | 'watch' | 'show' | 'clear' | 'stop', det
 }
 
 export function turnAlertsAvailable(): boolean {
-    return inApp() || (window.isSecureContext && 'Notification' in window);
+    return inPhoneApp() || (window.isSecureContext && 'Notification' in window);
 }
 
 function chosen(): boolean {
@@ -43,7 +42,7 @@ function chosen(): boolean {
 }
 
 export function readTurnAlerts(): boolean {
-    return turnAlertsAvailable() && chosen() && (inApp() || Notification.permission === 'granted');
+    return turnAlertsAvailable() && chosen() && (inPhoneApp() || Notification.permission === 'granted');
 }
 
 function save(on: boolean): void {
@@ -60,7 +59,7 @@ export function useTurnAlerts(): { on: boolean | null; set: (on: boolean) => Pro
     /** False when the person, or the device's settings, refused the notifications. */
     async function set(next: boolean): Promise<boolean> {
         const allowed =
-            !next || (inApp() ? await tellApp('allow') : (await Notification.requestPermission()) === 'granted');
+            !next || (inPhoneApp() ? await tellApp('allow') : (await Notification.requestPermission()) === 'granted');
         save(next && allowed);
         if (!next) forgetTurns();
         setOn(next && allowed);
@@ -79,7 +78,7 @@ let shown: Notification | true | null = null;
 export function noteTurn(code: string, view: MatchView): void {
     const path = `/tables/${encodeURIComponent(code)}`;
     const playing = view.seat !== SPECTATOR && !view.finished && view.status !== 'error';
-    if (inApp() && playing && watched !== path && readTurnAlerts()) {
+    if (inPhoneApp() && playing && watched !== path && readTurnAlerts()) {
         watched = path;
         void tellApp('watch', { path });
     }
@@ -118,7 +117,7 @@ async function show(view: MatchView, path: string): Promise<void> {
     const title = view.active_seat === view.seat ? t('Your turn') : t('The table waits for you');
     const others = view.players.filter((player) => player.seat !== view.seat).map((player) => player.name);
     const text = t('Your decision in the match with {others}.', { others: others.join(', ') });
-    if (inApp()) {
+    if (inPhoneApp()) {
         shown = true;
         await tellApp('show', { title, text, path });
         return;
@@ -145,7 +144,7 @@ function hide(): void {
     if (last === null) return;
     if (last !== true) {
         last.close();
-    } else if (inApp()) {
+    } else if (inPhoneApp()) {
         void tellApp('clear');
     } else {
         void navigator.serviceWorker

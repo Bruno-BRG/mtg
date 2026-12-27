@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.stereotype.Component;
 
@@ -23,6 +24,10 @@ public class MobileSignIn {
 
     /** The session attribute that marks a Google sign-in begun by the app: the challenge it sent. */
     static final String CHALLENGE = "manaforge.mobile_sign_in_challenge";
+    /** The session attribute with the Android package that began it: the only app the code is handed to. */
+    static final String APP = "manaforge.mobile_sign_in_app";
+    static final String FIRST_APP = "com.manaforge.mobile";
+    static final Set<String> APPS = Set.of(FIRST_APP, "com.manaforge.app");
     private static final Duration LIFETIME = Duration.ofMinutes(2);
 
     private record Pending(AuthPrincipal principal, String challenge, Instant expires) {}

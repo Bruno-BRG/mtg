@@ -30,10 +30,14 @@ class MobileAuthController {
         this.oauthClients = oauthClients;
     }
 
-    /** Opened in the phone's browser: remembers that this sign-in is the app's, then signs in with Google. */
+    /**
+     * Opened in the phone's browser: remembers that this sign-in is the app's, and which app's (com.manaforge.mobile up
+     * to version 1.0.11, com.manaforge.app since), then signs in with Google.
+     */
     @GetMapping("/google")
-    void google(@RequestParam("challenge") String challenge, HttpServletRequest request,
-            HttpServletResponse response) {
+    void google(@RequestParam("challenge") String challenge,
+            @RequestParam(name = "app", defaultValue = MobileSignIn.FIRST_APP) String app,
+            HttpServletRequest request, HttpServletResponse response) {
         if (oauthClients.getIfAvailable() == null) {
             throw ApiException.notFound("Google sign-in is not set up on this server.");
         }
@@ -41,7 +45,11 @@ class MobileAuthController {
             throw ApiException.of(org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY,
                     "The challenge must be a SHA-256 in URL-safe base64.");
         }
+        if (!MobileSignIn.APPS.contains(app)) {
+            throw ApiException.of(org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY, "Unknown app.");
+        }
         request.getSession(true).setAttribute(MobileSignIn.CHALLENGE, challenge);
+        request.getSession(true).setAttribute(MobileSignIn.APP, app);
         redirect(response, "/oauth2/authorization/google");
     }
 
